@@ -1,4 +1,4 @@
-# 0005. The cross-site form check runs in hooks, with exempt paths
+# 0006. The cross-site form check runs in hooks, with exempt paths
 
 - Status: Accepted
 - Date: 2026-11-29

@@ -157,7 +157,7 @@ Email is on when SMTP is configured ([self-hosting/email.md](self-hosting/email.
 
 **Account email.** better-auth sends address confirmation and password reset links through `email.send`, whose payload is sealed with the secret box. With SMTP on, password accounts must confirm their email before signing in. `services.invites.addOrInvite` adds an existing account or, for an unknown email, stores an invite with a hashed token and emails the link; `/invite/TOKEN` joins whoever signs in with it.
 
-**Form posts from other servers.** SvelteKit refuses every cross-site form post and can't exempt a path, but one-click unsubscribe and Slack post forms from their own servers. So SvelteKit's check is off and `hooks.server.ts` runs the same check with those two paths exempt ([ADR 0005](adr/0005-form-origin-check-in-hooks.md)).
+**Form posts from other servers.** SvelteKit refuses every cross-site form post and can't exempt a path, but one-click unsubscribe and Slack post forms from their own servers. So SvelteKit's check is off and `hooks.server.ts` runs the same check with those two paths exempt ([ADR 0006](adr/0006-form-origin-check-in-hooks.md)).
 
 ## REST API and intake
 
