@@ -104,6 +104,7 @@ const DESCRIPTIONS: Record<Action, string> = {
   'label.manage': 'manage labels in this project',
   'status.manage': 'manage statuses in this project',
   'milestone.manage': 'manage milestones in this project',
+  'template.manage': 'manage issue templates in this project',
   'intake.manage': 'manage intake keys in this project',
   'integration.manage': 'manage integrations in this project',
   'notification.manage': 'manage chat notifications in this project',

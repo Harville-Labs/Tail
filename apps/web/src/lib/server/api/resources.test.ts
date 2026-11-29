@@ -12,6 +12,7 @@ import {
   getIssue,
   getMilestone,
   getProject,
+  getTemplate,
   listComments,
   listIssueRepositories,
   listIssues,
@@ -22,6 +23,7 @@ import {
   listNotifications,
   listProjects,
   listStatuses,
+  listTemplates,
   markNotificationsRead,
   updateIssue,
   updateMilestone,
@@ -43,6 +45,8 @@ import {
   Project,
   ProjectList,
   StatusList,
+  Template,
+  TemplateList,
 } from './schemas.ts';
 import { caller, documented } from './testing.ts';
 
@@ -277,6 +281,47 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     );
     expect(after.milestone).toBeNull();
     expect((await call(getMilestone, { token, params: { id: 'nope' } })).status).toBe(404);
+  });
+
+  test('templates are listed and fetched, and an issue takes a template with explicit fields winning', async () => {
+    const env = t();
+    const { owner, project, token } = await setup(env);
+    const label = await env.services.labels.create(owner, project.id, { name: 'bug' });
+    const bug = await env.services.templates.create(owner, project.id, {
+      name: 'Bug report',
+      titlePrefix: '[Bug] ',
+      body: '## Steps',
+      type: 'bug',
+      priority: 'high',
+      labelIds: [label.id],
+    });
+    const old = await env.services.templates.create(owner, project.id, { name: 'Old' });
+    await env.services.templates.update(owner, old.id, { archived: true });
+
+    const list = await documented(await call(listTemplates, { token, params: tail }), TemplateList);
+    expect(list.templates.map((x) => x.name)).toEqual(['Bug report']);
+    const all = await call(listTemplates, {
+      token,
+      params: tail,
+      path: '/api/v1/projects/TAIL/templates?archived=true',
+    });
+    expect((await documented(all, TemplateList)).templates).toHaveLength(2);
+    const one = await call(getTemplate, { token, params: { id: bug.id } });
+    expect(await documented(one, Template)).toMatchObject({ titlePrefix: '[Bug] ', type: 'bug' });
+
+    const created = await call(createIssue, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: '[Bug] Crash', priority: 'low', templateId: bug.id },
+    });
+    expect(await documented(created, Issue)).toMatchObject({
+      title: '[Bug] Crash',
+      body: '## Steps',
+      type: 'bug',
+      priority: 'low',
+      labels: [{ name: 'bug' }],
+    });
   });
 
   test('comments, labels, and members are listed per issue or project', async () => {

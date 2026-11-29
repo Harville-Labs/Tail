@@ -1,6 +1,7 @@
 import {
   type Actor,
   allows,
+  applyTemplate,
   closeReasonOf,
   ExternalAuthor,
   type IssueId,
@@ -15,6 +16,7 @@ import {
   type StatusId,
   type StatusRef,
   syncStateOf,
+  TemplateId,
   UserId,
 } from '@tail/domain';
 import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
@@ -47,13 +49,14 @@ import {
   type NewExternalLink,
   pushIssuesRelatedTo,
 } from './sync-links.ts';
+import { templateDefaults } from './templates.ts';
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
 
 export const CreateIssueInput = z.object({
   title: Title,
-  body: Body.default(''),
+  body: Body.optional(),
   type: IssueType.optional(),
   /** A status id or name. */
   status: StatusInput.optional(),
@@ -65,6 +68,8 @@ export const CreateIssueInput = z.object({
   externalAuthor: ExternalAuthor.optional(),
   /** Integration ids or `owner/name` paths; omitted means the repositories selected by default. */
   repositories: RepositoryRefs.optional(),
+  /** Fills the fields left out from this template, and records it on the issue. */
+  templateId: TemplateId.optional(),
 });
 
 export const UpdateIssueInput = z.object({
@@ -122,26 +127,31 @@ export function issueService(ctx: ServiceContext) {
       const { project, access } = await authorize(db, actor, projectId, 'issue.create');
       assertCanLink(actor, options.link);
       if (project.archivedAt) throw new ConflictError('This project is archived.');
-      const data = parseInput(CreateIssueInput, input);
+      const given = parseInput(CreateIssueInput, input);
       const triages =
-        data.status ??
-        data.priority ??
-        data.assigneeId ??
-        data.labelIds ??
-        data.milestone ??
-        data.dueDate ??
-        data.estimate;
+        given.status ??
+        given.priority ??
+        given.assigneeId ??
+        given.labelIds ??
+        given.milestone ??
+        given.dueDate ??
+        given.estimate;
       if (triages !== undefined && !allows(access, 'issue.triage')) {
         throw new ForbiddenError(
           'You may not set status, priority, assignee, labels, milestone, due date, or estimate.',
         );
       }
-      if (data.reporterEmail !== undefined && actor.kind !== 'intake') {
+      if (given.reporterEmail !== undefined && actor.kind !== 'intake') {
         throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
       }
-      if (data.externalAuthor !== undefined && actor.kind !== 'sync') {
+      if (given.externalAuthor !== undefined && actor.kind !== 'sync') {
         throw new InvalidInputError('externalAuthor is only accepted from sync.');
       }
+      const data =
+        given.templateId === undefined
+          ? given
+          : applyTemplate(await templateDefaults(db, projectId, given.templateId), given);
+      const body = data.body ?? '';
 
       let labelIds = data.labelIds ?? [];
       if (actor.kind === 'intake') {
@@ -177,7 +187,7 @@ export function issueService(ctx: ServiceContext) {
             projectId,
             number: counter.number,
             title: data.title,
-            body: data.body,
+            body,
             statusId: status.id,
             priority: data.priority ?? 'none',
             type: data.type ?? (actor.kind === 'intake' ? 'feedback' : 'task'),
@@ -189,6 +199,7 @@ export function issueService(ctx: ServiceContext) {
             reporterEmail: data.reporterEmail ?? null,
             externalAuthor: data.externalAuthor ?? null,
             source,
+            templateId: data.templateId ?? null,
             closedAt: isClosedCategory(status.category) ? new Date() : null,
           })
           .returning({ id: issues.id });
@@ -205,7 +216,7 @@ export function issueService(ctx: ServiceContext) {
           kind: 'issue.created',
           payload: { source },
         });
-        await claimAttachments(tx, actor, projectId, { issueId: row.id }, data.body);
+        await claimAttachments(tx, actor, projectId, { issueId: row.id }, body);
         if (options.link) await linkIssue(tx, jobs, row.id, options.link);
         await addSyncTargets(tx, jobs, row.id, targets);
         return row.id;

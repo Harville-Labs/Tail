@@ -8,6 +8,7 @@ import {
   type SyncedFields,
   type SyncedRelations,
 } from '@tail/domain';
+import type { TemplateFile } from './issue-template-files.ts';
 
 export type ProviderKind = 'github' | 'gitlab';
 
@@ -255,4 +256,9 @@ export interface IssueProvider {
   updateComment(
     input: Call & { issueExternalId: string; externalId: string; body: string },
   ): Promise<ExternalComment>;
+  /**
+   * The repository's issue template files: `.github/ISSUE_TEMPLATE` on GitHub, and
+   * `.gitlab/issue_templates` on GitLab. None when the folder is missing.
+   */
+  listIssueTemplateFiles(input: Call): Promise<TemplateFile[]>;
 }

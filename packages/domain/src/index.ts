@@ -19,3 +19,4 @@ export * from './status.ts';
 export * from './sync.ts';
 export * from './sync-recovery.ts';
 export * from './sync-relations.ts';
+export * from './template.ts';

@@ -13,6 +13,7 @@ import type {
   LabelView,
   MilestoneView,
   ProjectView,
+  TemplateView,
 } from '@tail/server';
 
 export type ToolOutput = { text: string; data: Record<string, unknown> };
@@ -238,6 +239,51 @@ export function milestonesOutput(projectKey: string, milestones: MilestoneView[]
         dueDate,
         state,
         progress,
+      })),
+    },
+  };
+}
+
+function templateLine(t: TemplateView, labels: readonly string[], status: string | null): string {
+  const defaults = [
+    t.titlePrefix && `title prefix "${t.titlePrefix}"`,
+    t.type && `type ${t.type}`,
+    t.priority && `priority ${t.priority}`,
+    labels.length > 0 && `labels ${labels.join(', ')}`,
+    status && `status ${status}`,
+  ].filter(Boolean);
+  const about = t.description ? `: ${t.description}` : '';
+  return `${t.name}${about}${defaults.length > 0 ? ` (${defaults.join('; ')})` : ''}`;
+}
+
+export function templatesOutput(
+  projectKey: string,
+  templates: TemplateView[],
+  labels: LabelView[],
+  statuses: ProjectStatus[],
+): ToolOutput {
+  const labelName = new Map(labels.map((l) => [l.id, l.name]));
+  const statusName = new Map(statuses.map((s) => [s.id, s.name]));
+  const rows = templates.map((t) => ({
+    template: t,
+    labels: t.labelIds.flatMap((id) => labelName.get(id) ?? []),
+    status: t.statusId ? (statusName.get(t.statusId) ?? null) : null,
+  }));
+  return {
+    text:
+      templates.length === 0
+        ? `${projectKey} has no issue templates.`
+        : `${projectKey} issue templates:\n${rows.map((r) => templateLine(r.template, r.labels, r.status)).join('\n')}`,
+    data: {
+      templates: rows.map(({ template: t, labels, status }) => ({
+        name: t.name,
+        description: t.description,
+        titlePrefix: t.titlePrefix,
+        body: t.body,
+        type: t.type,
+        priority: t.priority,
+        labels,
+        status,
       })),
     },
   };

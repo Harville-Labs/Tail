@@ -17,6 +17,7 @@ import {
   type IssueRelationFields,
   writeRelations,
 } from './github-relations.ts';
+import { listGitHubTemplateFiles } from './github-templates.ts';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
 import {
   DEFAULT_BASE_URLS,
@@ -449,6 +450,11 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         octokit.rest.issues.updateComment({ owner, repo, comment_id: Number(externalId), body }),
       );
       return toComment(data);
+    },
+
+    async listIssueTemplateFiles({ connection, signal }) {
+      const { octokit, owner, repo } = await client(connection, signal);
+      return listGitHubTemplateFiles(octokit, owner, repo);
     },
   };
 }

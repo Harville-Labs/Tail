@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { StatusId } from '@tail/domain';
-import { parseIssueUpdate, parseRepositoryChoice } from './issue-form.ts';
+import { parseIssueUpdate, parseNewIssue, parseRepositoryChoice } from './issue-form.ts';
 
 const LABEL = '0190f5a0-0000-7000-8000-0000000000c1';
 const USER = '0190f5a0-0000-7000-8000-0000000000a1';
@@ -125,6 +125,82 @@ describe('issue edit form', () => {
     expect(one('estimate', '2.5').ok).toBe(false);
     expect(one('estimate', '1001').ok).toBe(false);
     expect(one('milestone', 'v1.0').ok).toBe(false);
+  });
+});
+
+describe('parseNewIssue', () => {
+  const form = (entries: [string, string][]) => {
+    const data = new FormData();
+    for (const [name, value] of entries) data.append(name, value);
+    return data;
+  };
+  const template = '0193a0d2-0000-7000-8000-000000000009';
+  const label = '0193a0d2-0000-7000-8000-000000000010';
+
+  test('reads the title, body, template, and the triage fields that are present', () => {
+    expect(
+      parseNewIssue(
+        form([
+          ['title', '[Bug] Crash'],
+          ['body', '## Steps'],
+          ['templateId', template],
+          ['type', 'bug'],
+          ['priority', 'high'],
+          ['labels', '1'],
+          ['labelIds', label],
+        ]),
+      ),
+    ).toEqual({
+      ok: true,
+      issue: {
+        title: '[Bug] Crash',
+        body: '## Steps',
+        templateId: template,
+        type: 'bug',
+        priority: 'high',
+        labelIds: [label],
+      } as never,
+    });
+  });
+
+  test('cleared labels are sent as an empty list so they win over the template', () => {
+    const parsed = parseNewIssue(
+      form([
+        ['title', 'X'],
+        ['labels', '1'],
+        ['templateId', template],
+      ]),
+    );
+    expect(parsed.ok && parsed.issue.labelIds).toEqual([]);
+  });
+
+  test('a blank issue sends no template and no triage fields', () => {
+    expect(
+      parseNewIssue(
+        form([
+          ['title', 'X'],
+          ['body', ''],
+          ['templateId', ''],
+        ]),
+      ),
+    ).toEqual({
+      ok: true,
+      issue: { title: 'X', body: '' },
+    });
+  });
+
+  test('a template that is not an id is refused', () => {
+    expect(
+      parseNewIssue(
+        form([
+          ['title', 'X'],
+          ['templateId', 'bug'],
+        ]),
+      ),
+    ).toEqual({
+      ok: false,
+      message: 'Choose a template from the list.',
+    });
   });
 });
 

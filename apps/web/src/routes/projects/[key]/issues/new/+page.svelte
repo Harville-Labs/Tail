@@ -1,29 +1,57 @@
 <script lang="ts">
-import { Button, Input, Textarea } from '@sivir-ui/svelte';
-import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
+import { Button } from '@sivir-ui/svelte';
+import type { IssueTemplate } from '@tail/domain';
 import FormError from '#lib/components/FormError.svelte';
-import RepositoryPicker from '#lib/components/RepositoryPicker.svelte';
+import NewIssueFields from '#lib/components/NewIssueFields.svelte';
+import TemplateChoice from '#lib/components/TemplateChoice.svelte';
+import { draftFor } from '#lib/new-issue.ts';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
+
+const returned = $derived(form?.values ?? null);
+let picked = $state<IssueTemplate | null>(null);
+let choosing = $state(true);
+$effect.pre(() => {
+  if (!returned) return;
+  picked = data.templates.find((t) => t.id === returned.templateId) ?? null;
+  choosing = false;
+});
+
+const draft = $derived({
+  ...draftFor(picked, data.statuses),
+  ...(returned && { title: returned.title, body: returned.body }),
+});
+const step = $derived(data.templates.length > 0 && choosing ? 'choose' : 'write');
+
+function choose(template: IssueTemplate | null) {
+  picked = template;
+  choosing = false;
+}
 </script>
 
 <svelte:head><title>New issue · {data.project.name} · Tail</title></svelte:head>
 
 <h1 class="mb-4 text-title font-semibold">New issue</h1>
-<form method="POST" class="flex max-w-2xl flex-col gap-4">
-  <FormError message={form?.message} />
-  <Input label="Title" name="title" required maxlength={256} value={form?.values.title ?? ''} />
-  <AttachmentDropzone projectKey={data.project.key}>
-  <Textarea
-    label="Description"
-    name="body"
-    rows={8}
-    autoresize
-    description="Markdown is supported."
-    value={form?.values.body ?? ''}
-  />
-  </AttachmentDropzone>
-  <RepositoryPicker repositories={data.repositories} />
-  <div><Button type="submit">Create issue</Button></div>
-</form>
+{#if step === 'choose'}
+  <div class="max-w-2xl">
+    <TemplateChoice templates={data.templates} selected={picked?.id ?? ''} onchoose={choose} />
+  </div>
+{:else}
+  <form method="POST" class="flex max-w-2xl flex-col gap-4">
+    <FormError message={form?.message} />
+    {#key draft.templateId}
+      <NewIssueFields
+        {draft}
+        projectKey={data.project.key}
+        labels={data.labels}
+        statuses={data.statuses}
+        canTriage={data.canTriage}
+        repositories={data.repositories}
+        templateName={picked?.name ?? null}
+        onchangetemplate={data.templates.length > 0 ? () => (choosing = true) : undefined}
+      />
+    {/key}
+    <div><Button type="submit">Create issue</Button></div>
+  </form>
+{/if}

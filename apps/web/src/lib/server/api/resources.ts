@@ -1,4 +1,4 @@
-import { type IssueId, MilestoneId, type UserActor } from '@tail/domain';
+import { type IssueId, MilestoneId, TemplateId, type UserActor } from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
 import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
@@ -13,6 +13,7 @@ import {
   ListMilestonesQuery,
   ListNotificationsQuery,
   ListProjectsQuery,
+  ListTemplatesQuery,
   MarkNotificationsReadBody,
   MyIssuesQuery,
   queryObject,
@@ -192,6 +193,19 @@ export const listLabels: Handler = async (req, deps) => {
 export const listStatuses: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
   return Response.json({ statuses: await deps.services.statuses.list(actor, p.id) });
+};
+
+export const listTemplates: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const query = parseInput(ListTemplatesQuery, queryObject(req.url));
+  return Response.json({ templates: await deps.services.templates.list(actor, p.id, query) });
+};
+
+export const getTemplate: Handler = async (req, { services }) => {
+  const actor = await authenticate(req.request, services);
+  const id = TemplateId.safeParse(param(req, 'id'));
+  if (!id.success) throw new ApiError(404, 'not_found', 'Template not found.');
+  return Response.json(await services.templates.get(actor, id.data));
 };
 
 export const listMilestones: Handler = async (req, deps) => {

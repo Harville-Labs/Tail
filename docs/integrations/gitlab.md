@@ -120,6 +120,10 @@ When a link is new or its state changes, Tail moves the issue's status:
 
 Each move shows in the issue's activity as the integration's, naming the merge request. Tail checks merge requests updated in the last 14 days when the integration starts, then those updated since each 5-minute check.
 
+## Import issue templates
+
+**Settings → Templates → Import from GitLab** reads the Markdown files in the project's `.gitlab/issue_templates` folder on the default branch, through the repository tree and files APIs. [Issue templates](../guide/templates.md#import-from-github-or-gitlab) says how they are read. The `api` scope covers this, and the Reporter role and above can read the repository. The Planner role can't, so with a Planner token the import page shows "GitLab refused to show the repository's files". Sync is unaffected either way.
+
 ## Troubleshooting
 
 The integration's settings show its status and last error.

@@ -19,6 +19,7 @@ import {
   toMilestone,
   writeIssue,
 } from './gitlab-records.ts';
+import { listGitLabTemplateFiles } from './gitlab-templates.ts';
 import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
 import {
   type ExternalComment,
@@ -393,5 +394,8 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       );
       return toComment(connection, issueExternalId, parse(Note, data));
     },
+
+    listIssueTemplateFiles: ({ connection, signal }) =>
+      listGitLabTemplateFiles(api(connection, signal)),
   };
 }

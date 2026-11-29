@@ -356,6 +356,10 @@ export function fakeProvider(
     async updateComment({ externalId }) {
       throw new Error(`The fake provider does not edit comments (${externalId}).`);
     },
+
+    async listIssueTemplateFiles() {
+      return [];
+    },
   };
 
   return {
@@ -467,5 +471,6 @@ export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProv
     listComments: (input) => pick(input).listComments(input),
     createComment: (input) => pick(input).createComment(input),
     updateComment: (input) => pick(input).updateComment(input),
+    listIssueTemplateFiles: (input) => pick(input).listIssueTemplateFiles(input),
   };
 }

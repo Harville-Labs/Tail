@@ -134,6 +134,13 @@
       "when": 1795975604440,
       "tag": "0018_issue_hierarchy_relations",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795977073750,
+      "tag": "0019_issue_templates",
+      "breakpoints": true
     }
   ]
 }

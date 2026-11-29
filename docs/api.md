@@ -24,11 +24,13 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/projects/{key}/milestones`                | The project's milestones with their progress (below).                                                                 |
 | `POST /api/v1/projects/{key}/milestones`               | Create a milestone. Maintainers and owners.                                                                           |
 | `GET /api/v1/projects/{key}/statuses`                  | The project's statuses, in board order (below).                                                                       |
+| `GET /api/v1/projects/{key}/templates`                 | The project's issue templates, in order (below). `?archived=true` adds archived ones.                                 |
 | `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
 | `GET /api/v1/issues/{key}`                             | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
 | `PATCH /api/v1/issues/{key}`                           | Update an issue. Send the `version` you read.                                                                         |
 | `DELETE /api/v1/issues/{key}`                          | Delete an issue. Owners only.                                                                                         |
 | `GET /api/v1/milestones/{id}`                          | One milestone, by id.                                                                                                 |
+| `GET /api/v1/templates/{id}`                           | One issue template, by id.                                                                                            |
 | `PATCH /api/v1/milestones/{id}`                        | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
 | `DELETE /api/v1/milestones/{id}`                       | Delete a milestone; its issues lose it. Maintainers and owners.                                                       |
 | `GET /api/v1/issues/{key}/comments`                    | Comments, oldest first.                                                                                               |
@@ -62,6 +64,18 @@ Each project has its own statuses, and each status belongs to a fixed category: 
 `GET /api/v1/projects/{key}/statuses` answers `{ "statuses": [...] }`, each with `id`, `name`, `category`, `color`, and `position` (its order within the category, from 0). The list is in board order: by category, then by position.
 
 An issue's `status` is an object: `{ "id": "...", "name": "In progress", "category": "started", "color": "#6e56cf" }`. When you create or update an issue, send `status` as a status id or a status name. Names match ignoring case. A status the project doesn't have answers `422`, and the message lists the project's statuses. A new issue without `status` starts in the project's first `triage` status.
+
+### Templates
+
+`GET /api/v1/projects/{key}/templates` answers `{ "templates": [...] }`, each with `id`, `name`, `description`, `titlePrefix`, `body`, `type`, `priority`, `labelIds`, `statusId`, `position`, and `archived`. A null `type`, `priority`, or `statusId` leaves the project default. Templates are managed in the web app; see [Issue templates](guide/templates.md).
+
+To open an issue from a template, send its id as `templateId` when you create the issue. The template fills `body`, `type`, `priority`, `labelIds`, and `status` where you leave them out; a field you send wins, and `labelIds: []` means no labels. The `title` is used as you send it, so put the template's `titlePrefix` in front yourself. The template's own settings don't need the triage permission, but the fields you send still do. An archived template, or one from another project, answers `422`.
+
+```sh
+curl -H "Authorization: Bearer tail_pat_..." -H "content-type: application/json" \
+  -d '{"title": "[Bug] Checkout crashes on Safari", "templateId": "0193..."}' \
+  https://tail.example.com/api/v1/projects/TAIL/issues
+```
 
 ### Listing issues
 

@@ -44,3 +44,5 @@ export const MilestoneId = z.uuid().brand('MilestoneId');
 export type MilestoneId = z.infer<typeof MilestoneId>;
 export const MilestoneLinkId = z.uuid().brand('MilestoneLinkId');
 export type MilestoneLinkId = z.infer<typeof MilestoneLinkId>;
+export const TemplateId = z.uuid().brand('TemplateId');
+export type TemplateId = z.infer<typeof TemplateId>;

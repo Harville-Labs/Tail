@@ -13,6 +13,7 @@ import {
   projectsOutput,
   statusesOutput,
   type ToolOutput,
+  templatesOutput,
 } from './format.ts';
 import { registerInboxTools } from './inbox-tools.ts';
 import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.ts';
@@ -193,6 +194,27 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
   );
 
   server.registerTool(
+    'list_templates',
+    {
+      title: 'List issue templates',
+      description:
+        'Lists the issue templates of a project in order, each with its description, title prefix, Markdown body, and the type, priority, labels, and status it sets. Pass a name as template to create_issue.',
+      inputSchema: { project: projectKey },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        const [templates, labels, statuses] = await Promise.all([
+          services.templates.list(actor, project.id),
+          services.labels.list(actor, project.id),
+          services.statuses.list(actor, project.id),
+        ]);
+        return templatesOutput(project.key, templates, labels, statuses);
+      }),
+  );
+
+  server.registerTool(
     'list_statuses',
     {
       title: 'List statuses',
@@ -235,6 +257,14 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
           .describe(
             'Connected repositories to open the issue in, like "owner/name". [] keeps it in Tail only. Omit it to use the project’s default repositories.',
           ),
+        template: z
+          .string()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe(
+            'A template name from list_templates. Its body, type, priority, labels, and status fill the fields you leave out. The title is used as given, so add the template’s title prefix yourself.',
+          ),
       },
       annotations: ADD,
     },
@@ -253,6 +283,9 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
             assigneeId: await assigneeId(ctx, project, args.assignee),
           }),
           ...(args.repositories !== undefined && { repositories: args.repositories }),
+          ...(args.template !== undefined && {
+            templateId: (await services.templates.findByName(actor, project.id, args.template)).id,
+          }),
         });
         const { text, data } = issueOutput(issue);
         return { text: `Created ${issue.key}.\n\n${text}`, data };

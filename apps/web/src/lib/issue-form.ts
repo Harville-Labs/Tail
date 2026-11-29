@@ -7,6 +7,7 @@ import {
   MilestoneId,
   type IssuePriority as Priority,
   StatusId,
+  TemplateId,
   type IssueType as Type,
   UserId,
 } from '@tail/domain';
@@ -27,6 +28,9 @@ export type IssueUpdate = {
 
 export type ParsedUpdate = { ok: true; update: IssueUpdate } | { ok: false; message: string };
 
+type IssueFields = Omit<IssueUpdate, 'version'>;
+type ParsedFields = { ok: true; fields: IssueFields } | { ok: false; message: string };
+
 function text(form: FormData, name: string): string | undefined {
   const value = form.get(name);
   return typeof value === 'string' ? value : undefined;
@@ -41,7 +45,13 @@ export function parseIssueUpdate(form: FormData): ParsedUpdate {
   if (!Number.isInteger(version) || version < 1) {
     return { ok: false, message: 'The form is missing the issue version. Reload the page.' };
   }
-  const update: IssueUpdate = { version };
+  const parsed = readIssueFields(form);
+  return parsed.ok ? { ok: true, update: { version, ...parsed.fields } } : parsed;
+}
+
+/** The issue fields a form holds; a field missing from the form is left out. */
+function readIssueFields(form: FormData): ParsedFields {
+  const update: IssueFields = {};
   const title = text(form, 'title');
   if (title !== undefined) update.title = title;
   const body = text(form, 'body');
@@ -95,7 +105,40 @@ export function parseIssueUpdate(form: FormData): ParsedUpdate {
     if (ids.some((r) => !r.success)) return { ok: false, message: 'Choose labels from the list.' };
     update.labelIds = ids.flatMap((r) => (r.success ? [r.data] : []));
   }
-  return { ok: true, update };
+  return { ok: true, fields: update };
+}
+
+export type NewIssue = Pick<IssueFields, 'type' | 'priority' | 'status' | 'labelIds'> & {
+  title: string;
+  body: string;
+  templateId?: TemplateId;
+};
+
+/**
+ * Reads the new issue form. Type, priority, status, and labels are there only for people who
+ * may triage; the service fills what is missing from the chosen template.
+ */
+export function parseNewIssue(
+  form: FormData,
+): { ok: true; issue: NewIssue } | { ok: false; message: string } {
+  const parsed = readIssueFields(form);
+  if (!parsed.ok) return parsed;
+  const { type, priority, status, labelIds } = parsed.fields;
+  const issue: NewIssue = {
+    title: text(form, 'title') ?? '',
+    body: text(form, 'body') ?? '',
+    ...(type && { type }),
+    ...(priority && { priority }),
+    ...(status && { status }),
+    ...(labelIds && { labelIds }),
+  };
+  const template = text(form, 'templateId');
+  if (template) {
+    const id = TemplateId.safeParse(template);
+    if (!id.success) return { ok: false, message: 'Choose a template from the list.' };
+    issue.templateId = id.data;
+  }
+  return { ok: true, issue };
 }
 
 /**
