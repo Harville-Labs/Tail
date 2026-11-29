@@ -4,6 +4,7 @@ import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
 import { ApiError, readJson } from './http.ts';
 import {
+  AddRepositoryBody,
   CreateCommentBody,
   CreateIssueBody,
   ListIssuesQuery,
@@ -108,6 +109,23 @@ export const deleteIssue: Handler = async (req, deps) => {
   const { actor, issue: current } = await issue(req, deps);
   await deps.services.issues.remove(actor, current.id);
   return new Response(null, { status: 204 });
+};
+
+export const listIssueRepositories: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const repositories = await deps.services.repositories.listForIssue(actor, current.id);
+  return Response.json({ repositories });
+};
+
+export const addIssueRepository: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const body = parseInput(AddRepositoryBody, await readJson(req.request, BODY_LIMIT));
+  const repositories = await deps.services.repositories.addToIssue(
+    actor,
+    current.id,
+    body.repository,
+  );
+  return Response.json({ repositories });
 };
 
 export const listComments: Handler = async (req, deps) => {

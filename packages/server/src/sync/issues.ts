@@ -4,16 +4,17 @@ import {
   type SyncConflict,
   SyncedFields,
   type SyncSide,
+  sameCopies,
   shouldImport,
   statusForSyncState,
   toSyncState,
 } from '@tail/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { comments, externalLinks, issueEvents, issues } from '../db/schema/index.ts';
+import { and, asc, eq, inArray, ne, not } from 'drizzle-orm';
+import { comments, externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
 import type { ExternalIssue } from '../providers/types.ts';
 import { recordActivity } from '../services/activity.ts';
 import type { IssueView, NewExternalLink } from '../services/index.ts';
-import { linkIssue } from '../services/sync-links.ts';
+import { issueLinkCount, linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
 
@@ -59,6 +60,22 @@ async function findLink(env: SyncEnv, where: { externalId: string } | { issueId:
       ),
     );
   return link ?? null;
+}
+
+/** The URLs of the issue's copies in the project's other repositories, oldest link first. */
+async function copiesOf(env: SyncEnv, issueId: IssueId): Promise<string[]> {
+  const rows = await env.db
+    .select({ url: externalLinks.externalUrl })
+    .from(externalLinks)
+    .where(
+      and(
+        eq(externalLinks.issueId, issueId),
+        eq(externalLinks.kind, 'issue'),
+        ne(externalLinks.integrationId, env.integration.id),
+      ),
+    )
+    .orderBy(asc(externalLinks.createdAt), asc(externalLinks.externalUrl));
+  return rows.map((row) => row.url);
 }
 
 async function labelIds(env: SyncEnv, names: readonly string[]) {
@@ -127,6 +144,9 @@ async function unlinkGone(env: SyncEnv, link: LinkRow): Promise<void> {
         ),
       );
     await tx.delete(externalLinks).where(eq(externalLinks.id, link.id));
+    if ((await issueLinkCount(tx, issueId)) > 0) {
+      await env.jobs.enqueue('sync.push-issue', { issueId }, { tx });
+    }
     await recordActivity(tx, env, {
       projectId: env.projectId,
       issueId,
@@ -160,7 +180,12 @@ async function reconcile(
     fields: remote.fields,
     updatedAt: remote.updatedAt,
   });
-  const writes = !isEmpty(result.toRemote);
+  const copies = await copiesOf(env, issue.id);
+  const toRemote =
+    result.toRemote.body === undefined && !sameCopies(remote.copies, copies)
+      ? { ...result.toRemote, body: result.nextBase.body }
+      : result.toRemote;
+  const writes = !isEmpty(toRemote);
   if (writes && !options.fresh) {
     const current = await reread(env, remote.externalId);
     if (!current) {
@@ -176,7 +201,8 @@ async function reconcile(
     latest = await env.provider.updateIssue({
       connection: env.connection,
       externalId: remote.externalId,
-      patch: result.toRemote,
+      patch: toRemote,
+      copies,
     });
   }
   if (!isEmpty(result.toLocal)) await applyLocal(env, issue, result.toLocal);
@@ -265,25 +291,29 @@ export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise
   if (link) await unlinkGone(env, link);
 }
 
-async function wasUnlinked(env: SyncEnv, issueId: IssueId): Promise<boolean> {
+/**
+ * Whether the issue was chosen for this repository and not unlinked from it since, so a push
+ * may create it there.
+ */
+async function isTarget(env: SyncEnv, issueId: IssueId): Promise<boolean> {
   const [row] = await env.db
-    .select({ id: issueEvents.id })
-    .from(issueEvents)
+    .select({ issueId: issueSyncTargets.issueId })
+    .from(issueSyncTargets)
     .where(
       and(
-        eq(issueEvents.issueId, issueId),
-        eq(issueEvents.kind, 'sync.unlinked'),
-        sql`${issueEvents.payload}->>'integrationId' = ${env.integration.id}`,
+        eq(issueSyncTargets.issueId, issueId),
+        eq(issueSyncTargets.integrationId, env.integration.id),
+        not(unlinkedSinceChosen()),
       ),
-    )
-    .limit(1);
+    );
   return row !== undefined;
 }
 
 /**
- * Pushes one Tail issue: merges it with its linked external issue, or creates one. Before
- * creating, it looks for an issue carrying this issue's marker, which a create that succeeded
- * just before a crash left behind, and links that one instead.
+ * Pushes one Tail issue: merges it with its linked external issue, or creates one when the
+ * issue was chosen for this repository. Before creating, it looks for an issue carrying this
+ * issue's marker, which a create that succeeded just before a crash left behind, and links that
+ * one instead.
  */
 export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<void> {
   const link = await findLink(env, { issueId });
@@ -293,7 +323,7 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     else await unlinkGone(env, link);
     return;
   }
-  if (!env.integration.pushNewIssues || (await wasUnlinked(env, issueId))) return;
+  if (!(await isTarget(env, issueId))) return;
   const recent = await env.provider.listRecentIssues({ connection: env.connection });
   const existing = recent.find((remote) => remote.tailId === issueId);
   if (existing) {
@@ -306,6 +336,7 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     connection: env.connection,
     fields: localSide(issue).fields,
     tailId: issueId,
+    copies: await copiesOf(env, issueId),
   });
   await adopt(env, issueId, remote);
 }

@@ -47,12 +47,14 @@ const connection = { baseUrl: 'https://gitlab.com', repo, token };
 const created = await gitlab.createIssue({
   connection,
   tailId: crypto.randomUUID(),
+  copies: [],
   fields: { title: 'Recorded issue', body: 'Steps to reproduce', state: 'open', labels: ['bug'] },
 });
 await gitlab.updateIssue({
   connection,
   externalId: created.externalId,
   patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
+  copies: [],
 });
 await gitlab.getIssue({ connection, externalId: created.externalId });
 const comment = await gitlab.createComment({
@@ -71,6 +73,7 @@ await gitlab.listComments({ connection, issueExternalId: created.externalId });
 await gitlab.createIssue({
   connection,
   tailId: crypto.randomUUID(),
+  copies: [],
   fields: { title: 'Recorded closed issue', body: '', state: 'closed', labels: [] },
 });
 await gitlab.listIssuePage({ connection, since: null, page: 1, openOnly: false });

@@ -22,13 +22,13 @@ The tools act as you. You see the projects you belong to, and your project role 
 | `search_issues`    | reads           | `project`; optional `text`, `status` (list), `assignee`, `labels` (all must match), `limit` (default 20), `cursor`                                       |
 | `get_issue`        | reads           | `key`, like `TAIL-12`. Returns the description, comments, linked GitHub or GitLab issues, linked pull or merge requests with their state, and `version`. |
 | `list_labels`      | reads           | `project`                                                                                                                                                |
-| `create_issue`     | writes          | `project`, `title`; optional `body`, `type`, `status`, `priority`, `labels`, `assignee`                                                                  |
+| `create_issue`     | writes          | `project`, `title`; optional `body`, `type`, `status`, `priority`, `labels`, `assignee`, `repositories`                                                  |
 | `update_issue`     | writes          | `key`, `version`; optional `title`, `body`, `status`, `priority`, `labels` (replaces the set), `assignee`                                                |
 | `list_attachments` | reads           | `key`. Each file's name, kind, size, and URL.                                                                                                            |
 | `add_attachment`   | writes          | `project`, `filename`, `contentBase64` (at most `ATTACHMENT_MAX_BYTES` decoded). Returns Markdown to put in a body or comment, which attaches the file.  |
 | `add_comment`      | writes          | `key`, `body`                                                                                                                                            |
 
-`project` is a project key like `TAIL`. `assignee` is `me`, `none`, or the email of a project member. `labels` are label names that already exist in the project.
+`project` is a project key like `TAIL`. `assignee` is `me`, `none`, or the email of a project member. `labels` are label names that already exist in the project. `repositories` names the connected repositories to open the issue in, like `["acme/app"]`; `[]` keeps it in Tail, and leaving it out uses the repositories selected by default.
 
 `update_issue` needs the `version` that `get_issue` returned. If someone changed the issue since, nothing is updated and the error names the current version, so the assistant can read the issue again and retry without overwriting the other edit.
 

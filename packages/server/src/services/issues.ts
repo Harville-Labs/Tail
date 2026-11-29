@@ -34,7 +34,6 @@ import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import {
   intakeKeys,
-  integrations,
   issueLabels,
   issues,
   labels,
@@ -55,6 +54,7 @@ import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
 import { announceChange } from './live.ts';
+import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
 import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
@@ -70,6 +70,8 @@ export const CreateIssueInput = z.object({
   labelIds: z.array(LabelId).max(50).optional(),
   reporterEmail: z.email().max(254).optional(),
   externalAuthor: ExternalAuthor.optional(),
+  /** Integration ids or `owner/name` paths; omitted means the repositories selected by default. */
+  repositories: RepositoryRefs.optional(),
 });
 
 export const UpdateIssueInput = z.object({
@@ -112,21 +114,6 @@ async function assertAssignable(db: Executor, projectId: ProjectId, userId: User
     .from(memberships)
     .where(and(eq(memberships.projectId, projectId), eq(memberships.userId, userId)));
   if (!row) throw new InvalidInputError('The assignee must be a member of this project.');
-}
-
-async function pushesNewIssues(db: Executor, projectId: ProjectId): Promise<boolean> {
-  const [row] = await db
-    .select({ id: integrations.id })
-    .from(integrations)
-    .where(
-      and(
-        eq(integrations.projectId, projectId),
-        eq(integrations.pushNewIssues, true),
-        eq(integrations.status, 'active'),
-      ),
-    )
-    .limit(1);
-  return row !== undefined;
 }
 
 function escapeLike(text: string): string {
@@ -205,6 +192,8 @@ export function issueService(ctx: ServiceContext) {
       const assigneeId = data.assigneeId ?? null;
       await assertAssignable(db, projectId, assigneeId);
       const source = await sourceFor(db, actor);
+      const targets =
+        actor.kind === 'sync' ? [] : await chooseRepositories(db, projectId, data.repositories);
 
       const created = await db.transaction(async (tx) => {
         const chosen = await labelsInProject(tx, projectId, labelIds);
@@ -247,9 +236,7 @@ export function issueService(ctx: ServiceContext) {
         });
         await claimAttachments(tx, actor, projectId, { issueId: row.id }, data.body);
         if (options.link) await linkIssue(tx, jobs, row.id, options.link);
-        if (actor.kind !== 'sync' && (await pushesNewIssues(tx, projectId))) {
-          await jobs.enqueue('sync.push-issue', { issueId: row.id }, { tx });
-        }
+        await addSyncTargets(tx, jobs, row.id, targets);
         return row.id;
       });
       return viewById(db, created, access);

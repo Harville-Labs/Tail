@@ -23,8 +23,9 @@ type Write = 'createIssue' | 'updateIssue' | 'createComment' | 'updateComment';
  * An in-memory provider for sync tests. The webhook secret is sent as the signature. Listings
  * page `pageSize` issues at a time, so checkpointed polls are exercised with few issues.
  */
-export function fakeProvider(options: { pageSize?: number } = {}) {
+export function fakeProvider(options: { pageSize?: number; repo?: string } = {}) {
   const pageSize = options.pageSize ?? 100;
+  const web = `https://github.example/${options.repo ?? 'acme/app'}`;
   const issues = new Map<string, ExternalIssue>();
   const comments = new Map<string, ExternalComment[]>();
   const pullRequests = new Map<string, ExternalPullRequest>();
@@ -49,14 +50,16 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
     updatedAt: Date,
     tailId: string | null = null,
     author: ExternalAuthor | null = issues.get(String(number))?.author ?? null,
+    copies: readonly string[] = issues.get(String(number))?.copies ?? [],
   ): ExternalIssue {
     const issue: ExternalIssue = {
       externalId: String(number),
       number,
-      url: `https://github.example/acme/app/issues/${number}`,
+      url: `${web}/issues/${number}`,
       fields: { ...fields, labels: normalizeLabels(fields.labels) },
       updatedAt,
       tailId,
+      copies: [...copies],
       author,
     };
     issues.set(issue.externalId, issue);
@@ -80,7 +83,7 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
       issueExternalId,
       author,
       body,
-      url: `https://github.example/acme/app/issues/${issueExternalId}#comment`,
+      url: `${web}/issues/${issueExternalId}#comment`,
       createdAt: now,
       updatedAt: now,
       tailId,
@@ -148,19 +151,27 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
       check();
       return webhookStatus;
     },
-    async createIssue({ fields, tailId }) {
+    issueUrlPrefix: () => `${web}/issues/`,
+    async createIssue({ fields, tailId, copies }) {
       check();
-      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT);
+      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT, copies);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return issue;
     },
-    async updateIssue({ externalId, patch }) {
+    async updateIssue({ externalId, patch, copies }) {
       check();
       requireIssue(externalId);
       const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
-      const tailId = patch.body === undefined ? current.tailId : null;
-      return store(current.number, { ...current.fields, ...patch }, tick(), tailId);
+      const body = patch.body !== undefined;
+      return store(
+        current.number,
+        { ...current.fields, ...patch },
+        tick(),
+        body ? null : current.tailId,
+        current.author,
+        body ? copies : current.copies,
+      );
     },
     async getPullRequest({ externalId }) {
       check();
@@ -223,13 +234,13 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
         body: '',
         sourceBranch: 'main',
         state: 'open',
-        issueUrlPrefix: 'https://github.example/acme/app/issues/',
+        issueUrlPrefix: `${web}/issues/`,
         ...current,
         updatedAt: tick(),
         ...fields,
         externalId: String(number),
         number,
-        url: `https://github.example/acme/app/pull/${number}`,
+        url: `${web}/pull/${number}`,
       };
       pullRequests.set(pr.externalId, pr);
       return pr;
@@ -250,3 +261,30 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
 }
 
 export type FakeProvider = ReturnType<typeof fakeProvider>;
+
+/** One provider over several fake repositories, each call answered by the one its connection names. */
+export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProvider {
+  const pick = (input: { connection: { repo: string } }) => {
+    const fake = fakes[input.connection.repo];
+    if (!fake) throw new Error(`No fake repository ${input.connection.repo}.`);
+    return fake.provider;
+  };
+  const base = Object.values(fakes)[0]?.provider;
+  if (!base) throw new Error('fakeRepositories needs at least one repository.');
+  return {
+    ...base,
+    getIssue: (input) => pick(input).getIssue(input),
+    listIssuePage: (input) => pick(input).listIssuePage(input),
+    listRecentIssues: (input) => pick(input).listRecentIssues(input),
+    checkRepository: (input) => pick(input).checkRepository(input),
+    getWebhookStatus: (input) => pick(input).getWebhookStatus(input),
+    issueUrlPrefix: (connection) => pick({ connection }).issueUrlPrefix(connection),
+    createIssue: (input) => pick(input).createIssue(input),
+    updateIssue: (input) => pick(input).updateIssue(input),
+    getPullRequest: (input) => pick(input).getPullRequest(input),
+    listPullRequestsUpdatedSince: (input) => pick(input).listPullRequestsUpdatedSince(input),
+    listComments: (input) => pick(input).listComments(input),
+    createComment: (input) => pick(input).createComment(input),
+    updateComment: (input) => pick(input).updateComment(input),
+  };
+}

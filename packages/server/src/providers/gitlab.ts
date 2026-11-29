@@ -2,9 +2,11 @@ import {
   type ClosingSyntax,
   normalizeLabels,
   type PullRequestState,
+  readDescription,
   readMarker,
   type SyncedFields,
   withMarker,
+  writeDescription,
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
@@ -100,7 +102,7 @@ function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
 }
 
 function toIssue(issue: Issue): ExternalIssue {
-  const { body, tailId } = readMarker(issue.description ?? '');
+  const { body, tailId, copies } = readDescription(issue.description ?? '');
   return {
     externalId: String(issue.iid),
     number: issue.iid,
@@ -113,6 +115,7 @@ function toIssue(issue: Issue): ExternalIssue {
     },
     updatedAt: new Date(issue.updated_at),
     tailId,
+    copies,
     author: externalAuthor(issue.author?.username, issue.author?.web_url),
   };
 }
@@ -275,12 +278,14 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       return { state: 'ok' };
     },
 
-    async createIssue({ connection, signal, fields, tailId }) {
+    issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
+
+    async createIssue({ connection, signal, fields, tailId, copies }) {
       const client = api(connection, signal);
       const { state, ...open } = fields;
       const { data } = await client.post(
         '/issues',
-        issueBody({ ...open, body: withMarker(open.body, tailId) }),
+        issueBody({ ...open, body: writeDescription(open.body, { copies, tailId }) }),
       );
       const created = toIssue(parse(Issue, data));
       if (state === 'open') return created;
@@ -290,8 +295,12 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       return toIssue(parse(Issue, closed));
     },
 
-    async updateIssue({ connection, signal, externalId, patch }) {
-      const { data } = await api(connection, signal).put(iidPath(externalId), issueBody(patch));
+    async updateIssue({ connection, signal, externalId, patch, copies }) {
+      const body =
+        patch.body === undefined
+          ? patch
+          : { ...patch, body: writeDescription(patch.body, { copies }) };
+      const { data } = await api(connection, signal).put(iidPath(externalId), issueBody(body));
       return toIssue(parse(Issue, data));
     },
 

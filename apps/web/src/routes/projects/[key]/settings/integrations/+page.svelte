@@ -135,7 +135,7 @@ const chosen = $derived(provider === 'gitlab' ? PROVIDERS.gitlab : PROVIDERS.git
             description="Leave empty to keep the current token. A new token restarts a stopped integration."
           />
           <FormCheckbox
-            label="Create issues made in Tail on {PROVIDERS[integration.provider].name} too"
+            label="Selected by default for new issues"
             name="pushNewIssues"
             checked={integration.pushNewIssues}
           />
@@ -187,7 +187,7 @@ const chosen = $derived(provider === 'gitlab' ? PROVIDERS.gitlab : PROVIDERS.git
             value={form?.values?.importSince ?? ''}
           />
         {/if}
-        <FormCheckbox label="Create issues made in Tail on {chosen.name} too" name="pushNewIssues" />
+        <FormCheckbox label="Selected by default for new issues" name="pushNewIssues" />
         <div><Button type="submit">Connect</Button></div>
       </form>
     </Card.Content>

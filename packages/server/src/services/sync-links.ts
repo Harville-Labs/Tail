@@ -1,7 +1,7 @@
 import type { Actor, CommentId, IntegrationId, IssueId, PullRequestState } from '@tail/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '../db/client.ts';
-import { externalLinks } from '../db/schema/index.ts';
+import { externalLinks, issueEvents, issueSyncTargets } from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
 import { ForbiddenError } from './errors.ts';
 import { announceChange } from './live.ts';
@@ -21,7 +21,30 @@ export function assertCanLink(actor: Actor, link: NewExternalLink | undefined): 
   }
 }
 
-/** Links an issue to its external copy and tells chat, so a feedback message shows the link. */
+/**
+ * Whether sync unlinked the issue from the `issue_sync_targets` row's repository after the row
+ * was added, which stops pushes from creating the issue there again until someone re-adds it.
+ * Correlated to the row of the surrounding query, so use it in a `where`: Drizzle leaves column
+ * names unqualified in the select list of a single-table query, which breaks the correlation.
+ */
+export function unlinkedSinceChosen(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from ${issueEvents} where ${issueEvents.issueId} = ${issueSyncTargets.issueId} and ${issueEvents.kind} = 'sync.unlinked' and ${issueEvents.payload}->>'integrationId' = ${issueSyncTargets.integrationId}::text and ${issueEvents.createdAt} > ${issueSyncTargets.createdAt})`;
+}
+
+/** How many provider issues the issue is linked to, one per repository. */
+export async function issueLinkCount(db: Executor, issueId: IssueId): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(externalLinks)
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+  return row?.n ?? 0;
+}
+
+/**
+ * Links an issue to its external copy and tells chat, so a feedback message shows the link.
+ * When the issue now has copies in several repositories, it queues a push so every copy's
+ * description lists the others.
+ */
 export async function linkIssue(
   tx: Transaction,
   jobs: Pick<Jobs, 'enqueue'>,
@@ -30,6 +53,9 @@ export async function linkIssue(
 ): Promise<void> {
   await tx.insert(externalLinks).values({ kind: 'issue', issueId, ...link });
   await jobs.enqueue('notify.issue', { issueId, event: 'issue.synced' }, { tx });
+  if ((await issueLinkCount(tx, issueId)) > 1) {
+    await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+  }
   await announceChange(tx, issueId);
 }
 

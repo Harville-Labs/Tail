@@ -1,9 +1,11 @@
 <script lang="ts">
 import { Button, Input, Modal, Textarea } from '@sivir-ui/svelte';
+import type { RepositoryView } from '@tail/server';
 import { enhance } from '$app/forms';
 import AttachmentDropzone from './AttachmentDropzone.svelte';
 import FormError from './FormError.svelte';
 import FormSelect from './FormSelect.svelte';
+import RepositoryPicker from './RepositoryPicker.svelte';
 
 let {
   open = $bindable(false),
@@ -18,6 +20,7 @@ let {
 let key = $state('');
 let message = $state<string | undefined>();
 let submitting = $state(false);
+let repositories = $state<{ key: string; list: RepositoryView[] } | null>(null);
 
 $effect(() => {
   if (open) {
@@ -27,6 +30,21 @@ $effect(() => {
     message = undefined;
   }
 });
+
+$effect(() => {
+  if (!open || !key) return;
+  const wanted = key;
+  const controller = new AbortController();
+  fetch(`/projects/${wanted}/repositories`, { signal: controller.signal })
+    .then((response) => (response.ok ? response.json() : { repositories: [] }))
+    .then((body: { repositories: RepositoryView[] }) => {
+      repositories = { key: wanted, list: body.repositories };
+    })
+    .catch(() => {});
+  return () => controller.abort();
+});
+
+const shown = $derived(repositories?.key === key ? repositories.list : []);
 
 const id = $props.id();
 const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` })));
@@ -64,6 +82,7 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
         <AttachmentDropzone projectKey={key}>
           <Textarea label="Description" name="body" rows={6} description="Markdown is supported." />
         </AttachmentDropzone>
+        <RepositoryPicker repositories={shown} />
       </Modal.Body>
       <Modal.Footer class="justify-end">
         <Button type="button" variant="ghost" onclick={() => (open = false)}>Cancel</Button>

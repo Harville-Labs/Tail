@@ -13,6 +13,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -113,6 +114,26 @@ export const externalLinks = pgTable(
       sql`(${t.kind} = 'issue' and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is null) or (${t.kind} = 'comment' and ${t.commentId} is not null and ${t.issueId} is null and ${t.pullRequestState} is null) or (${t.kind} not in ('issue', 'comment') and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is not null and ${t.title} is not null and ${t.closesIssue} is not null)`,
     ),
   ],
+);
+
+/**
+ * The repositories an issue should exist in. A row is the only thing that lets a push create
+ * the provider issue; a link to an existing provider issue needs none.
+ */
+export const issueSyncTargets = pgTable(
+  'issue_sync_targets',
+  {
+    issueId: uuid('issue_id')
+      .$type<IssueId>()
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .notNull()
+      .references(() => integrations.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.issueId, t.integrationId] })],
 );
 
 /** When opening an issue's page last queued a pull of this link, so page views pull at most every 30 s. */

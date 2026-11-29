@@ -1,5 +1,6 @@
 import {
   CommentId,
+  IntegrationId,
   IssueId,
   IssuePriority,
   IssueStatus,
@@ -13,7 +14,13 @@ import {
   SyncState,
   UserId,
 } from '@tail/domain';
-import { CreateCommentInput, CreateIssueInput, UpdateIssueInput } from '@tail/server';
+import {
+  CreateCommentInput,
+  CreateIssueInput,
+  RepositoryRef,
+  RepositoryRefs,
+  UpdateIssueInput,
+} from '@tail/server';
 import { z } from 'zod';
 import 'zod-openapi';
 
@@ -112,6 +119,33 @@ export const IssueDetail = Issue.extend({ links: z.array(ExternalLink) }).meta({
   id: 'IssueDetail',
 });
 
+export const IssueRepository = z
+  .object({
+    id: IntegrationId,
+    provider: z.enum(['github', 'gitlab']),
+    repo: z.string().meta({ example: 'acme/app' }),
+    selectedByDefault: z.boolean().meta({
+      description: 'Whether new issues go into this repository unless they name others.',
+    }),
+    state: z.enum(['linked', 'pending', 'available']).meta({
+      description:
+        '`linked`: the issue has a copy there. `pending`: sync is creating one. `available`: you can open it there.',
+    }),
+    externalUrl: z.string().nullable().meta({ description: 'Set when `linked`.' }),
+  })
+  .meta({ id: 'IssueRepository', description: 'A repository connected to the issue’s project.' });
+
+export const IssueRepositoryList = z.object({ repositories: z.array(IssueRepository) });
+
+export const AddRepositoryBody = z
+  .object({
+    repository: RepositoryRef.meta({
+      description: 'The repository path, like `acme/app`, or the integration id.',
+      example: 'acme/app',
+    }),
+  })
+  .meta({ id: 'AddRepository' });
+
 export const Comment = z
   .object({
     id: CommentId,
@@ -162,10 +196,17 @@ export const LabelList = z.object({ labels: z.array(Label) });
 export const MemberList = z.object({ members: z.array(Member) });
 export const AttachmentList = z.object({ attachments: z.array(Attachment) });
 
-export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true }).meta({
-  id: 'CreateIssue',
-  description: 'Status, priority, assignee, and labels need the triage permission.',
-});
+export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
+  .extend({
+    repositories: RepositoryRefs.optional().meta({
+      description:
+        'The connected repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps it in Tail only. Omit it to use the repositories selected by default.',
+    }),
+  })
+  .meta({
+    id: 'CreateIssue',
+    description: 'Status, priority, assignee, and labels need the triage permission.',
+  });
 export const UpdateIssueBody = UpdateIssueInput.meta({
   id: 'UpdateIssue',
   description: 'Send the `version` you read. A stale version answers 409 and changes nothing.',

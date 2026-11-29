@@ -69,3 +69,12 @@ export function parseIssueUpdate(form: FormData): ParsedUpdate {
   }
   return { ok: true, update };
 }
+
+/**
+ * The repositories a new issue form chose, or undefined when it showed no repository picker,
+ * so the project's default repositories apply.
+ */
+export function parseRepositoryChoice(form: FormData): string[] | undefined {
+  if (form.get('repositoriesChosen') === null) return undefined;
+  return form.getAll('repositories').filter((value) => typeof value === 'string');
+}

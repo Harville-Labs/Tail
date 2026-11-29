@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseIssueUpdate } from './issue-form.ts';
+import { parseIssueUpdate, parseRepositoryChoice } from './issue-form.ts';
 
 const LABEL = '0190f5a0-0000-7000-8000-0000000000c1';
 const USER = '0190f5a0-0000-7000-8000-0000000000a1';
@@ -71,5 +71,21 @@ describe('issue edit form', () => {
         ]),
       ).ok,
     ).toBe(false);
+  });
+});
+
+describe('parseRepositoryChoice', () => {
+  test('no picker means the defaults, a picker with nothing checked means Tail only', () => {
+    expect(parseRepositoryChoice(form([['title', 'x']]))).toBeUndefined();
+    expect(parseRepositoryChoice(form([['repositoriesChosen', '1']]))).toEqual([]);
+    expect(
+      parseRepositoryChoice(
+        form([
+          ['repositoriesChosen', '1'],
+          ['repositories', 'a'],
+          ['repositories', 'b'],
+        ]),
+      ),
+    ).toEqual(['a', 'b']);
   });
 });

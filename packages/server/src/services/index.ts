@@ -15,6 +15,7 @@ import { liveService } from './live.ts';
 import { membershipService } from './memberships.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
+import { repositoryService } from './repositories.ts';
 import { signInMethodService } from './sign-in-methods.ts';
 import { userService } from './users.ts';
 
@@ -35,6 +36,7 @@ export function createServices(ctx: ServiceContext) {
     apiTokens: apiTokenService(ctx),
     intakeKeys: intakeKeyService(ctx),
     integrations: integrationService(ctx),
+    repositories: repositoryService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
     chat: chatService(ctx),
@@ -63,6 +65,7 @@ export * from './live.ts';
 export * from './memberships.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
+export * from './repositories.ts';
 export * from './sign-in-methods.ts';
 export type { NewExternalLink } from './sync-links.ts';
 export { promoteFirstUser, type UserView } from './users.ts';

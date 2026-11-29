@@ -12,6 +12,7 @@
     },
     "apps/web": {
       "name": "@tail/web",
+      "version": "0.1.0",
       "dependencies": {
         "@lucide/svelte": "^1.84.0",
         "@modelcontextprotocol/sdk": "~1.32",
@@ -39,18 +40,21 @@
     },
     "apps/worker": {
       "name": "@tail/worker",
+      "version": "0.1.0",
       "dependencies": {
         "@tail/server": "workspace:*",
       },
     },
     "packages/domain": {
       "name": "@tail/domain",
+      "version": "0.1.0",
       "dependencies": {
         "zod": "4",
       },
     },
     "packages/server": {
       "name": "@tail/server",
+      "version": "0.1.0",
       "dependencies": {
         "@aws-sdk/client-s3": "^3.1179.0",
         "@aws-sdk/lib-storage": "^3.1179.0",

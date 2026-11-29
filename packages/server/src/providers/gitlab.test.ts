@@ -38,6 +38,7 @@ describe('GitLab provider against recorded responses', () => {
         labels: ['bug'],
       },
       tailId,
+      copies: [],
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -70,6 +71,7 @@ describe('GitLab provider against recorded responses', () => {
       connection,
       fields: { title: 'Recorded closed issue', body: '', state: 'closed', labels: [] },
       tailId,
+      copies: [],
     });
     expect(sent.map((r) => [r.method, r.body])).toEqual([
       [
@@ -87,6 +89,7 @@ describe('GitLab provider against recorded responses', () => {
       connection,
       externalId: n,
       patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
+      copies: [],
     });
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue, edited',
@@ -101,10 +104,37 @@ describe('GitLab provider against recorded responses', () => {
     });
   });
 
+  test('copies in other repositories are written as a footer and stripped on read', async () => {
+    const copies = ['https://github.com/acme/a/issues/12'];
+    const footer = `\n\n<!-- tail:copies -->\nAlso tracked in: ${copies[0]}`;
+    const put = step('PUT', issuePath);
+    const withFooter = { ...put, body: { ...(put.body as object), description: `Steps${footer}` } };
+    const { gitlab, sent } = replaying([step('POST', `${project}/issues`), withFooter]);
+    const fields = { title: 'Recorded issue', body: 'Steps', state: 'open' as const, labels: [] };
+    await gitlab.createIssue({ connection, fields, tailId, copies });
+    const updated = await gitlab.updateIssue({
+      connection,
+      externalId: n,
+      patch: { body: 'Steps' },
+      copies,
+    });
+    expect(sent.map((r) => (r.body as { description?: string }).description)).toEqual([
+      `Steps${footer}\n\n<!-- tail:${tailId} -->`,
+      `Steps${footer}`,
+    ]);
+    expect(updated).toMatchObject({ fields: { body: 'Steps' }, copies });
+    expect(gitlab.issueUrlPrefix(connection)).toBe('https://gitlab.com/acme/app/-/issues/');
+  });
+
   test('reopening sends reopen and an empty label list clears the labels', async () => {
     const recordedPut = step('PUT', issuePath);
     const { gitlab, sent } = replaying([recordedPut]);
-    await gitlab.updateIssue({ connection, externalId: n, patch: { state: 'open', labels: [] } });
+    await gitlab.updateIssue({
+      connection,
+      externalId: n,
+      patch: { state: 'open', labels: [] },
+      copies: [],
+    });
     expect(sent[0]?.body).toEqual({ state_event: 'reopen', labels: '' });
   });
 

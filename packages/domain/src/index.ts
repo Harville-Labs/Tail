@@ -4,6 +4,7 @@ export * from './attachment.ts';
 export * from './chat.ts';
 export * from './ids.ts';
 export * from './issue.ts';
+export * from './issue-copies.ts';
 export * from './notification.ts';
 export * from './permissions.ts';
 export * from './pull-request.ts';

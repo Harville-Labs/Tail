@@ -26,6 +26,8 @@ export type ExternalIssue = {
   updatedAt: Date;
   /** The Tail issue this was created from, read from its hidden marker. */
   tailId: string | null;
+  /** The URLs of its copies in other repositories, read from Tail's footer. */
+  copies: string[];
   /** Who opened it, when the provider still knows. */
   author: ExternalAuthor | null;
 };
@@ -137,10 +139,18 @@ export interface IssueProvider {
   /** Throws `repository_not_found` when the repository is gone or the token cannot see it. */
   checkRepository(input: Call): Promise<void>;
   getWebhookStatus(input: Call & { url: string }): Promise<WebhookStatus>;
-  /** Creates the issue with a hidden marker naming `tailId`. */
-  createIssue(input: Call & { fields: SyncedFields; tailId: string }): Promise<ExternalIssue>;
+  /** The web URL an issue number is appended to, like `https://github.com/acme/app/issues/`. */
+  issueUrlPrefix(connection: Pick<ProviderConnection, 'baseUrl' | 'repo'>): string;
+  /**
+   * Creates the issue with a footer listing `copies` and a hidden marker naming `tailId`. The
+   * footer and marker are Tail's: reads strip them from the body.
+   */
+  createIssue(
+    input: Call & { fields: SyncedFields; tailId: string; copies: readonly string[] },
+  ): Promise<ExternalIssue>;
+  /** Writes the patched fields; a patched body is written with a footer listing `copies`. */
   updateIssue(
-    input: Call & { externalId: string; patch: Partial<SyncedFields> },
+    input: Call & { externalId: string; patch: Partial<SyncedFields>; copies: readonly string[] },
   ): Promise<ExternalIssue>;
   getPullRequest(input: Call & { externalId: string }): Promise<ExternalPullRequest | null>;
   /** Pull requests updated at or after `since`, most recently updated first. */
