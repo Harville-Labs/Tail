@@ -7,7 +7,8 @@ import {
   sameCopies,
   shouldImport,
   statusForSyncState,
-  toSyncState,
+  syncStateOf,
+  toWorkflow,
 } from '@tail/domain';
 import { and, asc, eq, inArray, ne, not } from 'drizzle-orm';
 import { comments, externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
@@ -28,7 +29,7 @@ function localSide(issue: IssueView): SyncSide {
     fields: {
       title: issue.title,
       body: issue.body,
-      state: toSyncState(issue.status),
+      state: syncStateOf(issue.status),
       labels: issue.labels.map((label) => label.name),
     },
     updatedAt: issue.updatedAt,
@@ -83,12 +84,19 @@ async function labelIds(env: SyncEnv, names: readonly string[]) {
   return labels.map((label) => label.id);
 }
 
+async function workflow(env: SyncEnv) {
+  return toWorkflow(await env.services.statuses.list(env.actor, env.projectId));
+}
+
 async function applyLocal(env: SyncEnv, issue: IssueView, patch: Partial<SyncedFields>) {
+  const state = patch.state;
+  const status =
+    state === undefined ? undefined : statusForSyncState(await workflow(env), state, issue.status);
   await env.services.issues.update(env.actor, issue.id, {
     version: issue.version,
     ...(patch.title !== undefined && { title: patch.title }),
     ...(patch.body !== undefined && { body: patch.body }),
-    ...(patch.state !== undefined && { status: statusForSyncState(patch.state, issue.status) }),
+    ...(status && { status: status.id }),
     ...(patch.labels !== undefined && { labelIds: await labelIds(env, patch.labels) }),
   });
 }
@@ -268,13 +276,14 @@ export async function syncRemoteIssue(
   if (marked) return adopt(env, marked, remote);
   const scope = { state: remote.fields.state, updatedAt: remote.updatedAt };
   if (!shouldImport(env.importRule, scope)) return false;
+  const statuses = await workflow(env);
   const issue = await env.services.issues.create(
     env.actor,
     env.projectId,
     {
       title: remote.fields.title,
       body: remote.fields.body,
-      status: statusForSyncState(remote.fields.state, 'triage'),
+      status: statusForSyncState(statuses, remote.fields.state, statuses.defaults.triage).id,
       labelIds: await labelIds(env, remote.fields.labels),
       ...(remote.author && { externalAuthor: remote.author }),
     },

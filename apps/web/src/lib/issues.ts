@@ -1,15 +1,13 @@
 import {
   ISSUE_PRIORITIES,
-  ISSUE_STATUSES,
   ISSUE_TYPES,
   type IssuePriority,
-  type IssueStatus,
   type IssueType,
-  STATUS_LABELS,
+  type ProjectStatus,
   TYPE_LABELS,
 } from '@tail/domain';
 
-export { STATUS_LABELS, TYPE_LABELS } from '@tail/domain';
+export { TYPE_LABELS } from '@tail/domain';
 
 export const PRIORITY_LABELS: Record<IssuePriority, string> = {
   none: 'No priority',
@@ -21,10 +19,10 @@ export const PRIORITY_LABELS: Record<IssuePriority, string> = {
 
 export type Option<V extends string = string> = { value: V; label: string };
 
-export const STATUS_OPTIONS: Option<IssueStatus>[] = ISSUE_STATUSES.map((value) => ({
-  value,
-  label: STATUS_LABELS[value],
-}));
+/** A project's statuses as picker options, in board order, valued by id. */
+export function statusOptions(statuses: readonly ProjectStatus[]): Option[] {
+  return statuses.map((s) => ({ value: s.id, label: s.name }));
+}
 export const PRIORITY_OPTIONS: Option<IssuePriority>[] = ISSUE_PRIORITIES.map((value) => ({
   value,
   label: PRIORITY_LABELS[value],

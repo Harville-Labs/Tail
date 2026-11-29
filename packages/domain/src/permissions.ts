@@ -12,6 +12,7 @@ export const ACTIONS = [
   'issue.edit',
   'issue.triage',
   'label.manage',
+  'status.manage',
   'intake.manage',
   'integration.manage',
   'notification.manage',
@@ -37,6 +38,7 @@ const MEMBER: readonly Action[] = [...REPORTER, 'issue.edit', 'issue.triage'];
 const MAINTAINER: readonly Action[] = [
   ...MEMBER,
   'label.manage',
+  'status.manage',
   'intake.manage',
   'integration.manage',
   'notification.manage',

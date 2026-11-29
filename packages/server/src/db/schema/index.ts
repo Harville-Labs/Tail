@@ -10,4 +10,5 @@ export * from './issues.ts';
 export * from './leases.ts';
 export * from './projects.ts';
 export * from './rate-limits.ts';
+export * from './statuses.ts';
 export * from './sync.ts';

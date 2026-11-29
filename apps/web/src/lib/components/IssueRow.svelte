@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { IssuePriority, IssueStatus } from '@tail/domain';
+import type { IssuePriority, StatusCategory } from '@tail/domain';
 import { formatDate } from '#lib/issues.ts';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
@@ -12,7 +12,7 @@ let {
   issue: {
     key: string;
     title: string;
-    status: IssueStatus;
+    status: { name: string; category: StatusCategory; color: string };
     priority: IssuePriority;
     assignee: { name: string } | null;
     labels: { id: string; name: string; color: string }[];

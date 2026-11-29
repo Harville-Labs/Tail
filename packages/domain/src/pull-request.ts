@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { ISSUE_STATUSES, type IssueStatus, isClosed } from './issue.ts';
+import {
+  categoryRank,
+  isClosedCategory,
+  type ProjectStatus,
+  type StatusRef,
+  type Workflow,
+} from './status.ts';
 
 export const PULL_REQUEST_STATES = ['open', 'draft', 'merged', 'closed'] as const;
 export const PullRequestState = z.enum(PULL_REQUEST_STATES);
@@ -8,24 +14,27 @@ export type PullRequestState = z.infer<typeof PullRequestState>;
 /** What a linked pull or merge request says about one issue. */
 export type PullRequestLink = { state: PullRequestState; closes: boolean };
 
-const rank = (status: IssueStatus) => ISSUE_STATUSES.indexOf(status);
-
 /**
  * The status a pull request moves its issue to when the link is new or changed, or null for no
- * move. A ready pull request moves an open issue up to `in_review`; merging one that closes the
- * issue moves it to `done`. It never moves an issue backwards or out of a closed state, and an
- * unchanged link moves nothing, so a replayed event or a status someone set by hand stays put.
+ * move. A ready pull request moves an open issue up to the `review` default, or the `started`
+ * default when the project has no review status; merging one that closes the issue moves it to
+ * the `completed` default. It never moves an issue backwards by category or out of a closed
+ * category, and an unchanged link moves nothing, so a replayed event or a status someone set by
+ * hand stays put.
  */
 export function statusFromPullRequest(
-  status: IssueStatus,
+  workflow: Workflow,
+  current: StatusRef,
   previous: PullRequestLink | null,
   next: PullRequestLink,
-): IssueStatus | null {
+): ProjectStatus | null {
   if (previous && previous.state === next.state && previous.closes === next.closes) return null;
-  if (isClosed(status)) return null;
-  if (next.state === 'merged' && next.closes) return 'done';
-  if (next.state === 'open' && rank(status) < rank('in_review')) return 'in_review';
-  return null;
+  if (isClosedCategory(current.category)) return null;
+  if (next.state === 'merged' && next.closes) return workflow.defaults.completed;
+  if (next.state !== 'open') return null;
+  const target = workflow.defaults.review ?? workflow.defaults.started;
+  if (!target || categoryRank(current.category) >= categoryRank(target.category)) return null;
+  return target;
 }
 
 /**

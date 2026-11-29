@@ -1,8 +1,7 @@
 <script lang="ts">
 import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
 import { DropdownMenu } from '@sivir-ui/svelte';
-import type { IssuePriority, IssueStatus } from '@tail/domain';
-import { STATUS_LABELS } from '#lib/issues.ts';
+import type { IssuePriority, ProjectStatus } from '@tail/domain';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
 
@@ -22,20 +21,20 @@ let {
     id: string;
     key: string;
     title: string;
-    status: IssueStatus;
+    status: { id: string };
     priority: IssuePriority;
     assignee: { name: string } | null;
     labels: { id: string; name: string; color: string }[];
   };
   href: string;
-  statuses: readonly IssueStatus[];
+  statuses: readonly ProjectStatus[];
   movable: boolean;
   busy: boolean;
   dragging: boolean;
   ondragstart: (event: DragEvent) => void;
   ondragend: () => void;
   onkeydown: (event: KeyboardEvent) => void;
-  onmove: (status: IssueStatus) => void;
+  onmove: (status: ProjectStatus) => void;
 } = $props();
 </script>
 
@@ -77,9 +76,15 @@ let {
         </DropdownMenu.Trigger>
         <DropdownMenu.Content>
           <DropdownMenu.Label>Move to</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={issue.status} onValueChange={(v) => onmove(v as IssueStatus)}>
-            {#each statuses as status (status)}
-              <DropdownMenu.RadioItem value={status}>{STATUS_LABELS[status]}</DropdownMenu.RadioItem>
+          <DropdownMenu.RadioGroup
+            value={issue.status.id}
+            onValueChange={(v) => {
+              const next = statuses.find((s) => s.id === v);
+              if (next) onmove(next);
+            }}
+          >
+            {#each statuses as status (status.id)}
+              <DropdownMenu.RadioItem value={status.id}>{status.name}</DropdownMenu.RadioItem>
             {/each}
           </DropdownMenu.RadioGroup>
         </DropdownMenu.Content>

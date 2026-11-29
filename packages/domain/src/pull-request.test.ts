@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { ISSUE_STATUSES, type IssueStatus, isClosed } from './issue.ts';
 import {
   type ClosingSyntax,
   findIssueReferences,
@@ -8,6 +7,8 @@ import {
   type PullRequestText,
   statusFromPullRequest,
 } from './pull-request.ts';
+import { categoryRank, isClosedCategory, toWorkflow } from './status.ts';
+import { statusNamed, testWorkflow } from './testing.ts';
 
 const github: ClosingSyntax = {
   keywords: [
@@ -190,17 +191,23 @@ const link = (state: PullRequestLink['state'], closes = false): PullRequestLink 
 });
 
 describe('statusFromPullRequest', () => {
-  const rank = (s: IssueStatus) => ISSUE_STATUSES.indexOf(s);
   const links = PULL_REQUEST_STATES.flatMap((state) => [link(state, false), link(state, true)]);
   const previous = [null, ...links];
+  const workflow = testWorkflow([
+    { name: 'QA', category: 'review' },
+    { name: 'Shipped', category: 'completed' },
+    { name: 'Ready', category: 'unstarted' },
+  ]);
+  const named = (name: string) => statusNamed(workflow.statuses, name);
+  const rank = (s: { category: Parameters<typeof categoryRank>[0] }) => categoryRank(s.category);
 
-  test('never moves an issue backwards or out of a closed state', () => {
-    for (const status of ISSUE_STATUSES) {
+  test('never moves an issue backwards by category or out of a closed category', () => {
+    for (const status of workflow.statuses) {
       for (const before of previous) {
         for (const next of links) {
-          const moved = statusFromPullRequest(status, before, next);
+          const moved = statusFromPullRequest(workflow, status, before, next);
           if (moved === null) continue;
-          expect(isClosed(status)).toBe(false);
+          expect(isClosedCategory(status.category)).toBe(false);
           expect(rank(moved)).toBeGreaterThan(rank(status));
         }
       }
@@ -208,33 +215,54 @@ describe('statusFromPullRequest', () => {
   });
 
   test('an unchanged link moves nothing', () => {
-    for (const status of ISSUE_STATUSES) {
+    for (const status of workflow.statuses) {
       for (const next of links) {
-        expect(statusFromPullRequest(status, { ...next }, next)).toBeNull();
+        expect(statusFromPullRequest(workflow, status, { ...next }, next)).toBeNull();
       }
     }
   });
 
-  test('a ready pull request moves an open issue before review to in review', () => {
-    for (const status of ISSUE_STATUSES) {
-      const expected = rank(status) < rank('in_review') ? 'in_review' : null;
-      expect(statusFromPullRequest(status, null, link('open'))).toBe(expected);
-      expect(statusFromPullRequest(status, link('draft'), link('open', true))).toBe(expected);
+  test('a ready pull request moves an issue before review to the review default', () => {
+    for (const status of workflow.statuses) {
+      const expected = rank(status) < rank(named('In review')) ? named('In review') : null;
+      expect(statusFromPullRequest(workflow, status, null, link('open'))).toBe(expected);
+      expect(statusFromPullRequest(workflow, status, link('draft'), link('open', true))).toBe(
+        expected,
+      );
+    }
+    expect(statusFromPullRequest(workflow, named('QA'), null, link('open'))).toBeNull();
+  });
+
+  test('with no review status, a ready pull request moves the issue to the started default', () => {
+    const noReview = testWorkflow([], { without: ['In review'] });
+    const of = (name: string) => statusNamed(noReview.statuses, name);
+    expect(statusFromPullRequest(noReview, of('Todo'), null, link('open'))).toBe(of('In progress'));
+    expect(statusFromPullRequest(noReview, of('In progress'), null, link('open'))).toBeNull();
+    const neither = testWorkflow([], { without: ['In review', 'In progress'] });
+    const todo = statusNamed(neither.statuses, 'Todo');
+    expect(statusFromPullRequest(neither, todo, null, link('open'))).toBeNull();
+  });
+
+  test('a merged pull request that closes the issue moves it to the completed default', () => {
+    for (const status of workflow.statuses) {
+      const expected = isClosedCategory(status.category) ? null : named('Done');
+      expect(
+        statusFromPullRequest(workflow, status, link('open', true), link('merged', true)),
+      ).toBe(expected);
+      expect(statusFromPullRequest(workflow, status, null, link('merged', true))).toBe(expected);
     }
   });
 
-  test('a merged pull request that closes the issue moves it to done', () => {
-    for (const status of ISSUE_STATUSES) {
-      const expected = isClosed(status) ? null : 'done';
-      expect(statusFromPullRequest(status, link('open', true), link('merged', true))).toBe(
-        expected,
-      );
-      expect(statusFromPullRequest(status, null, link('merged', true))).toBe(expected);
-    }
+  test('a renamed review default is still the target', () => {
+    const renamed = toWorkflow(
+      workflow.statuses.map((s) => (s.name === 'In review' ? { ...s, name: 'Code review' } : s)),
+    );
+    const moved = statusFromPullRequest(renamed, named('Todo'), null, link('open'));
+    expect(moved?.name).toBe('Code review');
   });
 
   test('drafts, closed pull requests, and merges that do not close change nothing', () => {
-    for (const status of ISSUE_STATUSES) {
+    for (const status of workflow.statuses) {
       for (const before of previous) {
         for (const next of [
           link('draft'),
@@ -243,7 +271,7 @@ describe('statusFromPullRequest', () => {
           link('closed', true),
           link('merged'),
         ]) {
-          expect(statusFromPullRequest(status, before, next)).toBeNull();
+          expect(statusFromPullRequest(workflow, status, before, next)).toBeNull();
         }
       }
     }

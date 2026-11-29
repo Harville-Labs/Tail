@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import { renderNotification } from '@tail/domain';
+import { statusRef } from '@tail/domain/testing';
 import { registerDiscordCommands, TAIL_COMMAND } from './commands.ts';
 import { escapeDiscord, notificationEmbed } from './embed.ts';
 import { fakeDiscord } from './fake-discord.ts';
@@ -16,7 +17,7 @@ const message = renderNotification({
   issue: {
     key: 'SHOP-3',
     title: '@everyone **look** <@123>',
-    status: 'triage',
+    status: statusRef('Triage'),
     type: 'feedback',
     source: 'intake',
   },

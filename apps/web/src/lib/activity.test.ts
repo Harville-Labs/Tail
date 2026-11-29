@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { ActorRef, UserId } from '@tail/domain';
+import { statusRef } from '@tail/domain/testing';
 import { describeEvents, type EventInput } from './activity.ts';
 
 const ada = '0190f5a0-0000-7000-8000-00000000000a' as UserId;
@@ -27,7 +28,7 @@ describe('activity', () => {
       [
         event('issue.updated', {
           changes: {
-            status: { from: 'todo', to: 'in_progress' },
+            status: { from: statusRef('Todo'), to: statusRef('In progress') },
             priority: { from: 'none', to: 'urgent' },
             body: { edited: true },
           },
@@ -73,7 +74,7 @@ describe('activity', () => {
       [
         {
           ...event('issue.updated', {
-            changes: { status: { from: 'in_review', to: 'done' } },
+            changes: { status: { from: statusRef('In review'), to: statusRef('Done') } },
             reason: { pullRequest: { number: 12, url: 'https://x.test/pull/12', state: 'merged' } },
           }),
           actor: { kind: 'sync', integrationId: 'i' as never },

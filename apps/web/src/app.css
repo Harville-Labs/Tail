@@ -53,13 +53,6 @@
 
 @layer base {
   :root {
-    --color-status-triage: var(--color-warning);
-    --color-status-backlog: var(--color-foreground-muted);
-    --color-status-todo: var(--color-foreground-muted);
-    --color-status-in_progress: var(--color-violet);
-    --color-status-in_review: var(--color-teal);
-    --color-status-done: var(--color-success);
-    --color-status-canceled: var(--color-foreground-muted);
     --color-priority-urgent: var(--color-error);
     --color-priority-high: var(--color-warning);
     --color-drop-target: var(--color-accent-tint);

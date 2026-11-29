@@ -38,3 +38,5 @@ export const ProjectInviteId = z.uuid().brand('ProjectInviteId');
 export type ProjectInviteId = z.infer<typeof ProjectInviteId>;
 export const NotificationId = z.uuid().brand('NotificationId');
 export type NotificationId = z.infer<typeof NotificationId>;
+export const StatusId = z.uuid().brand('StatusId');
+export type StatusId = z.infer<typeof StatusId>;

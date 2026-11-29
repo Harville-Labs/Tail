@@ -27,7 +27,7 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
     const first = await env.services.issues.create(owner, project.id, { title: 'First' });
     const second = await env.services.issues.create(owner, project.id, { title: 'Second' });
     expect([first.key, second.key]).toEqual(['TAIL-1', 'TAIL-2']);
-    expect(first.status).toBe('triage');
+    expect(first.status.name).toBe('Triage');
     expect(first.source).toBe('web');
     expect(first.reporter?.name).toBe('Owner');
     expect((await env.services.issues.getByKey(owner, 'tail-2')).id).toBe(second.id);
@@ -41,10 +41,10 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
       ForbiddenError,
     );
     await expect(
-      env.services.issues.create(reporter, project.id, { title: 'x', status: 'todo' }),
+      env.services.issues.create(reporter, project.id, { title: 'x', status: 'Todo' }),
     ).rejects.toThrow(ForbiddenError);
     const issue = await env.services.issues.create(reporter, project.id, { title: 'Mine' });
-    expect(issue.status).toBe('triage');
+    expect(issue.status.name).toBe('Triage');
   });
 
   test('a reporter may edit the title of their own issue only', async () => {
@@ -62,7 +62,7 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
       env.services.issues.update(reporter, theirs.id, { version: theirs.version, title: 'No' }),
     ).rejects.toThrow(ForbiddenError);
     await expect(
-      env.services.issues.update(reporter, mine.id, { version: edited.version, status: 'done' }),
+      env.services.issues.update(reporter, mine.id, { version: edited.version, status: 'Done' }),
     ).rejects.toThrow(ForbiddenError);
   });
 
@@ -83,17 +83,21 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
     const issue = await env.services.issues.create(owner, project.id, { title: 'Close me' });
     const closed = await env.services.issues.update(owner, issue.id, {
       version: issue.version,
-      status: 'done',
+      status: 'Done',
     });
     expect(closed.closedAt).toBeInstanceOf(Date);
     const reopened = await env.services.issues.update(owner, issue.id, {
       version: closed.version,
-      status: 'todo',
+      status: 'Todo',
     });
     expect(reopened.closedAt).toBeNull();
     const events = await env.services.events.list(owner, issue.id);
     expect(events.map((e) => e.kind)).toEqual(['issue.created', 'issue.updated', 'issue.updated']);
-    expect(events[1]?.payload).toEqual({ changes: { status: { from: 'triage', to: 'done' } } });
+    expect(events[1]?.payload).toMatchObject({
+      changes: {
+        status: { from: { name: 'Triage', category: 'triage' }, to: { name: 'Done' } },
+      },
+    });
   });
 
   test('labels and assignee are set by triagers and must belong to the project', async () => {
@@ -132,8 +136,8 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
     const { owner, reporter, project } = await setup(env);
     const bug = await env.services.labels.create(owner, project.id, { name: 'bug' });
     const s = env.services.issues;
-    await s.create(owner, project.id, { title: 'Login crash', status: 'todo', labelIds: [bug.id] });
-    await s.create(owner, project.id, { title: 'Dark mode', status: 'done' });
+    await s.create(owner, project.id, { title: 'Login crash', status: 'Todo', labelIds: [bug.id] });
+    await s.create(owner, project.id, { title: 'Dark mode', status: 'Done' });
     await s.create(owner, project.id, { title: '100% CPU', assigneeId: reporter.userId });
     const titles = async (input: Parameters<typeof s.list>[2]) =>
       (await s.list(owner, project.id, input)).issues.map((i) => i.title);
@@ -158,17 +162,19 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
     const env = t();
     const { owner, viewer, project } = await setup(env);
     const s = env.services.issues;
-    await s.create(owner, project.id, { title: 'Crash on login', status: 'todo' });
-    await s.create(owner, project.id, { title: 'Crash on save', status: 'todo' });
-    await s.create(owner, project.id, { title: 'Crash on exit', status: 'done' });
-    await s.create(owner, project.id, { title: 'Dark mode', status: 'todo' });
-    const counts = await s.countByStatus(viewer, project.id, { q: 'crash', limit: 1, cursor: 2 });
-    expect(counts.todo).toBe(2);
-    expect(counts.done).toBe(1);
-    expect(counts.backlog).toBe(0);
-    const open = await s.countByStatus(viewer, project.id, { state: 'open' });
-    expect(open.done).toBe(0);
-    expect(open.todo).toBe(3);
+    await s.create(owner, project.id, { title: 'Crash on login', status: 'Todo' });
+    await s.create(owner, project.id, { title: 'Crash on save', status: 'Todo' });
+    await s.create(owner, project.id, { title: 'Crash on exit', status: 'Done' });
+    await s.create(owner, project.id, { title: 'Dark mode', status: 'Todo' });
+    const statuses = await env.services.statuses.list(viewer, project.id);
+    const byName = (counts: Record<string, number>) =>
+      Object.fromEntries(statuses.map((st) => [st.name, counts[st.id]]));
+    const counts = byName(
+      await s.countByStatus(viewer, project.id, { q: 'crash', limit: 1, cursor: 2 }),
+    );
+    expect(counts).toMatchObject({ Todo: 2, Done: 1, Backlog: 0 });
+    const open = byName(await s.countByStatus(viewer, project.id, { state: 'open' }));
+    expect(open).toMatchObject({ Done: 0, Todo: 3 });
   });
 
   test('only an owner may delete an issue', async () => {
@@ -196,7 +202,7 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
       title: 'Love it',
       reporterEmail: 'fan@example.test',
     });
-    expect(issue).toMatchObject({ status: 'triage', type: 'feedback', source: 'intake' });
+    expect(issue).toMatchObject({ status: { name: 'Triage' }, type: 'feedback', source: 'intake' });
     expect(issue.labels.map((l) => l.name)).toEqual(['feedback']);
     expect((await env.services.issues.get(owner, issue.id)).reporterEmail).toBe('fan@example.test');
     await expect(

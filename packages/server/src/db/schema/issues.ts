@@ -7,9 +7,11 @@ import type {
   IssueId,
   LabelId,
   ProjectId,
+  StatusId,
   UserId,
 } from '@tail/domain';
 import {
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -22,8 +24,9 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { createdAt, id, updatedAt } from './columns.ts';
-import { issuePriority, issueStatus, issueType, source } from './enums.ts';
+import { issuePriority, issueType, source } from './enums.ts';
 import { projects } from './projects.ts';
+import { projectStatuses } from './statuses.ts';
 
 export const issues = pgTable(
   'issues',
@@ -36,7 +39,7 @@ export const issues = pgTable(
     number: integer('number').notNull(),
     title: text('title').notNull(),
     body: text('body').notNull().default(''),
-    status: issueStatus('status').notNull(),
+    statusId: uuid('status_id').$type<StatusId>().notNull(),
     priority: issuePriority('priority').notNull().default('none'),
     type: issueType('type').notNull().default('task'),
     assigneeId: uuid('assignee_id')
@@ -55,8 +58,13 @@ export const issues = pgTable(
   },
   (t) => [
     unique('issues_project_number_unique').on(t.projectId, t.number),
-    index('issues_project_status_idx').on(t.projectId, t.status),
+    index('issues_project_status_idx').on(t.projectId, t.statusId),
     index('issues_assignee_idx').on(t.assigneeId),
+    foreignKey({
+      name: 'issues_status_fk',
+      columns: [t.projectId, t.statusId],
+      foreignColumns: [projectStatuses.projectId, projectStatuses.id],
+    }),
   ],
 );
 

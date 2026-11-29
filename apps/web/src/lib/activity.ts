@@ -2,10 +2,10 @@ import {
   type ActorRef,
   type IssueEventKind,
   IssuePriority,
-  IssueStatus,
   IssueType,
+  StatusRef,
 } from '@tail/domain';
-import { PRIORITY_LABELS, STATUS_LABELS, TYPE_LABELS } from './issues.ts';
+import { PRIORITY_LABELS, TYPE_LABELS } from './issues.ts';
 
 export type EventInput = {
   id: string;
@@ -38,8 +38,9 @@ type Change = { from?: unknown; to?: unknown; edited?: boolean };
 
 function label(field: string, value: unknown, names: Names): string {
   if (value === null || value === undefined) return field === 'assigneeId' ? 'nobody' : 'none';
-  if (field === 'status' && IssueStatus.safeParse(value).success) {
-    return STATUS_LABELS[value as IssueStatus];
+  if (field === 'status') {
+    const status = StatusRef.safeParse(value);
+    if (status.success) return status.data.name;
   }
   if (field === 'priority' && IssuePriority.safeParse(value).success) {
     return PRIORITY_LABELS[value as IssuePriority];

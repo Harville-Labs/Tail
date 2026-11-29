@@ -18,7 +18,7 @@ import { describeOrigin } from '#lib/issue-origin.ts';
 import {
   formatDate,
   PRIORITY_OPTIONS,
-  STATUS_OPTIONS,
+  statusOptions,
   TYPE_LABELS,
   TYPE_OPTIONS,
 } from '#lib/issues.ts';
@@ -125,7 +125,7 @@ let commenting = $state(false);
   </article>
 
   <aside class="order-first flex flex-col gap-1 border-b border-border pb-4 lg:order-none lg:sticky lg:top-6 lg:self-start lg:border-0 lg:pb-0" aria-label="Details">
-    <FieldSelect label="Status" name="status" value={issue.status} options={STATUS_OPTIONS} version={issue.version} disabled={!canTriage}>
+    <FieldSelect label="Status" name="status" value={issue.status.id} options={statusOptions(data.statuses)} version={issue.version} disabled={!canTriage}>
       {#snippet display()}<StatusIcon status={issue.status} label />{/snippet}
     </FieldSelect>
     <FieldSelect label="Priority" name="priority" value={issue.priority} options={PRIORITY_OPTIONS} version={issue.version} disabled={!canTriage}>

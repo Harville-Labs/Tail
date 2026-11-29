@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)('an issue closed by a merged pull request', ()
       const issueId = link.issueId;
       await env.services.issues.update(s.owner, issueId, {
         version: (await env.services.issues.get(s.owner, issueId)).version,
-        status: 'in_progress',
+        status: 'In progress',
       });
       await env.jobs.boss.deleteAllJobs();
 
@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)('an issue closed by a merged pull request', ()
       await s.sync.pullIssue(pull);
 
       const issue = await env.services.issues.get(s.owner, issueId);
-      expect(issue.status).toBe('done');
+      expect(issue.status.name).toBe('Done');
       expect(issue.closedAt).not.toBeNull();
       expect(s.replay.sent.filter((r) => r.method !== 'GET')).toEqual([]);
       expect(s.replay.remaining()).toBe(0);

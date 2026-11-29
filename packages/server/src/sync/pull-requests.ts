@@ -4,6 +4,7 @@ import {
   type IssueId,
   type ScopeRepository,
   statusFromPullRequest,
+  toWorkflow,
 } from '@tail/domain';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { externalLinks, integrations, issues, projects } from '../db/schema/index.ts';
@@ -136,7 +137,9 @@ export async function syncPullRequest(env: SyncEnv, pr: ExternalPullRequest): Pr
     };
     const before = previous.get(issueId) ?? null;
     const issue = await env.services.issues.get(env.actor, issueId);
+    const statuses = await env.services.statuses.list(env.actor, issue.projectId);
     const status = statusFromPullRequest(
+      toWorkflow(statuses),
       issue.status,
       before && { state: before.pullRequestState, closes: before.closesIssue },
       { state: pr.state, closes: closesIssue },
@@ -145,7 +148,7 @@ export async function syncPullRequest(env: SyncEnv, pr: ExternalPullRequest): Pr
       await env.services.issues.update(
         env.actor,
         issueId,
-        { version: issue.version, status },
+        { version: issue.version, status: status.id },
         { reason: { pullRequest: { number: pr.number, url: pr.url, state: pr.state } } },
       );
     }

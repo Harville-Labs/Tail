@@ -16,6 +16,7 @@ import {
   listMyIssues,
   listNotifications,
   listProjects,
+  listStatuses,
   markNotificationsRead,
   updateIssue,
 } from './resources.ts';
@@ -34,6 +35,7 @@ import {
   NotificationPage,
   Project,
   ProjectList,
+  StatusList,
 } from './schemas.ts';
 import { caller, documented } from './testing.ts';
 
@@ -85,12 +87,13 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     expect(created.status).toBe(201);
     expect(created.headers.get('location')).toBe('/api/v1/issues/TAIL-1');
     const issue = await documented(created, Issue);
-    expect([issue.key, issue.status, issue.priority, issue.source]).toEqual([
-      'TAIL-1',
-      'triage',
-      'high',
-      'api',
-    ]);
+    expect([
+      issue.key,
+      issue.status.name,
+      issue.status.category,
+      issue.priority,
+      issue.source,
+    ]).toEqual(['TAIL-1', 'Triage', 'triage', 'high', 'api']);
 
     const fetched = await documented(
       await call(getIssue, { token, params: { key: 'tail-1' } }),
@@ -106,8 +109,8 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
       body: { version: issue.version, status: 'done' },
     });
     const updated = await documented(patched, Issue);
-    expect([updated.status, updated.version, updated.closedAt === null]).toEqual([
-      'done',
+    expect([updated.status.name, updated.version, updated.closedAt === null]).toEqual([
+      'Done',
       issue.version + 1,
       false,
     ]);
@@ -172,13 +175,13 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     for (const title of ['Alpha bug', 'Beta', 'Gamma bug']) {
       await env.services.issues.create(owner, project.id, { title, type: 'bug' });
     }
-    await env.services.issues.create(owner, project.id, { title: 'Delta', status: 'done' });
+    await env.services.issues.create(owner, project.id, { title: 'Delta', status: 'Done' });
 
     const page = (query: string) =>
       call(listIssues, { token, params: tail, path: `/api/v1/projects/TAIL/issues${query}` });
     const bugs = await documented(await page('?q=bug&type=bug,feature'), IssuePage);
     expect(bugs.issues.map((i) => i.title)).toEqual(['Gamma bug', 'Alpha bug']);
-    const open = await documented(await page('?state=open&status=triage&status=todo'), IssuePage);
+    const open = await documented(await page('?state=open&status=Triage&status=todo'), IssuePage);
     expect(open.issues.length).toBe(3);
 
     const first = await documented(await page('?limit=2'), IssuePage);
@@ -210,6 +213,19 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
 
     const labels = await documented(await call(listLabels, { token, params: tail }), LabelList);
     expect(labels.labels.map((l) => [l.name, l.color])).toEqual([['bug', '#ff0000']]);
+    const statuses = await documented(
+      await call(listStatuses, { token, params: tail }),
+      StatusList,
+    );
+    expect(statuses.statuses.map((s) => [s.name, s.category])).toEqual([
+      ['Triage', 'triage'],
+      ['Backlog', 'backlog'],
+      ['Todo', 'unstarted'],
+      ['In progress', 'started'],
+      ['In review', 'review'],
+      ['Done', 'completed'],
+      ['Canceled', 'canceled'],
+    ]);
     const members = await documented(await call(listMembers, { token, params: tail }), MemberList);
     expect(members.members.map((m) => [m.name, m.role])).toEqual([['Owner', 'owner']]);
   });

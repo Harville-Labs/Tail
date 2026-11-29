@@ -1,33 +1,5 @@
 import { z } from 'zod';
 
-export const ISSUE_STATUSES = [
-  'triage',
-  'backlog',
-  'todo',
-  'in_progress',
-  'in_review',
-  'done',
-  'canceled',
-] as const;
-export const IssueStatus = z.enum(ISSUE_STATUSES);
-export type IssueStatus = z.infer<typeof IssueStatus>;
-
-export const STATUS_LABELS: Record<IssueStatus, string> = {
-  triage: 'Triage',
-  backlog: 'Backlog',
-  todo: 'Todo',
-  in_progress: 'In progress',
-  in_review: 'In review',
-  done: 'Done',
-  canceled: 'Canceled',
-};
-
-const CLOSED: ReadonlySet<IssueStatus> = new Set(['done', 'canceled']);
-
-export function isClosed(status: IssueStatus): boolean {
-  return CLOSED.has(status);
-}
-
 export const ISSUE_PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 export const IssuePriority = z.enum(ISSUE_PRIORITIES);
 export type IssuePriority = z.infer<typeof IssuePriority>;

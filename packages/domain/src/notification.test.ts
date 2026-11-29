@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { type NotificationInput, renderNotification } from './notification.ts';
+import { statusRef } from './testing.ts';
 
 const feedback: NotificationInput = {
   issue: {
     key: 'TAIL-12',
     title: 'Checkout button does nothing',
-    status: 'triage',
+    status: statusRef('Triage'),
     type: 'feedback',
     source: 'intake',
   },
@@ -74,7 +75,7 @@ describe('renderNotification', () => {
   test('an issue from elsewhere says where it came from and shows its current status', () => {
     const message = renderNotification({
       ...feedback,
-      issue: { ...feedback.issue, source: 'slack', type: 'bug', status: 'in_progress' },
+      issue: { ...feedback.issue, source: 'slack', type: 'bug', status: statusRef('In progress') },
     });
     expect(message.heading).toBe('New issue in Shop');
     expect(message.fields).toEqual([

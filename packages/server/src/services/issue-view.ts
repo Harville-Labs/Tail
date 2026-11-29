@@ -3,19 +3,29 @@ import {
   formatIssueKey,
   type IssueId,
   type IssuePriority,
-  type IssueStatus,
   type IssueType,
   type ProjectId,
   type Source,
+  type StatusRef,
   type UserId,
 } from '@tail/domain';
 import { asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../db/client.ts';
-import { issueLabels, issues, labels, projects, user } from '../db/schema/index.ts';
+import {
+  issueLabels,
+  issues,
+  labels,
+  projectStatuses,
+  projects,
+  user,
+} from '../db/schema/index.ts';
 import type { LabelView } from './labels.ts';
 
 export type UserRef = { id: UserId; name: string };
+
+/** An issue's status, with the color the UI draws it in. */
+export type IssueStatusView = StatusRef & { color: string };
 
 export type IssueView = {
   id: IssueId;
@@ -24,7 +34,7 @@ export type IssueView = {
   number: number;
   title: string;
   body: string;
-  status: IssueStatus;
+  status: IssueStatusView;
   priority: IssuePriority;
   type: IssueType;
   assignee: UserRef | null;
@@ -60,11 +70,18 @@ export async function loadIssueViews(
     .select({
       issue: issues,
       projectKey: projects.key,
+      status: {
+        id: projectStatuses.id,
+        name: projectStatuses.name,
+        category: projectStatuses.category,
+        color: projectStatuses.color,
+      },
       assigneeName: assignee.name,
       reporterName: reporter.name,
     })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
+    .innerJoin(projectStatuses, eq(projectStatuses.id, issues.statusId))
     .leftJoin(assignee, eq(assignee.id, issues.assigneeId))
     .leftJoin(reporter, eq(reporter.id, issues.reporterId))
     .where(options.where)
@@ -90,14 +107,14 @@ export async function loadIssueViews(
     .orderBy(asc(labels.name));
   const labelsByIssue = Map.groupBy(labelRows, (row) => row.issueId);
 
-  return rows.map(({ issue, projectKey, assigneeName, reporterName }) => ({
+  return rows.map(({ issue, projectKey, status, assigneeName, reporterName }) => ({
     id: issue.id,
     projectId: issue.projectId,
     key: formatIssueKey({ projectKey, number: issue.number }),
     number: issue.number,
     title: issue.title,
     body: issue.body,
-    status: issue.status,
+    status,
     priority: issue.priority,
     type: issue.type,
     assignee: ref(issue.assigneeId, assigneeName),

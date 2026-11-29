@@ -80,7 +80,11 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     await s.pull();
 
     const { link, issue: imported } = await s.linked();
-    expect(imported).toMatchObject({ title: 'Crash on save', body: 'Steps', status: 'triage' });
+    expect(imported).toMatchObject({
+      title: 'Crash on save',
+      body: 'Steps',
+      status: { name: 'Triage' },
+    });
     expect(imported.source).toBe('gitlab');
     expect(imported.labels.map((l) => l.name)).toEqual(['bug']);
     expect(link.externalUrl).toBe(String(recordedIssue.web_url));
@@ -103,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     await s.pull();
 
     const { issue: after } = await s.linked();
-    expect(after).toMatchObject({ title: 'New', status: 'done' });
+    expect(after).toMatchObject({ title: 'New', status: { name: 'Done' } });
     expect(after.labels.map((l) => l.name)).toEqual(['ui']);
     expect(writes(s.replay.sent)).toEqual([]);
     expect(s.replay.remaining()).toBe(0);
@@ -127,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     const edited = await env.services.issues.update(s.owner, before.id, {
       version: before.version,
       title: 'Edited in Tail',
-      status: 'canceled',
+      status: 'Canceled',
     });
     await s.sync.pushIssue({ issueId: before.id });
 
@@ -138,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     await s.pull();
     const { issue: after } = await s.linked();
     expect(after.version).toBe(edited.version);
-    expect(after.status).toBe('canceled');
+    expect(after.status.name).toBe('Canceled');
     expect(writes(s.replay.sent)).toHaveLength(1);
     expect(s.replay.remaining()).toBe(0);
   });

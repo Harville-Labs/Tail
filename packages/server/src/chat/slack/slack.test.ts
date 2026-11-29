@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { renderNotification } from '@tail/domain';
+import { statusRef } from '@tail/domain/testing';
 import { notificationBlocks } from './blocks.ts';
 import { createSlackApi, SLACK_BOT_SCOPES, SLACK_SHORTCUT_ID } from './client.ts';
 import { fakeSlack } from './fake-slack.ts';
@@ -11,7 +12,7 @@ const message = renderNotification({
   issue: {
     key: 'SHOP-3',
     title: 'Hi <!channel> & <@U1>',
-    status: 'triage',
+    status: statusRef('Triage'),
     type: 'feedback',
     source: 'intake',
   },

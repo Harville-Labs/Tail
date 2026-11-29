@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { type IssueStatus, isClosed } from './issue.ts';
 
 export const SYNC_STATES = ['open', 'closed'] as const;
 export const SyncState = z.enum(SYNC_STATES);
@@ -143,17 +142,4 @@ function apply<F extends SyncedField>(
       throw new Error(`Unhandled merge outcome ${JSON.stringify(_exhaustive)}`);
     }
   }
-}
-
-export function toSyncState(status: IssueStatus): SyncState {
-  return isClosed(status) ? 'closed' : 'open';
-}
-
-/**
- * Maps a provider's open/closed state onto a Tail status. A status that already agrees with
- * the state is kept, so closing on GitHub leaves a `canceled` issue canceled.
- */
-export function statusForSyncState(state: SyncState, current: IssueStatus): IssueStatus {
-  if (toSyncState(current) === state) return current;
-  return state === 'closed' ? 'done' : 'todo';
 }

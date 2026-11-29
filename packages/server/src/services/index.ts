@@ -21,6 +21,7 @@ import { projectService } from './projects.ts';
 import { repositoryService } from './repositories.ts';
 import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
+import { statusService } from './statuses.ts';
 import { userService } from './users.ts';
 
 export function createServices(ctx: ServiceContext) {
@@ -37,6 +38,7 @@ export function createServices(ctx: ServiceContext) {
     comments: commentService(ctx),
     attachments: attachmentService(ctx),
     labels: labelService(ctx),
+    statuses: statusService(ctx),
     live: liveService(ctx),
     inbox: inboxService(ctx),
     myIssues: myIssueService(ctx),
@@ -83,5 +85,6 @@ export * from './projects.ts';
 export * from './repositories.ts';
 export * from './setup.ts';
 export * from './sign-in-methods.ts';
+export * from './statuses.ts';
 export type { NewExternalLink } from './sync-links.ts';
 export { promoteFirstUser, type UserView } from './users.ts';

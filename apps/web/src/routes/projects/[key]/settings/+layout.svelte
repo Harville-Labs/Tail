@@ -11,6 +11,7 @@ const tabs = $derived(
     ['', 'General'],
     ['/members', 'Members and roles'],
     ['/labels', 'Labels'],
+    ['/statuses', 'Statuses'],
     ['/intake', 'Intake keys'],
     ['/integrations', 'Integrations'],
     ['/notifications', 'Notifications'],

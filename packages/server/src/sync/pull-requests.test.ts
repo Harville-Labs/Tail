@@ -39,7 +39,7 @@ async function setup(env: TestDb) {
   const link_ = (number: number) =>
     sync.linkPullRequest({ integrationId: integration.id, externalId: String(number) });
   const issue = () => env.services.issues.get(owner, issueId);
-  const setStatus = async (status: 'todo' | 'in_progress' | 'canceled') => {
+  const setStatus = async (status: 'Todo' | 'In progress' | 'Canceled') => {
     await env.services.issues.update(owner, issueId, { version: (await issue()).version, status });
     await env.jobs.boss.deleteAllJobs();
   };
@@ -84,12 +84,12 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
   test('an opened pull request that closes the issue moves it to in review and links it', async () => {
     const env = t();
     const s = await setup(env);
-    await s.setStatus('in_progress');
+    await s.setStatus('In progress');
     s.fake.pullRequest(100, { title: 'Fix the crash', body: closes(s.remote) });
 
     await s.link(100);
 
-    expect((await s.issue()).status).toBe('in_review');
+    expect((await s.issue()).status.name).toBe('In review');
     const links = await env.services.externalLinks.listForIssue(s.owner, s.issueId);
     expect(links.find((l) => l.kind === 'pull_request')).toEqual({
       provider: 'github',
@@ -101,9 +101,9 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
       title: 'Fix the crash',
       closesIssue: true,
     });
-    expect(await s.reasons()).toEqual([
+    expect(await s.reasons()).toMatchObject([
       [
-        { status: { from: 'in_progress', to: 'in_review' } },
+        { status: { from: { name: 'In progress' }, to: { name: 'In review' } } },
         {
           pullRequest: {
             number: 100,
@@ -123,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     await s.link(100);
     s.fake.pullRequest(100, { state: 'merged' });
     await s.link(100);
-    expect((await s.issue()).status).toBe('done');
+    expect((await s.issue()).status.name).toBe('Done');
 
     await s.sync.pushIssue({ issueId: s.issueId });
     s.fake.edit(s.remote.externalId, { state: 'closed' }, new Date(Date.now() + 1000));
@@ -131,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: s.remote.externalId });
 
     const after = await s.issue();
-    expect(after.status).toBe('done');
+    expect(after.status.name).toBe('Done');
     expect(s.fake.writes).toHaveLength(writes);
     const [link] = await s.pullRequestLinks();
     expect(link).toMatchObject({ pullRequestState: 'merged', closesIssue: true });
@@ -145,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     s.fake.edit(s.remote.externalId, { state: 'closed' }, new Date(Date.now() + 1000));
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: s.remote.externalId });
     const closed = await s.issue();
-    expect(closed.status).toBe('done');
+    expect(closed.status.name).toBe('Done');
 
     s.fake.pullRequest(100, { state: 'merged' });
     await s.link(100);
@@ -164,12 +164,12 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
       sourceBranch: `feat/${key.toLowerCase()}-save`,
     });
     await s.link(100);
-    expect((await s.issue()).status).toBe('in_review');
+    expect((await s.issue()).status.name).toBe('In review');
 
     s.fake.pullRequest(100, { state: 'merged' });
     await s.link(100);
 
-    expect((await s.issue()).status).toBe('in_review');
+    expect((await s.issue()).status.name).toBe('In review');
     const [link] = await s.pullRequestLinks();
     expect(link).toMatchObject({ pullRequestState: 'merged', closesIssue: false });
   });
@@ -179,24 +179,24 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     const s = await setup(env);
     s.fake.pullRequest(100, { state: 'draft', body: closes(s.remote) });
     await s.link(100);
-    expect((await s.issue()).status).toBe('triage');
+    expect((await s.issue()).status.name).toBe('Triage');
     expect(await s.pullRequestLinks()).toHaveLength(1);
 
     s.fake.pullRequest(100, { state: 'open' });
     await s.link(100);
-    expect((await s.issue()).status).toBe('in_review');
+    expect((await s.issue()).status.name).toBe('In review');
   });
 
   test('a pull request closed without merging changes nothing but its state', async () => {
     const env = t();
     const s = await setup(env);
-    await s.setStatus('in_progress');
+    await s.setStatus('In progress');
     s.fake.pullRequest(100, { state: 'draft', body: closes(s.remote) });
     await s.link(100);
     s.fake.pullRequest(100, { state: 'closed' });
     await s.link(100);
 
-    expect((await s.issue()).status).toBe('in_progress');
+    expect((await s.issue()).status.name).toBe('In progress');
     const [link] = await s.pullRequestLinks();
     expect(link?.pullRequestState).toBe('closed');
   });
@@ -204,12 +204,12 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
   test('a closed issue is never reopened or moved by a pull request', async () => {
     const env = t();
     const s = await setup(env);
-    await s.setStatus('canceled');
+    await s.setStatus('Canceled');
     s.fake.pullRequest(100, { body: closes(s.remote) });
     await s.link(100);
     s.fake.pullRequest(100, { state: 'merged' });
     await s.link(100);
-    expect((await s.issue()).status).toBe('canceled');
+    expect((await s.issue()).status.name).toBe('Canceled');
   });
 
   test('replaying a pull request converges, and a status set by hand stays put', async () => {
@@ -222,11 +222,11 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     expect(await s.notifications()).toHaveLength(1);
     expect(await s.reasons()).toHaveLength(1);
 
-    await s.setStatus('in_progress');
+    await s.setStatus('In progress');
     s.fake.pullRequest(100, { updatedAt: new Date(Date.now() + 1000) });
     await s.link(100);
     await s.sync.poll({ integrationId: s.integration.id });
-    expect((await s.issue()).status).toBe('in_progress');
+    expect((await s.issue()).status.name).toBe('In progress');
     expect(await s.notifications()).toEqual([]);
   });
 
@@ -289,7 +289,7 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
     await s.sync.poll({ integrationId: s.integration.id });
     const links = await s.pullRequestLinks();
     expect(links.map((l) => l.externalId)).toEqual(['100']);
-    expect((await s.issue()).status).toBe('in_review');
+    expect((await s.issue()).status.name).toBe('In review');
   });
 
   test('a token that may not read pull requests keeps issue sync running and says why', async () => {

@@ -102,6 +102,7 @@ const DESCRIPTIONS: Record<Action, string> = {
   'issue.edit': 'edit issues in this project',
   'issue.triage': 'triage issues in this project',
   'label.manage': 'manage labels in this project',
+  'status.manage': 'manage statuses in this project',
   'intake.manage': 'manage intake keys in this project',
   'integration.manage': 'manage integrations in this project',
   'notification.manage': 'manage chat notifications in this project',

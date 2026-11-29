@@ -3,18 +3,23 @@ import { z } from 'zod';
 /** The SSE endpoint that streams issue changes the signed-in user may see. */
 export const LIVE_PATH = '/live';
 
-const Change = z.object({ projectId: z.string(), issueId: z.string() });
+const Change = z.object({ projectId: z.string(), issueId: z.string().nullable() });
 export type LiveChange = z.infer<typeof Change>;
 
 /** The `depends` key of loads that show a project's issues: list, board, and triage. */
 export const projectKey = (projectId: string) => `tail:project:${projectId}`;
+/** The `depends` key of the project layout's load, which holds the project's statuses. */
+export const statusesKey = (projectId: string) => `tail:statuses:${projectId}`;
 /** The `depends` key of an issue page's load. */
 export const issueKey = (issueId: string) => `tail:issue:${issueId}`;
 /** The `depends` key of loads that show the signed-in user's inbox or its unread count. */
 export const INBOX_KEY = 'tail:inbox';
 
 export function changeKeys(change: LiveChange): string[] {
-  return [projectKey(change.projectId), issueKey(change.issueId)];
+  const project = projectKey(change.projectId);
+  return change.issueId === null
+    ? [project, statusesKey(change.projectId)]
+    : [project, issueKey(change.issueId)];
 }
 
 export function parseChange(data: string): LiveChange | null {

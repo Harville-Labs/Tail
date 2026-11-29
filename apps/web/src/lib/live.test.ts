@@ -16,6 +16,11 @@ describe('live updates in the browser', () => {
     expect(change && changeKeys(change)).toEqual(['tail:project:p1', 'tail:issue:i1']);
   });
 
+  test('a status change refreshes the project pages and its statuses', () => {
+    const change = parseChange('{"projectId":"p1","issueId":null}');
+    expect(change && changeKeys(change)).toEqual(['tail:project:p1', 'tail:statuses:p1']);
+  });
+
   test('ignores an event that is not a change', () => {
     expect(parseChange('not json')).toBeNull();
     expect(parseChange('{"projectId":"p1"}')).toBeNull();

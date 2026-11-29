@@ -1,9 +1,8 @@
 import {
   IssuePriority,
-  IssueStatus,
   IssueType,
   type IssuePriority as Priority,
-  type IssueStatus as Status,
+  StatusId,
   type IssueType as Type,
   UserId,
 } from '@tail/domain';
@@ -18,7 +17,8 @@ export type IssueState = (typeof ISSUE_STATES)[number];
 
 export type IssueFilters = {
   state: IssueState;
-  status: Status[];
+  /** Status ids. */
+  status: StatusId[];
   priority: Priority[];
   type: Type[];
   assignee: AssigneeFilter;
@@ -52,7 +52,7 @@ export function parseFilters(params: URLSearchParams): IssueFilters {
   const state = ISSUE_STATES.find((s) => s === params.get('state')) ?? 'open';
   return {
     state,
-    status: many(params, 'status', IssueStatus),
+    status: many(params, 'status', StatusId),
     priority: many(params, 'priority', IssuePriority),
     type: many(params, 'type', IssueType),
     assignee: assignee(params.get('assignee')),
@@ -91,7 +91,7 @@ export function toggle<T>(values: readonly T[], value: T): T[] {
 
 export type ListInput = {
   state?: 'open' | 'closed';
-  status?: Status[];
+  status?: StatusId[];
   priority?: Priority[];
   type?: Type[];
   assigneeId?: UserId | null;

@@ -148,6 +148,11 @@ export const listLabels: Handler = async (req, deps) => {
   return Response.json({ labels: await deps.services.labels.list(actor, p.id) });
 };
 
+export const listStatuses: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  return Response.json({ statuses: await deps.services.statuses.list(actor, p.id) });
+};
+
 export const listMembers: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
   return Response.json({ members: await deps.services.memberships.list(actor, p.id) });

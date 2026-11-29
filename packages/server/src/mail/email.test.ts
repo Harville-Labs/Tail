@@ -227,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
     await setLevel(env, owner, 'participating', 'digest');
     const issue = await env.services.issues.create(owner, shop.id, { title: 'Slow search' });
     await env.services.comments.create(member, issue.id, { body: 'First look.' });
-    await env.services.issues.update(member, issue.id, { version: issue.version, status: 'done' });
+    await env.services.issues.update(member, issue.id, { version: issue.version, status: 'Done' });
     const h = harness(env, new Date('2026-03-10T06:00:00Z'));
     await h.drain();
     expect(h.mailer.sent).toEqual([]);

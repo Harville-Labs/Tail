@@ -16,11 +16,17 @@ const canTriage = $derived(allowed(data.project.role, 'issue.triage'));
 const base = $derived(`/projects/${data.project.key}`);
 let busy = $state<string | null>(null);
 
-async function decide(id: string, version: number, decision: 'accept' | 'cancel' | 'undo') {
+async function decide(
+  id: string,
+  version: number,
+  decision: 'accept' | 'cancel' | 'undo',
+  undoTo?: string,
+) {
   const body = new FormData();
   body.set('id', id);
   body.set('version', String(version));
   body.set('decision', decision);
+  if (undoTo) body.set('status', undoTo);
   busy = id;
   const response = await fetch('?/decide', {
     method: 'POST',
@@ -35,10 +41,12 @@ async function decide(id: string, version: number, decision: 'accept' | 'cancel'
     toast.error('The issue was not moved', { description: message });
     return;
   }
-  const { key, version: next } = result.data as { key: string; version: number };
+  const moved = result.data as { key: string; version: number; status: string; previous: string };
   if (decision === 'undo') return;
-  toast.success(decision === 'accept' ? `${key} moved to Backlog` : `${key} canceled`, {
-    actions: [{ label: 'Undo', callback: () => void decide(id, next, 'undo') }],
+  toast.success(`${moved.key} moved to ${moved.status}`, {
+    actions: [
+      { label: 'Undo', callback: () => void decide(id, moved.version, 'undo', moved.previous) },
+    ],
   });
 }
 </script>

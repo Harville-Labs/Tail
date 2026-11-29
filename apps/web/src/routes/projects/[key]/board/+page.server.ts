@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { ISSUE_STATUSES, IssueId, IssueStatus } from '@tail/domain';
+import { IssueId, StatusId } from '@tail/domain';
 import { ConflictError } from '@tail/server';
 import { parseFilters, toListInput } from '#lib/filters.ts';
 import { projectKey } from '#lib/live.ts';
@@ -12,10 +12,10 @@ const COLUMN_SIZE = 25;
 
 export const load: PageServerLoad = async ({ depends, locals, parent, url }) => {
   const actor = requireSession(locals, url);
-  const { project } = await parent();
+  const { project, statuses: all } = await parent();
   depends(projectKey(project.id));
   const filters = { ...parseFilters(url.searchParams), state: 'all' as const };
-  const statuses = filters.status.length ? filters.status : ISSUE_STATUSES;
+  const statuses = filters.status.length ? all.filter((s) => filters.status.includes(s.id)) : all;
   const input = toListInput(filters);
   const { services } = await runtime();
   const [counts, columns] = await orHttpError(
@@ -23,17 +23,17 @@ export const load: PageServerLoad = async ({ depends, locals, parent, url }) => 
       services.issues.countByStatus(actor, project.id, input),
       Promise.all(
         statuses.map(async (status) => ({
-          status,
+          status: status.id,
           page: await services.issues.list(actor, project.id, {
             ...input,
-            status: [status],
+            status: [status.id],
             limit: COLUMN_SIZE,
           }),
         })),
       ),
     ]),
   );
-  const cursors: Partial<Record<IssueStatus, number | null>> = Object.fromEntries(
+  const cursors: Partial<Record<string, number | null>> = Object.fromEntries(
     columns.map(({ status, page }) => [status, page.nextCursor]),
   );
   return { issues: columns.flatMap(({ page }) => page.issues), cursors, counts, filters };
@@ -45,7 +45,7 @@ export const actions: Actions = {
     const actor = requireSession(locals, url);
     const form = await request.formData();
     const id = IssueId.safeParse(formText(form, 'id'));
-    const status = IssueStatus.safeParse(formText(form, 'status'));
+    const status = StatusId.safeParse(formText(form, 'status'));
     const version = Number(formText(form, 'version'));
     if (!id.success || !status.success) {
       return fail(400, { message: 'Choose an issue and a status from the board.', values: {} });

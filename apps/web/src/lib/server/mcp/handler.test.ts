@@ -81,6 +81,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       search_issues: [true, undefined],
       get_issue: [true, undefined],
       list_labels: [true, undefined],
+      list_statuses: [true, undefined],
       create_issue: [false, false],
       update_issue: [false, true],
       add_comment: [false, false],
@@ -142,19 +143,19 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       name: 'search_issues',
       arguments: { project: 'TAIL', text: 'crash', labels: ['bug'], assignee: 'me' },
     });
-    expect(text(found)).toContain('TAIL-1 [triage, task] Crash on save');
+    expect(text(found)).toContain('TAIL-1 [Triage, task] Crash on save');
 
     const updated = await client.callTool({
       name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: 1, status: 'in_progress', priority: 'high' },
+      arguments: { key: 'TAIL-1', version: 1, status: 'in progress', priority: 'high' },
     });
     expect(updated.structuredContent).toMatchObject({
-      issue: { status: 'in_progress', version: 2 },
+      issue: { status: 'In progress', version: 2 },
     });
 
     await client.callTool({ name: 'add_comment', arguments: { key: 'TAIL-1', body: 'On it.' } });
     const read = await client.callTool({ name: 'get_issue', arguments: { key: 'tail-1' } });
-    expect(text(read)).toContain('Status: in_progress · Priority: high');
+    expect(text(read)).toContain('Status: In progress · Priority: high');
     expect(text(read)).toContain('On it.');
     expect(read.structuredContent).toMatchObject({
       issue: { comments: [{ author: 'Owner', body: 'On it.', source: 'mcp' }], source: 'mcp' },
@@ -253,6 +254,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'list_labels',
       'list_notifications',
       'list_projects',
+      'list_statuses',
       'my_issues',
       'search_issues',
     ]);
@@ -262,6 +264,18 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     });
     expect(refused.isError).toBe(true);
     expect(text(refused)).toContain('Tool create_issue not found');
+  });
+
+  test('list_statuses names each status with its category, in board order', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const project = await env.services.projects.getByKey(owner, 'TAIL');
+    await env.services.statuses.create(owner, project.id, { name: 'QA', category: 'review' });
+    const client = await connect(env, await tokenFor(env, owner, ['read']));
+    const result = await client.callTool({ name: 'list_statuses', arguments: { project: 'TAIL' } });
+    expect(text(result)).toBe(
+      'TAIL statuses, in board order: Triage (triage), Backlog (backlog), Todo (unstarted), In progress (started), In review (review), QA (review), Done (completed), Canceled (canceled)',
+    );
   });
 
   test('a user with no access to a project gets not found', async () => {

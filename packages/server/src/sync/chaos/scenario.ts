@@ -1,4 +1,4 @@
-import { ISSUE_STATUSES, type IssueId, type ProjectId, type UserActor } from '@tail/domain';
+import { DEFAULT_STATUSES, type IssueId, type ProjectId, type UserActor } from '@tail/domain';
 import { eq } from 'drizzle-orm';
 import type { Database } from '../../db/client.ts';
 import { issues } from '../../db/schema/index.ts';
@@ -94,7 +94,7 @@ const STEPS: Record<string, Step> = {
         version: issue.version,
         ...(field === 'title' && { title: fresh(world, 'tail-title') }),
         ...(field === 'body' && { body: fresh(world, 'tail-body') }),
-        ...(field === 'status' && { status: world.random.pick(ISSUE_STATUSES) }),
+        ...(field === 'status' && { status: world.random.pick(DEFAULT_STATUSES).name }),
         ...(field === 'labels' && { labelIds: labels.map((label) => label.id) }),
       });
       world.log(`Tail edits ${field} of #${issue.number}`);

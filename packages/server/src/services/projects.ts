@@ -16,6 +16,7 @@ import {
   type ServiceContext,
 } from './context.ts';
 import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from './errors.ts';
+import { seedStatuses } from './statuses.ts';
 
 export const CreateProjectInput = z.object({
   key: z.string().trim().toUpperCase().pipe(ProjectKey),
@@ -76,6 +77,7 @@ export function projectService(ctx: ServiceContext) {
           await tx
             .insert(memberships)
             .values({ projectId: row.id, userId: user.userId, role: 'owner' });
+          await seedStatuses(tx, row.id);
           return view(row, 'owner');
         });
       } catch (error) {

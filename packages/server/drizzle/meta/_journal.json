@@ -99,6 +99,27 @@
       "when": 1795971718667,
       "tag": "0013_github_app",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795972444880,
+      "tag": "0014_project_statuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795972450117,
+      "tag": "0015_project_statuses_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795972450409,
+      "tag": "0016_project_statuses_required",
+      "breakpoints": true
     }
   ]
 }

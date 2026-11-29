@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { IssueId, ProjectId } from '@tail/domain';
+import { statusRef } from '@tail/domain/testing';
 import type { ExternalLinkView, IssueView } from '@tail/server';
 import { issueOutput } from './format.ts';
 
@@ -11,7 +12,7 @@ const issue: IssueView = {
   number: 5,
   title: 'Crash on save',
   body: '',
-  status: 'in_review',
+  status: { ...statusRef('In review'), color: '#12a594' },
   priority: 'none',
   type: 'bug',
   assignee: null,
