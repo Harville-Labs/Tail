@@ -91,12 +91,18 @@ export const WEBHOOK_GRACE_MS = 2 * 60_000;
 /** Clock difference tolerated between the provider's timestamps and Tail's. */
 export const CLOCK_SKEW_MS = 60_000;
 
-/** Whether a change the poll found should already have been announced by a webhook. */
+/**
+ * Whether a change the poll found should already have been announced by a webhook. A change
+ * from before the repository was connected never had a webhook to announce it, so the first
+ * import is not evidence that webhooks are broken.
+ */
 export function missedByWebhook(input: {
   changedAt: Date;
   lastWebhookAt: Date | null;
+  connectedAt: Date;
   now: Date;
 }): boolean {
+  if (input.changedAt.getTime() < input.connectedAt.getTime() + CLOCK_SKEW_MS) return false;
   if (input.now.getTime() - input.changedAt.getTime() < WEBHOOK_GRACE_MS) return false;
   if (!input.lastWebhookAt) return true;
   return input.lastWebhookAt.getTime() + CLOCK_SKEW_MS < input.changedAt.getTime();

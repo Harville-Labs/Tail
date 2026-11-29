@@ -78,7 +78,12 @@ async function pullPages(env: SyncEnv, row: IntegrationRow) {
       const now = env.now();
       if (
         changed &&
-        missedByWebhook({ changedAt: remote.updatedAt, lastWebhookAt: row.lastWebhookAt, now })
+        missedByWebhook({
+          changedAt: remote.updatedAt,
+          lastWebhookAt: row.lastWebhookAt,
+          connectedAt: row.createdAt,
+          now,
+        })
       ) {
         missedAt = now;
       }

@@ -87,18 +87,35 @@ describe('marker', () => {
 
 describe('webhook health', () => {
   const now = at('2026-01-01T12:00:00Z');
+  const connectedAt = at('2026-01-01T09:00:00Z');
+
+  test("the first import's changes from before the repository was connected are not missed", () => {
+    const connected = at('2026-01-01T11:59:50Z');
+    const before = at('2026-01-01T08:00:00Z');
+    expect(
+      missedByWebhook({ changedAt: before, lastWebhookAt: null, connectedAt: connected, now }),
+    ).toBe(false);
+    expect(missedByWebhook({ changedAt: before, lastWebhookAt: null, connectedAt, now })).toBe(
+      false,
+    );
+  });
 
   test('a change is missed only after the grace period and when no later webhook came', () => {
     const changedAt = at('2026-01-01T11:50:00Z');
-    expect(missedByWebhook({ changedAt, lastWebhookAt: null, now })).toBe(true);
-    expect(missedByWebhook({ changedAt, lastWebhookAt: at('2026-01-01T11:50:30Z'), now })).toBe(
-      false,
-    );
-    expect(missedByWebhook({ changedAt, lastWebhookAt: at('2026-01-01T11:40:00Z'), now })).toBe(
-      true,
-    );
+    expect(missedByWebhook({ changedAt, lastWebhookAt: null, connectedAt, now })).toBe(true);
     expect(
-      missedByWebhook({ changedAt: at('2026-01-01T11:59:00Z'), lastWebhookAt: null, now }),
+      missedByWebhook({ changedAt, lastWebhookAt: at('2026-01-01T11:50:30Z'), connectedAt, now }),
+    ).toBe(false);
+    expect(
+      missedByWebhook({ changedAt, lastWebhookAt: at('2026-01-01T11:40:00Z'), connectedAt, now }),
+    ).toBe(true);
+    expect(
+      missedByWebhook({
+        changedAt: at('2026-01-01T11:59:00Z'),
+        lastWebhookAt: null,
+        connectedAt,
+        now,
+      }),
     ).toBe(false);
   });
 
