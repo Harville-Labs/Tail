@@ -50,4 +50,4 @@ Reading templates needs more access than sync: on GitHub, the Tail GitHub App's 
 
 ## From the API and MCP
 
-`GET /api/v1/projects/{key}/templates` lists a project's templates, and `POST /api/v1/projects/{key}/issues` takes a `templateId`. See the [REST API](../api.md#templates). Over MCP, `list_templates` lists them and `create_issue` takes a `template` name. See [MCP](../mcp.md).
+`GET /api/v1/projects/{key}/templates` lists a project's templates, and `POST /api/v1/projects/{key}/issues` takes a `templateId`. See the [REST API](../api.md#templates). Over MCP, `list_templates` lists them, `create_issue` takes a `template` name, and a maintainer manages them with `create_template`, `update_template`, `delete_template`, and `import_templates`. See [MCP](../mcp.md).

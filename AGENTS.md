@@ -51,7 +51,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Add a REST endpoint.** Define request and response schemas in `apps/web/src/lib/server/api/schemas.ts`, write the handler in `apps/web/src/lib/server/api/resources.ts` calling a service, export it from a route under `apps/web/src/routes/api/v1/` with `endpoint(handler)`, and add it to `paths` in `api/openapi.ts` (`openapi.test.ts` fails until you do). Add a round-trip test in `resources.test.ts`. Update `docs/api.md`.
 
-**Add an MCP tool.** Add it in `apps/web/src/lib/server/mcp/tools.ts` with a Zod input schema, calling a service.
+**Add an MCP tool.** Add it to the area file in `apps/web/src/lib/server/mcp/` (registered from `tools.ts`) with a Zod input schema built from `tool-kit.ts`, calling a service and taking keys and names rather than ids. Register tools that change things after the `canWrite(ctx)` check. Keep the description under 60 words, saying what it does, its key arguments, and what it returns (`handler.test.ts` checks the length). Add it to the tool tables and the Coverage table in `docs/mcp.md`.
 
 **Add a service.** Write `fooService(ctx: ServiceContext)` in `packages/server/src/services/foo.ts` returning functions that take an `Actor` first, call `authorize(db, actor, projectId, action)` from `context.ts`, parse input with `parseInput(Schema, input)`, and throw `ServiceError` subclasses. Register it in `createServices` in `services/index.ts` and test it against Postgres with `useTestDatabase()` from `src/testing.ts`.
 
