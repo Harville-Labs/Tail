@@ -92,8 +92,20 @@ extraEnvFrom: []
 # and nothing else can reach the web pods (see networkPolicy.webFrom).
 trustedProxyHeader: ""
 
+# Web pods hold no state, so any number can run. More than one needs attachments
+# on s3 or a ReadWriteMany volume (storage above). docs/self-hosting/high-availability.md
+# covers the rest.
 web:
   replicas: 1
+  # A HorizontalPodAutoscaler on CPU, in place of web.replicas. Needs metrics-server.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  # How long a stopping pod keeps serving while its Service stops sending it
+  # requests, so rollouts and node drains drop none.
+  preStopSeconds: 5
   resources:
     requests:
       cpu: 100m
@@ -101,6 +113,8 @@ web:
     limits:
       memory: 512Mi
 
+# Workers share the pg-boss queue in Postgres, and each integration's sync takes an
+# advisory lock, so any number can run.
 worker:
   replicas: 1
   resources:
@@ -154,6 +168,17 @@ securityContext:
   readOnlyRootFilesystem: true
   capabilities:
     drop: ["ALL"]
+
+# A PodDisruptionBudget for web and for worker while each runs more than one
+# replica, so a node drain leaves the rest running.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+# Spread web and worker replicas across nodes and zones. Preferred, not required:
+# a cluster with one node or one zone still schedules every replica.
+topologySpread:
+  enabled: true
 
 nodeSelector: {}
 tolerations: []

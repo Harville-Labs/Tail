@@ -13,7 +13,7 @@ Tail is under active development. See [docs/architecture.md](docs/architecture.m
 
 ## Self-hosting
 
-Run Tail with [Docker Compose](docs/self-hosting/compose.md) on one host, or on Kubernetes with the [Helm chart](docs/self-hosting/helm.md). Both use the image `ghcr.io/harville-labs/tail`.
+Run Tail with [Docker Compose](docs/self-hosting/compose.md) on one host, or on Kubernetes with the [Helm chart](docs/self-hosting/helm.md), with several replicas for [high availability](docs/self-hosting/high-availability.md). Both use the image `ghcr.io/harville-labs/tail`.
 
 ## Development
 

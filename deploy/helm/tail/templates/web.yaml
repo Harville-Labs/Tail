@@ -6,11 +6,10 @@ metadata:
     {{- include "tail.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
+  {{- if not .Values.web.autoscaling.enabled }}
   replicas: {{ .Values.web.replicas }}
-  {{- if include "tail.storageSingleNode" . }}
-  strategy:
-    type: Recreate
   {{- end }}
+  {{- include "tail.strategy" . | nindent 2 }}
   selector:
     matchLabels:
       {{- include "tail.selectorLabels" . | nindent 6 }}
@@ -22,6 +21,8 @@ spec:
         app.kubernetes.io/component: web
     spec:
       {{- include "tail.podSpecCommon" . | nindent 6 }}
+      {{- include "tail.topologySpread" (dict "root" . "component" "web") | nindent 6 }}
+      terminationGracePeriodSeconds: {{ add .Values.web.preStopSeconds 30 }}
       containers:
         - name: web
           image: {{ include "tail.image" . }}
@@ -32,6 +33,12 @@ spec:
           env:
             {{- include "tail.env" . | nindent 12 }}
           {{- with include "tail.envFrom" . }}{{ . | trim | nindent 10 }}{{- end }}
+          {{- if gt (int .Values.web.preStopSeconds) 0 }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "{{ .Values.web.preStopSeconds }}"]
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000

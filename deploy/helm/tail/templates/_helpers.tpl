@@ -52,8 +52,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "postgresql.enabled and database.existingSecret are both set. Turn postgresql.enabled off to use your own database, or clear database.existingSecret to use the bundled one." -}}
 {{- end -}}
 {{- $storage := .Values.storage -}}
-{{- if and (eq $storage.driver "filesystem") (gt (int .Values.web.replicas) 1) (ne $storage.filesystem.accessMode "ReadWriteMany") -}}
-{{- fail (printf "web.replicas is %d, but the filesystem storage volume is %s, which only one node can mount. Set storage.filesystem.accessMode to ReadWriteMany on a storage class that supports it, use storage.driver=s3, or run one web replica." (int .Values.web.replicas) $storage.filesystem.accessMode) -}}
+{{- if and (include "tail.storageSingleNode" .) (gt (int (include "tail.webMaxReplicas" .)) 1) -}}
+{{- fail (printf "web can run %s replicas, but the filesystem storage volume is %s, which only one node can mount. Set storage.filesystem.accessMode to ReadWriteMany on a storage class that supports it, use storage.driver=s3, or run one web replica with autoscaling off." (include "tail.webMaxReplicas" .) $storage.filesystem.accessMode) -}}
+{{- end -}}
+{{- with .Values.web.autoscaling -}}
+{{- if and .enabled (gt (int .minReplicas) (int .maxReplicas)) -}}
+{{- fail (printf "web.autoscaling.minReplicas (%d) is above maxReplicas (%d)." (int .minReplicas) (int .maxReplicas)) -}}
+{{- end -}}
 {{- end -}}
 {{- if and (eq $storage.driver "s3") (not $storage.s3.bucket) -}}
 {{- fail "storage.driver is s3, so storage.s3.bucket must name the bucket attachments go in." -}}
@@ -189,5 +194,47 @@ affinity:
 - name: attachments
   persistentVolumeClaim:
     claimName: {{ include "tail.storageClaim" . }}
+{{- end }}
+{{- end -}}
+
+{{/* The most web replicas this release can run: the autoscaler's ceiling, or web.replicas. */}}
+{{- define "tail.webMaxReplicas" -}}
+{{- if .Values.web.autoscaling.enabled -}}{{ .Values.web.autoscaling.maxReplicas | int }}{{- else -}}{{ .Values.web.replicas | int }}{{- end -}}
+{{- end -}}
+
+{{/* The fewest web replicas this release runs. */}}
+{{- define "tail.webMinReplicas" -}}
+{{- if .Values.web.autoscaling.enabled -}}{{ .Values.web.autoscaling.minReplicas | int }}{{- else -}}{{ .Values.web.replicas | int }}{{- end -}}
+{{- end -}}
+
+{{/*
+A volume only one node mounts must be released before a new pod can use it. Otherwise
+roll one pod at a time onto new ones that are ready first.
+*/}}
+{{- define "tail.strategy" -}}
+strategy:
+{{- if include "tail.storageSingleNode" . }}
+  type: Recreate
+{{- else }}
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 25%
+    maxUnavailable: 0
+{{- end }}
+{{- end -}}
+
+{{/* Call with (dict "root" $ "component" "web"). */}}
+{{- define "tail.topologySpread" -}}
+{{- if .root.Values.topologySpread.enabled -}}
+topologySpreadConstraints:
+{{- range list "kubernetes.io/hostname" "topology.kubernetes.io/zone" }}
+  - maxSkew: 1
+    topologyKey: {{ . }}
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        {{- include "tail.selectorLabels" $.root | nindent 8 }}
+        app.kubernetes.io/component: {{ $.component }}
+{{- end }}
 {{- end }}
 {{- end -}}
