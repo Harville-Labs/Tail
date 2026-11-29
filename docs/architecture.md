@@ -123,7 +123,7 @@ Issue keys are the project key and the number, like `TAIL-12`. Priority is one o
 
 ### Status
 
-Each project defines its own statuses in `project_statuses`. Every status belongs to one of seven fixed categories, in board order: `triage`, `backlog`, `unstarted`, `started`, `review`, `completed`, `canceled` (`STATUS_CATEGORIES` in `packages/domain/src/status.ts`). `completed` and `canceled` are closed, and the rest are open. Code branches only on the category, never on a status name or id, so a renamed or added status keeps working with sync, pull requests, triage, and closing. [ADR 0007](adr/0007-status-categories.md) records why.
+Each project defines its own statuses in `project_statuses`. Every status belongs to one of seven fixed categories, in board order: `triage`, `backlog`, `unstarted`, `started`, `review`, `completed`, `canceled` (`STATUS_CATEGORIES` in `packages/domain/src/status.ts`). `completed` and `canceled` are closed, and the rest are open. Code branches only on the category, never on a status name or id, so a renamed or added status keeps working with sync, pull requests, triage, and closing. [ADR 0008](adr/0008-status-categories.md) records why.
 
 The board orders statuses by category, then by `position` within the category. Each category's default is its first status by position. `toWorkflow` builds a project's statuses and defaults once, and it fails if `triage`, `backlog`, `unstarted`, `completed`, or `canceled` has no status. `started` and `review` may be empty. A new project gets one status per category: Triage, Backlog, Todo, In progress, In review, Done, and Canceled.
 

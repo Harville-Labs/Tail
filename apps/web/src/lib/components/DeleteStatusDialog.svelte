@@ -59,7 +59,9 @@ const plural = $derived(issueCount === 1 ? 'issue' : 'issues');
           {#if issueCount === 0}
             No issues are in it. This can't be undone.
           {:else}
-            {issueCount} {plural} {issueCount === 1 ? 'is' : 'are'} in {status.name}. Choose where they go.
+            {issueCount} {plural} {issueCount === 1 ? 'is' : 'are'} in {status.name}. Choose where {issueCount === 1
+              ? 'it goes'
+              : 'they go'}.
           {/if}
         </AlertDialog.Description>
       </AlertDialog.Header>

@@ -23,6 +23,12 @@ import type { ActionData, PageData } from './$types';
 let { data, form }: { data: PageData; form: ActionData } = $props();
 let statuses = $derived(data.statuses);
 let editing = $state<string | null>(null);
+let draft = $state({ name: '', color: '' });
+
+function edit(status: ProjectStatus) {
+  draft = { name: status.name, color: status.color };
+  editing = status.id;
+}
 let adding = $state<StatusCategory | null>(null);
 let dragging = $state<ProjectStatus | null>(null);
 let announcement = $state('');
@@ -128,12 +134,12 @@ const keep: SubmitFunction =
                   <input
                     type="color"
                     name="color"
-                    value={status.color}
+                    bind:value={draft.color}
                     aria-label="Color"
                     class="h-9 w-10 cursor-pointer rounded-md bg-transparent"
                   />
                   <div class="min-w-0 flex-1 basis-40">
-                    <Input name="name" aria-label="Name" value={status.name} required maxlength={40} />
+                    <Input name="name" aria-label="Name" bind:value={draft.name} required maxlength={40} />
                   </div>
                   <Button type="submit" size="sm">Save</Button>
                   <Button type="button" size="sm" variant="ghost" onclick={() => (editing = null)}>Cancel</Button>
@@ -165,7 +171,7 @@ const keep: SubmitFunction =
                 <span class="text-foreground-muted tabular-nums">
                   {count(status)} {count(status) === 1 ? 'issue' : 'issues'}
                 </span>
-                <Button size="sm" variant="ghost" onclick={() => (editing = status.id)}>Edit</Button>
+                <Button size="sm" variant="ghost" onclick={() => edit(status)}>Edit</Button>
                 <DeleteStatusDialog
                   {status}
                   {statuses}

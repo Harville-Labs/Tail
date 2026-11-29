@@ -1,4 +1,4 @@
-# 0007. Projects define their statuses, and code branches on fixed categories
+# 0008. Projects define their statuses, and code branches on fixed categories
 
 - Status: Accepted
 - Date: 2026-11-29
