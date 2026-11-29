@@ -66,6 +66,14 @@ storage:
     # AWS default credential chain, such as IAM roles for service accounts.
     existingSecret: ""
 
+# Email: alerts, digests, verification, password reset, and invites. Off unless
+# both are set. existingSecret names a Secret you manage holding an SMTP URL like
+# smtp://user:password@smtp.example.com:587 under urlKey (docs/self-hosting/email.md).
+mail:
+  from: ""
+  existingSecret: ""
+  urlKey: SMTP_URL
+
 # Settings the chart does not model: Slack, Discord, sign-in providers, and any
 # other variable in docs/configuration.md. Plain values go in extraEnv; put
 # secrets in a Secret you manage and list it in extraEnvFrom.

@@ -45,6 +45,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{- define "tail.validate" -}}
+{{- if ne (empty .Values.mail.from) (empty .Values.mail.existingSecret) -}}
+{{- fail "mail.from and mail.existingSecret go together. Set both to send email, or neither to turn it off." -}}
+{{- end -}}
 {{- if and .Values.postgresql.enabled .Values.database.existingSecret -}}
 {{- fail "postgresql.enabled and database.existingSecret are both set. Turn postgresql.enabled off to use your own database, or clear database.existingSecret to use the bundled one." -}}
 {{- end -}}
@@ -117,6 +120,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       key: S3_SECRET_ACCESS_KEY
 {{- end }}
 {{- end }}
+{{- if .Values.mail.existingSecret }}
+- name: SMTP_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.mail.existingSecret }}
+      key: {{ .Values.mail.urlKey }}
+- name: MAIL_FROM
+  value: {{ .Values.mail.from | quote }}
 {{- end }}
 {{- with .Values.trustedProxyHeader }}
 - name: TAIL_TRUSTED_PROXY_HEADER
