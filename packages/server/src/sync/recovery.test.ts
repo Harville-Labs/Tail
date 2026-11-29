@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { externalLinks, integrations, issueEvents } from '../db/schema/index.ts';
 import { RetryLater } from '../jobs/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
-import { type IssueProvider, ProviderError } from '../providers/types.ts';
+import { type ExternalIssue, type IssueProvider, ProviderError } from '../providers/types.ts';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
 import { WorkerCrash } from './chaos/chaos-provider.ts';
 import { loadIntegration, syncEnv, withIntegrationLock } from './context.ts';
@@ -286,5 +286,76 @@ describe.skipIf(!testDatabaseUrl)('sync recovery', () => {
     expect(conflicts.map((c) => c.payload)).toEqual([
       { field: 'title', local: 'Tail title', remote: 'GitHub title', winner: 'remote' },
     ]);
+  });
+
+  test('a poll listing taken before a Tail edit was pushed leaves the edit alone', async () => {
+    const env = t();
+    let duringListing: (() => Promise<void>) | null = null;
+    const s = await setup(env, {}, (provider) => ({
+      ...provider,
+      async listIssuePage(input) {
+        const page = await provider.listIssuePage(input);
+        const run = duringListing;
+        duringListing = null;
+        await run?.();
+        return page;
+      },
+    }));
+    const remote = s.fake.open({ title: 'Crash in A' });
+    await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
+    const [link] = await linksOf(env, 'issue');
+    if (!link?.issueId) throw new Error('Not imported.');
+    const issueId = link.issueId;
+    duringListing = async () => {
+      const issue = await env.services.issues.get(s.owner, issueId);
+      await env.services.issues.update(s.owner, issueId, {
+        version: issue.version,
+        title: 'Crash in A, edited in Tail',
+      });
+      await s.sync.pushIssue({ issueId });
+    };
+
+    await s.poll();
+
+    expect((await env.services.issues.get(s.owner, issueId)).title).toBe(
+      'Crash in A, edited in Tail',
+    );
+    const updates = await env.db
+      .select()
+      .from(issueEvents)
+      .where(eq(issueEvents.kind, 'issue.updated'));
+    expect(updates.map((event) => event.actor.kind)).toEqual(['user']);
+    expect(s.fake.writes).toEqual([{ kind: 'updateIssue', externalId: remote.externalId }]);
+  });
+
+  test('a webhook read that lags behind Tail’s own push leaves the pushed edit alone', async () => {
+    const env = t();
+    let lagging: ExternalIssue | null = null;
+    const s = await setup(env, {}, (provider) => ({
+      ...provider,
+      getIssue: async (input) => lagging ?? provider.getIssue(input),
+    }));
+    const remote = s.fake.open({ title: 'Crash in A' });
+    await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
+    const [link] = await linksOf(env, 'issue');
+    if (!link?.issueId) throw new Error('Not imported.');
+    const issue = await env.services.issues.get(s.owner, link.issueId);
+    await env.services.issues.update(s.owner, issue.id, {
+      version: issue.version,
+      title: 'Crash in A, edited in Tail',
+    });
+    await s.sync.pushIssue({ issueId: issue.id });
+
+    lagging = remote;
+    await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
+
+    expect((await env.services.issues.get(s.owner, issue.id)).title).toBe(
+      'Crash in A, edited in Tail',
+    );
+    const updates = await env.db
+      .select()
+      .from(issueEvents)
+      .where(eq(issueEvents.kind, 'issue.updated'));
+    expect(updates.map((event) => event.actor.kind)).toEqual(['user']);
   });
 });

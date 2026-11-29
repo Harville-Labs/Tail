@@ -54,7 +54,7 @@ While webhooks are not arriving, the page lists the fix steps for the provider a
 
 ## Edits a second apart
 
-GitHub and GitLab have no conditional update, so Tail cannot write "only if nothing changed". To narrow the window, a poll re-reads an issue just before writing it, and every write is followed by a re-read. If the provider changed in between, Tail merges again from the newer copy. When both sides changed the same field, the later edit wins and the activity shows a `sync.conflict` event. An edit to the same field that lands within the round trip between Tail's re-read and its write can still be overwritten without an event.
+GitHub and GitLab have no conditional update, so Tail cannot write "only if nothing changed". To narrow the window, a poll re-reads an issue just before writing it, and every write is followed by a re-read. If the provider changed in between, Tail merges again from the newer copy. When both sides changed the same field, the later edit wins and the activity shows a `sync.conflict` event. An edit to the same field that lands within the round trip between Tail's re-read and its write can still be overwritten without an event. A copy of an issue older than the last one Tail synced, such as a poll page listed before Tail's own push landed, is skipped, so it can't undo a Tail edit.
 
 ## Testing it
 

@@ -165,7 +165,10 @@ async function unlinkGone(env: SyncEnv, link: LinkRow): Promise<void> {
  * Merges a linked pair against its base and writes each side only what it is missing. Before
  * writing a remote copy that may be stale, and again after writing, it re-reads the provider;
  * if someone changed the issue there in between, it merges again from the newer copy, so the
- * clash is resolved and recorded instead of overwritten. Returns whether Tail changed.
+ * clash is resolved and recorded instead of overwritten. A copy older than the one the base was
+ * taken from, such as a listing fetched before Tail's own push landed, holds no change and is
+ * skipped; merged against the newer base it would read as a provider edit undoing Tail's.
+ * Returns whether Tail changed.
  */
 async function reconcile(
   env: SyncEnv,
@@ -174,6 +177,7 @@ async function reconcile(
   options: { fresh: boolean; remerges?: number },
 ): Promise<boolean> {
   if (!link.issueId) throw new Error(`External link ${link.id} has no issue.`);
+  if (link.externalUpdatedAt && remote.updatedAt < link.externalUpdatedAt) return false;
   const remerges = options.remerges ?? 0;
   const issue = await env.services.issues.get(env.actor, link.issueId);
   const result = merge(SyncedFields.parse(link.baseSnapshot), localSide(issue), {
