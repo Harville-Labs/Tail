@@ -15,6 +15,20 @@ describe.skipIf(!testDatabaseUrl)('projects', () => {
     expect((await services.projects.getByKey(alice, 'tail')).id).toBe(project.id);
   });
 
+  test('open issue counts cover only open issues in projects the user can see', async () => {
+    const { db, services } = t();
+    const alice = await createUser(db);
+    const bob = await createUser(db);
+    const tail = await services.projects.create(alice, { key: 'TAIL', name: 'Tail' });
+    const empty = await services.projects.create(alice, { key: 'EMPT', name: 'Empty' });
+    const hidden = await services.projects.create(bob, { key: 'BOB', name: 'Bob' });
+    await services.issues.create(alice, tail.id, { title: 'One' });
+    const done = await services.issues.create(alice, tail.id, { title: 'Two' });
+    await services.issues.update(alice, done.id, { version: done.version, status: 'Done' });
+    await services.issues.create(bob, hidden.id, { title: 'Not yours' });
+    expect(await services.projects.openIssueCounts(alice)).toEqual({ [tail.id]: 1, [empty.id]: 0 });
+  });
+
   test('a duplicate key is a conflict and a bad key is invalid', async () => {
     const { db, services } = t();
     const alice = await createUser(db);
