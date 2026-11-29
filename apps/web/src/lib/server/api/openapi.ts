@@ -8,6 +8,7 @@ import {
   CreateIssueBody,
   ErrorBody,
   Issue,
+  IssueDetail,
   IssueKeyParam,
   IssuePage,
   KeyParam,
@@ -114,9 +115,9 @@ export const paths = {
   '/api/v1/issues/{key}': {
     get: {
       operationId: 'getIssue',
-      summary: 'Get an issue by key',
+      summary: 'Get an issue by key, with its linked issues and pull requests',
       requestParams: { path: IssueKeyParam },
-      responses: { ...ok(Issue), ...errors(...READ) },
+      responses: { ...ok(IssueDetail), ...errors(...READ) },
     },
     patch: {
       operationId: 'updateIssue',

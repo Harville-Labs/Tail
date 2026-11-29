@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { PullRequestState } from '@tail/domain';
 import { createGitLabProvider } from './gitlab.ts';
 import { type Exchange, replayFetch } from './replay.ts';
 
@@ -53,7 +54,7 @@ describe('GitLab merge requests', () => {
   });
 
   test('GitLab states map to open, draft, merged, and closed', async () => {
-    const cases: [Record<string, unknown>, string][] = [
+    const cases: [Record<string, unknown>, PullRequestState][] = [
       [{ state: 'opened', draft: true }, 'draft'],
       [{ state: 'opened', draft: undefined, work_in_progress: true }, 'draft'],
       [{ state: 'locked' }, 'open'],

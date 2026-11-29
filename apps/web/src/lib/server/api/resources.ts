@@ -92,7 +92,9 @@ export const createIssue: Handler = async (req, deps) => {
 };
 
 export const getIssue: Handler = async (req, deps) => {
-  return Response.json((await issue(req, deps)).issue);
+  const { actor, issue: found } = await issue(req, deps);
+  const links = await deps.services.externalLinks.listForIssue(actor, found.id);
+  return Response.json({ ...found, links });
 };
 
 export const updateIssue: Handler = async (req, deps) => {

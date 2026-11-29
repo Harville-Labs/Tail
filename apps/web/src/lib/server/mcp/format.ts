@@ -64,6 +64,18 @@ export function issuesOutput(
   };
 }
 
+const KIND_NAMES: Record<string, string> = {
+  pull_request: 'Pull request',
+  merge_request: 'Merge request',
+};
+
+function linkLine(link: ExternalLinkView): string {
+  const kind = KIND_NAMES[link.kind];
+  if (!kind) return `Synced with ${link.provider} ${link.repo}: ${link.externalUrl}`;
+  const closes = link.closesIssue ? ', closes this issue' : '';
+  return `${kind} ${link.repo}#${link.externalNumber} (${link.state}${closes}): ${link.title} ${link.externalUrl}`;
+}
+
 export function issueOutput(
   issue: IssueView,
   comments: CommentView[] = [],
@@ -74,7 +86,7 @@ export function issueOutput(
     `Status: ${issue.status} · Priority: ${issue.priority} · Type: ${issue.type} · Version: ${issue.version}`,
     `Assignee: ${issue.assignee?.name ?? 'none'} · Reporter: ${issue.reporter?.name ?? issue.reporterEmail ?? 'unknown'}`,
     `Labels: ${issue.labels.map((l) => l.name).join(', ') || 'none'}`,
-    ...links.map((l) => `Synced with ${l.provider} ${l.repo}: ${l.externalUrl}`),
+    ...links.map(linkLine),
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
   const thread = comments.map(

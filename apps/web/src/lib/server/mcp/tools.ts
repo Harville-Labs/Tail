@@ -98,7 +98,7 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Get issue',
       description:
-        'Reads one issue by key, with its description, comments, linked GitHub or GitLab issues, and the version update_issue needs.',
+        'Reads one issue by key, with its description, comments, linked GitHub or GitLab issues, linked pull or merge requests with their state, and the version update_issue needs.',
       inputSchema: { key: issueKey },
       annotations: READ,
     },

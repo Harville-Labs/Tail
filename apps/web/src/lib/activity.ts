@@ -70,6 +70,24 @@ function describeChange(field: string, change: Change, names: Names): string {
   return `changed ${name} from ${label(field, change.from, names)} to ${label(field, change.to, names)}`;
 }
 
+const PULL_REQUEST_DOING: Record<string, string> = {
+  open: 'opened',
+  draft: 'opened as a draft',
+  merged: 'merged',
+  closed: 'closed',
+};
+
+/** " because pull request #12 was merged", when sync moved the issue for a pull request. */
+function because(payload: Record<string, unknown>): string {
+  const reason = payload.reason as
+    | { pullRequest?: { number?: unknown; state?: unknown } }
+    | undefined;
+  const pr = reason?.pullRequest;
+  if (!pr || typeof pr.number !== 'number') return '';
+  const doing = PULL_REQUEST_DOING[String(pr.state)];
+  return doing ? ` because #${pr.number} was ${doing}` : ` because of #${pr.number}`;
+}
+
 /** One readable line per change, so a status move and a relabel read as two entries. */
 export function describeEvents(events: readonly EventInput[], names: Names): ActivityEntry[] {
   return events.flatMap((event): ActivityEntry[] => {
@@ -84,10 +102,11 @@ export function describeEvents(events: readonly EventInput[], names: Names): Act
         return [{ id: event.id, actor, text: 'resolved a sync conflict', at }];
       case 'issue.updated': {
         const changes = (event.payload.changes ?? {}) as Record<string, Change>;
+        const reason = because(event.payload);
         return Object.entries(changes).map(([field, change]) => ({
           id: `${event.id}:${field}`,
           actor,
-          text: describeChange(field, change, names),
+          text: describeChange(field, change, names) + reason,
           at,
         }));
       }
