@@ -1,4 +1,12 @@
-import { CycleId, type IssueId, MilestoneId, TemplateId, type UserActor } from '@tail/domain';
+import {
+  CycleId,
+  type IssueId,
+  MilestoneId,
+  REPORT_NAMES,
+  ReportName,
+  TemplateId,
+  type UserActor,
+} from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
 import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
@@ -312,4 +320,18 @@ export const listMyIssues: Handler = async (req, { services }) => {
   const actor = await authenticate(req.request, services);
   const query = parseInput(MyIssuesQuery, queryObject(req.url));
   return Response.json(await services.myIssues.list(actor, query));
+};
+
+export const getReport: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const name = ReportName.safeParse(param(req, 'report'));
+  if (!name.success) {
+    throw new ApiError(
+      404,
+      'not_found',
+      `No report named "${param(req, 'report')}". Reports: ${REPORT_NAMES.join(', ')}.`,
+    );
+  }
+  const report = await deps.services.reports.get(actor, p.id, name.data, queryObject(req.url));
+  return Response.json(report);
 };
