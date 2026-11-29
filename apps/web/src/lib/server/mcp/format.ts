@@ -167,8 +167,8 @@ export function issueOutput(
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
   const thread = comments.map(
-    (c) =>
-      `--- ${c.author?.name ?? c.externalAuthor ?? 'Someone'}, ${c.createdAt.toISOString()}\n${c.body}`,
+    (c, i) =>
+      `--- #${i + 1} ${c.author?.name ?? c.externalAuthor ?? 'Someone'}, ${c.createdAt.toISOString()}\n${c.body}`,
   );
   const text = [
     header.join('\n'),
@@ -186,7 +186,8 @@ export function issueOutput(
         source: issue.source,
         createdAt: issue.createdAt.toISOString(),
         closedAt: issue.closedAt?.toISOString() ?? null,
-        comments: comments.map((c) => ({
+        comments: comments.map((c, i) => ({
+          number: i + 1,
           author: c.author?.name ?? c.externalAuthor,
           body: c.body,
           source: c.source,
@@ -205,9 +206,13 @@ export function issueOutput(
   };
 }
 
-export function commentOutput(issueKey: string, comment: CommentView): ToolOutput {
+export function commentOutput(
+  issueKey: string,
+  comment: CommentView,
+  text = `Commented on ${issueKey}.`,
+): ToolOutput {
   return {
-    text: `Commented on ${issueKey}.`,
+    text,
     data: {
       issueKey,
       comment: {

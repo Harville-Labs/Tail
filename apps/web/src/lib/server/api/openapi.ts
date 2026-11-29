@@ -10,6 +10,7 @@ import {
   UpdateCycleSettingsBody,
 } from './cycle-schemas.ts';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
+import { commentPaths } from './openapi-comments.ts';
 import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
 import { reportPaths } from './openapi-reports.ts';
 import { viewPaths } from './openapi-views.ts';
@@ -142,6 +143,7 @@ export const paths = {
     },
   },
   ...viewPaths,
+  ...commentPaths,
   ...reportPaths,
 
   '/api/v1/projects/{key}/milestones': {
@@ -244,6 +246,8 @@ export const paths = {
     delete: {
       operationId: 'deleteIssue',
       summary: 'Delete an issue (owners only)',
+      description:
+        'Its copies on GitHub and GitLab are deleted too. Where the provider refuses, as GitHub does unless the Tail GitHub App may administer the repository, Tail closes the copy as not planned with a comment saying why. A copy in a paused repository is handled once sync resumes.',
       requestParams: { path: IssueKeyParam },
       responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
     },

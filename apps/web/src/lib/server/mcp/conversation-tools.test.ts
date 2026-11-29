@@ -42,6 +42,44 @@ describe.skipIf(!testDatabaseUrl)('MCP activity, watching, inbox, and repositori
     expect(watching.structuredContent).toEqual({ key: 'TAIL-1', state: 'watching' });
   });
 
+  test('edit_comment and delete_comment act on a comment by its number in get_issue', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const bea = await createUser(env.db, { name: 'Bea' });
+    await env.services.memberships.add(owner, project.id, { email: bea.email, role: 'member' });
+    const issue = await env.services.issues.create(owner, project.id, { title: 'Crash' });
+    await env.services.comments.create(owner, issue.id, { body: 'First' });
+    await env.services.comments.create(bea, issue.id, { body: 'Tpyo' });
+    const client = await connect(env, await tokenFor(env, bea, ['read', 'write']));
+
+    const got = await client.callTool({ name: 'get_issue', arguments: { key: 'TAIL-1' } });
+    expect(text(got)).toContain('--- #2 Bea,');
+    const edited = await client.callTool({
+      name: 'edit_comment',
+      arguments: { key: 'TAIL-1', comment: 2, body: 'Typo' },
+    });
+    expect(text(edited)).toBe('Edited comment #2 on TAIL-1.');
+    const refused = await client.callTool({
+      name: 'delete_comment',
+      arguments: { key: 'TAIL-1', comment: 1 },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('only your own comments');
+    const missing = await client.callTool({
+      name: 'delete_comment',
+      arguments: { key: 'TAIL-1', comment: 3 },
+    });
+    expect(text(missing)).toContain('TAIL-1 has no comment #3.');
+    const deleted = await client.callTool({
+      name: 'delete_comment',
+      arguments: { key: 'TAIL-1', comment: 2 },
+    });
+    expect(deleted.structuredContent).toEqual({ issueKey: 'TAIL-1', deleted: 2 });
+    expect((await env.services.comments.list(owner, issue.id)).map((c) => c.body)).toEqual([
+      'First',
+    ]);
+  });
+
   test('mark_notifications_read and archive_notifications change only your inbox', async () => {
     const env = t();
     const { owner, project } = await setup(env);

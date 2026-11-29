@@ -1,9 +1,17 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { NotFoundError } from '@tail/server';
 import { z } from 'zod';
 import { describeEvents } from '../../activity.ts';
 import { commentOutput } from './format.ts';
 import type { ToolContext } from './lookup.ts';
-import { ADD, CHANGE, canWrite, issueKey, READ, respond } from './tool-kit.ts';
+
+const commentNumber = z
+  .number()
+  .int()
+  .min(1)
+  .describe('The comment’s number in get_issue’s thread, 1 for the oldest.');
+
+import { ADD, CHANGE, canWrite, issueKey, READ, REMOVE, respond } from './tool-kit.ts';
 
 const WATCH = { watch: true, mute: false, default: null } as const;
 const WATCH_TEXT = {
@@ -69,6 +77,55 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
           issue.key,
           await services.comments.create(actor, issue.id, { body: args.body }),
         );
+      }),
+  );
+
+  /** The issue's comment at `number` in the thread get_issue shows. */
+  async function commentAt(key: string, number: number) {
+    const issue = await services.issues.getByKey(actor, key);
+    const comment = (await services.comments.list(actor, issue.id))[number - 1];
+    if (!comment) {
+      throw new NotFoundError(
+        `${issue.key} has no comment #${number}. get_issue numbers its comments from 1.`,
+      );
+    }
+    return { issue, comment };
+  }
+
+  server.registerTool(
+    'edit_comment',
+    {
+      title: 'Edit comment',
+      description:
+        'Replaces the text of one of your comments, named by issue key and its number in get_issue. Synced copies on GitHub and GitLab get the new text. Returns the comment.',
+      inputSchema: { key: issueKey, comment: commentNumber, body: z.string().min(1).max(65536) },
+      annotations: CHANGE,
+    },
+    (args) =>
+      respond(async () => {
+        const { issue, comment } = await commentAt(args.key, args.comment);
+        const edited = await services.comments.update(actor, comment.id, { body: args.body });
+        return commentOutput(issue.key, edited, `Edited comment #${args.comment} on ${issue.key}.`);
+      }),
+  );
+
+  server.registerTool(
+    'delete_comment',
+    {
+      title: 'Delete comment',
+      description:
+        'Permanently deletes a comment, named by issue key and its number in get_issue, and its synced copies on GitHub and GitLab. Your own needs a role that may comment; anyone else’s needs maintainer or owner.',
+      inputSchema: { key: issueKey, comment: commentNumber },
+      annotations: REMOVE,
+    },
+    (args) =>
+      respond(async () => {
+        const { issue, comment } = await commentAt(args.key, args.comment);
+        await services.comments.remove(actor, comment.id);
+        return {
+          text: `Deleted comment #${args.comment} on ${issue.key}.`,
+          data: { issueKey: issue.key, deleted: args.comment },
+        };
       }),
   );
 
