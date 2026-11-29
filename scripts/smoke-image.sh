@@ -54,7 +54,7 @@ docker run -d --name "$name-db" --network "$name" \
   -e POSTGRES_USER=tail -e POSTGRES_PASSWORD=tail -e POSTGRES_DB=tail \
   postgres:18-alpine >/dev/null
 i=0
-until docker exec "$name-db" pg_isready -U tail -d tail >/dev/null 2>&1; do
+until docker exec "$name-db" pg_isready -h 127.0.0.1 -U tail -d tail >/dev/null 2>&1; do
   i=$((i + 1))
   [ "$i" -lt 60 ] || fail "Postgres did not start within 60 seconds"
   sleep 1
