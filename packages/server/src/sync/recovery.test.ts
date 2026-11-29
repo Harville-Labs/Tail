@@ -220,6 +220,10 @@ describe.skipIf(!testDatabaseUrl)('sync recovery', () => {
   test('changes no webhook announced mark webhooks degraded and poll every minute until one arrives', async () => {
     const env = t();
     const s = await setup(env);
+    await env.db
+      .update(integrations)
+      .set({ createdAt: new Date(Date.now() - 60 * 60_000) })
+      .where(eq(integrations.id, s.integration.id));
     s.fake.open({ title: 'Missed' }, new Date(Date.now() - 10 * 60_000));
     await s.poll();
     const degraded = await env.services.integrations.get(s.owner, s.integration.id);
