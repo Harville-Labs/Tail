@@ -5,7 +5,7 @@ An open-source issue tracker you host yourself.
 - Two-way sync with GitHub and GitLab issues
 - Project roles: owner, maintainer, member, reporter, viewer
 - A REST API, and a public intake endpoint your website's feedback form can post to
-- An MCP server, so coding agents can read and file issues
+- An MCP server, so coding agents can read and file issues ([setup](docs/mcp.md))
 - File issues from Slack and Discord, and get one notification per issue that updates as it changes
 - Runs with Docker Compose or a Helm chart; Postgres is the only dependency
 

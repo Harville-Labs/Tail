@@ -1,0 +1,107 @@
+# MCP server
+
+Tail serves the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`, so an AI assistant can find, file, and update issues for you. It uses the streamable HTTP transport in stateless mode: every request is a `POST` of JSON-RPC, and Tail keeps no MCP session between requests. `GET` and `DELETE` answer `405`.
+
+## Authentication
+
+Send a personal API token, the same kind the REST API uses:
+
+```
+Authorization: Bearer tail_pat_...
+```
+
+A request without a token, or with an unknown, expired, or revoked one, gets `401` with a `WWW-Authenticate: Bearer` header. Tail doesn't offer OAuth for MCP; configure the header in your client as shown below.
+
+The tools act as you. You see the projects you belong to, and each project role allows what the [permission table](architecture.md#roles) says. A viewer can read but gets an error from `create_issue`, `update_issue`, and `add_comment`. A read-only token lists only the read tools.
+
+## Tools
+
+| Tool            | Reads or writes | Input                                                                                                              |
+| --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `list_projects` | reads           | none                                                                                                               |
+| `search_issues` | reads           | `project`; optional `text`, `status` (list), `assignee`, `labels` (all must match), `limit` (default 20), `cursor` |
+| `get_issue`     | reads           | `key`, like `TAIL-12`. Returns the description, comments, linked GitHub or GitLab issues, and `version`.           |
+| `list_labels`   | reads           | `project`                                                                                                          |
+| `create_issue`  | writes          | `project`, `title`; optional `body`, `type`, `status`, `priority`, `labels`, `assignee`                            |
+| `update_issue`  | writes          | `key`, `version`; optional `title`, `body`, `status`, `priority`, `labels` (replaces the set), `assignee`          |
+| `add_comment`   | writes          | `key`, `body`                                                                                                      |
+
+`project` is a project key like `TAIL`. `assignee` is `me`, `none`, or the email of a project member. `labels` are label names that already exist in the project.
+
+`update_issue` needs the `version` that `get_issue` returned. If someone changed the issue since, nothing is updated and the error names the current version, so the assistant can read the issue again and retry without overwriting the other edit.
+
+Each result has a short text summary and the same data as `structuredContent`. Read tools are marked `readOnlyHint`; `update_issue` is marked `destructiveHint` because it overwrites fields.
+
+## Client setup
+
+Create a personal API token in Tail first. Replace `https://tail.example.com` with your Tail's address and `tail_pat_...` with the token. Prefer a read-only token for an assistant that only needs to look things up.
+
+### Claude Code
+
+```sh
+claude mcp add --transport http tail https://tail.example.com/mcp \
+  --header "Authorization: Bearer tail_pat_..."
+```
+
+Add `--scope user` to use it in every project, or `--scope project` to share the server (without the token) through `.mcp.json`.
+
+### Claude Desktop
+
+Claude Desktop's config file starts local servers, so bridge to Tail with [`mcp-remote`](https://www.npmjs.com/package/mcp-remote). In `claude_desktop_config.json` (Settings, Developer, Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "tail": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://tail.example.com/mcp",
+        "--header",
+        "Authorization:${TAIL_AUTH}"
+      ],
+      "env": { "TAIL_AUTH": "Bearer tail_pat_..." }
+    }
+  }
+}
+```
+
+The header value goes through `env` because some platforms split arguments on spaces. Restart Claude Desktop after saving.
+
+### Cursor
+
+In `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project:
+
+```json
+{
+  "mcpServers": {
+    "tail": {
+      "url": "https://tail.example.com/mcp",
+      "headers": { "Authorization": "Bearer tail_pat_..." }
+    }
+  }
+}
+```
+
+### Codex
+
+In `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.tail]
+url = "https://tail.example.com/mcp"
+bearer_token_env_var = "TAIL_TOKEN"
+```
+
+Then export the token where you start Codex: `export TAIL_TOKEN=tail_pat_...`.
+
+## Trying it by hand
+
+The MCP Inspector's CLI calls a tool directly:
+
+```sh
+bunx @modelcontextprotocol/inspector --cli https://tail.example.com/mcp --transport http \
+  --header "Authorization: Bearer tail_pat_..." \
+  --method tools/call --tool-name search_issues --tool-arg project=TAIL
+```
