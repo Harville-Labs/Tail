@@ -8,6 +8,7 @@ import {
   CHANGE,
   canWrite,
   color,
+  labelDescription,
   labelName,
   projectKey,
   READ,
@@ -63,13 +64,22 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
       title: 'Create label',
       description:
         'Adds a label to a project. Needs the maintainer role. Returns the project’s labels.',
-      inputSchema: { project: projectKey, name: labelName, color: color.optional() },
+      inputSchema: {
+        project: projectKey,
+        name: labelName,
+        color: color.optional(),
+        description: labelDescription.optional(),
+      },
       annotations: ADD,
     },
     (args) =>
       respond(async () => {
         const project = await projectByKey(ctx, args.project);
-        await services.labels.create(actor, project.id, { name: args.name, color: args.color });
+        await services.labels.create(actor, project.id, {
+          name: args.name,
+          color: args.color,
+          description: args.description,
+        });
         return labels(project.key);
       }),
   );
@@ -79,12 +89,13 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
     {
       title: 'Update label',
       description:
-        'Renames a label or changes its color; issues keep it. Needs the maintainer role. Returns the project’s labels.',
+        'Renames a label or changes its color or description; issues keep it. Needs the maintainer role. Returns the project’s labels.',
       inputSchema: {
         project: projectKey,
         label: labelName,
         name: labelName.optional().describe('The new name.'),
         color: color.optional(),
+        description: labelDescription.optional(),
       },
       annotations: CHANGE,
     },
@@ -95,6 +106,7 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
         await services.labels.update(actor, project.id, label.id, {
           name: args.name,
           color: args.color,
+          description: args.description,
         });
         return labels(project.key);
       }),

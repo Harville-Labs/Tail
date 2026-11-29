@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
         webhookSecret: await orHttpError(
           services.integrations.webhookSecret(actor, integration.id),
         ),
+        deletedBySync: await orHttpError(services.syncAudit.list(actor, integration.id)),
       })),
     ),
     app,

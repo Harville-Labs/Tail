@@ -274,7 +274,9 @@ export const MyIssuePage = z.object({
   }),
 });
 export const CommentList = z.object({ comments: z.array(Comment) });
-export const LabelList = z.object({ labels: z.array(Label) });
+export const LabelList = z.object({
+  labels: z.array(Label.extend({ description: z.string() }).meta({ id: 'LabelWithDescription' })),
+});
 export const StatusList = z.object({
   statuses: z.array(Status).meta({ description: 'In board order: by category, then position.' }),
 });

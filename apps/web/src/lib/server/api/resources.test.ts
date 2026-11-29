@@ -327,7 +327,11 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
   test('comments, labels, and members are listed per issue or project', async () => {
     const env = t();
     const { owner, project, token } = await setup(env);
-    await env.services.labels.create(owner, project.id, { name: 'bug', color: '#ff0000' });
+    await env.services.labels.create(owner, project.id, {
+      name: 'bug',
+      color: '#ff0000',
+      description: 'Something is broken',
+    });
     await env.services.issues.create(owner, project.id, { title: 'Discuss' });
     const params = { key: 'TAIL-1' };
 
@@ -343,7 +347,9 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     expect(comments.comments.map((c) => c.body)).toEqual(['Seen it too.']);
 
     const labels = await documented(await call(listLabels, { token, params: tail }), LabelList);
-    expect(labels.labels.map((l) => [l.name, l.color])).toEqual([['bug', '#ff0000']]);
+    expect(labels.labels.map((l) => [l.name, l.color, l.description])).toEqual([
+      ['bug', '#ff0000', 'Something is broken'],
+    ]);
     const statuses = await documented(
       await call(listStatuses, { token, params: tail }),
       StatusList,

@@ -30,6 +30,10 @@ export const color = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/)
   .describe('A hex color like #6e56cf.');
+export const labelDescription = z
+  .string()
+  .max(100)
+  .describe('What the label means, up to 100 characters.');
 export const limit = z.number().int().min(1).max(100).default(20);
 
 export const planning = {

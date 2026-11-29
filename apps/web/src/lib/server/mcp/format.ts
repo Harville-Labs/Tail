@@ -233,7 +233,9 @@ export function labelsOutput(projectKey: string, labels: LabelView[]): ToolOutpu
       labels.length === 0
         ? `${projectKey} has no labels.`
         : `${projectKey} labels: ${labels.map((l) => l.name).join(', ')}`,
-    data: { labels: labels.map(({ name, color }) => ({ name, color })) },
+    data: {
+      labels: labels.map(({ name, color, description }) => ({ name, color, description })),
+    },
   };
 }
 

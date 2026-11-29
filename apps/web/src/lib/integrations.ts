@@ -13,7 +13,7 @@ const FIX_STEPS: Record<ProviderName, string[]> = {
   ],
   gitlab: [
     'On GitLab, open the project’s Settings → Webhooks and find the webhook with the URL below.',
-    'If it is missing, add it with the URL and the secret below as the secret token, with Issues, Comments, and Merge request events.',
+    'If it is missing, add it with the URL and the secret below as the secret token, with Issues, Comments, Merge request, and Milestone events.',
     'If GitLab shows it as disabled, fix what its recent events say, then use Test → Issue events to re-enable it.',
   ],
 };

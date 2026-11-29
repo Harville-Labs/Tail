@@ -13,7 +13,11 @@ async function context(locals: App.Locals, url: URL, key: string) {
 export const actions: Actions = {
   create: async ({ locals, params, request, url }) => {
     const form = await request.formData();
-    const values = { name: formText(form, 'name'), color: formText(form, 'color') };
+    const values = {
+      name: formText(form, 'name'),
+      color: formText(form, 'color'),
+      description: formText(form, 'description'),
+    };
     try {
       const ctx = await context(locals, url, params.key);
       await ctx.services.labels.create(ctx.actor, ctx.project.id, values);
@@ -25,7 +29,11 @@ export const actions: Actions = {
   update: async ({ locals, params, request, url }) => {
     const form = await request.formData();
     const id = LabelId.safeParse(formText(form, 'id'));
-    const values = { name: formText(form, 'name'), color: formText(form, 'color') };
+    const values = {
+      name: formText(form, 'name'),
+      color: formText(form, 'color'),
+      description: formText(form, 'description'),
+    };
     if (!id.success) return fail(400, { message: 'Choose a label to change.', values });
     try {
       const ctx = await context(locals, url, params.key);
