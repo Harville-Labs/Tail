@@ -143,13 +143,13 @@ An issue has `cycle` (`{ "id", "number", "name", "startDate", "endDate" }` or `n
 
 The query takes the same fields as the Reports page. Each report reads the ones that apply to it:
 
-| Field                      | Reports                         | Means                                                                                                   |
-| -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `from`, `to`               | throughput, cycle-time, flow, intake | UTC dates like `2026-11-02`. `to` defaults to today and `from` to the Monday 11 weeks before `to`'s week. At most 366 days. |
-| `label`, `type`, `assignee` | all but burndown               | A label name, an issue type, and a user id or `none`. They match each issue as it is now.               |
-| `cycle`                    | burndown                        | `current`, a cycle number, or a cycle id. Defaults to the running cycle, or the latest that started.     |
-| `milestone`                | milestone                       | A milestone id or title. Defaults to the open milestone due soonest.                                    |
-| `unit`                     | burndown, milestone             | `issues` (the default) or `points`, the sum of estimates.                                               |
+| Field                       | Reports                              | Means                                                                                                                       |
+| --------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `from`, `to`                | throughput, cycle-time, flow, intake | UTC dates like `2026-11-02`. `to` defaults to today and `from` to the Monday 11 weeks before `to`'s week. At most 366 days. |
+| `label`, `type`, `assignee` | all but burndown                     | A label name, an issue type, and a user id or `none`. They match each issue as it is now.                                   |
+| `cycle`                     | burndown                             | `current`, a cycle number, or a cycle id. Defaults to the running cycle, or the latest that started.                        |
+| `milestone`                 | milestone                            | A milestone id or title. Defaults to the open milestone due soonest.                                                        |
+| `unit`                      | burndown, milestone                  | `issues` (the default) or `points`, the sum of estimates.                                                                   |
 
 Burndown comes from the cycle's daily counts, so it refuses `label`, `type`, and `assignee` with `422`. A project with cycles off, or with no milestones, answers `422` with a message that says so.
 
