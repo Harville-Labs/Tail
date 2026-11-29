@@ -28,6 +28,19 @@ function list<T extends z.ZodType<string, string>>(item: T) {
     .pipe(z.array(item));
 }
 
+/** Comma-separated values that may contain spaces, such as group names like "Tail Admins". */
+function commaList<T extends z.ZodType<string, string>>(item: T) {
+  return z
+    .string()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(item));
+}
+
 const domain = z
   .string()
   .transform((value) => value.toLowerCase())
@@ -43,7 +56,7 @@ const OidcEnv = z.strictObject({
   SCOPES: list(z.string()).default(['openid', 'email', 'profile']),
   TRUST_EMAIL: flag.default(false),
   ADMIN_CLAIM: z.string().min(1).default('groups'),
-  ADMIN_VALUES: list(z.string()).default([]),
+  ADMIN_VALUES: commaList(z.string()).default([]),
 });
 
 const Env = z.object({
