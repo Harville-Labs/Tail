@@ -38,9 +38,16 @@ The header says where the issue came from: the web app, the API, MCP, Slack, Dis
 - Status, priority, type, assignee, and labels save as you pick them.
 - Comments and the activity history are below the description.
 - Linked GitHub or GitLab issues and pull or merge requests are listed with their state.
+- **Also open in…** opens the issue in another repository the project connects. It needs the member role or higher.
 - **Watch** or **Mute** controls whether the issue sends you [email](notifications.md).
 
 If someone else saved the issue while you were editing, Tail refuses your edit rather than overwriting theirs and offers **Reload**.
+
+## Choosing repositories
+
+When a project is connected to GitHub or GitLab, the new issue form lists each connected repository with a checkbox. The ones marked **Selected by default for new issues** in the integration settings start checked. Sync opens the issue in each checked repository; with none checked, it stays in Tail. An issue imported from a repository stays there and is not copied into the others.
+
+When an issue is in more than one repository, each copy's description ends with a line listing the other copies, so people on GitHub or GitLab can find them. Tail keeps that line up to date and leaves it out of the description you see in Tail. Details are in [GitHub](../integrations/github.md#several-repositories-in-one-project) and [GitLab](../integrations/gitlab.md#several-repositories-in-one-project).
 
 ## Live updates
 

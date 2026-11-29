@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import {
+  addIssueRepository,
   createComment,
   createIssue,
   deleteIssue,
   getIssue,
   getProject,
   listComments,
+  listIssueRepositories,
   listIssues,
   listLabels,
   listMembers,
@@ -20,6 +22,7 @@ import {
   Issue,
   IssueDetail,
   IssuePage,
+  IssueRepositoryList,
   LabelList,
   MemberList,
   Project,
@@ -202,5 +205,54 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     expect(labels.labels.map((l) => [l.name, l.color])).toEqual([['bug', '#ff0000']]);
     const members = await documented(await call(listMembers, { token, params: tail }), MemberList);
     expect(members.members.map((m) => [m.name, m.role])).toEqual([['Owner', 'owner']]);
+  });
+
+  test('an issue opens in the repositories it names and can be added to another', async () => {
+    const env = t();
+    const { owner, project, token } = await setup(env);
+    for (const repo of ['acme/a', 'acme/b']) {
+      await env.services.integrations.create(owner, project.id, {
+        provider: 'github',
+        repo,
+        token: 'test-token',
+        pushNewIssues: true,
+      });
+    }
+    const created = await call(createIssue, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: 'Only A', repositories: ['acme/a'] },
+    });
+    expect(created.status).toBe(201);
+    const params = { key: 'TAIL-1' };
+    const listed = await documented(
+      await call(listIssueRepositories, { token, params }),
+      IssueRepositoryList,
+    );
+    expect(listed.repositories.map((r) => [r.repo, r.state])).toEqual([
+      ['acme/a', 'pending'],
+      ['acme/b', 'available'],
+    ]);
+
+    const added = await call(addIssueRepository, {
+      method: 'POST',
+      token,
+      params,
+      body: { repository: 'acme/b' },
+    });
+    const after = await documented(added, IssueRepositoryList);
+    expect(after.repositories.map((r) => r.state)).toEqual(['pending', 'pending']);
+
+    const unknown = await call(createIssue, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: 'Nowhere', repositories: ['acme/zzz'] },
+    });
+    expect(unknown.status).toBe(422);
+    expect((await documented(unknown, ErrorBody)).error.message).toContain(
+      'acme/zzz is not a repository connected to this project',
+    );
   });
 });

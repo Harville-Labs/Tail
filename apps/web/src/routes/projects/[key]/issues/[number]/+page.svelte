@@ -6,6 +6,7 @@ import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import IssueRepositories from '#lib/components/IssueRepositories.svelte';
 import IssueWatch from '#lib/components/IssueWatch.svelte';
 import LabelPicker from '#lib/components/LabelPicker.svelte';
 import PriorityIcon from '#lib/components/PriorityIcon.svelte';
@@ -153,26 +154,7 @@ let commenting = $state(false);
         <a class="truncate text-primary underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
       </div>
     {/if}
-    {#if synced.length}
-      <div class="mt-3 flex flex-col gap-2 border-t border-border pt-4">
-        <h2 class="text-foreground-muted">Synced with</h2>
-        <ul class="flex flex-col gap-1.5">
-          {#each synced as link (link.externalUrl)}
-            <li>
-              <a
-                href={link.externalUrl}
-                rel="noopener noreferrer"
-                target="_blank"
-                class="flex items-center gap-2 rounded-md py-1 hover:text-foreground-muted"
-              >
-                <ProviderIcon provider={link.provider} />
-                <span class="truncate">{link.repo}{link.externalNumber !== null ? `#${link.externalNumber}` : ''}</span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/if}
+    <IssueRepositories links={synced} repositories={data.repositories} canAdd={allowed(role, 'issue.edit')} />
     {#if pullRequests.length}
       <div class="mt-3 flex flex-col gap-2 border-t border-border pt-4">
         <h2 class="text-foreground-muted">{pullRequestHeading}</h2>

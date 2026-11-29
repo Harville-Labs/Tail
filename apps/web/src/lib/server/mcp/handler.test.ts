@@ -88,6 +88,38 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     });
   });
 
+  test('create_issue opens the issue only in the repositories it names', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const project = await env.services.projects.getByKey(owner, 'TAIL');
+    for (const repo of ['acme/a', 'acme/b']) {
+      await env.services.integrations.create(owner, project.id, {
+        provider: 'github',
+        repo,
+        token: 'test-token',
+        pushNewIssues: true,
+      });
+    }
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const created = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Only B', repositories: ['acme/b'] },
+    });
+    expect(created.isError).toBeFalsy();
+    const issue = await env.services.issues.getByKey(owner, 'TAIL-1');
+    const states = await env.services.repositories.listForIssue(owner, issue.id);
+    expect(states.map((r) => [r.repo, r.state])).toEqual([
+      ['acme/a', 'available'],
+      ['acme/b', 'pending'],
+    ]);
+    const refused = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Nowhere', repositories: ['acme/zzz'] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('acme/zzz is not a repository connected to this project');
+  });
+
   test('create, search, update, comment, and read back an issue', async () => {
     const env = t();
     const { owner } = await setup(env);

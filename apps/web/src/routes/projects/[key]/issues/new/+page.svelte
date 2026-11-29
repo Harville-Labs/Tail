@@ -2,6 +2,7 @@
 import { Button, Input, Textarea } from '@sivir-ui/svelte';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import RepositoryPicker from '#lib/components/RepositoryPicker.svelte';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -23,5 +24,6 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
     value={form?.values.body ?? ''}
   />
   </AttachmentDropzone>
+  <RepositoryPicker repositories={data.repositories} />
   <div><Button type="submit">Create issue</Button></div>
 </form>

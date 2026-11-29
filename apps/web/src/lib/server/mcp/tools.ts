@@ -148,6 +148,13 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
         priority: IssuePriority.optional(),
         labels: labelNames.optional().describe('Label names that already exist in the project.'),
         assignee: assignee.optional(),
+        repositories: z
+          .array(z.string().min(1).max(300))
+          .max(20)
+          .optional()
+          .describe(
+            'Connected repositories to open the issue in, like "owner/name". [] keeps it in Tail only. Omit it to use the project’s default repositories.',
+          ),
       },
       annotations: ADD,
     },
@@ -164,6 +171,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
           ...(args.assignee !== undefined && {
             assigneeId: await assigneeId(ctx, project, args.assignee),
           }),
+          ...(args.repositories !== undefined && { repositories: args.repositories }),
         });
         const { text, data } = issueOutput(issue);
         return { text: `Created ${issue.key}.\n\n${text}`, data };

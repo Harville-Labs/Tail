@@ -10,7 +10,7 @@ Tail's sync is built to end in the same place however it was interrupted. Every 
 2. **Pushes what the provider is missing**, found by comparing state, up to 50 issues a run:
    - linked issues edited in Tail since their last sync,
    - linked issues with comments that have no provider copy yet,
-   - when **Create issues made in Tail** is on, Tail issues made since the integration was connected that were never pushed. Turning that setting on later also pushes Tail issues made since the integration was connected.
+   - Tail issues chosen for this repository, when they were made or with **Also open in…**, that were never pushed. An issue unlinked because its copy was deleted is not opened there again unless someone picks the repository again.
 3. **Links recently updated pull and merge requests.**
 4. **Re-reads up to 10 linked issues that have not synced for a day**, oldest first. A listing never shows a deleted issue, so this is how a deletion whose webhook was lost is found.
 5. **Judges webhook health** (below).

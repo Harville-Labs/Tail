@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import {
+  AddRepositoryBody,
   Attachment,
   AttachmentList,
   Comment,
@@ -13,6 +14,7 @@ import {
   IssueDetail,
   IssueKeyParam,
   IssuePage,
+  IssueRepositoryList,
   KeyParam,
   LabelList,
   ListIssuesQuery,
@@ -151,6 +153,23 @@ export const paths = {
       summary: 'Delete an issue (owners only)',
       requestParams: { path: IssueKeyParam },
       responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
+    },
+  },
+  '/api/v1/issues/{key}/repositories': {
+    get: {
+      operationId: 'listIssueRepositories',
+      summary: 'List the project’s repositories and whether the issue is in each',
+      requestParams: { path: IssueKeyParam },
+      responses: { ...ok(IssueRepositoryList), ...errors(...READ) },
+    },
+    post: {
+      operationId: 'addIssueRepository',
+      summary: 'Open the issue in another connected repository too',
+      description:
+        'Sync creates the issue there, and every copy’s description then lists the others. Adding a repository the issue is already in changes nothing. Needs a role that may edit issues.',
+      requestParams: { path: IssueKeyParam },
+      requestBody: body(AddRepositoryBody),
+      responses: { ...ok(IssueRepositoryList), ...errors(...WRITE) },
     },
   },
   '/api/v1/issues/{key}/comments': {

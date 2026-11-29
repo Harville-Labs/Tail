@@ -27,6 +27,8 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `DELETE /api/v1/issues/{key}`                       | Delete an issue. Owners only.                                                                                         |
 | `GET /api/v1/issues/{key}/comments`                 | Comments, oldest first.                                                                                               |
 | `POST /api/v1/issues/{key}/comments`                | Add a comment.                                                                                                        |
+| `GET /api/v1/issues/{key}/repositories`             | The project's connected repositories and whether the issue is in each (below).                                        |
+| `POST /api/v1/issues/{key}/repositories`            | Open the issue in another connected repository: `{ "repository": "acme/app" }`.                                       |
 | `POST /api/v1/projects/{key}/attachments?filename=` | Upload a file as the raw body. Returns its `markdown`; the file is attached once a saved body or comment links to it. |
 | `GET /api/v1/issues/{key}/attachments`              | Files attached to the issue and its comments.                                                                         |
 | `POST /api/v1/intake`                               | Public feedback intake (below).                                                                                       |
@@ -62,6 +64,12 @@ The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on
 ### Linked issues and pull requests
 
 `GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. See [integrations/github.md](integrations/github.md#pull-request-links).
+
+### Repositories
+
+When the project is connected to GitHub or GitLab, `POST /api/v1/projects/{key}/issues` takes `repositories`: the repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps the issue in Tail only. Without it, the issue goes into the repositories selected by default in the integration settings. A path the project doesn't connect, or one that two connected repositories share, answers `422`.
+
+`GET /api/v1/issues/{key}/repositories` lists each connected repository with its `state`: `linked` (with its `externalUrl`), `pending` while sync creates the copy, or `available`. `POST` to the same path with `{ "repository": "acme/app" }` opens the issue there too and answers the same list. It needs the member role or higher, and adding a repository the issue is already in changes nothing. See [integrations/github.md](integrations/github.md#several-repositories-in-one-project).
 
 ### Concurrent edits
 

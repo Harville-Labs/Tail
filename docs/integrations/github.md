@@ -27,7 +27,7 @@ Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/
 - **Fine-grained personal access token**: the token from step 1. Tail encrypts it with `TAIL_SECRET_KEY` before storing it.
 - **API URL**: leave empty for github.com. For GitHub Enterprise Server, use `https://<your-host>/api/v3`.
 - **Import**: which GitHub issues come into Tail. **Open issues only** (the default), **Issues updated since a date**, or **All issues, open and closed**. Issues that are already linked always sync, so an imported issue that is later closed stays in step.
-- **Create issues made in Tail on GitHub too**: when on, every issue created in Tail is also opened on GitHub. Each one carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
+- **Selected by default for new issues**: when on, the new issue form starts with this repository checked, and issues made through the API, MCP, Slack, Discord, or a feedback form without a choice go here too. Each issue Tail opens on GitHub carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
 
 Tail checks the repository right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments. Pull requests are not imported as issues; they are linked to the issues they refer to (see Pull request links).
 
@@ -55,11 +55,29 @@ GitHub's "ping" delivery gets a `200` with `"outcome": "ignored"`. A delivery wi
 - **Deleted or transferred issues** are unlinked, with a line in the Tail issue's activity. The Tail issue stays.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 
+## Several repositories in one project
+
+A project can connect several repositories, on GitHub, GitLab, or both. Each issue lives in the repositories chosen for it:
+
+- **A new issue** goes into the repositories checked in the new issue form, which starts with the ones marked **Selected by default for new issues**. With none checked it stays in Tail. The API and MCP take a `repositories` list; without one, and for issues from Slack, Discord, and feedback forms, the defaults apply.
+- **An imported issue** stays in the repository it came from. Editing it in Tail never copies it into another one.
+- **Also open in…** on the issue page opens an issue in another connected repository later. It needs the member role or higher.
+
+When an issue is in two or more repositories, each copy's description ends with a line Tail manages, under a hidden `<!-- tail:copies -->` line, that links the other copies by full URL:
+
+```text
+Also tracked in: https://github.com/acme/api/issues/12, https://gitlab.com/acme/web/-/issues/5
+```
+
+Tail rewrites the line when a copy is added or the description is pushed, and strips it when reading, so it never shows in Tail. Edits above it sync as usual. GitHub turns the URLs into cross-references on the linked issues.
+
+A pull request in one repository can close an issue tracked in another: a closing keyword followed by `owner/name#12` or the issue's URL works for any repository connected to the project. References to repositories the project doesn't connect are ignored.
+
 ## Pull request links
 
 A pull request is linked to a Tail issue when it refers to it:
 
-- Its description uses a closing keyword on a synced issue of the same repository: `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, or `resolved`, in any case, with an optional colon, followed by `#12`, `owner/repo#12`, or the issue's URL. Each issue needs its own keyword (`Fixes #1, fixes #2`). The keyword closes the issue when the pull request merges, as GitHub does.
+- Its description uses a closing keyword on a synced issue of the same repository, or of another repository connected to the project: `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, or `resolved`, in any case, with an optional colon, followed by `#12`, `owner/repo#12`, or the issue's URL. Each issue needs its own keyword (`Fixes #1, fixes #2`). The keyword closes the issue when the pull request merges, as GitHub does.
 - A Tail key of this project, such as `TAIL-12`, appears in its title or description, or in any case in its source branch (`fix/tail-12-crash`). A key after a closing keyword (`Fixes TAIL-12`) closes the issue too.
 
 The issue page, `GET /api/v1/issues/{key}`, and the MCP `get_issue` tool show each linked pull request with its title, its state (`open`, `draft`, `merged`, or `closed`), and whether it closes the issue. Closing keywords in commit messages are not read. A pull request that stops referring to an issue is unlinked.
