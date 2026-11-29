@@ -26,9 +26,25 @@ The app asks for:
 | ------------- | ------------ | ------------------------------------------------- |
 | Issues        | Read & write | Issues, comments, and labels                      |
 | Pull requests | Read         | Linking pull requests to the issues they refer to |
+| Contents      | Read         | Importing issue templates                         |
 | Metadata      | Read         | Required by GitHub for every app                  |
 
-It subscribes to the **Issues**, **Issue comment**, **Pull request**, **Sub-issues**, and **Issue dependencies** events, and is private to the account that owns it. An app created before Tail synced sub-issues doesn't have the last two: turn them on in the app's settings on GitHub, under **Permissions & events → Subscribe to events**. Without them, sub-issue and dependency changes made on GitHub reach Tail at the next 5-minute check or when someone opens the issue.
+It subscribes to the **Issues**, **Issue comment**, **Pull request**, **Sub-issues**, and **Issue dependencies** events, and is private to the account that owns it. An app created by an earlier Tail may lack some of these; see [Updating an older app](#updating-an-older-app).
+
+### Updating an older app
+
+GitHub keeps the permissions and events an app was created with, so an app created by an earlier Tail doesn't get new ones by itself. Sync keeps working; only the features that need them are affected:
+
+| Missing                                          | Effect                                                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| **Sub-issues** and **Issue dependencies** events | Sub-issue and dependency changes made on GitHub reach Tail at the next 5-minute check or when someone opens the issue. |
+| **Contents** read permission                     | Importing issue templates fails with "GitHub refused to show the repository's files".                                  |
+
+To add them:
+
+1. On GitHub, open the app's settings (**Instance admin → GitHub App** links there), then **Permissions & events**.
+2. Under **Repository permissions**, set **Contents** to **Read-only**. Under **Subscribe to events**, tick **Sub-issues** and **Issue dependencies**. Save.
+3. A new permission needs each installation's consent: an owner of each account the app is installed on opens that account's **Settings → GitHub Apps → Configure** and accepts the new permissions from the banner there. Events need no consent.
 
 An instance has one app. **Instance admin → GitHub App** shows it, the accounts it is installed on, and **Remove from Tail**. Removing it pauses every GitHub integration; the app stays on GitHub until you delete it there.
 
@@ -130,6 +146,10 @@ When a link is new or its state changes, Tail moves the issue's status:
 
 Each move shows in the issue's activity as the integration's, naming the pull request. Tail checks pull requests updated in the last 14 days when the integration starts, then those updated since each 5-minute check.
 
+## Import issue templates
+
+**Settings → Templates → Import from GitHub** reads the repository's `.github/ISSUE_TEMPLATE` folder: Markdown templates, and issue forms converted to Markdown. [Issue templates](../guide/templates.md#import-from-github-or-gitlab) says how each is read. Tail reads the folder only when you open the import page, through the app's Contents read permission, and never writes to it.
+
 ## Troubleshooting
 
 The integration's settings show its status and last error.
@@ -137,6 +157,7 @@ The integration's settings show its status and last error.
 - **Paused, "The Tail GitHub App was uninstalled", "suspended", or "lost access"**: see Webhooks above for the fix for each.
 - **Stopped, "GitHub refused the Tail GitHub App"**: the installation no longer grants Issues read and write on this repository. Fix it on GitHub, then press **Resume**.
 - **"GitHub refused to show pull requests"**: the installation has not accepted the Pull requests permission. Issues keep syncing; accept the permission on GitHub to link pull requests.
+- **"GitHub refused to show the repository's files"** when importing templates: the installation has not accepted the Contents permission. See [Updating an older app](#updating-an-older-app).
 - **Webhook deliveries fail with 401**: the webhook secret in the app's settings on GitHub was changed. Remove the app from Tail and create it again, or set the secret back.
 - **Rate limited**: each installation has its own GitHub budget. The job waits until it resets, and the error says when sync continues. The settings page shows the requests left. Tail keeps the last tenth of the budget in reserve, and polls use conditional requests, so an idle integration costs almost nothing.
 - **GitHub unavailable**: jobs retry with backoff for about 16 minutes, then the next check catches up.

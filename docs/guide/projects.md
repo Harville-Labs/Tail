@@ -1,6 +1,6 @@
 # Projects and roles
 
-Everything in Tail belongs to a project. A project has a key, its members and their roles, labels, intake keys, integrations, and chat channels.
+Everything in Tail belongs to a project. A project has a key, its members and their roles, labels, issue templates, intake keys, integrations, and chat channels.
 
 ## Create a project
 
@@ -21,13 +21,13 @@ Change someone's role from the menu beside their name. A project always keeps at
 
 From most to least access:
 
-| Role           | Can                                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Owner**      | Everything a maintainer can, plus delete issues, manage members, and change the project's name and description.       |
-| **Maintainer** | Everything a member can, plus manage labels, statuses, milestones, intake keys, integrations, and chat notifications. |
-| **Member**     | Everything a reporter can, plus edit any field of any issue and triage.                                               |
-| **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                                  |
-| **Viewer**     | Read issues and comments.                                                                                             |
+| Role           | Can                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**      | Everything a maintainer can, plus delete issues, manage members, and change the project's name and description.                        |
+| **Maintainer** | Everything a member can, plus manage labels, statuses, milestones, issue templates, intake keys, integrations, and chat notifications. |
+| **Member**     | Everything a reporter can, plus edit any field of any issue and triage.                                                                |
+| **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                                                   |
+| **Viewer**     | Read issues and comments.                                                                                                              |
 
 Roles apply everywhere: the web app, the [API](../api.md), [MCP](../mcp.md), and chat commands. An API token can be read-only, which limits it to reading whatever the role allows. The full permission table is in [Architecture](../architecture.md#roles).
 
@@ -45,6 +45,7 @@ Maintainers and owners see **Settings**:
 | **Members and roles** | Members, roles, and pending invites.                                                                                                         |
 | **Labels**            | Label names and colors. Labels sync with GitHub and GitLab by name.                                                                          |
 | **Statuses**          | The project's workflow statuses, grouped by category. See [Statuses](#statuses).                                                             |
+| **Templates**         | Issue templates that prefill new issues, and importing them from GitHub or GitLab. See [Issue templates](templates.md).                      |
 | **Intake keys**       | Public keys for website feedback forms. See [Feedback forms](feedback-forms.md).                                                             |
 | **Integrations**      | GitHub and GitLab sync. See [GitHub](../integrations/github.md) and [GitLab](../integrations/gitlab.md).                                     |
 | **Notifications**     | Slack channels and Discord webhooks that hear about issues. See [Slack](../integrations/slack.md) and [Discord](../integrations/discord.md). |
