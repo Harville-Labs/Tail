@@ -27,10 +27,10 @@ let {
   class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors duration-[var(--motion-duration-hover)] hover:bg-secondary/60"
 >
   <PriorityIcon priority={issue.priority} />
-  <span class="hidden w-16 shrink-0 font-mono text-xs text-foreground-muted sm:inline">{issue.key}</span>
+  <span class="hidden w-16 shrink-0 text-foreground-muted sm:inline">{issue.key}</span>
   <StatusIcon status={issue.status} />
   <span class="min-w-0 flex-1 truncate" title={issue.title}>
-    <span class="font-mono text-xs text-foreground-muted sm:hidden">{issue.key}</span>
+    <span class="text-foreground-muted sm:hidden">{issue.key}</span>
     {issue.title}
   </span>
   <span class="hidden shrink-0 gap-1 md:flex">
@@ -45,5 +45,5 @@ let {
       <span class="sr-only">Assigned to {issue.assignee.name}</span>
     </span>
   {/if}
-  <span class="hidden w-24 shrink-0 text-right text-foreground-muted tabular-nums lg:inline">{formatDate(issue.createdAt)}</span>
+  <span class="hidden shrink-0 text-right whitespace-nowrap text-foreground-muted tabular-nums lg:inline">{formatDate(issue.createdAt)}</span>
 </a>

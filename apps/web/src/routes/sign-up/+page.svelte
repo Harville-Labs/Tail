@@ -40,7 +40,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
       </p>
     {/if}
     <p class="text-foreground-muted">
-      Have an account? <a class="underline" href="/sign-in{page.url.search}">Sign in</a>
+      Have an account? <a class="text-primary underline-offset-2 hover:underline" href="/sign-in{page.url.search}">Sign in</a>
     </p>
   </div>
 </AuthCard>

@@ -3,21 +3,66 @@
 
 @source "../src/**/*.{svelte,ts}";
 
+/* Unlayered so these beat both Sivir's @theme defaults and its unlayered .dark block. */
+:root {
+  --color-background: #f4f6fa;
+  --color-card: #ffffff;
+  --color-panel: #ffffff;
+  --color-secondary: #eaeef5;
+  --color-border: #dde3ec;
+  --color-border-strong: #c3ccd9;
+  --color-input: #c3ccd9;
+  --color-field: var(--color-card);
+  --color-foreground: #172033;
+  --color-foreground-muted: #55617a;
+  --color-primary: #0c62d8;
+  --color-on-primary: #ffffff;
+  --color-accent-tint: #e6effd;
+  --color-success: #1d7a46;
+  --color-warning: #9c5400;
+  --color-error: #c4322a;
+  --color-info: var(--color-primary);
+  --color-tooltip: #172033;
+  --color-overlay: rgb(15 23 42 / 0.24);
+  --color-violet: #6d4fc2;
+  --color-teal: #0b7380;
+}
+.dark {
+  --color-background: #0f131a;
+  --color-card: #161b24;
+  --color-panel: #1a202a;
+  --color-secondary: #1f2530;
+  --color-border: #272e3a;
+  --color-border-strong: #3a4352;
+  --color-input: #3a4352;
+  --color-field: var(--color-secondary);
+  --color-foreground: #e6ebf3;
+  --color-foreground-muted: #9aa5b8;
+  --color-primary: #6aa5ff;
+  --color-on-primary: #0b1628;
+  --color-accent-tint: #15263f;
+  --color-success: #4cc285;
+  --color-warning: #f0a443;
+  --color-error: #f2736b;
+  --color-tooltip: #e6ebf3;
+  --color-tooltip-foreground: #0f131a;
+  --color-overlay: rgb(0 0 0 / 0.6);
+  --color-violet: #a993f5;
+  --color-teal: #3fc1cc;
+}
+
 @layer base {
   :root {
     --color-status-triage: var(--color-warning);
     --color-status-backlog: var(--color-foreground-muted);
     --color-status-todo: var(--color-foreground-muted);
-    --color-status-in_progress: var(--color-primary);
-    --color-status-in_review: var(--color-info);
+    --color-status-in_progress: var(--color-violet);
+    --color-status-in_review: var(--color-teal);
     --color-status-done: var(--color-success);
-    --color-status-canceled: var(--color-border-strong);
+    --color-status-canceled: var(--color-foreground-muted);
     --color-priority-urgent: var(--color-error);
     --color-priority-high: var(--color-warning);
     --color-drop-target: var(--color-accent-tint);
-  }
-  .dark {
-    --color-drop-target: color-mix(in srgb, var(--color-primary) 14%, transparent);
   }
 
   html {
@@ -47,7 +92,7 @@
     background-color: var(--color-secondary);
     box-shadow: inset 0 0 0 var(--border-size) var(--color-border);
     color: var(--color-foreground-muted);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: var(--font-size-badge);
   }
   :focus-visible:not(input, textarea, [contenteditable]) {

@@ -34,3 +34,5 @@ Issue bodies and comments render with Sivir's `Markdown` component. It parses wi
 ## Theme
 
 The user menu offers System, Light, and Dark. The choice is kept in the browser's local storage, and a small script in `app.html` applies it before the first paint.
+
+Both themes use one blue primary for buttons, links, the selected sidebar item and tab, and focus rings, over blue-tinted neutrals. Status colors use other hues (orange triage, violet in progress, teal in review, green done) so none reads as the primary. Every text color in `app.css` has at least 4.5:1 contrast against the backgrounds it sits on.
