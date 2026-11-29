@@ -35,7 +35,24 @@ export type StartJobsOptions = {
   databaseUrl: string;
   role: 'web' | 'worker';
   onError?: (error: Error) => void;
+  /** Retries without delay, for the convergence harness. */
+  fastRetries?: boolean;
 };
+
+/** Parses a claimed job's payload and runs its handler. */
+export async function runJob<N extends JobName>(
+  _jobs: Pick<Jobs, 'enqueue'>,
+  name: N,
+  job: { id: string; data: unknown; retryCount: number; signal?: AbortSignal },
+  handler: JobHandler<N>,
+): Promise<void> {
+  const payload = JOBS[name].parse(job.data);
+  await handler(payload, {
+    id: job.id,
+    retryCount: job.retryCount,
+    signal: job.signal ?? new AbortController().signal,
+  });
+}
 
 export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
   const worker = options.role === 'worker';
@@ -49,7 +66,7 @@ export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
   await boss.start();
   for (const name of JOB_NAMES) await boss.createQueue(name);
 
-  return {
+  const jobs: Jobs = {
     boss,
     async enqueue(name, payload, { tx, ...sendOptions } = {}) {
       const data = JOBS[name].parse(payload);
@@ -57,10 +74,7 @@ export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
     },
     async work(name, handler) {
       return boss.work(name, async (batch) => {
-        for (const job of batch) {
-          const payload = JOBS[name].parse(job.data);
-          await handler(payload, { id: job.id, retryCount: job.retryCount, signal: job.signal });
-        }
+        for (const job of batch) await runJob(jobs, name, job, handler);
       });
     },
     async schedule(name, cron, payload, { key }) {
@@ -71,4 +85,5 @@ export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
     },
     stop: () => boss.stop({ graceful: true }),
   };
+  return jobs;
 }

@@ -120,6 +120,7 @@ export function fakeProvider() {
   return {
     provider,
     issues,
+    comments,
     writes,
     /** An issue someone opened on the provider. */
     open(fields: Partial<SyncedFields> & { title: string }, updatedAt = new Date()) {
