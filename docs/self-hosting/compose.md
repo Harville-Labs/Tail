@@ -63,7 +63,7 @@ The `migrate` service runs before the new web app and worker start, and they don
 
 ## Back up
 
-Two things hold your data: the database, and `TAIL_SECRET_KEY`. Without the key, stored GitHub, GitLab, Slack, and Discord secrets can't be decrypted. Keep a copy of `.env` somewhere safe.
+Three things hold your data: the database, the `attachments` volume (or your bucket, see [storage.md](storage.md#back-up)), and `TAIL_SECRET_KEY`. Without the key, stored GitHub, GitLab, Slack, and Discord secrets can't be decrypted. Keep a copy of `.env` somewhere safe.
 
 ```sh
 docker compose exec -T postgres pg_dump -U tail -Fc tail > tail-$(date +%F).dump

@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
   AttachmentFilename,
+  absoluteAttachmentLinks,
   attachmentMarkdown,
   attachmentPath,
   referencedAttachmentIds,
+  relativeAttachmentLinks,
 } from './attachment.ts';
 import { AttachmentId } from './ids.ts';
 
@@ -35,5 +37,15 @@ describe('attachments', () => {
     const body = `![a](/attachments/${id}/a.png) and [b](https://tail.example.com/attachments/${other.toUpperCase()}/b.txt) and again /attachments/${id}/a.png`;
     expect(referencedAttachmentIds(body)).toEqual([id, other]);
     expect(referencedAttachmentIds('/attachments/not-an-id/x')).toEqual([]);
+  });
+
+  test('links leave Tail absolute and come back relative, leaving other text alone', () => {
+    const origin = 'https://tail.example.com';
+    const body = `![a](/attachments/${id}/a.png) see /attachments/ and [x](https://elsewhere.test/attachments/${id}/x)`;
+    const out = absoluteAttachmentLinks(body, origin);
+    expect(out).toBe(
+      `![a](${origin}/attachments/${id}/a.png) see /attachments/ and [x](https://elsewhere.test/attachments/${id}/x)`,
+    );
+    expect(relativeAttachmentLinks(out, origin)).toBe(body);
   });
 });

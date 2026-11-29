@@ -14,5 +14,6 @@ export const load: LayoutServerLoad = async ({ locals }) => {
       isAdmin: session.actor.instanceRole === 'admin',
     },
     projects: projects.map((p) => ({ key: p.key, name: p.name, role: p.role })),
+    attachmentMaxBytes: services.attachments.maxBytes,
   };
 };

@@ -51,6 +51,10 @@ kubectl -n tail create secret generic tail-secret-key \
 
 and set `secretKey.existingSecret=tail-secret-key`.
 
+## Attachments
+
+Attachments go on a PersistentVolumeClaim by default, which limits the chart to one web replica unless the volume is ReadWriteMany. The `storage` values switch to an S3-compatible bucket. [storage.md](storage.md) covers both.
+
 ## Other settings
 
 Slack, Discord, OIDC sign-in ([sso.md](sso.md)), and any other variable in [configuration.md](../configuration.md) go through `extraEnv` (plain values) and `extraEnvFrom` (Secrets you manage):
@@ -114,7 +118,7 @@ Dump the bundled database:
 kubectl -n tail exec tail-postgresql-0 -- pg_dump -U tail -Fc tail > tail-$(date +%F).dump
 ```
 
-With your own Postgres, back it up the way you back up that server.
+With your own Postgres, back it up the way you back up that server. Back up the attachment volume or bucket at the same time ([storage.md](storage.md#back-up)).
 
 ## Restore
 

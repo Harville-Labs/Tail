@@ -3,6 +3,7 @@ import { Attachment, toast } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { ATTACHMENT_ACCEPT, insertOnOwnLine, uploadAttachment } from '#lib/attachment-upload.ts';
+import { page } from '$app/state';
 
 let { projectKey, children }: { projectKey: string; children: Snippet } = $props();
 
@@ -42,6 +43,7 @@ $effect(() => {
   <Attachment.Root
     bind:files
     accept={ATTACHMENT_ACCEPT}
+    maxSize={page.data.attachmentMaxBytes}
     onReject={(rejections) => {
       for (const r of rejections) toast.error(`${r.file.name} was not attached`, { description: r.reason });
     }}

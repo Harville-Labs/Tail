@@ -39,6 +39,33 @@ postgresql:
     limits:
       memory: 1Gi
 
+# Where attachment files live (docs/self-hosting/storage.md). Postgres keeps only
+# their metadata.
+storage:
+  # filesystem: a PersistentVolumeClaim mounted into the web and worker pods.
+  # s3: any S3-compatible bucket (AWS S3, Cloudflare R2, Garage, SeaweedFS).
+  driver: filesystem
+  # The largest file one upload may be, in bytes.
+  maxBytes: 26214400
+  filesystem:
+    size: 10Gi
+    storageClass: ""
+    # ReadWriteOnce allows one web replica, and the worker is scheduled onto the
+    # web pod's node to share the volume. More web replicas need ReadWriteMany.
+    accessMode: ReadWriteOnce
+    # Use a claim you created instead of the one the chart makes.
+    existingClaim: ""
+  s3:
+    # Empty for AWS S3. Your store's URL otherwise, like https://garage.example.com.
+    endpoint: ""
+    region: us-east-1
+    bucket: ""
+    # Garage, SeaweedFS, and MinIO need path-style URLs; AWS S3 and R2 do not.
+    forcePathStyle: false
+    # A Secret holding S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY. Empty uses the
+    # AWS default credential chain, such as IAM roles for service accounts.
+    existingSecret: ""
+
 # Settings the chart does not model: Slack, Discord, sign-in providers, and any
 # other variable in docs/configuration.md. Plain values go in extraEnv; put
 # secrets in a Secret you manage and list it in extraEnvFrom.

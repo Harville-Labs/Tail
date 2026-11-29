@@ -38,3 +38,15 @@ export function attachmentMarkdown(attachment: {
   const link = `[${text}](${attachmentPath(attachment.id, attachment.filename)})`;
   return attachment.kind === 'image' ? `!${link}` : link;
 }
+
+const LINK_TARGET = '](/attachments/';
+
+/** Makes attachment links absolute, for a body leaving Tail for GitHub or GitLab. */
+export function absoluteAttachmentLinks(body: string, origin: string): string {
+  return body.replaceAll(LINK_TARGET, `](${origin}/attachments/`);
+}
+
+/** Undoes `absoluteAttachmentLinks`, so a body synced back in matches what Tail stored. */
+export function relativeAttachmentLinks(body: string, origin: string): string {
+  return body.replaceAll(`](${origin}/attachments/`, LINK_TARGET);
+}

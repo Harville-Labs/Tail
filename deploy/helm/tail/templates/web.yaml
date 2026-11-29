@@ -7,6 +7,10 @@ metadata:
     app.kubernetes.io/component: web
 spec:
   replicas: {{ .Values.web.replicas }}
+  {{- if include "tail.storageSingleNode" . }}
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "tail.selectorLabels" . | nindent 6 }}
@@ -51,10 +55,12 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- include "tail.storageMount" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        {{- include "tail.storageVolume" . | nindent 8 }}
 ---
 apiVersion: v1
 kind: Service

@@ -24,6 +24,8 @@ The tools act as you. You see the projects you belong to, and each project role 
 | `list_labels`   | reads           | `project`                                                                                                                                                |
 | `create_issue`  | writes          | `project`, `title`; optional `body`, `type`, `status`, `priority`, `labels`, `assignee`                                                                  |
 | `update_issue`  | writes          | `key`, `version`; optional `title`, `body`, `status`, `priority`, `labels` (replaces the set), `assignee`                                                |
+| `list_attachments` | reads | `key`. Each file's name, kind, size, and URL. |
+| `add_attachment` | writes | `project`, `filename`, `contentBase64` (at most `ATTACHMENT_MAX_BYTES` decoded). Returns Markdown to put in a body or comment, which attaches the file. |
 | `add_comment`   | writes          | `key`, `body`                                                                                                                                            |
 
 `project` is a project key like `TAIL`. `assignee` is `me`, `none`, or the email of a project member. `labels` are label names that already exist in the project.

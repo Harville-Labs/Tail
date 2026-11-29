@@ -30,7 +30,9 @@ LABEL org.opencontainers.image.title="Tail" \
       org.opencontainers.image.source="https://github.com/Harville-Labs/Tail" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 RUN addgroup -S -g 10001 tail \
-    && adduser -S -D -H -u 10001 -G tail -s /sbin/nologin tail
+    && adduser -S -D -H -u 10001 -G tail -s /sbin/nologin tail \
+    && mkdir -p /data/attachments \
+    && chown 10001:10001 /data/attachments
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /out ./
