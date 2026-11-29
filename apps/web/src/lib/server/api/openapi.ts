@@ -18,8 +18,14 @@ import {
   KeyParam,
   LabelList,
   ListIssuesQuery,
+  ListNotificationsQuery,
   ListProjectsQuery,
+  MarkedRead,
+  MarkNotificationsReadBody,
   MemberList,
+  MyIssuePage,
+  MyIssuesQuery,
+  NotificationPage,
   Project,
   ProjectList,
   UpdateIssueBody,
@@ -195,6 +201,32 @@ export const paths = {
       responses: { ...ok(AttachmentList), ...errors(...READ) },
     },
   },
+  '/api/v1/notifications': {
+    get: {
+      operationId: 'listNotifications',
+      summary: 'List your inbox, newest first',
+      description:
+        'Entries for issue events that concern you: mentions, assignments, and issues you reported, commented on, or watch. Archived entries and entries from projects you have left are not listed.',
+      requestParams: { query: ListNotificationsQuery },
+      responses: { ...ok(NotificationPage), ...errors('401', '403', '422') },
+    },
+  },
+  '/api/v1/notifications/read': {
+    post: {
+      operationId: 'markNotificationsRead',
+      summary: 'Mark inbox entries read',
+      requestBody: body(MarkNotificationsReadBody),
+      responses: { ...ok(MarkedRead), ...errors('400', '401', '403', '413', '415', '422') },
+    },
+  },
+  '/api/v1/me/issues': {
+    get: {
+      operationId: 'listMyIssues',
+      summary: 'List issues that concern you across your projects, recently updated first',
+      requestParams: { query: MyIssuesQuery },
+      responses: { ...ok(MyIssuePage), ...errors('401', '403', '422') },
+    },
+  },
   '/api/v1/intake': {
     post: {
       operationId: 'submitFeedback',
@@ -232,7 +264,7 @@ export function openApiDocument(origin: string) {
     info: {
       title: 'Tail API',
       version: '1',
-      description: 'Issues, comments, labels, and members. See docs/api.md.',
+      description: 'Issues, comments, labels, members, and your inbox. See docs/api.md.',
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],

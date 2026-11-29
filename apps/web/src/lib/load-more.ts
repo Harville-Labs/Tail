@@ -1,11 +1,14 @@
 import { deserialize } from '$app/forms';
 
-export type MoreResult<T> =
-  | { kind: 'page'; issues: T[]; cursor: number | null }
+export type MoreResult<T, C = number> =
+  | { kind: 'page'; issues: T[]; cursor: C | null }
   | { kind: 'failed'; message: string };
 
-/** Posts to the page's `more` action for the issues below `cursor` that match `search`. */
-export async function fetchMore<T>(search: string, cursor: number): Promise<MoreResult<T>> {
+/** Posts to the page's `more` action for the issues after `cursor` that match `search`. */
+export async function fetchMore<T, C extends string | number = number>(
+  search: string,
+  cursor: C,
+): Promise<MoreResult<T, C>> {
   const body = new FormData();
   body.set('search', search);
   body.set('cursor', String(cursor));
@@ -20,7 +23,7 @@ export async function fetchMore<T>(search: string, cursor: number): Promise<More
       return {
         kind: 'page',
         issues: result.data.issues as T[],
-        cursor: result.data.cursor as number | null,
+        cursor: result.data.cursor as C | null,
       };
     }
     const message =

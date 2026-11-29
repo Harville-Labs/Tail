@@ -1,5 +1,7 @@
 <script lang="ts">
+import CircleUser from '@lucide/svelte/icons/circle-user';
 import FolderKanban from '@lucide/svelte/icons/folder-kanban';
+import Inbox from '@lucide/svelte/icons/inbox';
 import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
 import { Sidebar } from '@sivir-ui/svelte';
@@ -19,10 +21,12 @@ type Project = { key: string; name: string; role: ProjectRole | null };
 let {
   user,
   projects,
+  unread,
   children,
 }: {
   user: { id: string; name: string; email: string; isAdmin: boolean };
   projects: Project[];
+  unread: number;
   children: Snippet;
 } = $props();
 
@@ -61,6 +65,12 @@ function run(action: ShortcutAction) {
     case 'help':
       helpOpen = true;
       return;
+    case 'inbox':
+      void goto('/inbox');
+      return;
+    case 'my-issues':
+      void goto('/my-issues');
+      return;
     case 'list':
       if (key) void goto(`/projects/${key}`);
       return;
@@ -96,6 +106,33 @@ function onkeydown(event: KeyboardEvent) {
       </div>
       <div class="mt-3 flex flex-col gap-1">
         <Sidebar.Menu>
+          <Sidebar.Item>
+            <Sidebar.ItemButton
+              href="/inbox"
+              active={path === '/inbox'}
+              aria-current={path === '/inbox' ? 'page' : undefined}
+              class={ACTIVE_ITEM}
+            >
+              <Inbox size={16} aria-hidden="true" />
+              <Sidebar.ItemLabel>Inbox</Sidebar.ItemLabel>
+            </Sidebar.ItemButton>
+            {#if unread > 0}
+              <Sidebar.ItemBadge data-unread class="font-semibold text-primary">
+                {unread > 99 ? '99+' : unread}<span class="sr-only"> unread</span>
+              </Sidebar.ItemBadge>
+            {/if}
+          </Sidebar.Item>
+          <Sidebar.Item>
+            <Sidebar.ItemButton
+              href="/my-issues"
+              active={path.startsWith('/my-issues')}
+              aria-current={path.startsWith('/my-issues') ? 'page' : undefined}
+              class={ACTIVE_ITEM}
+            >
+              <CircleUser size={16} aria-hidden="true" />
+              <Sidebar.ItemLabel>My issues</Sidebar.ItemLabel>
+            </Sidebar.ItemButton>
+          </Sidebar.Item>
           <Sidebar.Item>
             <Sidebar.ItemButton onclick={() => run('new-issue')} disabled={creatable.length === 0}>
               <Plus size={16} aria-hidden="true" />

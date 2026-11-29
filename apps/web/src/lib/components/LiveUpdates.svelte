@@ -1,5 +1,5 @@
 <script lang="ts">
-import { changeKeys, connectLive } from '#lib/live.ts';
+import { changeKeys, connectLive, INBOX_KEY } from '#lib/live.ts';
 import { invalidate } from '$app/navigation';
 
 const BATCH_MS = 100;
@@ -25,6 +25,10 @@ $effect(() => {
   const disconnect = connectLive({
     change(change) {
       for (const key of changeKeys(change)) pending.add(key);
+      schedule();
+    },
+    inbox() {
+      pending.add(INBOX_KEY);
       schedule();
     },
     resync() {

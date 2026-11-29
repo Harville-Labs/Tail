@@ -1,11 +1,14 @@
 import {
   CommentId,
+  InboxReason,
   IntegrationId,
   IssueId,
   IssuePriority,
   IssueStatus,
   IssueType,
   LabelId,
+  MyIssueView,
+  NotificationId,
   ProjectId,
   ProjectKey,
   ProjectRole,
@@ -17,6 +20,7 @@ import {
 import {
   CreateCommentInput,
   CreateIssueInput,
+  MarkInboxReadInput,
   RepositoryRef,
   RepositoryRefs,
   UpdateIssueInput,
@@ -191,10 +195,53 @@ export const IssuePage = z.object({
     description: 'Pass as `cursor` to get the next page; null on the last page.',
   }),
 });
+export const MyIssuePage = z.object({
+  issues: z.array(Issue),
+  nextCursor: z.string().nullable().meta({
+    description: 'Pass as `cursor` to get the next page; null on the last page.',
+  }),
+});
 export const CommentList = z.object({ comments: z.array(Comment) });
 export const LabelList = z.object({ labels: z.array(Label) });
 export const MemberList = z.object({ members: z.array(Member) });
 export const AttachmentList = z.object({ attachments: z.array(Attachment) });
+
+export const Notification = z
+  .object({
+    id: NotificationId,
+    reason: InboxReason.meta({ description: 'Why you got it.' }),
+    readAt: Timestamp.nullable(),
+    createdAt: Timestamp,
+    actor: z.string().meta({ description: 'Who made the change, as a display name.' }),
+    summary: z.string().meta({
+      description: 'What happened, as a phrase after the actor’s name.',
+      example: 'assigned it to you',
+    }),
+    issue: z.object({
+      id: IssueId,
+      key: z.string().meta({ example: 'TAIL-12' }),
+      number: z.number().int(),
+      title: z.string(),
+      projectKey: z.string(),
+      projectName: z.string(),
+    }),
+  })
+  .meta({ id: 'Notification', description: 'One inbox entry: an issue event that concerns you.' });
+
+export const NotificationPage = z.object({
+  notifications: z.array(Notification),
+  nextCursor: NotificationId.nullable().meta({
+    description: 'Pass as `cursor` to get the next page; null on the last page.',
+  }),
+});
+
+export const MarkNotificationsReadBody = MarkInboxReadInput.meta({
+  id: 'MarkNotificationsRead',
+  description: 'Send exactly one of `ids`, `issueId`, or `all: true`.',
+});
+export const MarkedRead = z.object({
+  updated: z.number().int().meta({ description: 'How many unread entries are now read.' }),
+});
 
 export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
   .extend({
@@ -229,12 +276,12 @@ function list<T extends z.ZodType<unknown, string>>(item: T) {
     .pipe(z.array(item).optional());
 }
 
-export const ListProjectsQuery = z.object({
-  includeArchived: z
-    .enum(['true', 'false'])
-    .optional()
-    .transform((value) => value === 'true'),
-});
+const Flag = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => value === 'true');
+
+export const ListProjectsQuery = z.object({ includeArchived: Flag });
 
 export const ListIssuesQuery = z.object({
   status: list(IssueStatus).meta({ description: 'Comma-separated statuses.' }),
@@ -250,6 +297,26 @@ export const ListIssuesQuery = z.object({
   q: z.string().trim().min(1).max(200).optional().meta({ description: 'Text in title or body.' }),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.coerce.number().int().positive().optional(),
+});
+
+export const ListNotificationsQuery = z.object({
+  unread: Flag.meta({ description: '`true` lists only unread entries.' }),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: NotificationId.optional(),
+});
+
+export const MyIssuesQuery = z.object({
+  view: MyIssueView.optional().meta({
+    description:
+      '`assigned` (the default), `reported`, `subscribed` (watched or mentioned), or `recent` (any of these, plus issues you commented on).',
+  }),
+  state: SyncState.optional().meta({ description: '`open` or `closed`.' }),
+  priority: list(IssuePriority).meta({ description: 'Comma-separated priorities.' }),
+  type: list(IssueType).meta({ description: 'Comma-separated types.' }),
+  label: z.string().trim().min(1).optional().meta({ description: 'A label name.' }),
+  q: z.string().trim().min(1).max(200).optional().meta({ description: 'Text in title or body.' }),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: z.string().max(80).optional(),
 });
 
 /** Query parameters as one object, with repeated parameters joined by commas. */

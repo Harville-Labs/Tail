@@ -22,6 +22,8 @@ describe('keyboard shortcuts', () => {
     const first = matchShortcut(key('g'), null);
     expect(first).toEqual({ action: null, pending: 'g' });
     expect(matchShortcut(key('b'), first.pending).action).toBe('board');
+    expect(matchShortcut(key('n'), 'g').action).toBe('inbox');
+    expect(matchShortcut(key('m'), 'g').action).toBe('my-issues');
     expect(matchShortcut(key('x'), 'g')).toEqual({ action: null, pending: null });
   });
 

@@ -12,6 +12,7 @@ import {
   projectsOutput,
   type ToolOutput,
 } from './format.ts';
+import { registerInboxTools } from './inbox-tools.ts';
 import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.ts';
 
 const projectKey = z.string().min(2).max(10).describe('Project key, like TAIL.');
@@ -255,4 +256,5 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   registerReadTools(server, ctx);
   if (ctx.actor.scopes.includes('write')) registerWriteTools(server, ctx);
   registerAttachmentTools(server, ctx, respond, { read: READ, add: ADD });
+  registerInboxTools(server, ctx, respond, { read: READ });
 }

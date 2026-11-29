@@ -17,7 +17,7 @@ let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </a>
 {#if data.user}
   <LiveUpdates />
-  <AppShell user={data.user} projects={data.projects}>
+  <AppShell user={data.user} projects={data.projects} unread={data.unread}>
     {@render children()}
   </AppShell>
 {:else}
