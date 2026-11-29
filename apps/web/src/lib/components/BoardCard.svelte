@@ -102,7 +102,7 @@ let {
             }}
           >
             {#each statuses as status (status.id)}
-              <DropdownMenu.RadioItem value={status.id}>{status.name}</DropdownMenu.RadioItem>
+              <DropdownMenu.RadioItem class="justify-start" value={status.id}>{status.name}</DropdownMenu.RadioItem>
             {/each}
           </DropdownMenu.RadioGroup>
           {#if cycles.length && oncycle}
@@ -116,9 +116,9 @@ let {
                     if (v !== (issue.cycle?.id ?? '')) oncycle(v || null);
                   }}
                 >
-                  <DropdownMenu.RadioItem value="">No cycle</DropdownMenu.RadioItem>
+                  <DropdownMenu.RadioItem class="justify-start" value="">No cycle</DropdownMenu.RadioItem>
                   {#each cycles as cycle (cycle.id)}
-                    <DropdownMenu.RadioItem value={cycle.id}>{cycle.label}</DropdownMenu.RadioItem>
+                    <DropdownMenu.RadioItem class="justify-start" value={cycle.id}>{cycle.label}</DropdownMenu.RadioItem>
                   {/each}
                 </DropdownMenu.RadioGroup>
               </DropdownMenu.SubContent>

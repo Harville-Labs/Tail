@@ -66,9 +66,9 @@ function choose(value: string) {
     <DropdownMenu.Separator />
     <DropdownMenu.Label>Theme</DropdownMenu.Label>
     <DropdownMenu.RadioGroup value={theme} onValueChange={choose}>
-      <DropdownMenu.RadioItem value="system">System</DropdownMenu.RadioItem>
-      <DropdownMenu.RadioItem value="light">Light</DropdownMenu.RadioItem>
-      <DropdownMenu.RadioItem value="dark">Dark</DropdownMenu.RadioItem>
+      <DropdownMenu.RadioItem class="justify-start" value="system">System</DropdownMenu.RadioItem>
+      <DropdownMenu.RadioItem class="justify-start" value="light">Light</DropdownMenu.RadioItem>
+      <DropdownMenu.RadioItem class="justify-start" value="dark">Dark</DropdownMenu.RadioItem>
     </DropdownMenu.RadioGroup>
     <DropdownMenu.Separator />
     <DropdownMenu.Item callback={() => signOut?.requestSubmit()}>Sign out</DropdownMenu.Item>
