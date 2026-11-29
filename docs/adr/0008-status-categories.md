@@ -15,7 +15,7 @@ Each project keeps its own statuses in `project_statuses`, with a name, a color,
 
 When Tail moves an issue on its own, it uses the category's default: the first status in that category by position. `toWorkflow` builds the statuses and defaults once. Every project keeps at least one status in `triage`, `backlog`, `unstarted`, `completed`, and `canceled`, so those defaults always exist. `started` and `review` may be empty, and a pull request then falls back from `review` to `started`, or makes no move.
 
-New projects get one status per category, named like the old fixed set. Migration `0012_project_statuses_data.sql` gives every existing project the same seven statuses and maps each issue's old status to its category. Activity events store a status as an `{ id, name, category }` snapshot, so history keeps the name a status had at the time.
+New projects get one status per category, named like the old fixed set. Migration `0015_project_statuses_data.sql` gives every existing project the same seven statuses and maps each issue's old status to its category. Activity events store a status as an `{ id, name, category }` snapshot, so history keeps the name a status had at the time.
 
 ## Alternatives considered
 
