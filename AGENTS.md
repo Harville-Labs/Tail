@@ -38,7 +38,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 2. **One permission table.** `packages/domain/src/permissions.ts` decides every `can(role, action)`. No inline role comparisons.
 3. **Sync merges against a base.** Inbound and outbound sync go through `merge(base, local, remote)` in `packages/domain/src/sync.ts`. No echo-suppression flags, no provider-specific branches in the sync service.
 4. **Jobs are idempotent.** A job run twice converges on the same state.
-5. **Secrets are encrypted or hashed at rest.** Integration tokens, webhook secrets, chat bot tokens, and Discord webhook URLs use `TAIL_SECRET_KEY`; API tokens are stored as SHA-256 hashes.
+5. **Secrets are encrypted or hashed at rest.** Integration tokens, webhook secrets, chat bot tokens, and Discord webhook URLs use `TAIL_SECRET_KEY`; API tokens are better-auth API keys, stored as SHA-256 hashes.
 6. **Migrations are generated.** Change `packages/server/src/db/schema/*.ts`, then `bun run db:generate`. Never hand-edit `packages/server/drizzle/`.
 7. **Config is read once.** `packages/server/src/config.ts` parses the environment with Zod. Nothing else reads `process.env`.
 
@@ -62,7 +62,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 - Bun workspaces, TypeScript strict, Biome, `bun:test`.
 - UI components come from `@sivir-ui/svelte`; restyle by overriding its tokens in `apps/web/src/app.css`, never by forking a component.
-- Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions and OAuth sign-in, with its telemetry off.
+- Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
 - SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
 - Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
 

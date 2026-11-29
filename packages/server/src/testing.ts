@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
 import type { InstanceRole, UserActor, UserId } from '@tail/domain';
 import { sql } from 'drizzle-orm';
-import { getConfig } from './config.ts';
+import { type Auth, createAuth } from './auth.ts';
+import { getConfig, loadConfig } from './config.ts';
 import { createSecretBox, type SecretBox } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
 import { migrateDatabase } from './db/migrate.ts';
@@ -17,7 +18,13 @@ if (!testDatabaseUrl) {
   );
 }
 
-export type TestDb = { db: Database; jobs: Jobs; secrets: SecretBox; services: Services };
+export type TestDb = {
+  db: Database;
+  jobs: Jobs;
+  secrets: SecretBox;
+  services: Services;
+  auth: Auth;
+};
 
 /** Migrates the test database once per file and empties every table before each test. */
 export function useTestDatabase(): () => TestDb {
@@ -29,11 +36,14 @@ export function useTestDatabase(): () => TestDb {
     await migrateDatabase(handle.db);
     const jobs = await startJobs({ databaseUrl: testDatabaseUrl, role: 'web' });
     const secrets = createSecretBox(Buffer.alloc(32, 9));
+    const config = loadConfig({});
+    const auth = createAuth({ config, db: handle.db });
     env = {
       db: handle.db,
       jobs,
       secrets,
-      services: createServices({ db: handle.db, jobs, secrets }),
+      auth,
+      services: createServices({ db: handle.db, jobs, secrets, auth, config }),
     };
     close = async () => {
       await jobs.stop();

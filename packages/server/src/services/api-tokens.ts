@@ -1,12 +1,12 @@
-import { type Actor, ApiScope, type ApiTokenId, type UserActor } from '@tail/domain';
-import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
+import { type Actor, ApiScope, ApiTokenId, type UserActor, UserId } from '@tail/domain';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { hashToken, randomToken } from '../crypto.ts';
-import { apiTokens, user } from '../db/schema/index.ts';
+import { API_TOKEN_PREFIX } from '../auth.ts';
+import { apiKeys, user } from '../db/schema/index.ts';
 import { requireUser, type ServiceContext } from './context.ts';
 import { ForbiddenError, InvalidInputError, NotFoundError, parseInput } from './errors.ts';
 
-export const API_TOKEN_PREFIX = 'tail_pat_';
+export { API_TOKEN_PREFIX };
 
 export const CreateApiTokenInput = z.object({
   name: z.string().trim().min(1).max(100),
@@ -25,19 +25,29 @@ export type ApiTokenView = {
   createdAt: Date;
 };
 
-const columns = {
-  id: apiTokens.id,
-  name: apiTokens.name,
-  prefix: apiTokens.prefix,
-  scopes: apiTokens.scopes,
-  lastUsedAt: apiTokens.lastUsedAt,
-  expiresAt: apiTokens.expiresAt,
-  revokedAt: apiTokens.revokedAt,
-  createdAt: apiTokens.createdAt,
-};
+const Permissions = z.object({ api: z.array(ApiScope) });
 
+function scopesOf(permissions: unknown): ApiScope[] {
+  const raw = typeof permissions === 'string' ? JSON.parse(permissions) : permissions;
+  return Permissions.safeParse(raw).data?.api ?? [];
+}
+
+function toView(row: typeof apiKeys.$inferSelect): ApiTokenView {
+  return {
+    id: row.id,
+    name: row.name ?? '',
+    prefix: row.start ?? API_TOKEN_PREFIX,
+    scopes: scopesOf(row.permissions),
+    lastUsedAt: row.lastRequest,
+    expiresAt: row.expiresAt,
+    revokedAt: row.enabled ? null : row.updatedAt,
+    createdAt: row.createdAt,
+  };
+}
+
+/** Personal API tokens, stored and checked by better-auth's API key plugin. */
 export function apiTokenService(ctx: ServiceContext) {
-  const { db } = ctx;
+  const { db, auth } = ctx;
 
   return {
     /** Creates a token. The plaintext is returned here once and never stored. */
@@ -52,73 +62,69 @@ export function apiTokenService(ctx: ServiceContext) {
         );
       }
       const data = parseInput(CreateApiTokenInput, input);
-      if (data.expiresAt && data.expiresAt <= new Date()) {
+      const expiresIn = data.expiresAt
+        ? Math.floor((data.expiresAt.getTime() - Date.now()) / 1000)
+        : undefined;
+      if (expiresIn !== undefined && expiresIn <= 0) {
         throw new InvalidInputError('expiresAt must be in the future.');
       }
-      const token = randomToken(API_TOKEN_PREFIX, 32);
-      const [record] = await db
-        .insert(apiTokens)
-        .values({
+      const created = await auth.api.createApiKey({
+        body: {
           userId: owner.userId,
           name: data.name,
-          prefix: token.slice(0, API_TOKEN_PREFIX.length + 6),
-          tokenHash: hashToken(token),
-          scopes: [...new Set(data.scopes)],
-          expiresAt: data.expiresAt,
-        })
-        .returning(columns);
-      if (!record) throw new Error('Inserting the API token returned no row.');
-      return { token, record };
+          permissions: { api: [...new Set(data.scopes)] },
+          ...(expiresIn !== undefined && { expiresIn }),
+        },
+      });
+      const [row] = await db
+        .select()
+        .from(apiKeys)
+        .where(eq(apiKeys.id, ApiTokenId.parse(created.id)));
+      if (!row) throw new Error('The API key plugin returned a key that is not in api_keys.');
+      return { token: created.key, record: toView(row) };
     },
 
     async list(actor: Actor): Promise<ApiTokenView[]> {
       const owner = requireUser(actor, 'list API tokens');
-      return db
-        .select(columns)
-        .from(apiTokens)
-        .where(eq(apiTokens.userId, owner.userId))
-        .orderBy(desc(apiTokens.createdAt));
+      const rows = await db
+        .select()
+        .from(apiKeys)
+        .where(eq(apiKeys.referenceId, owner.userId))
+        .orderBy(desc(apiKeys.createdAt));
+      return rows.map(toView);
     },
 
     async revoke(actor: Actor, tokenId: ApiTokenId): Promise<void> {
       const owner = requireUser(actor, 'revoke an API token');
-      const mine = owner.instanceRole === 'admin' ? undefined : eq(apiTokens.userId, owner.userId);
-      const revoked = await db
-        .update(apiTokens)
-        .set({ revokedAt: new Date() })
-        .where(and(eq(apiTokens.id, tokenId), mine, isNull(apiTokens.revokedAt)))
-        .returning({ id: apiTokens.id });
-      if (revoked.length === 0) throw new NotFoundError('API token not found or already revoked.');
+      const mine =
+        owner.instanceRole === 'admin' ? undefined : eq(apiKeys.referenceId, owner.userId);
+      const [row] = await db
+        .select({ id: apiKeys.id, referenceId: apiKeys.referenceId })
+        .from(apiKeys)
+        .where(and(eq(apiKeys.id, tokenId), eq(apiKeys.enabled, true), mine));
+      if (!row) throw new NotFoundError('API token not found or already revoked.');
+      await auth.api.updateApiKey({
+        body: { keyId: row.id, userId: row.referenceId, enabled: false },
+      });
     },
 
     /** Resolves a bearer token to the actor it acts as, or null when it is unknown, expired, or revoked. */
     async verify(token: string, via: 'api' | 'mcp'): Promise<UserActor | null> {
       if (!token.startsWith(API_TOKEN_PREFIX)) return null;
-      const now = new Date();
+      const result = await auth.api.verifyApiKey({ body: { key: token } });
+      if (!result.valid || !result.key) return null;
+      const userId = UserId.parse(result.key.referenceId);
       const [row] = await db
-        .update(apiTokens)
-        .set({ lastUsedAt: now })
+        .select({ instanceRole: user.instanceRole })
         .from(user)
-        .where(
-          and(
-            eq(apiTokens.tokenHash, hashToken(token)),
-            eq(user.id, apiTokens.userId),
-            isNull(apiTokens.revokedAt),
-            or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, now)),
-          ),
-        )
-        .returning({
-          userId: apiTokens.userId,
-          scopes: apiTokens.scopes,
-          instanceRole: user.instanceRole,
-        });
+        .where(eq(user.id, userId));
       if (!row) return null;
       return {
         kind: 'user',
-        userId: row.userId,
+        userId,
         instanceRole: row.instanceRole,
         via,
-        scopes: row.scopes,
+        scopes: scopesOf(result.key.permissions),
       };
     },
   };

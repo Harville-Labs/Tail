@@ -53,7 +53,7 @@ and set `secretKey.existingSecret=tail-secret-key`.
 
 ## Other settings
 
-Slack, Discord, and any other variable in [configuration.md](../configuration.md) go through `extraEnv` (plain values) and `extraEnvFrom` (Secrets you manage):
+Slack, Discord, OIDC sign-in ([sso.md](sso.md)), and any other variable in [configuration.md](../configuration.md) go through `extraEnv` (plain values) and `extraEnvFrom` (Secrets you manage):
 
 ```yaml
 extraEnvFrom:

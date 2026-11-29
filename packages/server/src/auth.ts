@@ -1,12 +1,71 @@
+import { apiKey } from '@better-auth/api-key';
 import { type UserActor, UserId } from '@tail/domain';
 import { type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { type GenericOAuthConfig, genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { eq } from 'drizzle-orm';
-import type { Config } from './config.ts';
+import { decodeJwt } from 'jose';
+import { emailDomainAllowed, instanceRoleFromClaims } from './auth-policy.ts';
+import type { AuthConfig, Config, OidcProviderConfig } from './config.ts';
 import { deriveKey } from './crypto.ts';
 import type { Database } from './db/client.ts';
-import { account, session, user, verification } from './db/schema/index.ts';
+import { account, apiKeys, session, user, verification } from './db/schema/index.ts';
 import { promoteFirstUser } from './services/users.ts';
+
+export const API_TOKEN_PREFIX = 'tail_pat_';
+
+/** Tail mints and lists API tokens only through `services.apiTokens`, so the plugin's HTTP routes stay off. */
+const API_KEY_ROUTES = ['create', 'get', 'list', 'update', 'delete', 'verify'].map(
+  (route) => `/api-key/${route}`,
+);
+
+/** A rejected bearer token is an expected outcome, which the API key plugin logs as an error. */
+function logAuth(level: 'debug' | 'info' | 'warn' | 'error', message: string, ...args: unknown[]) {
+  if (message.startsWith('Failed to validate API key')) return;
+  const write = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+  write(`[better-auth] ${message}`, ...args);
+}
+
+export function oidcRedirectUri(origin: string, providerId: string): string {
+  return `${origin}/api/auth/callback/${providerId}`;
+}
+
+function oidcProvider(provider: OidcProviderConfig): GenericOAuthConfig {
+  return {
+    providerId: provider.id,
+    name: provider.name,
+    discoveryUrl: `${provider.issuer}/.well-known/openid-configuration`,
+    requireIdTokenVerification: true,
+    clientId: provider.clientId,
+    clientSecret: provider.clientSecret,
+    scopes: provider.scopes,
+    ...(provider.trustEmail && { mapProfileToUser: () => ({ emailVerified: true }) }),
+  };
+}
+
+/**
+ * Every new user gets an account row in the same transaction, so account hooks see every sign-up
+ * and every OIDC sign-in. A provider with an admin mapping decides the role from the verified ID
+ * token on each sign-in; everyone else falls back to the first-user rule.
+ */
+async function syncInstanceRole(
+  db: Database,
+  auth: AuthConfig,
+  row: { providerId: string; userId: string; idToken?: string | null | undefined },
+  created: boolean,
+): Promise<void> {
+  const admin = auth.oidc.find((provider) => provider.id === row.providerId)?.admin;
+  if (!admin) {
+    if (created) await promoteFirstUser(db);
+    return;
+  }
+  if (!row.idToken) return;
+  const instanceRole = instanceRoleFromClaims(decodeJwt(row.idToken), admin);
+  await db
+    .update(user)
+    .set({ instanceRole })
+    .where(eq(user.id, UserId.parse(row.userId)));
+}
 
 export function createAuth(options: {
   config: Config;
@@ -14,16 +73,30 @@ export function createAuth(options: {
   plugins?: BetterAuthPlugin[];
 }) {
   const { config, db } = options;
+  const { auth } = config;
   return betterAuth({
     appName: 'Tail',
     baseURL: config.origin,
     secret: deriveKey(config.secretKey, 'auth').toString('hex'),
     trustedOrigins: [config.origin],
     telemetry: { enabled: false },
-    plugins: options.plugins ?? [],
+    logger: { log: logAuth },
+    disabledPaths: API_KEY_ROUTES,
+    onAPIError: { errorURL: `${config.origin}/sign-in` },
+    plugins: [
+      apiKey({
+        defaultPrefix: API_TOKEN_PREFIX,
+        startingCharactersConfig: { charactersLength: API_TOKEN_PREFIX.length + 6 },
+        maximumNameLength: 100,
+        rateLimit: { enabled: false },
+        keyExpiration: { minExpiresIn: 0, maxExpiresIn: 36_500 },
+      }),
+      ...(auth.oidc.length > 0 ? [genericOAuth({ config: auth.oidc.map(oidcProvider) })] : []),
+      ...(options.plugins ?? []),
+    ],
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { user, session, account, verification },
+      schema: { user, session, account, verification, apikey: apiKeys },
     }),
     advanced: {
       database: { generateId: false },
@@ -31,19 +104,37 @@ export function createAuth(options: {
         ipAddress: { ipAddressHeaders: [config.trustedProxyHeader] },
       }),
     },
-    emailAndPassword: { enabled: true, minPasswordLength: 10 },
+    emailAndPassword: { enabled: auth.passwordEnabled, minPasswordLength: 10 },
+    account: {
+      encryptOAuthTokens: true,
+      accountLinking: { enabled: true, trustedProviders: [] },
+    },
     user: {
       additionalFields: {
         instanceRole: { type: 'string', required: false, defaultValue: 'user', input: false },
       },
+      validateUserInfo: ({ user: incoming, source }) => {
+        if (source.action !== 'create-user' || auth.allowedEmailDomains.length === 0) return;
+        if (source.method === 'oauth' && !incoming.emailVerified) {
+          return {
+            error: 'email_not_verified',
+            errorDescription:
+              'Your identity provider did not confirm your email address, so Tail cannot check its domain.',
+          };
+        }
+        if (!emailDomainAllowed(String(incoming.email ?? ''), auth.allowedEmailDomains)) {
+          return {
+            error: 'email_domain_not_allowed',
+            errorDescription:
+              'Accounts on this Tail instance are limited to approved email domains.',
+          };
+        }
+      },
     },
     databaseHooks: {
-      user: {
-        create: {
-          after: async () => {
-            await promoteFirstUser(db);
-          },
-        },
+      account: {
+        create: { after: (row) => syncInstanceRole(db, auth, row, true) },
+        update: { after: (row) => syncInstanceRole(db, auth, row, false) },
       },
     },
   });

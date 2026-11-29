@@ -15,6 +15,13 @@
       "when": 1795946753937,
       "tag": "0001_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795947903572,
+      "tag": "0002_api_keys",
+      "breakpoints": true
     }
   ]
 }

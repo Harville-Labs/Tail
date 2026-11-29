@@ -1,5 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth/api';
+import { formText } from './guards.ts';
+import { runtime } from './runtime.ts';
 
 export function safeNext(url: URL): string {
   const next = url.searchParams.get('next') ?? '';
@@ -21,4 +23,45 @@ export async function authAction(
     throw caught;
   }
   redirect(303, safeNext(url));
+}
+
+/** Starts sign-in with the OIDC provider named in the form and sends the browser to it. */
+export async function ssoAction(request: Request, url: URL) {
+  const provider = formText(await request.formData(), 'provider');
+  const { auth, services } = await runtime();
+  if (!services.signInMethods.options().providers.some((known) => known.id === provider)) {
+    return fail(400, {
+      message: 'That sign-in provider is not configured.',
+      values: { email: '', name: '' },
+    });
+  }
+  const next = safeNext(url);
+  const result = await auth.api.signInSocial({
+    body: {
+      provider,
+      callbackURL: next,
+      errorCallbackURL: `/sign-in?next=${encodeURIComponent(next)}`,
+    },
+    headers: request.headers,
+  });
+  if (!result.url) throw new Error(`better-auth returned no authorization URL for "${provider}".`);
+  redirect(303, result.url, { external: true });
+}
+
+const SSO_ERRORS: Record<string, string> = {
+  email_domain_not_allowed:
+    'Your email domain is not allowed on this Tail instance. Ask an administrator for access.',
+  email_not_verified:
+    'Your identity provider has not verified your email address, so Tail cannot create your account.',
+  account_not_linked:
+    'An account with this email already exists. Sign in the way you did before; Tail links an SSO login only when both sides have verified the email.',
+  signup_disabled: 'New accounts cannot be created with this provider.',
+  access_denied: 'Sign-in was canceled at the identity provider.',
+};
+
+/** The message for an `?error=` code that better-auth adds when an SSO sign-in fails. */
+export function ssoErrorMessage(url: URL): string | undefined {
+  const code = url.searchParams.get('error');
+  if (!code) return undefined;
+  return SSO_ERRORS[code] ?? 'Sign-in with your identity provider failed. Try again.';
 }

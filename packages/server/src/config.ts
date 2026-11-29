@@ -15,6 +15,35 @@ const secretKey = z
   })
   .transform((value) => Buffer.from(value, 'base64'));
 
+const flag = z
+  .enum(['true', 'false'], { message: 'must be `true` or `false`' })
+  .transform((value) => value === 'true');
+
+function list<T extends z.ZodType<string, string>>(item: T) {
+  return z
+    .string()
+    .transform((value) => value.split(/[\s,]+/).filter(Boolean))
+    .pipe(z.array(item));
+}
+
+const domain = z
+  .string()
+  .transform((value) => value.toLowerCase())
+  .pipe(
+    z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'must list bare domains, such as `example.com`'),
+  );
+
+const OidcEnv = z.strictObject({
+  ISSUER: z.url(),
+  CLIENT_ID: z.string().min(1),
+  CLIENT_SECRET: z.string().min(1),
+  NAME: z.string().min(1).optional(),
+  SCOPES: list(z.string()).default(['openid', 'email', 'profile']),
+  TRUST_EMAIL: flag.default(false),
+  ADMIN_CLAIM: z.string().min(1).default('groups'),
+  ADMIN_VALUES: list(z.string()).default([]),
+});
+
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: postgresUrl.optional(),
@@ -39,6 +68,16 @@ const Env = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9-]+$/, 'must be a header name, like x-forwarded-for')
     .optional(),
+  AUTH_PASSWORD_ENABLED: flag.default(true),
+  AUTH_ALLOWED_EMAIL_DOMAINS: list(domain).default([]),
+  OIDC_PROVIDERS: list(
+    z
+      .string()
+      .regex(
+        /^[a-z][a-z0-9]{0,31}$/,
+        'must list provider ids of lowercase letters and digits, such as `keycloak,google`',
+      ),
+  ).default([]),
 });
 
 export type Config = {
@@ -50,6 +89,24 @@ export type Config = {
   slack: SlackConfig | null;
   discord: DiscordConfig | null;
   trustedProxyHeader: string | null;
+  auth: AuthConfig;
+};
+
+export type AuthConfig = {
+  passwordEnabled: boolean;
+  allowedEmailDomains: string[];
+  oidc: OidcProviderConfig[];
+};
+
+export type OidcProviderConfig = {
+  id: string;
+  name: string;
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  scopes: string[];
+  trustEmail: boolean;
+  admin: { claim: string; values: string[] } | null;
 };
 
 export type SlackConfig = { signingSecret: string; clientId: string; clientSecret: string };
@@ -78,6 +135,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     );
   }
   const production = e.NODE_ENV === 'production';
+  const oidc = loadOidcProviders(env, e.OIDC_PROVIDERS, production);
+  if (!e.AUTH_PASSWORD_ENABLED && oidc.length === 0) {
+    throw new ConfigError(
+      'AUTH_PASSWORD_ENABLED=false turns off password sign-in, so OIDC_PROVIDERS must name at least one provider or nobody can sign in. See docs/self-hosting/sso.md.',
+    );
+  }
   if (production) {
     const missing = (['DATABASE_URL', 'ORIGIN', 'TAIL_SECRET_KEY'] as const).filter(
       (name) => e[name] === undefined,
@@ -111,7 +174,71 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
           }
         : null,
     trustedProxyHeader: e.TAIL_TRUSTED_PROXY_HEADER ?? null,
+    auth: {
+      passwordEnabled: e.AUTH_PASSWORD_ENABLED,
+      allowedEmailDomains: e.AUTH_ALLOWED_EMAIL_DOMAINS,
+      oidc,
+    },
   };
+}
+
+function loadOidcProviders(
+  env: Record<string, string | undefined>,
+  ids: string[],
+  production: boolean,
+): OidcProviderConfig[] {
+  if (new Set(ids).size !== ids.length) {
+    throw new ConfigError(
+      'OIDC_PROVIDERS lists a provider id twice. Give each provider its own id.',
+    );
+  }
+  const prefixes = ids.map((id) => `OIDC_${id.toUpperCase()}_`);
+  const stray = Object.keys(env).find(
+    (name) =>
+      name.startsWith('OIDC_') &&
+      name !== 'OIDC_PROVIDERS' &&
+      !prefixes.some((prefix) => name.startsWith(prefix)),
+  );
+  if (stray) {
+    throw new ConfigError(
+      `${stray} is set, but its provider is not listed in OIDC_PROVIDERS. Add the provider id to OIDC_PROVIDERS or remove the variable.`,
+    );
+  }
+  return ids.map((id, index) => {
+    const prefix = prefixes[index] ?? '';
+    const fields = Object.fromEntries(
+      Object.entries(env)
+        .filter(([name]) => name.startsWith(prefix))
+        .map(([name, value]) => [name.slice(prefix.length), value]),
+    );
+    const parsed = OidcEnv.safeParse(fields);
+    if (!parsed.success) {
+      const problems = parsed.error.issues.map((issue) =>
+        issue.code === 'unrecognized_keys'
+          ? `${issue.keys.map((name) => prefix + name).join(', ')} is not a provider setting`
+          : `${prefix}${issue.path.join('.')} ${issue.message}`,
+      );
+      throw new ConfigError(
+        `Invalid OIDC provider "${id}":\n  ${problems.join('\n  ')}\nSee docs/self-hosting/sso.md.`,
+      );
+    }
+    const p = parsed.data;
+    const issuer = p.ISSUER.replace(/\/+$/, '');
+    const url = new URL(issuer);
+    if (production && url.protocol !== 'https:' && url.hostname !== 'localhost') {
+      throw new ConfigError(`${prefix}ISSUER must be an https:// URL in production.`);
+    }
+    return {
+      id,
+      name: p.NAME ?? id,
+      issuer,
+      clientId: p.CLIENT_ID,
+      clientSecret: p.CLIENT_SECRET,
+      scopes: p.SCOPES,
+      trustEmail: p.TRUST_EMAIL,
+      admin: p.ADMIN_VALUES.length > 0 ? { claim: p.ADMIN_CLAIM, values: p.ADMIN_VALUES } : null,
+    };
+  });
 }
 
 let cached: Config | undefined;
