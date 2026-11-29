@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ActorRef } from './actor.ts';
 import { CommentId, UserId } from './ids.ts';
-import { IssueStatus } from './issue.ts';
+import { IssueStatus, STATUS_LABELS } from './issue.ts';
 
 export const ALERT_LEVELS = ['off', 'mentions', 'participating', 'all'] as const;
 export const AlertLevel = z.enum(ALERT_LEVELS);
@@ -81,7 +81,7 @@ export function alertActivity(
   }
 }
 
-export type AlertMember = { userId: UserId; level: AlertLevel };
+export type AlertMember = { userId: UserId; level: AlertLevel; verifiedEmail: boolean };
 
 /** Everything that decides who hears about one activity on one issue. */
 export type AlertFacts = {
@@ -94,11 +94,23 @@ export type AlertFacts = {
   /** Explicit issue subscriptions: true is Watch, false is Mute. */
   subscriptions: ReadonlyMap<UserId, boolean>;
   projectWatcherIds: ReadonlySet<UserId>;
-  /** Project members with a verified email, each with their level for this project. */
+  /** Every project member, with their email level for this project. */
   members: readonly AlertMember[];
 };
 
 export type AlertRecipient = { userId: UserId; reason: AlertReason };
+
+/** How one member stands to one activity. Email and the inbox each decide from this. */
+export type Relation = {
+  mentioned: boolean;
+  assignedNow: boolean;
+  assignee: boolean;
+  reporter: boolean;
+  commenter: boolean;
+  /** true is Watch, false is Mute, undefined is neither. */
+  subscription: boolean | undefined;
+  projectWatcher: boolean;
+};
 
 function newAssignee(activity: AlertActivity): UserId | null {
   if (activity.kind === 'issue.created') return activity.assigneeId;
@@ -106,34 +118,66 @@ function newAssignee(activity: AlertActivity): UserId | null {
   return null;
 }
 
-function reasonFor(member: AlertMember, facts: AlertFacts): AlertReason | null {
-  const { userId, level } = member;
-  if (userId === facts.actorUserId || level === 'off') return null;
-  if (facts.mentionedIds.has(userId)) return 'mentioned';
-  if (newAssignee(facts.activity) === userId) return 'assigned';
-  if (level === 'mentions') return null;
-  const subscribed = facts.subscriptions.get(userId);
-  if (subscribed === false) return null;
-  if (
-    subscribed === true ||
-    facts.reporterId === userId ||
-    facts.assigneeId === userId ||
-    facts.commenterIds.has(userId)
-  ) {
+/** How `userId` stands to the activity, or null for the person who made the change. */
+export function relationTo(userId: UserId, facts: AlertFacts): Relation | null {
+  if (userId === facts.actorUserId) return null;
+  return {
+    mentioned: facts.mentionedIds.has(userId),
+    assignedNow: newAssignee(facts.activity) === userId,
+    assignee: facts.assigneeId === userId,
+    reporter: facts.reporterId === userId,
+    commenter: facts.commenterIds.has(userId),
+    subscription: facts.subscriptions.get(userId),
+    projectWatcher: facts.projectWatcherIds.has(userId),
+  };
+}
+
+function reasonFor(level: AlertLevel, relation: Relation): AlertReason | null {
+  if (level === 'off') return null;
+  if (relation.mentioned) return 'mentioned';
+  if (relation.assignedNow) return 'assigned';
+  if (level === 'mentions' || relation.subscription === false) return null;
+  if (relation.subscription || relation.reporter || relation.assignee || relation.commenter) {
     return 'participating';
   }
-  if (level === 'all' && facts.projectWatcherIds.has(userId)) return 'watching';
+  if (level === 'all' && relation.projectWatcher) return 'watching';
   return null;
 }
 
-/** Who gets an email about one activity, and why. Never the person who made the change. */
+/**
+ * Who gets an email about one activity, and why: members with a verified email, at their level.
+ * Never the person who made the change.
+ */
 export function alertRecipients(facts: AlertFacts): AlertRecipient[] {
   const recipients: AlertRecipient[] = [];
   for (const member of facts.members) {
-    const reason = reasonFor(member, facts);
+    const relation = member.verifiedEmail ? relationTo(member.userId, facts) : null;
+    const reason = relation && reasonFor(member.level, relation);
     if (reason) recipients.push({ userId: member.userId, reason });
   }
   return recipients;
+}
+
+/** The status and assignee part of an alert's sentence, from the recipient's point of view. */
+export function describeIssueChange(
+  change: Extract<AlertActivity, { kind: 'issue.changed' }>,
+  recipient: UserId,
+  nameOf: (userId: UserId) => string,
+): string {
+  const parts: string[] = [];
+  if (change.status) {
+    const { from, to } = change.status;
+    parts.push(`changed the status from ${STATUS_LABELS[from]} to ${STATUS_LABELS[to]}`);
+  }
+  if (change.assignee) {
+    const { to } = change.assignee;
+    parts.push(
+      to === null
+        ? 'removed the assignee'
+        : `assigned it to ${to === recipient ? 'you' : nameOf(to)}`,
+    );
+  }
+  return parts.join(' and ');
 }
 
 export type MentionCandidate = { userId: UserId; name: string; email: string };

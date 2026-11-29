@@ -31,6 +31,9 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `POST /api/v1/issues/{key}/repositories`            | Open the issue in another connected repository: `{ "repository": "acme/app" }`.                                       |
 | `POST /api/v1/projects/{key}/attachments?filename=` | Upload a file as the raw body. Returns its `markdown`; the file is attached once a saved body or comment links to it. |
 | `GET /api/v1/issues/{key}/attachments`              | Files attached to the issue and its comments.                                                                         |
+| `GET /api/v1/notifications`                         | Your inbox, newest first (below).                                                                                     |
+| `POST /api/v1/notifications/read`                   | Mark inbox entries read (below).                                                                                      |
+| `GET /api/v1/me/issues`                             | Issues that concern you across your projects (below).                                                                 |
 | `POST /api/v1/intake`                               | Public feedback intake (below).                                                                                       |
 | `GET /api/v1/openapi.json`                          | The OpenAPI document.                                                                                                 |
 
@@ -70,6 +73,16 @@ The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on
 When the project is connected to GitHub or GitLab, `POST /api/v1/projects/{key}/issues` takes `repositories`: the repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps the issue in Tail only. Without it, the issue goes into the repositories selected by default in the integration settings. A path the project doesn't connect, or one that two connected repositories share, answers `422`.
 
 `GET /api/v1/issues/{key}/repositories` lists each connected repository with its `state`: `linked` (with its `externalUrl`), `pending` while sync creates the copy, or `available`. `POST` to the same path with `{ "repository": "acme/app" }` opens the issue there too and answers the same list. It needs the member role or higher, and adding a repository the issue is already in changes nothing. See [integrations/github.md](integrations/github.md#several-repositories-in-one-project).
+
+### Inbox
+
+`GET /api/v1/notifications` lists the token owner's inbox entries, newest first: `{ "notifications": [...], "nextCursor": "..." }`. Each has its `id`, `reason` (`mentioned`, `assigned`, `reported`, `commented`, or `watching`), `readAt`, `createdAt`, `actor` (a display name), `summary` (such as `assigned it to you`), and the `issue` it is about. `?unread=true` lists only unread entries; `limit` (1 to 200, default 50) and `cursor` page as for issues. Archived entries and entries from projects you have left aren't listed. See [guide/inbox.md](guide/inbox.md) for who gets an entry.
+
+`POST /api/v1/notifications/read` takes exactly one of `{ "ids": [...] }`, `{ "issueId": "..." }`, or `{ "all": true }` and answers `{ "updated": 2 }`, the number of unread entries it marked read. It needs a token with the `write` scope.
+
+### My issues
+
+`GET /api/v1/me/issues` lists issues across every project you are a member of, most recently updated first. `view` is `assigned` (the default), `reported`, `subscribed` (watched or mentioned), or `recent` (any of those, plus issues you commented on). It takes `state`, `priority`, `type`, `label`, `q`, and `limit` as in [Listing issues](#listing-issues). `nextCursor` is a string here; pass it back as `cursor`.
 
 ### Concurrent edits
 

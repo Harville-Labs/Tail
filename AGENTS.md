@@ -57,7 +57,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Use a service from a route.** `const actor = requireSession(locals, url)` and `const { services } = await runtime()` from `#lib/server/`. Wrap loads in `orHttpError(...)` and return `failAction(caught, values)` from form actions.
 
-**Record an issue event.** Call `recordActivity(tx, ctx, ...)` from `services/activity.ts` inside the change's transaction; never insert into `issue_events` directly. It queues chat notifications and email alerts. To make a new kind of event send email, teach `alertActivity` in `packages/domain/src/alerts.ts` to read it and extend `alerts.test.ts`.
+**Record an issue event.** Call `recordActivity(tx, ctx, ...)` from `services/activity.ts` inside the change's transaction; never insert into `issue_events` directly. It queues chat notifications and the fan-out to inboxes and email alerts. To make a new kind of event reach the inbox and email, teach `alertActivity` in `packages/domain/src/alerts.ts` to read it and extend `alerts.test.ts`.
 
 **Add a job.** Add its payload type and Zod schema in `packages/server/src/jobs/definitions.ts`, enqueue it with `jobs.enqueue(name, payload, { tx })` inside the transaction that made the change, and register its handler in `packages/server/src/jobs/handlers.ts`.
 

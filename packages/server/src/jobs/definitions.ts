@@ -15,7 +15,8 @@ export type JobPayloads = {
   'sync.poll': { integrationId: IntegrationId };
   'notify.issue': { issueId: IssueId; event?: NotificationEvent | undefined };
   'attachments.cleanup': Record<string, never>;
-  'email.issue-event': { eventId: IssueEventId };
+  'issue-event.fan-out': { eventId: IssueEventId };
+  'inbox.cleanup': Record<string, never>;
   'email.deliver': { alertId: EmailAlertId };
   'email.digest-tick': Record<string, never>;
   'email.digest': { userId: UserId; date: string };
@@ -35,7 +36,8 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'sync.poll': z.object({ integrationId: IntegrationId }),
   'notify.issue': z.object({ issueId: IssueId, event: NotificationEvent.optional() }),
   'attachments.cleanup': z.strictObject({}),
-  'email.issue-event': z.object({ eventId: IssueEventId }),
+  'issue-event.fan-out': z.object({ eventId: IssueEventId }),
+  'inbox.cleanup': z.strictObject({}),
   'email.deliver': z.object({ alertId: EmailAlertId }),
   'email.digest-tick': z.strictObject({}),
   'email.digest': z.object({ userId: UserId, date: z.iso.date() }),
@@ -59,7 +61,7 @@ export const QUEUE_OPTIONS: Partial<Record<JobName, typeof MAIL_RETRIES>> = {
   'email.deliver': MAIL_RETRIES,
   'email.digest': MAIL_RETRIES,
   'email.send': MAIL_RETRIES,
-  'email.issue-event': { ...MAIL_RETRIES, retryDelay: 5 },
+  'issue-event.fan-out': { ...MAIL_RETRIES, retryDelay: 5 },
 };
 
 export function isJobName(name: string): name is JobName {

@@ -21,11 +21,15 @@ let {
   members,
   labels,
   showState = true,
+  showStatus = true,
+  showAssignee = true,
 }: {
   filters: IssueFilters;
   members: { userId: string; name: string }[];
   labels: { name: string }[];
   showState?: boolean;
+  showStatus?: boolean;
+  showAssignee?: boolean;
 } = $props();
 
 let query = $derived(filters.q);
@@ -95,12 +99,14 @@ const count = $derived(activeFilterCount(filters));
     {/if}
   </div>
   <div class="flex flex-wrap items-center gap-1">
-    <FilterMenu
-      label="Status"
-      options={STATUS_OPTIONS}
-      selected={filters.status}
-      onchange={(v) => apply({ ...filters, status: toggle(filters.status, v as IssueStatus) })}
-    />
+    {#if showStatus}
+      <FilterMenu
+        label="Status"
+        options={STATUS_OPTIONS}
+        selected={filters.status}
+        onchange={(v) => apply({ ...filters, status: toggle(filters.status, v as IssueStatus) })}
+      />
+    {/if}
     <FilterMenu
       label="Priority"
       options={PRIORITY_OPTIONS}
@@ -113,12 +119,14 @@ const count = $derived(activeFilterCount(filters));
       selected={filters.type}
       onchange={(v) => apply({ ...filters, type: toggle(filters.type, v as IssueType) })}
     />
-    <FilterMenu
-      label="Assignee"
-      options={assigneeOptions}
-      selected={filters.assignee ? [filters.assignee] : []}
-      onchange={(v) => apply({ ...filters, assignee: filters.assignee === v ? null : v })}
-    />
+    {#if showAssignee}
+      <FilterMenu
+        label="Assignee"
+        options={assigneeOptions}
+        selected={filters.assignee ? [filters.assignee] : []}
+        onchange={(v) => apply({ ...filters, assignee: filters.assignee === v ? null : v })}
+      />
+    {/if}
     <FilterMenu
       label="Label"
       options={labelOptions}

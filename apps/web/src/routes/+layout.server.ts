@@ -1,11 +1,16 @@
+import { INBOX_KEY } from '#lib/live.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ depends, locals }) => {
   const session = locals.session;
-  if (!session) return { user: null, projects: [] };
+  if (!session) return { user: null, projects: [], unread: 0 };
+  depends(INBOX_KEY);
   const { services } = await runtime();
-  const projects = await services.projects.list(session.actor);
+  const [projects, unread] = await Promise.all([
+    services.projects.list(session.actor),
+    services.inbox.unreadCount(session.actor),
+  ]);
   return {
     user: {
       id: session.actor.userId,
@@ -14,6 +19,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
       isAdmin: session.actor.instanceRole === 'admin',
     },
     projects: projects.map((p) => ({ key: p.key, name: p.name, role: p.role })),
+    unread,
     attachmentMaxBytes: services.attachments.maxBytes,
   };
 };

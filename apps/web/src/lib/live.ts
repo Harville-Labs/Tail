@@ -10,6 +10,8 @@ export type LiveChange = z.infer<typeof Change>;
 export const projectKey = (projectId: string) => `tail:project:${projectId}`;
 /** The `depends` key of an issue page's load. */
 export const issueKey = (issueId: string) => `tail:issue:${issueId}`;
+/** The `depends` key of loads that show the signed-in user's inbox or its unread count. */
+export const INBOX_KEY = 'tail:inbox';
 
 export function changeKeys(change: LiveChange): string[] {
   return [projectKey(change.projectId), issueKey(change.issueId)];
@@ -35,6 +37,8 @@ export function reconnectDelay(attempt: number, random: number): number {
 
 export type LiveHandlers = {
   change(change: LiveChange): void;
+  /** The signed-in user's inbox changed. */
+  inbox(): void;
   /** Called when changes may have been missed: after a reconnect, or when the server says so. */
   resync(): void;
 };
@@ -61,6 +65,7 @@ export function connectLive(handlers: LiveHandlers): () => void {
       const change = parseChange(event.data);
       if (change) handlers.change(change);
     });
+    source.addEventListener('inbox', () => handlers.inbox());
     source.addEventListener('resync', () => handlers.resync());
     source.onerror = () => {
       source?.close();

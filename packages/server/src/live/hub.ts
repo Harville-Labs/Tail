@@ -1,10 +1,20 @@
 import type { ProjectId, UserActor, UserId } from '@tail/domain';
-import type { LiveChange } from '../services/live.ts';
+import type { InboxChange, LiveChange } from '../services/live.ts';
 
-/** `resync`: changes may have been missed, so a page should reload everything it shows. */
-export type LiveMessage = { kind: 'change'; change: LiveChange } | { kind: 'resync' };
+/**
+ * `inbox`: the subscriber's own inbox changed. `resync`: changes may have been missed, so a page
+ * should reload everything it shows.
+ */
+export type LiveMessage =
+  | { kind: 'change'; change: LiveChange }
+  | { kind: 'inbox' }
+  | { kind: 'resync' };
 
-export type LiveFeedHandlers = { change(change: LiveChange): void; resync(): void };
+export type LiveFeedHandlers = {
+  change(change: LiveChange): void;
+  inbox(change: InboxChange): void;
+  resync(): void;
+};
 export type LiveFeed = { close(): Promise<void> };
 
 export type LiveSubscriber = { send(message: LiveMessage): void; end(): void };
@@ -38,6 +48,7 @@ type Access = { allowed: Promise<boolean>; at: number };
 /**
  * Fans the change feed out to subscribers. Each change goes only to users who may read the
  * changed issue's project, checked through the live service and cached per user and project.
+ * An inbox change goes only to the user whose inbox it is.
  */
 export function createLiveHub(options: LiveHubOptions): LiveHub {
   const maxPerUser = options.maxPerUser ?? MAX_LIVE_PER_USER;
@@ -74,6 +85,11 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
         void allowed(entry.actor, change.projectId).then((ok) => {
           if (ok && entries.has(entry)) deliver(entry, { kind: 'change', change });
         });
+      }
+    },
+    inbox(change) {
+      for (const entry of entries) {
+        if (entry.actor.userId === change.userId) deliver(entry, { kind: 'inbox' });
       }
     },
     resync() {

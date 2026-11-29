@@ -1,8 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  ACTIVITIES,
+  ACTOR,
+  ASSIGNING,
+  facts,
+  ME,
+  OTHER,
+  ROLES,
+  type Role,
+  uuid,
+} from './alert-fixtures.ts';
+import {
   ALERT_LEVELS,
-  type AlertActivity,
-  type AlertFacts,
   type AlertLevel,
   type AlertReason,
   alertActivity,
@@ -11,84 +20,7 @@ import {
   findMentions,
   localClock,
 } from './alerts.ts';
-import { CommentId, IntakeKeyId, IntegrationId, UserId } from './ids.ts';
-
-const uuid = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const id = (n: number) => UserId.parse(uuid(n));
-const ME = id(1);
-const ACTOR = id(2);
-const OTHER = id(3);
-
-type Role =
-  | 'actor'
-  | 'unrelated'
-  | 'reporter'
-  | 'assignee'
-  | 'new assignee'
-  | 'commenter'
-  | 'mentioned'
-  | 'watcher'
-  | 'muted reporter'
-  | 'muted but mentioned'
-  | 'project watcher'
-  | 'muted project watcher';
-
-const ROLES: readonly Role[] = [
-  'actor',
-  'unrelated',
-  'reporter',
-  'assignee',
-  'new assignee',
-  'commenter',
-  'mentioned',
-  'watcher',
-  'muted reporter',
-  'muted but mentioned',
-  'project watcher',
-  'muted project watcher',
-];
-
-const ACTIVITIES: Record<string, (assignee: UserId | null) => AlertActivity> = {
-  'issue created': (assignee) => ({ kind: 'issue.created', assigneeId: assignee }),
-  'status changed': () => ({
-    kind: 'issue.changed',
-    status: { from: 'todo', to: 'done' },
-    assignee: null,
-  }),
-  'assignee changed': (assignee) => ({
-    kind: 'issue.changed',
-    status: null,
-    assignee: { from: OTHER, to: assignee },
-  }),
-  'comment added': () => ({ kind: 'comment.created', commentId: CommentId.parse(uuid(9)) }),
-};
-
-const ASSIGNING = new Set(['issue created', 'assignee changed']);
-
-/** Puts ME in `role` on an issue that ACTOR just changed. */
-function facts(role: Role, level: AlertLevel, event: string): AlertFacts {
-  const assigneeId = role === 'assignee' || role === 'new assignee' ? ME : OTHER;
-  const newAssignee = role === 'new assignee' && ASSIGNING.has(event) ? ME : OTHER;
-  const make = ACTIVITIES[event];
-  if (!make) throw new Error(`Unknown event ${event}`);
-  const muted = role.startsWith('muted');
-  return {
-    activity: make(newAssignee),
-    actorUserId: role === 'actor' ? ME : ACTOR,
-    reporterId: role === 'reporter' || role === 'muted reporter' || role === 'actor' ? ME : OTHER,
-    assigneeId,
-    commenterIds: new Set(role === 'commenter' ? [ME, OTHER] : [OTHER]),
-    mentionedIds: new Set(role === 'mentioned' || role === 'muted but mentioned' ? [ME] : []),
-    subscriptions: new Map<UserId, boolean>(
-      role === 'watcher' ? [[ME, true]] : muted ? [[ME, false]] : [],
-    ),
-    projectWatcherIds: new Set(role.endsWith('project watcher') ? [ME] : []),
-    members: [
-      { userId: ME, level },
-      { userId: ACTOR, level: 'all' },
-    ],
-  };
-}
+import { CommentId, IntakeKeyId, IntegrationId } from './ids.ts';
 
 /** The rules, written out as a table: what ME gets at each level. */
 function expected(role: Role, level: AlertLevel, event: string): AlertReason | null {
@@ -134,11 +66,10 @@ describe('alertRecipients', () => {
   });
 
   test('people who are not project members with a verified email get nothing', () => {
-    const recipients = alertRecipients({
-      ...facts('mentioned', 'all', 'comment added'),
-      members: [],
-    });
-    expect(recipients).toEqual([]);
+    const mentioned = facts('mentioned', 'all', 'comment added');
+    expect(alertRecipients({ ...mentioned, members: [] })).toEqual([]);
+    const unverified = mentioned.members.map((m) => ({ ...m, verifiedEmail: false }));
+    expect(alertRecipients({ ...mentioned, members: unverified })).toEqual([]);
   });
 });
 

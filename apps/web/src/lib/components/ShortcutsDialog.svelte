@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Modal } from '@sivir-ui/svelte';
+import { INBOX_SHORTCUTS } from '#lib/inbox.ts';
 import { SHORTCUTS } from '#lib/shortcuts.ts';
 
 let { open = $bindable(false) }: { open: boolean } = $props();
@@ -17,7 +18,7 @@ const BOARD = [
     </Modal.Header>
     <Modal.Body>
       <dl class="flex flex-col gap-2.5">
-        {#each [...SHORTCUTS, ...BOARD] as shortcut (shortcut.label)}
+        {#each [...SHORTCUTS, ...INBOX_SHORTCUTS, ...BOARD] as shortcut (shortcut.label)}
           <div class="flex items-center justify-between gap-4">
             <dt>{shortcut.label}</dt>
             <dd class="flex shrink-0 gap-1">

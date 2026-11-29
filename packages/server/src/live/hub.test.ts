@@ -69,6 +69,17 @@ describe('live hub', () => {
     expect(b.messages).toEqual([]);
   });
 
+  test('sends an inbox change only to the user whose inbox it is, with no content', async () => {
+    const s = setup(new Map());
+    const a = s.inbox(alice);
+    const b = s.inbox(bob);
+    s.feed().inbox({ userId: alice.userId });
+    await s.settle();
+    expect(a.messages).toEqual([{ kind: 'inbox' }]);
+    expect(b.messages).toEqual([]);
+    expect(s.checks()).toBe(0);
+  });
+
   test('reuses an access answer until it expires, so a removed member stops hearing', async () => {
     const readers = new Map([[projectA, new Set<string>([alice.userId])]]);
     const s = setup(readers);

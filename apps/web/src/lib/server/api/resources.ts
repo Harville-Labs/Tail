@@ -8,7 +8,10 @@ import {
   CreateCommentBody,
   CreateIssueBody,
   ListIssuesQuery,
+  ListNotificationsQuery,
   ListProjectsQuery,
+  MarkNotificationsReadBody,
+  MyIssuesQuery,
   queryObject,
   UpdateIssueBody,
 } from './schemas.ts';
@@ -163,4 +166,23 @@ export const uploadAttachment: Handler = async (req, deps) => {
 export const listAttachments: Handler = async (req, deps) => {
   const { actor, issue: current } = await issue(req, deps);
   return Response.json({ attachments: await deps.services.attachments.list(actor, current.id) });
+};
+
+export const listNotifications: Handler = async (req, { services }) => {
+  const actor = await authenticate(req.request, services);
+  const query = parseInput(ListNotificationsQuery, queryObject(req.url));
+  const page = await services.inbox.list(actor, query);
+  return Response.json({ notifications: page.entries, nextCursor: page.nextCursor });
+};
+
+export const markNotificationsRead: Handler = async (req, { services }) => {
+  const actor = await authenticate(req.request, services);
+  const body = parseInput(MarkNotificationsReadBody, await readJson(req.request, BODY_LIMIT));
+  return Response.json({ updated: await services.inbox.markRead(actor, body) });
+};
+
+export const listMyIssues: Handler = async (req, { services }) => {
+  const actor = await authenticate(req.request, services);
+  const query = parseInput(MyIssuesQuery, queryObject(req.url));
+  return Response.json(await services.myIssues.list(actor, query));
 };

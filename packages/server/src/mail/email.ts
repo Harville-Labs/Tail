@@ -1,13 +1,19 @@
-import { alertRecipients, digestDue, type UserId } from '@tail/domain';
+import {
+  type AlertDelivery,
+  type AlertRecipient,
+  digestDue,
+  type IssueEventId,
+  type UserId,
+} from '@tail/domain';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Config } from '../config.ts';
 import type { SecretBox } from '../crypto.ts';
-import type { Database } from '../db/client.ts';
+import type { Database, Transaction } from '../db/client.ts';
 import { alertPreferences, emailAlerts, user } from '../db/schema/index.ts';
 import type { JobPayload, Jobs } from '../jobs/index.ts';
 import { withLease } from '../jobs/lease.ts';
-import { DEFAULT_DELIVERY, loadAlertContext, loadAlertFacts, loadAlertItem } from './facts.ts';
+import { DEFAULT_DELIVERY, loadAlertItem } from './facts.ts';
 import { type Footer, type RenderedEmail, renderAlert, renderDigest } from './render.ts';
 import type { Mailer, MailMessage } from './transport.ts';
 import { unsubscribeTokens, unsubscribeUrl } from './unsubscribe.ts';
@@ -47,7 +53,29 @@ export function enqueueAccountEmail(
   return jobs.enqueue('email.send', { sealed: secrets.seal(JSON.stringify({ to, ...email })) });
 }
 
-/** The email jobs: fan out an issue event, deliver one alert, and send daily digests. */
+/**
+ * Records one email alert per recipient of an issue event, and queues delivery for those who
+ * want email at once. A rerun records nothing new and queues nothing.
+ */
+export async function queueEmailAlerts(
+  tx: Transaction,
+  jobs: Pick<Jobs, 'enqueue'>,
+  eventId: IssueEventId,
+  recipients: readonly AlertRecipient[],
+  delivery: ReadonlyMap<UserId, AlertDelivery>,
+): Promise<void> {
+  for (const { userId, reason } of recipients) {
+    const digest = (delivery.get(userId) ?? DEFAULT_DELIVERY) === 'digest';
+    const [row] = await tx
+      .insert(emailAlerts)
+      .values({ userId, issueEventId: eventId, reason, digest })
+      .onConflictDoNothing()
+      .returning({ id: emailAlerts.id });
+    if (row && !digest) await jobs.enqueue('email.deliver', { alertId: row.id }, { tx });
+  }
+}
+
+/** The email jobs: deliver one alert and send daily digests. */
 export function createEmail(deps: EmailDeps) {
   const { db, jobs, mailer, config } = deps;
   const now = deps.now ?? (() => new Date());
@@ -73,25 +101,6 @@ export function createEmail(deps: EmailDeps) {
   }
 
   return {
-    /** Decides who hears about an event. Recording each alert once makes a rerun a no-op. */
-    async issueEvent(payload: JobPayload<'email.issue-event'>): Promise<void> {
-      const context = await loadAlertContext(db, payload.eventId);
-      if (!context) return;
-      const { facts, delivery } = await loadAlertFacts(db, context);
-      const recipients = alertRecipients(facts);
-      await db.transaction(async (tx) => {
-        for (const { userId, reason } of recipients) {
-          const digest = (delivery.get(userId) ?? DEFAULT_DELIVERY) === 'digest';
-          const [row] = await tx
-            .insert(emailAlerts)
-            .values({ userId, issueEventId: payload.eventId, reason, digest })
-            .onConflictDoNothing()
-            .returning({ id: emailAlerts.id });
-          if (row && !digest) await jobs.enqueue('email.deliver', { alertId: row.id }, { tx });
-        }
-      });
-    },
-
     /** Holds a lease, not a row lock, across the SMTP call, so a slow server pins no connection. */
     async deliver(payload: JobPayload<'email.deliver'>): Promise<void> {
       await withLease(db, `email.deliver:${payload.alertId}`, DELIVER_LEASE, async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import postgres from 'postgres';
+import type { JobPayload } from '../jobs/index.ts';
 import { LIVE_CHANNEL } from '../services/live.ts';
 import { createUser, testDatabaseUrl, useTestDatabase } from '../testing.ts';
 import { createLiveHub, type LiveMessage } from './hub.ts';
@@ -77,6 +78,16 @@ describe.skipIf(!testDatabaseUrl)('live updates', () => {
       expect(heard.bob).toEqual([
         { kind: 'change', change: { projectId: bobs.id, issueId: own.id } },
       ]);
+
+      await env.services.memberships.add(alice, shared.id, { email: bob.email, role: 'member' });
+      await env.services.comments.create(alice, acme.id, { body: 'Can you look, @Bob?' });
+      for (const job of await env.jobs.boss.findJobs('issue-event.fan-out')) {
+        await env.services.inbox.fanOut(job.data as JobPayload<'issue-event.fan-out'>);
+      }
+      await until(() => heard.bob.some((m) => m.kind === 'inbox'), 'the inbox change');
+      await settle();
+      expect(heard.bob.filter((m) => m.kind === 'inbox')).toEqual([{ kind: 'inbox' }]);
+      expect(heard.alice.filter((m) => m.kind === 'inbox')).toEqual([]);
     } finally {
       await hub.close();
     }

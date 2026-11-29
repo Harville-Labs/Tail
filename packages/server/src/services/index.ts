@@ -6,6 +6,7 @@ import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
 import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
+import { inboxService } from './inbox.ts';
 import { intakeKeyService } from './intake-keys.ts';
 import { integrationService } from './integrations.ts';
 import { inviteService } from './invites.ts';
@@ -13,6 +14,7 @@ import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
 import { liveService } from './live.ts';
 import { membershipService } from './memberships.ts';
+import { myIssueService } from './my-issues.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
 import { repositoryService } from './repositories.ts';
@@ -31,6 +33,8 @@ export function createServices(ctx: ServiceContext) {
     attachments: attachmentService(ctx),
     labels: labelService(ctx),
     live: liveService(ctx),
+    inbox: inboxService(ctx),
+    myIssues: myIssueService(ctx),
     events: eventService(ctx),
     externalLinks: externalLinkService(ctx),
     apiTokens: apiTokenService(ctx),
@@ -55,6 +59,7 @@ export type { ServiceContext } from './context.ts';
 export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';
+export * from './inbox.ts';
 export * from './intake-keys.ts';
 export * from './integrations.ts';
 export * from './invites.ts';
@@ -63,6 +68,7 @@ export * from './issues.ts';
 export * from './labels.ts';
 export * from './live.ts';
 export * from './memberships.ts';
+export * from './my-issues.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
 export * from './repositories.ts';

@@ -1,11 +1,21 @@
-export type ShortcutAction = 'new-issue' | 'search' | 'help' | 'list' | 'board' | 'triage';
+export type ShortcutAction =
+  | 'new-issue'
+  | 'search'
+  | 'help'
+  | 'inbox'
+  | 'my-issues'
+  | 'list'
+  | 'board'
+  | 'triage';
 
 export type Shortcut = { keys: string[]; action: ShortcutAction; label: string };
 
-/** Single-key shortcuts; `g` then a letter navigates within a project. */
+/** Single-key shortcuts; `g` then a letter navigates. */
 export const SHORTCUTS: Shortcut[] = [
   { keys: ['c'], action: 'new-issue', label: 'New issue' },
   { keys: ['/'], action: 'search', label: 'Search issues' },
+  { keys: ['g', 'n'], action: 'inbox', label: 'Go to inbox' },
+  { keys: ['g', 'm'], action: 'my-issues', label: 'Go to My issues' },
   { keys: ['g', 'i'], action: 'list', label: 'Go to issue list' },
   { keys: ['g', 'b'], action: 'board', label: 'Go to board' },
   { keys: ['g', 't'], action: 'triage', label: 'Go to triage' },
@@ -24,7 +34,7 @@ export type KeyInput = {
   } | null;
 };
 
-function isTyping(target: KeyInput['target']): boolean {
+export function isTyping(target: KeyInput['target']): boolean {
   if (!target) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName?.toLowerCase();

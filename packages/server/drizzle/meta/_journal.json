@@ -78,6 +78,13 @@
       "when": 1795967337654,
       "tag": "0010_issue_sync_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795970499386,
+      "tag": "0011_inbox",
+      "breakpoints": true
     }
   ]
 }

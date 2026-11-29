@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { UserActor } from '@tail/domain';
+import type { JobPayload } from '@tail/server';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import { handleMcpRequest } from './handler.ts';
 
@@ -85,6 +86,8 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       add_comment: [false, false],
       list_attachments: [true, undefined],
       add_attachment: [false, false],
+      list_notifications: [true, undefined],
+      my_issues: [true, undefined],
     });
   });
 
@@ -248,7 +251,9 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'get_issue',
       'list_attachments',
       'list_labels',
+      'list_notifications',
       'list_projects',
+      'my_issues',
       'search_issues',
     ]);
     const refused = await client.callTool({
@@ -266,5 +271,29 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const client = await connect(env, await tokenFor(env, stranger, ['read', 'write']));
     const result = await client.callTool({ name: 'list_labels', arguments: { project: 'TAIL' } });
     expect(text(result)).toBe('Project not found.');
+  });
+
+  test('list_notifications and my_issues read the caller’s own inbox and issues', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const project = await env.services.projects.getByKey(owner, 'TAIL');
+    const bea = await createUser(env.db, { name: 'Bea' });
+    await env.services.memberships.add(owner, project.id, { email: bea.email, role: 'member' });
+    const issue = await env.services.issues.create(owner, project.id, {
+      title: 'Crash on save',
+      assigneeId: bea.userId,
+    });
+    for (const job of await env.jobs.boss.findJobs('issue-event.fan-out')) {
+      await env.services.inbox.fanOut(job.data as JobPayload<'issue-event.fan-out'>);
+    }
+    const client = await connect(env, await tokenFor(env, bea, ['read']));
+    const inbox = await client.callTool({ name: 'list_notifications', arguments: {} });
+    expect(text(inbox)).toContain(
+      `[unread] ${issue.key} Crash on save: Owner opened the issue (assigned,`,
+    );
+    const mine = await client.callTool({ name: 'my_issues', arguments: { view: 'assigned' } });
+    expect(text(mine)).toContain(`${issue.key} [`);
+    const reported = await client.callTool({ name: 'my_issues', arguments: { view: 'reported' } });
+    expect(text(reported)).toBe('No issues match.');
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { JobPayload } from '@tail/server';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import {
   addIssueRepository,
@@ -12,7 +13,10 @@ import {
   listIssues,
   listLabels,
   listMembers,
+  listMyIssues,
+  listNotifications,
   listProjects,
+  markNotificationsRead,
   updateIssue,
 } from './resources.ts';
 import {
@@ -24,7 +28,10 @@ import {
   IssuePage,
   IssueRepositoryList,
   LabelList,
+  MarkedRead,
   MemberList,
+  MyIssuePage,
+  NotificationPage,
   Project,
   ProjectList,
 } from './schemas.ts';
@@ -254,5 +261,71 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     expect((await documented(unknown, ErrorBody)).error.message).toContain(
       'acme/zzz is not a repository connected to this project',
     );
+  });
+
+  test('the inbox lists, filters, and marks read; My issues spans your projects', async () => {
+    const env = t();
+    const { owner, project, token } = await setup(env);
+    const bea = await createUser(env.db, { name: 'Bea' });
+    await env.services.memberships.add(owner, project.id, { email: bea.email, role: 'member' });
+    const beaToken = (await env.services.apiTokens.create(bea, { name: 'cli' })).token;
+    const beaReadOnly = (await env.services.apiTokens.create(bea, { name: 'ro', scopes: ['read'] }))
+      .token;
+    const issue = await env.services.issues.create(owner, project.id, {
+      title: 'Crash on save',
+      assigneeId: bea.userId,
+    });
+    await env.services.comments.create(owner, issue.id, { body: 'Can you look, @Bea?' });
+    for (const job of await env.jobs.boss.findJobs('issue-event.fan-out')) {
+      await env.services.inbox.fanOut(job.data as JobPayload<'issue-event.fan-out'>);
+    }
+
+    const page = await documented(
+      await call(listNotifications, { token: beaToken, path: '/api/v1/notifications?limit=1' }),
+      NotificationPage,
+    );
+    expect(page.notifications.map((n) => [n.reason, n.actor, n.summary, n.issue.key])).toEqual([
+      ['mentioned', 'Owner', 'commented', 'TAIL-1'],
+    ]);
+    expect(page.nextCursor).not.toBeNull();
+    const [mention] = page.notifications;
+
+    const refused = await call(markNotificationsRead, {
+      method: 'POST',
+      token: beaReadOnly,
+      body: { all: true },
+    });
+    expect(refused.status).toBe(403);
+    const both = await call(markNotificationsRead, {
+      method: 'POST',
+      token: beaToken,
+      body: { ids: [mention?.id], all: true },
+    });
+    expect(both.status).toBe(422);
+    const marked = await call(markNotificationsRead, {
+      method: 'POST',
+      token: beaToken,
+      body: { ids: [mention?.id] },
+    });
+    expect(await documented(marked, MarkedRead)).toEqual({ updated: 1 });
+    const unread = await documented(
+      await call(listNotifications, { token: beaToken, path: '/api/v1/notifications?unread=true' }),
+      NotificationPage,
+    );
+    expect(unread.notifications.map((n) => n.summary)).toEqual(['opened the issue']);
+    expect((await call(listNotifications, { token })).status).toBe(200);
+
+    const mine = await documented(
+      await call(listMyIssues, { token: beaToken, path: '/api/v1/me/issues?view=assigned' }),
+      MyIssuePage,
+    );
+    expect(mine.issues.map((i) => i.key)).toEqual(['TAIL-1']);
+    const reported = await documented(
+      await call(listMyIssues, { token: beaToken, path: '/api/v1/me/issues?view=reported' }),
+      MyIssuePage,
+    );
+    expect(reported).toEqual({ issues: [], nextCursor: null });
+    const wrong = await call(listMyIssues, { token: beaToken, path: '/api/v1/me/issues?view=x' });
+    expect(wrong.status).toBe(422);
   });
 });
