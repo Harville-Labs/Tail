@@ -6,6 +6,7 @@ import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import IssueWatch from '#lib/components/IssueWatch.svelte';
 import LabelPicker from '#lib/components/LabelPicker.svelte';
 import PriorityIcon from '#lib/components/PriorityIcon.svelte';
 import ProviderIcon from '#lib/components/ProviderIcon.svelte';
@@ -131,6 +132,7 @@ let commenting = $state(false);
       {/snippet}
     </FieldSelect>
     <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
+    <IssueWatch state={data.watch} />
     {#if issue.reporterEmail}
       <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">
         <span class="text-foreground-muted">Reporter</span>

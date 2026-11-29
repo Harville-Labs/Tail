@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { parseWatchChoice } from '#lib/alerts.ts';
 import { parseIssueUpdate } from '#lib/issue-form.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
@@ -15,13 +16,14 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const issue = await orHttpError(
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
-  const [comments, events, links, attachments] = await Promise.all([
+  const [comments, events, links, attachments, watch] = await Promise.all([
     orHttpError(services.comments.list(actor, issue.id)),
     orHttpError(services.events.list(actor, issue.id)),
     orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
     orHttpError(services.attachments.list(actor, issue.id)),
+    orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
   ]);
-  return { issue, comments, events, links, attachments };
+  return { issue, comments, events, links, attachments, watch };
 };
 
 export const actions: Actions = {
@@ -49,5 +51,20 @@ export const actions: Actions = {
       return failAction(caught, {});
     }
     return { updated: true };
+  },
+  watch: async ({ locals, params, request, url }) => {
+    const actor = requireSession(locals, url);
+    const subscribed = parseWatchChoice(formText(await request.formData(), 'watch'));
+    if (subscribed === undefined) {
+      return fail(400, { message: 'Choose Watch, Mute, or the default.', values: {} });
+    }
+    const { services } = await runtime();
+    try {
+      const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
+      await services.alertSettings.setIssueWatch(actor, issue.id, subscribed);
+    } catch (caught) {
+      return failAction(caught, {});
+    }
+    return { watched: true };
   },
 };
