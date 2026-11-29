@@ -106,9 +106,8 @@ function onkeydown(event: KeyboardEvent) {
 <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="flex min-w-0 flex-col gap-6">
     <header class="flex flex-col gap-2">
-      <p class="flex flex-wrap items-center gap-x-2 text-foreground-muted">
-        <span>{issue.key}</span>
-        <span aria-hidden="true">·</span>
+      <p class="text-foreground-muted">
+        <span class="whitespace-nowrap tabular-nums">{issue.key}<span aria-hidden="true" class="pl-1.5">·</span></span>
         <span>
           {origin.text}
           {#if origin.link}
