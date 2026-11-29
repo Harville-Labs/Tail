@@ -22,7 +22,7 @@ const settings = $derived(data.settings);
     <Card.Content>
       <dl class="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
         <dt class="text-foreground-muted">Email and password</dt>
-        <dd>
+        <dd class="justify-self-start">
           <Badge variant={settings.passwordEnabled ? 'success' : 'secondary'}>
             {settings.passwordEnabled ? 'On' : 'Off (SSO only)'}
           </Badge>

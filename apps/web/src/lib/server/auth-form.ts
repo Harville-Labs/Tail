@@ -45,7 +45,7 @@ export async function ssoAction(request: Request, url: URL) {
     headers: request.headers,
   });
   if (!result.url) throw new Error(`better-auth returned no authorization URL for "${provider}".`);
-  redirect(303, result.url);
+  redirect(303, result.url, { external: true });
 }
 
 const SSO_ERRORS: Record<string, string> = {
