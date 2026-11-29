@@ -11,6 +11,10 @@ An open-source issue tracker you host yourself.
 
 Tail is under active development. See [docs/architecture.md](docs/architecture.md) for the design.
 
+## Self-hosting
+
+Run Tail with [Docker Compose](docs/self-hosting/compose.md) on one host, or on Kubernetes with the [Helm chart](docs/self-hosting/helm.md). Both use the image `ghcr.io/harville-labs/tail`.
+
 ## Development
 
 You need Bun 1.4 and Docker.
