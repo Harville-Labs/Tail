@@ -35,6 +35,7 @@ describe('GitHub provider against recorded responses', () => {
         labels: ['bug'],
       },
       tailId,
+      copies: [],
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -70,6 +71,7 @@ describe('GitHub provider against recorded responses', () => {
         labels: ['bug'],
       },
       tailId,
+      copies: [],
     });
     expect(sent.map((r) => r.method)).toEqual(['POST', 'PATCH']);
     expect(issue.fields.state).toBe('closed');
@@ -81,6 +83,7 @@ describe('GitHub provider against recorded responses', () => {
       connection,
       externalId: n,
       patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
+      copies: [],
     });
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue, edited',
@@ -93,6 +96,35 @@ describe('GitHub provider against recorded responses', () => {
       state: 'closed',
       labels: ['bug', 'ui'],
     });
+  });
+
+  test('copies in other repositories are written as a footer and stripped on read', async () => {
+    const copies = ['https://gitlab.com/g/p/-/issues/5'];
+    const footer = `\n\n<!-- tail:copies -->\nAlso tracked in: ${copies[0]}`;
+    const get = step('GET', issuePath);
+    const withFooter = { ...get, body: { ...(get.body as object), body: `Steps${footer}` } };
+    const { github, sent } = replaying([
+      step('POST', '/repos/acme/app/issues'),
+      step('PATCH', issuePath),
+      withFooter,
+    ]);
+    const fields = { title: 'Recorded issue', body: 'Steps', state: 'open' as const, labels: [] };
+    await github.createIssue({ connection, fields, tailId, copies });
+    await github.updateIssue({ connection, externalId: n, patch: { body: 'Edited' }, copies });
+    expect(sent.map((r) => (r.body as { body?: string }).body)).toEqual([
+      `Steps${footer}\n\n<!-- tail:${tailId} -->`,
+      `Edited${footer}`,
+    ]);
+    const read = await github.getIssue({ connection, externalId: n });
+    expect(read).toMatchObject({ fields: { body: 'Steps' }, copies });
+  });
+
+  test('issue URLs point at github.com or the Enterprise Server host', () => {
+    const github = createGitHubProvider({ fetch });
+    expect(github.issueUrlPrefix(connection)).toBe('https://github.com/acme/app/issues/');
+    expect(github.issueUrlPrefix({ baseUrl: 'https://ghe.example/api/v3', repo: 'acme/app' })).toBe(
+      'https://ghe.example/acme/app/issues/',
+    );
   });
 
   test('reads an issue, its comments, and the repository listing', async () => {

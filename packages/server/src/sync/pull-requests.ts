@@ -1,6 +1,12 @@
-import { findIssueReferences, type IssueId, statusFromPullRequest } from '@tail/domain';
-import { and, eq, inArray } from 'drizzle-orm';
-import { externalLinks, issues, projects } from '../db/schema/index.ts';
+import {
+  findIssueReferences,
+  type IntegrationId,
+  type IssueId,
+  type ScopeRepository,
+  statusFromPullRequest,
+} from '@tail/domain';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import { externalLinks, integrations, issues, projects } from '../db/schema/index.ts';
 import type { ExternalPullRequest } from '../providers/types.ts';
 import {
   type PullRequestLinkFields,
@@ -18,13 +24,35 @@ async function projectKey(env: SyncEnv): Promise<string> {
   return row.key;
 }
 
+/** The project's other connected repositories, which the pull request may refer to. */
+async function otherRepositories(env: SyncEnv): Promise<ScopeRepository<IntegrationId>[]> {
+  const rows = await env.db
+    .select({
+      id: integrations.id,
+      provider: integrations.provider,
+      baseUrl: integrations.baseUrl,
+      repo: integrations.repo,
+    })
+    .from(integrations)
+    .where(and(eq(integrations.projectId, env.projectId), ne(integrations.id, env.integration.id)));
+  return rows.map((row) => ({
+    id: row.id,
+    repo: row.repo,
+    issueUrlPrefix: env.providers.get(row.provider).issueUrlPrefix(row),
+  }));
+}
+
 /** The Tail issues a pull request refers to, and whether it closes each. */
 async function targets(env: SyncEnv, pr: ExternalPullRequest): Promise<Map<IssueId, boolean>> {
   const refs = findIssueReferences(
     pr,
     {
-      repo: env.connection.repo,
-      issueUrlPrefix: pr.issueUrlPrefix,
+      home: {
+        id: env.integration.id,
+        repo: env.connection.repo,
+        issueUrlPrefix: pr.issueUrlPrefix,
+      },
+      others: await otherRepositories(env),
       projectKey: await projectKey(env),
     },
     env.provider.closingSyntax,
@@ -33,19 +61,20 @@ async function targets(env: SyncEnv, pr: ExternalPullRequest): Promise<Map<Issue
   const add = (issueId: IssueId | null, closes: boolean) => {
     if (issueId) found.set(issueId, closes || (found.get(issueId) ?? false));
   };
-  const external = new Map(refs.external.map((r) => [r.number, r.closes]));
-  if (external.size > 0) {
+  const byRepository = Map.groupBy(refs.external, (r) => r.repository);
+  for (const [integrationId, external] of byRepository) {
+    const closes = new Map(external.map((r) => [r.number, r.closes]));
     const rows = await env.db
       .select({ issueId: externalLinks.issueId, number: externalLinks.externalNumber })
       .from(externalLinks)
       .where(
         and(
-          eq(externalLinks.integrationId, env.integration.id),
+          eq(externalLinks.integrationId, integrationId),
           eq(externalLinks.kind, 'issue'),
-          inArray(externalLinks.externalNumber, [...external.keys()]),
+          inArray(externalLinks.externalNumber, [...closes.keys()]),
         ),
       );
-    for (const row of rows) add(row.issueId, row.number !== null && !!external.get(row.number));
+    for (const row of rows) add(row.issueId, row.number !== null && !!closes.get(row.number));
   }
   const tail = new Map(refs.tail.map((r) => [r.number, r.closes]));
   if (tail.size > 0) {

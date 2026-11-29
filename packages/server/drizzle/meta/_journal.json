@@ -71,6 +71,13 @@
       "when": 1795956236620,
       "tag": "0009_live_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795967337654,
+      "tag": "0010_issue_sync_targets",
+      "breakpoints": true
     }
   ]
 }

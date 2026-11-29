@@ -33,12 +33,14 @@ const connection = { baseUrl: 'https://api.github.com', repo, token };
 const created = await github.createIssue({
   connection,
   tailId: crypto.randomUUID(),
+  copies: [],
   fields: { title: 'Recorded issue', body: 'Steps to reproduce', state: 'open', labels: ['bug'] },
 });
 await github.updateIssue({
   connection,
   externalId: created.externalId,
   patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
+  copies: [],
 });
 await github.getIssue({ connection, externalId: created.externalId });
 await github.createComment({

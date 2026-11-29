@@ -42,19 +42,33 @@ export type ClosingSyntax = {
 
 export type PullRequestText = { title: string; body: string; sourceBranch: string };
 
-export type ReferenceScope = {
-  /** The repository the pull request belongs to, as `owner/name` or a GitLab path. */
+/** A repository connected to the project, which issue references may point at. */
+export type ScopeRepository<Id extends string = string> = {
+  /** The integration that connects it. */
+  id: Id;
+  /** `owner/name`, or a GitLab path. */
   repo: string;
   /** The web URL an issue number is appended to, like `https://github.com/acme/app/issues/`. */
   issueUrlPrefix: string;
-  /** The key of the Tail project the integration belongs to. */
+};
+
+export type ReferenceScope<Id extends string = string> = {
+  /** The repository the pull request belongs to, where a bare `#12` points. */
+  home: ScopeRepository<Id>;
+  /** The project's other connected repositories, named by `owner/name#12` or an issue URL. */
+  others: readonly ScopeRepository<Id>[];
+  /** The key of the Tail project the integrations belong to. */
   projectKey: string;
 };
 
 export type Reference = { number: number; closes: boolean };
+export type ExternalReference<Id extends string = string> = Reference & { repository: Id };
 
-/** Issues a pull request refers to: provider issue numbers and Tail issue numbers. */
-export type IssueReferences = { external: Reference[]; tail: Reference[] };
+/** Issues a pull request refers to: provider issues by repository, and Tail issue numbers. */
+export type IssueReferences<Id extends string = string> = {
+  external: ExternalReference<Id>[];
+  tail: Reference[];
+};
 
 const NUMBER = '[1-9][0-9]{0,9}';
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
@@ -82,19 +96,26 @@ function closingClause(syntax: ClosingSyntax): RegExp {
   return new RegExp(`(?<![\\w-])(?:${keywords}):?[ \\t]+${issueWord}${TOKEN}${more}`, 'g');
 }
 
-type Target = { kind: 'external' | 'tail'; number: number };
+type Target<Id extends string> =
+  | { kind: 'external'; repository: Id; number: number }
+  | { kind: 'tail'; number: number };
 
-function resolve(match: RegExpMatchArray, scope: ReferenceScope): Target | null {
+function resolve<Id extends string>(
+  match: RegExpMatchArray,
+  scope: ReferenceScope<Id>,
+): Target<Id> | null {
   const [, url, urlNumber, repo, hashNumber, key, keyNumber] = match;
+  const repositories = [scope.home, ...scope.others];
   if (urlNumber !== undefined) {
-    return url?.toLowerCase() === scope.issueUrlPrefix.toLowerCase()
-      ? { kind: 'external', number: Number(urlNumber) }
-      : null;
+    const prefix = url?.toLowerCase();
+    const found = repositories.find((r) => r.issueUrlPrefix.toLowerCase() === prefix);
+    return found ? { kind: 'external', repository: found.id, number: Number(urlNumber) } : null;
   }
   if (hashNumber !== undefined) {
-    return repo === undefined || repo.toLowerCase() === scope.repo.toLowerCase()
-      ? { kind: 'external', number: Number(hashNumber) }
-      : null;
+    const name = repo?.toLowerCase();
+    const found =
+      name === undefined ? scope.home : repositories.find((r) => r.repo.toLowerCase() === name);
+    return found ? { kind: 'external', repository: found.id, number: Number(hashNumber) } : null;
   }
   return key === scope.projectKey ? { kind: 'tail', number: Number(keyNumber) } : null;
 }
@@ -109,19 +130,32 @@ function tailKeys(text: string, projectKey: string, flags: string): number[] {
 
 /**
  * Finds the issues a pull request refers to. A closing keyword in the description followed by
- * `#12`, `owner/repo#12`, the issue's URL, or a Tail key closes that issue. A Tail key such as
- * `TAIL-12` anywhere in the title or description, or in any case in the source branch, links it
- * without closing it. References to other repositories and projects are left out.
+ * `#12`, `owner/repo#12`, an issue URL, or a Tail key closes that issue. `#12` means the pull
+ * request's own repository; `owner/repo#12` and URLs may name any repository connected to the
+ * project, so a pull request in one repository can close an issue tracked in another. A Tail
+ * key such as `TAIL-12` anywhere in the title or description, or in any case in the source
+ * branch, links it without closing it. References to repositories and projects outside the
+ * scope are left out.
  */
-export function findIssueReferences(
+export function findIssueReferences<Id extends string>(
   text: PullRequestText,
-  scope: ReferenceScope,
+  scope: ReferenceScope<Id>,
   syntax: ClosingSyntax,
-): IssueReferences {
-  const found = { external: new Map<number, boolean>(), tail: new Map<number, boolean>() };
-  const add = (target: Target, closes: boolean) => {
-    const seen = found[target.kind];
-    seen.set(target.number, closes || (seen.get(target.number) ?? false));
+): IssueReferences<Id> {
+  const external = new Map<string, ExternalReference<Id>>();
+  const tail = new Map<number, boolean>();
+  const add = (target: Target<Id>, closes: boolean) => {
+    if (target.kind === 'tail') {
+      tail.set(target.number, closes || (tail.get(target.number) ?? false));
+      return;
+    }
+    const key = `${target.repository}#${target.number}`;
+    const seen = external.get(key);
+    external.set(key, {
+      repository: target.repository,
+      number: target.number,
+      closes: closes || (seen?.closes ?? false),
+    });
   };
   const token = new RegExp(TOKEN, 'g');
   for (const [clause] of text.body.matchAll(closingClause(syntax))) {
@@ -137,7 +171,14 @@ export function findIssueReferences(
   ]) {
     add({ kind: 'tail', number }, false);
   }
-  const sorted = (seen: Map<number, boolean>) =>
-    [...seen].map(([number, closes]) => ({ number, closes })).sort((a, b) => a.number - b.number);
-  return { external: sorted(found.external), tail: sorted(found.tail) };
+  const rank = new Map([scope.home, ...scope.others].map((r, i) => [r.id, i]));
+  return {
+    external: [...external.values()].sort(
+      (a, b) =>
+        (rank.get(a.repository) ?? 0) - (rank.get(b.repository) ?? 0) || a.number - b.number,
+    ),
+    tail: [...tail]
+      .map(([number, closes]) => ({ number, closes }))
+      .sort((a, b) => a.number - b.number),
+  };
 }

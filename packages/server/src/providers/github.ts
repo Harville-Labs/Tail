@@ -3,8 +3,10 @@ import {
   type ClosingSyntax,
   normalizeLabels,
   type PullRequestState,
+  readDescription,
   readMarker,
   withMarker,
+  writeDescription,
 } from '@tail/domain';
 import { z } from 'zod';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
@@ -96,7 +98,7 @@ const Comment = z.object({
 
 function toIssue(data: unknown): ExternalIssue {
   const issue = parse(Issue, data);
-  const { body, tailId } = readMarker(issue.body ?? '');
+  const { body, tailId, copies } = readDescription(issue.body ?? '');
   const names = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
   return {
     externalId: String(issue.number),
@@ -105,6 +107,7 @@ function toIssue(data: unknown): ExternalIssue {
     fields: { title: issue.title, body, state: issue.state, labels: normalizeLabels(names) },
     updatedAt: new Date(issue.updated_at),
     tailId,
+    copies,
     author: externalAuthor(issue.user?.login, issue.user?.html_url),
   };
 }
@@ -329,14 +332,21 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return { state: 'ok' };
     },
 
-    async createIssue({ connection, signal, fields, tailId }) {
+    issueUrlPrefix: ({ baseUrl, repo }) => {
+      const api = baseUrl.replace(/\/+$/, '');
+      const web =
+        api === DEFAULT_BASE_URLS.github ? 'https://github.com' : api.replace(/\/api\/v3$/, '');
+      return `${web}/${repo}/issues/`;
+    },
+
+    async createIssue({ connection, signal, fields, tailId, copies }) {
       const { octokit, owner, repo } = client(connection, signal);
       const { data } = await call(() =>
         octokit.rest.issues.create({
           owner,
           repo,
           title: fields.title,
-          body: withMarker(fields.body, tailId),
+          body: writeDescription(fields.body, { copies, tailId }),
           labels: fields.labels,
         }),
       );
@@ -348,7 +358,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return toIssue(closed);
     },
 
-    async updateIssue({ connection, signal, externalId, patch }) {
+    async updateIssue({ connection, signal, externalId, patch, copies }) {
       const { octokit, owner, repo } = client(connection, signal);
       const { data } = await call(() =>
         octokit.rest.issues.update({
@@ -356,7 +366,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
           repo,
           issue_number: Number(externalId),
           ...(patch.title !== undefined && { title: patch.title }),
-          ...(patch.body !== undefined && { body: patch.body }),
+          ...(patch.body !== undefined && { body: writeDescription(patch.body, { copies }) }),
           ...(patch.state !== undefined && { state: patch.state }),
           ...(patch.labels !== undefined && { labels: patch.labels }),
         }),

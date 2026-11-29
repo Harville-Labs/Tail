@@ -50,6 +50,7 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
     updatedAt: Date,
     tailId: string | null = null,
     author: ExternalAuthor | null = issues.get(String(number))?.author ?? null,
+    copies: readonly string[] = issues.get(String(number))?.copies ?? [],
   ): ExternalIssue {
     const issue: ExternalIssue = {
       externalId: String(number),
@@ -58,6 +59,7 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
       fields: { ...fields, labels: normalizeLabels(fields.labels) },
       updatedAt,
       tailId,
+      copies: [...copies],
       author,
     };
     issues.set(issue.externalId, issue);
@@ -149,19 +151,27 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
       check();
       return webhookStatus;
     },
-    async createIssue({ fields, tailId }) {
+    issueUrlPrefix: () => `${web}/issues/`,
+    async createIssue({ fields, tailId, copies }) {
       check();
-      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT);
+      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT, copies);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return issue;
     },
-    async updateIssue({ externalId, patch }) {
+    async updateIssue({ externalId, patch, copies }) {
       check();
       requireIssue(externalId);
       const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
-      const tailId = patch.body === undefined ? current.tailId : null;
-      return store(current.number, { ...current.fields, ...patch }, tick(), tailId);
+      const body = patch.body !== undefined;
+      return store(
+        current.number,
+        { ...current.fields, ...patch },
+        tick(),
+        body ? null : current.tailId,
+        current.author,
+        body ? copies : current.copies,
+      );
     },
     async getPullRequest({ externalId }) {
       check();
@@ -268,6 +278,7 @@ export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProv
     listRecentIssues: (input) => pick(input).listRecentIssues(input),
     checkRepository: (input) => pick(input).checkRepository(input),
     getWebhookStatus: (input) => pick(input).getWebhookStatus(input),
+    issueUrlPrefix: (connection) => pick({ connection }).issueUrlPrefix(connection),
     createIssue: (input) => pick(input).createIssue(input),
     updateIssue: (input) => pick(input).updateIssue(input),
     getPullRequest: (input) => pick(input).getPullRequest(input),

@@ -33,11 +33,8 @@ const gitlab: ClosingSyntax = {
   case: 'first-letter',
   lists: true,
 };
-const scope = {
-  repo: 'acme/app',
-  issueUrlPrefix: 'https://github.com/acme/app/issues/',
-  projectKey: 'TAIL',
-};
+const home = { id: 'app', repo: 'acme/app', issueUrlPrefix: 'https://github.com/acme/app/issues/' };
+const scope = { home, others: [], projectKey: 'TAIL' };
 
 const text = (body: string, extra: Partial<PullRequestText> = {}): PullRequestText => ({
   title: '',
@@ -83,12 +80,44 @@ describe('findIssueReferences: closing keywords', () => {
     });
   });
 
+  test('references name their repository', () => {
+    expect(findIssueReferences(text('Fixes #3'), scope, github).external).toEqual([
+      { repository: 'app', number: 3, closes: true },
+    ]);
+  });
+
   test('the same repository by name or URL counts, other repositories do not', () => {
     expect(closed('Fixes ACME/App#7')).toEqual([7]);
     expect(closed('Fixes https://github.com/acme/app/issues/8')).toEqual([8]);
     expect(closed('Fixes other/app#9')).toEqual([]);
     expect(closed('Fixes https://github.com/other/app/issues/9')).toEqual([]);
     expect(closed('Fixes https://github.com/acme/app/pull/9')).toEqual([]);
+  });
+
+  test('another repository connected to the project counts by name or URL', () => {
+    const api = {
+      id: 'api',
+      repo: 'acme/api',
+      issueUrlPrefix: 'https://github.com/acme/api/issues/',
+    };
+    const web = {
+      id: 'web',
+      repo: 'group/web',
+      issueUrlPrefix: 'https://gitlab.com/group/web/-/issues/',
+    };
+    const wide = { home, others: [api, web], projectKey: 'TAIL' };
+    const refs = findIssueReferences(
+      text(
+        'Fixes acme/api#12. Fixes https://gitlab.com/group/web/-/issues/5. Fixes #2. Fixes other/app#9',
+      ),
+      wide,
+      github,
+    );
+    expect(refs.external).toEqual([
+      { repository: 'app', number: 2, closes: true },
+      { repository: 'api', number: 12, closes: true },
+      { repository: 'web', number: 5, closes: true },
+    ]);
   });
 
   test('GitHub needs a keyword per issue, GitLab takes a list', () => {

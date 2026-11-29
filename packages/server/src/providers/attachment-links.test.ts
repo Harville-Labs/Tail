@@ -17,6 +17,7 @@ describe('attachment links across sync', () => {
       connection,
       fields: { title: 'Bug', body: `See ${link}`, state: 'open', labels: [] },
       tailId: '0193a0d2-0000-7000-8000-00000000000b',
+      copies: [],
     });
     expect(fake.issues.get(created.externalId)?.fields.body).toBe(
       `See ![shot](${origin}/attachments/0193a0d2-0000-7000-8000-00000000000a/shot.png)`,
