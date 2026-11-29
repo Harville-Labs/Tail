@@ -1,0 +1,89 @@
+<script lang="ts">
+import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
+import { DropdownMenu } from '@sivir-ui/svelte';
+import type { IssuePriority, IssueStatus } from '@tail/domain';
+import { STATUS_LABELS } from '#lib/issues.ts';
+import LabelChip from './LabelChip.svelte';
+import PriorityIcon from './PriorityIcon.svelte';
+
+let {
+  issue,
+  href,
+  statuses,
+  movable,
+  busy,
+  dragging,
+  ondragstart,
+  ondragend,
+  onkeydown,
+  onmove,
+}: {
+  issue: {
+    id: string;
+    key: string;
+    title: string;
+    status: IssueStatus;
+    priority: IssuePriority;
+    assignee: { name: string } | null;
+    labels: { id: string; name: string; color: string }[];
+  };
+  href: string;
+  statuses: readonly IssueStatus[];
+  movable: boolean;
+  busy: boolean;
+  dragging: boolean;
+  ondragstart: (event: DragEvent) => void;
+  ondragend: () => void;
+  onkeydown: (event: KeyboardEvent) => void;
+  onmove: (status: IssueStatus) => void;
+} = $props();
+</script>
+
+<article
+  draggable={movable && !busy}
+  {ondragstart}
+  {ondragend}
+  aria-busy={busy}
+  class="group relative rounded-[var(--radius-md)] bg-card p-3 shadow-[var(--elevation-1),inset_0_0_0_var(--border-size)_var(--color-border)] transition-[opacity,transform] duration-[var(--motion-duration-panel)] {movable
+    ? 'cursor-grab active:cursor-grabbing'
+    : ''} {dragging ? 'opacity-40' : ''} {busy ? 'opacity-70' : ''}"
+>
+  <div class="mb-1.5 flex items-center gap-2 text-xs text-foreground-muted">
+    <PriorityIcon priority={issue.priority} />
+    <span class="font-mono">{issue.key}</span>
+    {#if issue.assignee}
+      <span class="ml-auto truncate" title="Assigned to {issue.assignee.name}">{issue.assignee.name}</span>
+    {/if}
+  </div>
+  <a
+    {href}
+    data-card={issue.id}
+    {onkeydown}
+    aria-keyshortcuts={movable ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
+    class="block rounded-sm pr-6 leading-snug after:absolute after:inset-0 after:content-['']"
+  >
+    {issue.title}
+  </a>
+  {#if issue.labels.length}
+    <div class="mt-2 flex flex-wrap gap-1">
+      {#each issue.labels as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
+    </div>
+  {/if}
+  {#if movable}
+    <div class="absolute top-1.5 right-1.5 z-10">
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger variant="ghost" size="icon" aria-label="Move {issue.key}" class="size-7">
+          <MoreHorizontal size={14} aria-hidden="true" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content>
+          <DropdownMenu.Label>Move to</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={issue.status} onValueChange={(v) => onmove(v as IssueStatus)}>
+            {#each statuses as status (status)}
+              <DropdownMenu.RadioItem value={status}>{STATUS_LABELS[status]}</DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </div>
+  {/if}
+</article>

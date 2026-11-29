@@ -1,0 +1,70 @@
+import { describe, expect, test } from 'bun:test';
+import type { ActorRef, UserId } from '@tail/domain';
+import { describeEvents, type EventInput } from './activity.ts';
+
+const ada = '0190f5a0-0000-7000-8000-00000000000a' as UserId;
+const bob = '0190f5a0-0000-7000-8000-00000000000b' as UserId;
+const names = {
+  users: new Map([
+    [ada, 'Ada Lovelace'],
+    [bob, 'Bob Ross'],
+  ]),
+};
+const at = new Date('2026-11-20T10:00:00Z');
+const byAda: ActorRef = { kind: 'user', userId: ada };
+
+const event = (kind: EventInput['kind'], payload: Record<string, unknown> = {}): EventInput => ({
+  id: 'e1',
+  actor: byAda,
+  kind,
+  payload,
+  createdAt: at,
+});
+
+describe('activity', () => {
+  test('one line per changed field, with readable values', () => {
+    const entries = describeEvents(
+      [
+        event('issue.updated', {
+          changes: {
+            status: { from: 'todo', to: 'in_progress' },
+            priority: { from: 'none', to: 'urgent' },
+            body: { edited: true },
+          },
+        }),
+      ],
+      names,
+    );
+    expect(entries.map((e) => `${e.actor} ${e.text}`)).toEqual([
+      'Ada Lovelace changed status from Todo to In progress',
+      'Ada Lovelace changed priority from No priority to Urgent',
+      'Ada Lovelace edited the description',
+    ]);
+  });
+
+  test('assignee changes name the people involved', () => {
+    const lines = (from: unknown, to: unknown) =>
+      describeEvents([event('issue.updated', { changes: { assigneeId: { from, to } } })], names)[0]
+        ?.text;
+    expect(lines(null, bob)).toBe('assigned Bob Ross');
+    expect(lines(bob, null)).toBe('removed the assignee');
+    expect(lines(bob, ada)).toBe('changed the assignee from Bob Ross to Ada Lovelace');
+  });
+
+  test('labels, intake, and unknown users read plainly', () => {
+    const entries = describeEvents(
+      [
+        { ...event('issue.created'), actor: { kind: 'intake', intakeKeyId: 'k' as never } },
+        {
+          ...event('issue.updated', { changes: { labels: { from: [], to: ['bug', 'ui'] } } }),
+          actor: { kind: 'user', userId: '0190f5a0-0000-7000-8000-0000000000ff' as UserId },
+        },
+      ],
+      names,
+    );
+    expect(entries.map((e) => `${e.actor} ${e.text}`)).toEqual([
+      'Feedback form opened this issue',
+      'A former member changed labels from none to bug, ui',
+    ]);
+  });
+});

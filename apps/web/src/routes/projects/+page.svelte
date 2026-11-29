@@ -1,6 +1,8 @@
 <script lang="ts">
-import { Button, Card } from '@sivir-ui/svelte';
+import { Button } from '@sivir-ui/svelte';
+import EmptyState from '#lib/components/EmptyState.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
+import { ROLE_LABELS } from '#lib/roles.ts';
 import type { PageData } from './$types';
 
 let { data }: { data: PageData } = $props();
@@ -15,25 +17,32 @@ let { data }: { data: PageData } = $props();
 </PageHeader>
 
 {#if data.projects.length === 0}
-  <Card.Root>
-    <Card.Content>
-      <p class="text-foreground-muted">No projects yet. Create one to start tracking issues.</p>
-    </Card.Content>
-  </Card.Root>
+  <div class="rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+    <EmptyState
+      title="No projects yet"
+      description="A project holds issues, a board, labels, and members. Create one, or ask a project owner to add you."
+    >
+      {#snippet action()}<Button href="/projects/new">New project</Button>{/snippet}
+    </EmptyState>
+  </div>
 {:else}
-  <ul class="grid gap-3 sm:grid-cols-2">
+  <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     {#each data.projects as project (project.id)}
       <li>
-        <a href="/projects/{project.key}" class="block">
-          <Card.Root>
-            <Card.Header>
-              <h2 class="font-semibold">{project.name}</h2>
-              <p class="text-foreground-muted">{project.key} · {project.role}</p>
-            </Card.Header>
-            {#if project.description}
-              <Card.Content><p class="text-foreground-muted">{project.description}</p></Card.Content>
-            {/if}
-          </Card.Root>
+        <a
+          href="/projects/{project.key}"
+          class="flex h-full flex-col gap-1 rounded-[var(--radius-lg)] bg-card p-4 shadow-[inset_0_0_0_var(--border-size)_var(--color-border)] transition-[box-shadow,transform] duration-[var(--motion-duration-hover)] hover:shadow-[var(--elevation-float),inset_0_0_0_var(--border-size)_var(--color-border)] active:scale-[0.98]"
+        >
+          <span class="flex items-baseline justify-between gap-2">
+            <span class="truncate font-medium">{project.name}</span>
+            <span class="font-mono text-xs text-foreground-muted">{project.key}</span>
+          </span>
+          {#if project.description}
+            <span class="line-clamp-2 text-foreground-muted">{project.description}</span>
+          {/if}
+          {#if project.role}
+            <span class="mt-auto pt-2 text-xs text-foreground-muted">{ROLE_LABELS[project.role]}</span>
+          {/if}
         </a>
       </li>
     {/each}

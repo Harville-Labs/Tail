@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { IssueStatus } from '@tail/domain';
+import { parseIssueUpdate } from '#lib/issue-form.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -15,8 +15,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const issue = await orHttpError(
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
-  const comments = await orHttpError(services.comments.list(actor, issue.id));
-  return { issue, comments };
+  const [comments, events, links] = await Promise.all([
+    orHttpError(services.comments.list(actor, issue.id)),
+    orHttpError(services.events.list(actor, issue.id)),
+    orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
+  ]);
+  return { issue, comments, events, links };
 };
 
 export const actions: Actions = {
@@ -32,17 +36,14 @@ export const actions: Actions = {
     }
     return { commented: true };
   },
-  status: async ({ locals, params, request, url }) => {
+  update: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const form = await request.formData();
-    const status = IssueStatus.safeParse(formText(form, 'status'));
-    const version = Number(formText(form, 'version'));
-    if (!status.success)
-      return fail(400, { message: 'Choose a status from the list.', values: {} });
+    const parsed = parseIssueUpdate(await request.formData());
+    if (!parsed.ok) return fail(400, { message: parsed.message, values: {} });
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
-      await services.issues.update(actor, issue.id, { version, status: status.data });
+      await services.issues.update(actor, issue.id, parsed.update);
     } catch (caught) {
       return failAction(caught, {});
     }

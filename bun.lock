@@ -13,6 +13,7 @@
     "apps/web": {
       "name": "@tail/web",
       "dependencies": {
+        "@lucide/svelte": "^1.84.0",
         "@modelcontextprotocol/sdk": "~1.32",
         "@sivir-ui/svelte": "^0.4.5",
         "@tail/domain": "workspace:*",

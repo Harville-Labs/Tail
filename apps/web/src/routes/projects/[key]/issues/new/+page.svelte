@@ -1,7 +1,6 @@
 <script lang="ts">
 import { Button, Input, Textarea } from '@sivir-ui/svelte';
 import FormError from '#lib/components/FormError.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -9,8 +8,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
 
 <svelte:head><title>New issue · {data.project.name} · Tail</title></svelte:head>
 
-<PageHeader title="New issue" subtitle={data.project.name} />
-
+<h1 class="mb-4 text-title font-semibold">New issue</h1>
 <form method="POST" class="flex max-w-2xl flex-col gap-4">
   <FormError message={form?.message} />
   <Input label="Title" name="title" required maxlength={256} value={form?.values.title ?? ''} />
@@ -18,6 +16,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
     label="Description"
     name="body"
     rows={8}
+    autoresize
     description="Markdown is supported."
     value={form?.values.body ?? ''}
   />

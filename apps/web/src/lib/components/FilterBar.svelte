@@ -1,0 +1,140 @@
+<script lang="ts">
+import Search from '@lucide/svelte/icons/search';
+import X from '@lucide/svelte/icons/x';
+import { Button, Input } from '@sivir-ui/svelte';
+import type { IssuePriority, IssueStatus, IssueType } from '@tail/domain';
+import {
+  activeFilterCount,
+  EMPTY_FILTERS,
+  filtersToSearch,
+  type IssueFilters,
+  type IssueState,
+  toggle,
+} from '#lib/filters.ts';
+import { PRIORITY_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '#lib/issues.ts';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
+import FilterMenu from './FilterMenu.svelte';
+
+let {
+  filters,
+  members,
+  labels,
+  showState = true,
+}: {
+  filters: IssueFilters;
+  members: { userId: string; name: string }[];
+  labels: { name: string }[];
+  showState?: boolean;
+} = $props();
+
+let query = $derived(filters.q);
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function apply(next: IssueFilters) {
+  clearTimeout(timer);
+  void goto(`${page.url.pathname}${filtersToSearch(next)}`, {
+    replace: true,
+    reset: false,
+  });
+}
+
+function search(value: string) {
+  clearTimeout(timer);
+  timer = setTimeout(() => apply({ ...filters, q: value.trim() }), 250);
+}
+
+const assigneeOptions = $derived([
+  { value: 'none', label: 'Unassigned' },
+  ...members.map((m) => ({ value: m.userId, label: m.name })),
+]);
+const labelOptions = $derived(labels.map((l) => ({ value: l.name, label: l.name })));
+const states: { value: IssueState; label: string }[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'closed', label: 'Closed' },
+  { value: 'all', label: 'All' },
+];
+const count = $derived(activeFilterCount(filters));
+</script>
+
+<div class="mb-4 flex flex-col gap-3">
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="min-w-0 flex-1 basis-56">
+      <Input
+        data-search
+        type="search"
+        aria-label="Search issues"
+        placeholder="Search titles and descriptions"
+        value={query}
+        oninput={(e) => search(e.currentTarget.value)}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') apply({ ...filters, q: e.currentTarget.value.trim() });
+          if (e.key === 'Escape') e.currentTarget.blur();
+        }}
+      >
+        {#snippet leading()}<Search size={14} aria-hidden="true" />{/snippet}
+        {#snippet trailing()}<kbd>/</kbd>{/snippet}
+      </Input>
+    </div>
+    {#if showState}
+      <div role="group" aria-label="Open or closed" class="flex rounded-md bg-secondary p-0.5">
+        {#each states as state (state.value)}
+          <button
+            type="button"
+            aria-pressed={filters.state === state.value}
+            class="rounded-[var(--radius-sm)] px-2.5 py-1 transition-colors duration-[var(--motion-duration-hover)] active:scale-[0.97] {filters.state ===
+            state.value
+              ? 'bg-card text-foreground shadow-[var(--elevation-1)]'
+              : 'text-foreground-muted hover:text-foreground'}"
+            onclick={() => apply({ ...filters, state: state.value })}
+          >
+            {state.label}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <div class="flex flex-wrap items-center gap-1">
+    <FilterMenu
+      label="Status"
+      options={STATUS_OPTIONS}
+      selected={filters.status}
+      onchange={(v) => apply({ ...filters, status: toggle(filters.status, v as IssueStatus) })}
+    />
+    <FilterMenu
+      label="Priority"
+      options={PRIORITY_OPTIONS}
+      selected={filters.priority}
+      onchange={(v) => apply({ ...filters, priority: toggle(filters.priority, v as IssuePriority) })}
+    />
+    <FilterMenu
+      label="Type"
+      options={TYPE_OPTIONS}
+      selected={filters.type}
+      onchange={(v) => apply({ ...filters, type: toggle(filters.type, v as IssueType) })}
+    />
+    <FilterMenu
+      label="Assignee"
+      options={assigneeOptions}
+      selected={filters.assignee ? [filters.assignee] : []}
+      onchange={(v) => apply({ ...filters, assignee: filters.assignee === v ? null : v })}
+    />
+    <FilterMenu
+      label="Label"
+      options={labelOptions}
+      selected={filters.label ? [filters.label] : []}
+      onchange={(v) => apply({ ...filters, label: filters.label === v ? null : v })}
+    />
+    {#if count > 0}
+      <Button
+        variant="ghost"
+        size="sm"
+        class="gap-1 text-foreground-muted"
+        onclick={() => apply({ ...EMPTY_FILTERS, state: filters.state })}
+      >
+        <X size={14} aria-hidden="true" />
+        Clear {count === 1 ? 'filter' : `${count} filters`}
+      </Button>
+    {/if}
+  </div>
+</div>
