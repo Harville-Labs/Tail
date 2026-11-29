@@ -14,6 +14,11 @@ const IssuePayload = z.object({
   object_attributes: z.object({ iid: z.number().int(), confidential: z.boolean().optional() }),
 });
 
+const MergeRequestPayload = z.object({
+  object_attributes: z.object({ iid: z.number().int(), action: z.string().optional() }),
+});
+const MERGE_REQUEST_ACTIONS = new Set(['open', 'reopen', 'update', 'close', 'merge']);
+
 const NotePayload = z.object({
   event_type: z.string().optional(),
   object_attributes: z.object({
@@ -27,7 +32,7 @@ const NotePayload = z.object({
 
 export function parseGitLabWebhook(request: WebhookRequest): WebhookEvent {
   const event = request.headers.get('x-gitlab-event');
-  if (event !== 'Issue Hook' && event !== 'Note Hook') {
+  if (event !== 'Issue Hook' && event !== 'Note Hook' && event !== 'Merge Request Hook') {
     return { kind: 'ignored', reason: `Tail does not sync "${event ?? 'unnamed'}" events.` };
   }
   let json: unknown;
@@ -35,6 +40,17 @@ export function parseGitLabWebhook(request: WebhookRequest): WebhookEvent {
     json = JSON.parse(request.rawBody);
   } catch {
     return { kind: 'ignored', reason: 'The payload is not JSON.' };
+  }
+  if (event === 'Merge Request Hook') {
+    const payload = MergeRequestPayload.safeParse(json);
+    if (!payload.success) {
+      return { kind: 'ignored', reason: 'The merge request payload has no merge request.' };
+    }
+    const { iid, action } = payload.data.object_attributes;
+    if (!action || !MERGE_REQUEST_ACTIONS.has(action)) {
+      return { kind: 'ignored', reason: `Merge request "${action ?? 'unnamed'}" changes no link.` };
+    }
+    return { kind: 'pull_request', externalId: String(iid) };
   }
   if (event === 'Issue Hook') {
     const payload = IssuePayload.safeParse(json);

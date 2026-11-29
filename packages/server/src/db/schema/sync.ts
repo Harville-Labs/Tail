@@ -9,10 +9,11 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, updatedAt } from './columns.ts';
-import { externalLinkKind, integrationStatus, provider } from './enums.ts';
+import { externalLinkKind, integrationStatus, provider, pullRequestState } from './enums.ts';
 import { comments, issues } from './issues.ts';
 import { projects } from './projects.ts';
 
@@ -61,16 +62,26 @@ export const externalLinks = pgTable(
     externalUrl: text('external_url').notNull(),
     baseSnapshot: jsonb('base_snapshot').$type<unknown>(),
     externalUpdatedAt: timestamp('external_updated_at', { withTimezone: true }),
+    title: text('title'),
+    pullRequestState: pullRequestState('pull_request_state'),
+    closesIssue: boolean('closes_issue'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
-    unique('external_links_external_unique').on(t.integrationId, t.kind, t.externalId),
-    unique('external_links_issue_unique').on(t.integrationId, t.issueId),
+    uniqueIndex('external_links_external_unique')
+      .on(t.integrationId, t.kind, t.externalId)
+      .where(sql`${t.pullRequestState} is null`),
+    uniqueIndex('external_links_pull_request_unique')
+      .on(t.integrationId, t.externalId, t.issueId)
+      .where(sql`${t.pullRequestState} is not null`),
+    uniqueIndex('external_links_issue_unique')
+      .on(t.integrationId, t.issueId)
+      .where(sql`${t.kind} = 'issue'`),
     unique('external_links_comment_unique').on(t.integrationId, t.commentId),
     check(
       'external_links_target_check',
-      sql`(${t.kind} = 'issue' and ${t.issueId} is not null and ${t.commentId} is null) or (${t.kind} = 'comment' and ${t.commentId} is not null and ${t.issueId} is null)`,
+      sql`(${t.kind} = 'issue' and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is null) or (${t.kind} = 'comment' and ${t.commentId} is not null and ${t.issueId} is null and ${t.pullRequestState} is null) or (${t.kind} not in ('issue', 'comment') and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is not null and ${t.title} is not null and ${t.closesIssue} is not null)`,
     ),
   ],
 );

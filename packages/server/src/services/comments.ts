@@ -8,12 +8,12 @@ import {
 } from '@tail/domain';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { comments, externalLinks, issueEvents, user } from '../db/schema/index.ts';
+import { comments, issueEvents, user } from '../db/schema/index.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import { InvalidInputError, parseInput } from './errors.ts';
 import { sourceFor } from './issue-source.ts';
 import type { UserRef } from './issue-view.ts';
-import { assertCanLink, linkComment, type NewExternalLink } from './sync-links.ts';
+import { assertCanLink, isSynced, linkComment, type NewExternalLink } from './sync-links.ts';
 
 export const CreateCommentInput = z.object({
   body: z.string().trim().min(1).max(65536),
@@ -80,12 +80,7 @@ export function commentService(ctx: ServiceContext) {
           payload: { commentId: inserted.id },
         });
         if (options.link) await linkComment(tx, inserted.id, options.link);
-        const [link] = await tx
-          .select({ id: externalLinks.id })
-          .from(externalLinks)
-          .where(eq(externalLinks.issueId, issueId))
-          .limit(1);
-        if (link && actor.kind !== 'sync') {
+        if (actor.kind !== 'sync' && (await isSynced(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });
         }
         return inserted;

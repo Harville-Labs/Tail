@@ -12,11 +12,24 @@ export function verifyGitHubSignature(request: WebhookRequest, secret: string): 
 
 const IssueRef = z.object({ number: z.number().int(), pull_request: z.unknown().optional() });
 const IssuesPayload = z.object({ issue: IssueRef });
+const PullRequestPayload = z.object({
+  action: z.string(),
+  pull_request: z.object({ number: z.number().int() }),
+});
+const PULL_REQUEST_ACTIONS = new Set([
+  'opened',
+  'edited',
+  'closed',
+  'reopened',
+  'ready_for_review',
+  'converted_to_draft',
+]);
+
 const CommentPayload = z.object({ issue: IssueRef, comment: z.object({ id: z.number().int() }) });
 
 export function parseGitHubWebhook(request: WebhookRequest): WebhookEvent {
   const event = request.headers.get('x-github-event');
-  if (event !== 'issues' && event !== 'issue_comment') {
+  if (event !== 'issues' && event !== 'issue_comment' && event !== 'pull_request') {
     return { kind: 'ignored', reason: `Tail does not sync "${event ?? 'unnamed'}" events.` };
   }
   let json: unknown;
@@ -24,6 +37,16 @@ export function parseGitHubWebhook(request: WebhookRequest): WebhookEvent {
     json = JSON.parse(request.rawBody);
   } catch {
     return { kind: 'ignored', reason: 'The payload is not JSON.' };
+  }
+  if (event === 'pull_request') {
+    const payload = PullRequestPayload.safeParse(json);
+    if (!payload.success) {
+      return { kind: 'ignored', reason: 'The pull request payload has no pull request.' };
+    }
+    if (!PULL_REQUEST_ACTIONS.has(payload.data.action)) {
+      return { kind: 'ignored', reason: `Pull request "${payload.data.action}" changes no link.` };
+    }
+    return { kind: 'pull_request', externalId: String(payload.data.pull_request.number) };
   }
   if (event === 'issues') {
     const payload = IssuesPayload.safeParse(json);

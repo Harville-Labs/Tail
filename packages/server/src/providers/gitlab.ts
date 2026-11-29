@@ -1,10 +1,16 @@
-import { normalizeLabels, type SyncedFields } from '@tail/domain';
+import {
+  type ClosingSyntax,
+  normalizeLabels,
+  type PullRequestState,
+  type SyncedFields,
+} from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
 import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
 import {
   type ExternalComment,
   type ExternalIssue,
+  type ExternalPullRequest,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
@@ -21,6 +27,54 @@ const Issue = z.object({
   updated_at: z.string(),
 });
 type Issue = z.infer<typeof Issue>;
+
+const MergeRequest = z.object({
+  iid: z.number().int(),
+  web_url: z.string(),
+  title: z.string(),
+  description: z.string().nullish(),
+  state: z.enum(['opened', 'closed', 'locked', 'merged']),
+  draft: z.boolean().optional(),
+  work_in_progress: z.boolean().optional(),
+  source_branch: z.string(),
+  updated_at: z.string(),
+});
+type MergeRequest = z.infer<typeof MergeRequest>;
+
+/** https://docs.gitlab.com/user/project/issues/managing_issues/#default-closing-pattern */
+const CLOSING_SYNTAX: ClosingSyntax = {
+  keywords: [
+    ...['close', 'closes', 'closed', 'closing', 'fix', 'fixes', 'fixed', 'fixing'],
+    ...['resolve', 'resolves', 'resolved', 'resolving'],
+    ...['implement', 'implements', 'implemented', 'implementing'],
+  ],
+  case: 'first-letter',
+  lists: true,
+};
+
+const MERGE_REQUESTS_FORBIDDEN =
+  'GitLab refused to show merge requests (HTTP 403). Check that merge requests are enabled on the project and the token can read them.';
+
+function mergeRequestState(mr: MergeRequest): PullRequestState {
+  if (mr.state === 'merged') return 'merged';
+  if (mr.state === 'closed') return 'closed';
+  return mr.draft || mr.work_in_progress ? 'draft' : 'open';
+}
+
+function toPullRequest(data: unknown): ExternalPullRequest {
+  const mr = parse(MergeRequest, data);
+  return {
+    externalId: String(mr.iid),
+    number: mr.iid,
+    url: mr.web_url,
+    title: mr.title,
+    body: mr.description ?? '',
+    sourceBranch: mr.source_branch,
+    state: mergeRequestState(mr),
+    issueUrlPrefix: mr.web_url.replace(/\/-\/merge_requests\/\d+$/, '/-/issues/'),
+    updatedAt: new Date(mr.updated_at),
+  };
+}
 
 const Note = z.object({
   id: z.number().int(),
@@ -103,6 +157,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
   return {
     kind: 'gitlab',
+    closingSyntax: CLOSING_SYNTAX,
     verifyWebhook: ({ request, secret }) => verifyGitLabToken(request, secret),
     parseWebhook: ({ request }) => parseGitLabWebhook(request),
 
@@ -147,6 +202,38 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     async updateIssue({ connection, signal, externalId, patch }) {
       const { data } = await api(connection, signal).put(iidPath(externalId), issueBody(patch));
       return toIssue(parse(Issue, data));
+    },
+
+    async getPullRequest({ connection, signal, externalId }) {
+      if (!/^\d+$/.test(externalId)) {
+        throw new ProviderError('invalid', `"${externalId}" is not a GitLab merge request number.`);
+      }
+      try {
+        const { data } = await api(connection, signal).get(`/merge_requests/${externalId}`, {
+          forbidden: MERGE_REQUESTS_FORBIDDEN,
+        });
+        return toPullRequest(data);
+      } catch (error) {
+        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        throw error;
+      }
+    },
+
+    async *listPullRequestsUpdatedSince({ connection, signal, since }) {
+      const pages = api(connection, signal).pages(
+        '/merge_requests',
+        {
+          scope: 'all',
+          state: 'all',
+          order_by: 'updated_at',
+          sort: 'desc',
+          updated_after: since.toISOString(),
+        },
+        MERGE_REQUESTS_FORBIDDEN,
+      );
+      for await (const page of pages) {
+        for (const data of page) yield toPullRequest(data);
+      }
     },
 
     async listComments({ connection, signal, issueExternalId }) {

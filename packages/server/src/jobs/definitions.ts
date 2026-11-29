@@ -4,6 +4,7 @@ import { z } from 'zod';
 export type JobPayloads = {
   'sync.pull-issue': { integrationId: IntegrationId; externalId: string };
   'sync.push-issue': { issueId: IssueId };
+  'sync.link-pull-request': { integrationId: IntegrationId; externalId: string };
   'sync.poll': { integrationId: IntegrationId };
   'notify.issue': { issueId: IssueId; event?: NotificationEvent | undefined };
 };
@@ -14,6 +15,10 @@ export type JobPayload<N extends JobName> = JobPayloads[N];
 export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'sync.pull-issue': z.object({ integrationId: IntegrationId, externalId: z.string().min(1) }),
   'sync.push-issue': z.object({ issueId: IssueId }),
+  'sync.link-pull-request': z.object({
+    integrationId: IntegrationId,
+    externalId: z.string().min(1),
+  }),
   'sync.poll': z.object({ integrationId: IntegrationId }),
   'notify.issue': z.object({ issueId: IssueId, event: NotificationEvent.optional() }),
 };
