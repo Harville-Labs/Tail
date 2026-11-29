@@ -294,6 +294,8 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     return;
   }
   if (!env.integration.pushNewIssues || (await wasUnlinked(env, issueId))) return;
+  const issue = await env.services.issues.get(env.actor, issueId);
+  if (issue.source === 'github' || issue.source === 'gitlab') return;
   const recent = await env.provider.listRecentIssues({ connection: env.connection });
   const existing = recent.find((remote) => remote.tailId === issueId);
   if (existing) {
@@ -301,7 +303,6 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     if (!taken) await adopt(env, issueId, existing);
     return;
   }
-  const issue = await env.services.issues.get(env.actor, issueId);
   const remote = await env.provider.createIssue({
     connection: env.connection,
     fields: localSide(issue).fields,
