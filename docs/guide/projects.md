@@ -21,13 +21,13 @@ Change someone's role from the menu beside their name. A project always keeps at
 
 From most to least access:
 
-| Role           | Can                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Owner**      | Everything a maintainer can, plus delete issues, manage members, and change the project's name and description. |
-| **Maintainer** | Everything a member can, plus manage labels, statuses, intake keys, integrations, and chat notifications.       |
-| **Member**     | Everything a reporter can, plus edit any field of any issue and triage.                                         |
-| **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                            |
-| **Viewer**     | Read issues and comments.                                                                                       |
+| Role           | Can                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Owner**      | Everything a maintainer can, plus delete issues, manage members, and change the project's name and description.       |
+| **Maintainer** | Everything a member can, plus manage labels, statuses, milestones, intake keys, integrations, and chat notifications. |
+| **Member**     | Everything a reporter can, plus edit any field of any issue and triage.                                               |
+| **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                                  |
+| **Viewer**     | Read issues and comments.                                                                                             |
 
 Roles apply everywhere: the web app, the [API](../api.md), [MCP](../mcp.md), and chat commands. An API token can be read-only, which limits it to reading whatever the role allows. The full permission table is in [Architecture](../architecture.md#roles).
 

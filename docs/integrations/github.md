@@ -1,6 +1,6 @@
 # GitHub
 
-One integration links one Tail project to one GitHub repository. Tail syncs each issue's title, body, open or closed state, labels (by name), and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitHub repository. Tail syncs each issue's title, body, open or closed state and close reason, labels (by name), milestone (by title), and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
 
 Tail connects to GitHub through a GitHub App that belongs to your Tail instance. An instance admin creates the app once; after that, project owners and maintainers add it to the GitHub accounts and organizations whose repositories they want to sync. Tail never asks for a personal access token.
 
@@ -65,6 +65,7 @@ Tail also hears when the app loses access, and pauses the affected integrations 
 
 - **Edits on one side** reach the other side. Closing an issue on GitHub moves it to the first Completed status in Tail unless it is already closed there (for example in a Canceled status). Reopening moves it to the first Unstarted status unless it is already open. Tail decides by the status's [category](../guide/issues.md#statuses), so renamed and added statuses sync the same way. Issues imported from GitHub start in the first Triage status, or the first Completed status if they are closed.
 - **Labels** are matched by name. A label that exists on one side only is created on the other.
+- **Milestones and close reasons** are described [below](#milestones-due-dates-and-close-reasons).
 - **Edits on both sides** to different fields keep both edits. When both sides change the same field, the later edit wins, and the issue's activity shows a `sync.conflict` event with both values (the body's text is not copied into the event).
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
 - **Edits a second apart**: GitHub has no conditional update. Tail re-reads an issue before and after writing it and merges again if it changed, recording a `sync.conflict` event. Only a same-field edit that lands in the round trip between that re-read and the write can be overwritten without one.
@@ -73,6 +74,13 @@ Tail also hears when the app loses access, and pauses the affected integrations 
 - **Resync now** runs the check at once; **Full resync** re-reads every issue in the import scope. What happens during outages, and how long until both sides agree again, is in [recovery.md](recovery.md).
 - **Deleted or transferred issues** are unlinked, with a line in the Tail issue's activity. The Tail issue stays.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
+
+## Milestones, due dates, and close reasons
+
+- **Milestones** match by title. When an issue's milestone is missing on the other side, sync creates it there with its description, due date, and state. After that, each milestone's title, description, due date, and open or closed state sync both ways, merged against what both sides last agreed on, like issue fields. A repository's milestones are checked on every poll. A milestone deleted on GitHub is unlinked and kept in Tail.
+- **Due dates on milestones**: GitHub stores a milestone's due date as a timestamp. Tail writes noon UTC and reads back the date, so the date doesn't move between time zones.
+- **Due dates and estimates on issues** stay in Tail. GitHub issues have neither, so they are never sent and never cleared by a sync.
+- **Close reasons**: canceling an issue in Tail closes the GitHub issue as _not planned_, and completing it closes it as _completed_. An issue closed on GitHub as _not planned_ or as a _duplicate_ moves to the first Canceled status in Tail; one closed as _completed_ moves to the first Completed status. Moving an already closed issue between Completed and Canceled reopens and closes it on GitHub, because GitHub only takes a new reason when the state changes.
 
 ## Several repositories in one project
 

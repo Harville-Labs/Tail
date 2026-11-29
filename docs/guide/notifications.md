@@ -18,7 +18,7 @@ Choose a level from **Email alerts** in the user menu (`/settings/notifications`
 | Participating (the default)      | the above, plus issues you reported, are assigned to, commented on, or Watch |
 | All activity in watched projects | the above, plus everything in projects you Watch                             |
 
-A project can override the level, and the issue page has Watch and Mute. Mute stops alerts for that issue except mentions. Alerts are sent for new issues, comments, status changes, and assignment changes; title, label, and priority edits send nothing. Issues that sync imports from GitHub or GitLab send nothing, so connecting a repository doesn't flood anyone; later comments and status changes from sync do alert.
+A project can override the level, and the issue page has Watch and Mute. Mute stops alerts for that issue except mentions. Alerts are sent for new issues, comments, and changes to status, assignee, milestone, or due date; title, label, priority, and estimate edits send nothing. Issues that sync imports from GitHub or GitLab send nothing, so connecting a repository doesn't flood anyone; later comments and status changes from sync do alert.
 
 Mention someone with `@` and their name without spaces (`@AdaLovelace`) or their email (`@ada@example.com`). Only project members can be mentioned, and mentions in code spans and code blocks don't count. Mentions are read from new issues and comments, not from later edits.
 
