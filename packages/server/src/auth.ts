@@ -10,6 +10,7 @@ import type { AuthConfig, Config, OidcProviderConfig } from './config.ts';
 import { deriveKey } from './crypto.ts';
 import type { Database } from './db/client.ts';
 import { account, apiKeys, session, user, verification } from './db/schema/index.ts';
+import { type RenderedEmail, renderAccountEmail } from './mail/render.ts';
 import { promoteFirstUser } from './services/users.ts';
 
 export const API_TOKEN_PREFIX = 'tail_pat_';
@@ -67,10 +68,68 @@ async function syncInstanceRole(
     .where(eq(user.id, UserId.parse(row.userId)));
 }
 
+export type SendAccountEmail = (to: string, email: RenderedEmail) => Promise<unknown>;
+
+/**
+ * Verification and password reset emails, on only when SMTP is configured. Then a password
+ * account must verify its email before it can sign in; without SMTP, accounts start unverified
+ * and nobody is asked to verify, since no email could reach them.
+ */
+function emailOptions(send: SendAccountEmail | undefined, passwordEnabled: boolean) {
+  if (!send) return { emailAndPassword: { enabled: passwordEnabled, minPasswordLength: 10 } };
+  return {
+    emailAndPassword: {
+      enabled: passwordEnabled,
+      minPasswordLength: 10,
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user: to, url }: { user: { email: string }; url: string }) => {
+        await send(
+          to.email,
+          renderAccountEmail({
+            subject: 'Reset your Tail password',
+            intro: 'Someone asked to reset the password for your Tail account.',
+            action: 'Choose a new password',
+            url,
+            outro:
+              "The link works for one hour. If you didn't ask for this, ignore this email; your password stays the same.",
+          }),
+        );
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * 60 * 60,
+      sendVerificationEmail: async ({
+        user: to,
+        url,
+      }: {
+        user: { email: string };
+        url: string;
+      }) => {
+        await send(
+          to.email,
+          renderAccountEmail({
+            subject: 'Confirm your email for Tail',
+            intro: 'Confirm this email address to finish setting up your Tail account.',
+            action: 'Confirm my email',
+            url,
+            outro:
+              "The link works for 24 hours. If you didn't sign up for Tail, ignore this email.",
+          }),
+        );
+      },
+    },
+  };
+}
+
 export function createAuth(options: {
   config: Config;
   db: Database;
   plugins?: BetterAuthPlugin[];
+  sendAccountEmail?: SendAccountEmail;
 }) {
   const { config, db } = options;
   const { auth } = config;
@@ -104,7 +163,7 @@ export function createAuth(options: {
         ipAddress: { ipAddressHeaders: [config.trustedProxyHeader] },
       }),
     },
-    emailAndPassword: { enabled: auth.passwordEnabled, minPasswordLength: 10 },
+    ...emailOptions(config.mail ? options.sendAccountEmail : undefined, auth.passwordEnabled),
     account: {
       encryptOAuthTokens: true,
       accountLinking: { enabled: true, trustedProviders: [] },

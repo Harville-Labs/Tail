@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, PgBoss, type SendOptions } from 'pg-boss';
 import type { Transaction } from '../db/client.ts';
-import { JOB_NAMES, JOBS, type JobName, type JobPayload } from './definitions.ts';
+import { JOB_NAMES, JOBS, type JobName, type JobPayload, QUEUE_OPTIONS } from './definitions.ts';
 
 export { JOB_NAMES, JOBS, type JobName, type JobPayload } from './definitions.ts';
 
@@ -47,7 +47,7 @@ export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
   });
   boss.on('error', options.onError ?? (() => {}));
   await boss.start();
-  for (const name of JOB_NAMES) await boss.createQueue(name);
+  for (const name of JOB_NAMES) await boss.createQueue(name, QUEUE_OPTIONS[name]);
 
   return {
     boss,

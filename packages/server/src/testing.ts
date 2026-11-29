@@ -6,7 +6,7 @@ import type { InstanceRole, UserActor, UserId } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
 import { type BlobStore, filesystemBlobStore } from './blobs/index.ts';
-import { getConfig, loadConfig } from './config.ts';
+import { type Config, getConfig, loadConfig } from './config.ts';
 import { createSecretBox, type SecretBox } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
 import { migrateDatabase } from './db/migrate.ts';
@@ -23,6 +23,7 @@ if (!testDatabaseUrl) {
 }
 
 export type TestDb = {
+  config: Config;
   db: Database;
   jobs: Jobs;
   secrets: SecretBox;
@@ -31,8 +32,13 @@ export type TestDb = {
   blobs: BlobStore;
 };
 
-/** Migrates the test database once per file and empties every table before each test. */
-export function useTestDatabase(): () => TestDb {
+/**
+ * Migrates the test database once per file and empties every table before each test. `env`
+ * configures the services, for tests of features that settings turn on, such as email.
+ */
+export function useTestDatabase(
+  options: { env?: Record<string, string | undefined> } = {},
+): () => TestDb {
   let env: TestDb | undefined;
   let close: (() => Promise<void>) | undefined;
   beforeAll(async () => {
@@ -41,11 +47,12 @@ export function useTestDatabase(): () => TestDb {
     await migrateDatabase(handle.db);
     const jobs = await startJobs({ databaseUrl: testDatabaseUrl, role: 'web' });
     const secrets = createSecretBox(Buffer.alloc(32, 9));
-    const config = loadConfig({});
+    const config = loadConfig(options.env ?? {});
     const auth = createAuth({ config, db: handle.db });
     const root = await mkdtemp(join(tmpdir(), 'tail-test-blobs-'));
     const blobs = filesystemBlobStore(root);
     env = {
+      config,
       db: handle.db,
       jobs,
       secrets,
@@ -84,7 +91,7 @@ let counter = 0;
 
 export async function createUser(
   db: Database,
-  options: { name?: string; instanceRole?: InstanceRole } = {},
+  options: { name?: string; instanceRole?: InstanceRole; emailVerified?: boolean } = {},
 ): Promise<UserActor & { userId: UserId; email: string }> {
   counter += 1;
   const email = `user${counter}-${Date.now()}@example.test`;
@@ -94,6 +101,7 @@ export async function createUser(
       name: options.name ?? `User ${counter}`,
       email,
       instanceRole: options.instanceRole ?? 'user',
+      emailVerified: options.emailVerified ?? false,
     })
     .returning({ id: user.id, instanceRole: user.instanceRole });
   if (!row) throw new Error('Inserting the test user returned no row.');

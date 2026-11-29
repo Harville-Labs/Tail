@@ -27,8 +27,8 @@ import {
   memberships,
   projects,
 } from '../db/schema/index.ts';
-import { claimAttachments } from './attachments.ts';
 import { recordActivity } from './activity.ts';
+import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import {
   ConflictError,
