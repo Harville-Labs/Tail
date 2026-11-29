@@ -68,7 +68,7 @@ describe('reportSummary', () => {
     const empty = burndown({ cycle: { ...burndown().cycle, state: 'current' }, days: [] });
     expect(reportSummary(empty)).toStartWith('Cycle 12 has no recorded days yet.');
     const upcoming = burndown({ cycle: { ...burndown().cycle, state: 'upcoming' } });
-    expect(reportSummary(upcoming)).toBe('Cycle 12 starts on 2026-11-02.');
+    expect(reportSummary(upcoming)).toBe('Cycle 12 starts on Nov 2, 2026.');
   });
 
   test('points read as points', () => {
@@ -106,10 +106,10 @@ describe('reportSummary', () => {
       ],
     };
     expect(reportSummary(milestone)).toBe(
-      'Launch: 12 of 20 issues closed (60%), due 2026-12-01. Scope went from 15 to 20 since 2026-11-01.',
+      'Launch: 12 of 20 issues closed (60%), due Dec 1, 2026. Scope went from 15 to 20 since Nov 1, 2026.',
     );
     expect(reportSummary({ ...milestone, days: [] })).toBe(
-      'Launch has no issues yet, due 2026-12-01.',
+      'Launch has no issues yet, due Dec 1, 2026.',
     );
   });
 
@@ -128,10 +128,10 @@ describe('reportSummary', () => {
       weeks: [week(4, 3, 1), week(3, 1, 0), week(0, 0, 0)],
     };
     expect(reportSummary(data)).toBe(
-      '7 issues completed from 2026-09-07 to 2026-11-29, 2.3 a week on average; the most common type was Bug (4).',
+      '7 issues completed from Sep 7, 2026 to Nov 29, 2026, 2.3 a week on average; the most common type was Bug (4).',
     );
     expect(reportSummary({ ...data, weeks: [week(0, 0, 0)] })).toBe(
-      'No issues were completed from 2026-09-07 to 2026-11-29.',
+      'No issues were completed from Sep 7, 2026 to Nov 29, 2026.',
     );
   });
 
@@ -143,13 +143,13 @@ describe('reportSummary', () => {
       cycle: duration(25, 2.5, 6),
     };
     expect(reportSummary(data)).toBe(
-      '28 issues completed from 2026-09-07 to 2026-11-29: median cycle time 2.5 days (85th percentile 6 days); median lead time 9 days (85th percentile 21 days).',
+      '28 issues completed from Sep 7, 2026 to Nov 29, 2026: median cycle time 2.5 days (85th percentile 6 days); median lead time 9 days (85th percentile 21 days).',
     );
     expect(reportSummary({ ...data, cycle: duration(0, null, null) })).toContain(
       'no cycle time yet',
     );
     expect(reportSummary({ ...data, lead: duration(0, null, null) })).toBe(
-      'No issues were completed from 2026-09-07 to 2026-11-29.',
+      'No issues were completed from Sep 7, 2026 to Nov 29, 2026.',
     );
   });
 
@@ -170,7 +170,7 @@ describe('reportSummary', () => {
       days: [day('2026-09-07', 10), day('2026-11-29', 21)],
     };
     expect(reportSummary(data)).toBe(
-      'On 2026-11-29: 2 triage, 3 unstarted, 1 started, 21 completed. 11 issues completed from 2026-09-07 to 2026-11-29.',
+      'On Nov 29, 2026: 2 triage, 3 unstarted, 1 started, 21 completed. 11 issues completed from Sep 7, 2026 to Nov 29, 2026.',
     );
   });
 
@@ -186,7 +186,7 @@ describe('reportSummary', () => {
       medianWaitDays: 1.5,
     };
     expect(reportSummary(data)).toBe(
-      '4 feedback reports arrived through intake from 2026-09-07 to 2026-11-29; issues waited a median of 1.5 days before leaving triage. 1 issue is waiting in triage now.',
+      '4 feedback reports arrived through intake from Sep 7, 2026 to Nov 29, 2026; issues waited a median of 1.5 days before leaving triage. 1 issue is waiting in triage now.',
     );
   });
 });

@@ -1,11 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { AttachmentView } from '@tail/server';
 import { z } from 'zod';
-import type { ToolOutput } from './format.ts';
 import { projectByKey, type ToolContext } from './lookup.ts';
-
-type Respond = (work: () => Promise<ToolOutput>) => Promise<CallToolResult>;
+import { ADD, canWrite, issueKey, projectKey, READ, respond } from './tool-kit.ts';
 
 /** Base64 grows data by 4/3; the MCP body limit leaves room for an attachment at the cap. */
 export function base64Length(bytes: number): number {
@@ -25,12 +22,7 @@ function summary(a: AttachmentView) {
   };
 }
 
-export function registerAttachmentTools(
-  server: McpServer,
-  ctx: ToolContext,
-  respond: Respond,
-  annotations: { read: ToolAnnotations; add: ToolAnnotations },
-): void {
+export function registerAttachmentTools(server: McpServer, ctx: ToolContext): void {
   const { services, actor } = ctx;
 
   server.registerTool(
@@ -38,9 +30,9 @@ export function registerAttachmentTools(
     {
       title: 'List attachments',
       description:
-        'Lists the files attached to an issue and its comments. URLs are paths on this Tail server; fetching one needs the same token.',
-      inputSchema: { key: z.string().min(3).max(24).describe('Issue key, like TAIL-12.') },
-      annotations: annotations.read,
+        'Lists the files attached to an issue and its comments: name, kind, size, and URL. URLs are paths on this Tail server; fetching one needs the same token.',
+      inputSchema: { key: issueKey },
+      annotations: READ,
     },
     (args) =>
       respond(async () => {
@@ -56,16 +48,16 @@ export function registerAttachmentTools(
       }),
   );
 
-  if (!actor.scopes.includes('write')) return;
+  if (!canWrite(ctx)) return;
 
   const limit = services.attachments.maxBytes;
   server.registerTool(
     'add_attachment',
     {
       title: 'Add attachment',
-      description: `Uploads a file (at most ${limit} bytes) to a project and returns Markdown for it. Put that Markdown in an issue body or comment with create_issue, update_issue, or add_comment to attach the file; an upload nothing links to within 24 hours is deleted. Accepts PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, MOV, PDF, ZIP, SVG, and UTF-8 .txt, .log, .json, and .csv.`,
+      description: `Uploads a base64 file (at most ${limit} bytes) and returns Markdown for it. Put that Markdown in a body or comment (create_issue, update_issue, add_comment) to attach it; unlinked uploads are deleted after 24 hours. Accepts images, MP4, WebM, MOV, PDF, ZIP, SVG, and UTF-8 .txt, .log, .json, .csv.`,
       inputSchema: {
-        project: z.string().min(2).max(10).describe('Project key, like TAIL.'),
+        project: projectKey,
         filename: z
           .string()
           .min(1)
@@ -73,7 +65,7 @@ export function registerAttachmentTools(
           .describe('Shown to readers; the type comes from the bytes.'),
         contentBase64: z.base64().max(base64Length(limit)).describe('The file, base64-encoded.'),
       },
-      annotations: annotations.add,
+      annotations: ADD,
     },
     (args) =>
       respond(async () => {

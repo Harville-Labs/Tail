@@ -270,7 +270,7 @@ Email is on when SMTP is configured ([self-hosting/email.md](self-hosting/email.
 
 ## MCP
 
-`/mcp` serves the Model Context Protocol over streamable HTTP in stateless mode, authenticated with the same personal API tokens, which are better-auth API keys behind `services.apiTokens`. Each `POST` builds a server for the token's actor, so a read-only token lists only the read tools. The tools live in `apps/web/src/lib/server/mcp/tools.ts` and call the service layer: `list_projects`, `search_issues`, `get_issue`, `create_issue`, `update_issue`, `add_comment`, `set_parent`, `add_relation`, `remove_relation`, `list_views`, `apply_view`, `bulk_update_issues`, `list_labels`, `list_milestones`, `list_cycles`, `list_statuses`, `list_templates`, `list_attachments`, `add_attachment`, `get_report`. Client setup is in [mcp.md](mcp.md).
+`/mcp` serves the Model Context Protocol over streamable HTTP in stateless mode, authenticated with the same personal API tokens, which are better-auth API keys behind `services.apiTokens`. Each `POST` builds a server for the token's actor, so a read-only token lists only the read tools. The tools live in `apps/web/src/lib/server/mcp/`, one file per area registered from `tools.ts`, and call the service layer; they take keys and names and resolve them to ids in `lookup.ts`. The tools, what MCP leaves to the web app, and client setup are in [mcp.md](mcp.md).
 
 ## Attachments
 

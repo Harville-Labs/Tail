@@ -34,7 +34,7 @@ Tail rebuilds each issue's history from its activity. Every status change record
 
 ## Cycle burndown
 
-For the running cycle, or any cycle you pick. Tail's daily job records each cycle's scope and completed work every day it runs (see [Cycles](cycles.md)), and the chart plots those days. Days the job didn't record are gaps.
+For the running cycle, or any cycle you pick. Tail's daily job records each cycle's scope and completed work every day it runs (see [Cycles](cycles.md)), and the chart plots those days. For the running cycle, today counts the issues in it now, so work you plan or finish shows up at once. Other days the job didn't record are gaps.
 
 - **Burndown** shows remaining work (scope minus completed) and an **ideal** line that falls evenly from the scope on the first recorded day to zero on the cycle's last day. Remaining above the ideal line means the cycle is behind an even pace.
 - **Burnup** shows scope and completed work. A rising scope line means work was added during the cycle.

@@ -31,7 +31,7 @@ An issue is in at most one cycle. Members and higher (anyone who can edit issues
 
 - On the issue page, choose a cycle in **Cycle**, or **None** to take it out.
 - On the board, open a card's menu and choose **Move to cycle**.
-- Through the [API](../api.md) or [MCP](../mcp.md), send `cycle` as `current`, a cycle number, or a cycle id.
+- Through the [API](../api.md), send `cycle` as `current`, a cycle number, or a cycle id; over [MCP](../mcp.md), as `current` or a cycle number.
 
 Only the current cycle and upcoming ones take issues. An issue keeps the cycle it ended in when it was closed.
 

@@ -56,6 +56,18 @@ describe.skipIf(!testDatabaseUrl)('reports over a scripted history', () => {
     expect(current.summary).toStartWith('Cycle 3 has 5 days left: 1 of 1 issue (100%) completed');
   });
 
+  test('a running cycle’s burndown counts today from the issues in it now', async () => {
+    const { owner, project, services, report } = await seeded(t());
+    const before = await report('burndown');
+    const [cycle] = await services.cycles.list(owner, project.id, { state: 'current' });
+    if (!cycle) throw new Error('The scripted history has no current cycle.');
+    await services.issues.create(owner, project.id, { title: 'Late addition', cycle: 'current' });
+    const after = await report('burndown');
+    const today = (days: typeof after.days) => days.filter((d) => d.scope !== null).at(-1);
+    expect(today(after.days)?.scope).toBe((today(before.days)?.scope ?? 0) + 1);
+    expect(after.summary).toStartWith('Cycle 3 has 5 days left: 1 of 2 issues (50%) completed');
+  });
+
   test('milestone progress reads the milestone’s issues from their history', async () => {
     const { report } = await seeded(t());
     const launch = await report('milestone');
@@ -126,7 +138,7 @@ describe.skipIf(!testDatabaseUrl)('reports over a scripted history', () => {
     expect(feed.waitingNow).toBe(1);
     expect(feed.medianWaitDays).toBe(1.96);
     expect(feed.summary).toBe(
-      '2 feedback reports arrived through intake from 2026-11-02 to 2026-11-18; issues waited a median of 2 days before leaving triage. 1 issue is waiting in triage now.',
+      '2 feedback reports arrived through intake from Nov 2, 2026 to Nov 18, 2026; issues waited a median of 2 days before leaving triage. 1 issue is waiting in triage now.',
     );
   });
 

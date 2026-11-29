@@ -11,7 +11,7 @@ import {
   utcToday,
 } from '@tail/domain';
 import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
-import type { Transaction } from '../db/client.ts';
+import type { Executor, Transaction } from '../db/client.ts';
 import {
   cycleDays,
   cycleSettings,
@@ -48,7 +48,8 @@ async function recordDay(
     .onConflictDoUpdate({ target: [cycleDays.cycleId, cycleDays.date], set: values });
 }
 
-async function categoriesOf(tx: Transaction, cycleId: CycleRow['id']) {
+/** The status category and estimate of each issue in a cycle now. */
+export async function categoriesOf(tx: Executor, cycleId: CycleRow['id']) {
   const rows = await tx
     .select({ category: projectStatuses.category, estimate: issues.estimate })
     .from(issues)

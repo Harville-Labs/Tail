@@ -1,74 +1,62 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
-import {
-  type BulkChanges,
-  DueDate,
-  Estimate,
-  IssuePriority,
-  IssueType,
-  parseFilters,
-  SavedViewId,
-  toListInput,
-} from '@tail/domain';
-import type { BulkResult, SavedView } from '@tail/server';
+import { parseFilters, toListInput } from '@tail/domain';
+import type { SavedView } from '@tail/server';
 import { z } from 'zod';
+import { describeQuery, filterQuery, filterText, issueFilter } from './filters.ts';
 import { issuesOutput, type ToolOutput } from './format.ts';
-import { assigneeId, projectByKey, type ToolContext } from './lookup.ts';
+import { projectByKey, type ToolContext, viewByRef } from './lookup.ts';
+import { ADD, CHANGE, canWrite, limit, projectKey, READ, REMOVE, respond } from './tool-kit.ts';
 
-type Respond = (work: () => Promise<ToolOutput>) => Promise<CallToolResult>;
+const viewRef = z
+  .string()
+  .min(1)
+  .max(80)
+  .describe('A view name or id from list_views. A name is looked up in project, or My issues.');
+const viewProject = projectKey
+  .optional()
+  .describe('Project key, like TAIL. Omit for your My issues views.');
+const viewName = z.string().min(1).max(80);
 
-const projectKey = z.string().min(2).max(10);
-const issueKey = z.string().min(3).max(24);
-
-function viewLine(view: SavedView): string {
+async function viewOutput(ctx: ToolContext, view: SavedView, verb = ''): Promise<ToolOutput> {
+  const filter = await describeQuery(ctx, view.projectId, view.query);
   const shared = view.shared ? `shared by ${view.owner.name}` : 'personal';
-  return `${view.name} (${view.page}, ${shared}) id ${view.id}: ${view.query || 'no filters'}`;
+  const text = `${verb}${view.name} (${view.page}, ${shared}, id ${view.id}): ${filterText(filter)}`;
+  const { id, name, page, owner, canManage } = view;
+  return {
+    text,
+    data: { id, name, page, shared: view.shared, owner: owner.name, canManage, filter },
+  };
 }
 
-function bulkOutput(result: BulkResult): ToolOutput {
-  const lines = [result.dryRun ? `Dry run, nothing changed. ${result.message}` : result.message];
-  for (const r of result.results) {
-    if (r.outcome === 'skipped') lines.push(`${r.key ?? r.issueId}: skipped, ${r.reason}`);
-    else if (r.outcome === 'changed')
-      lines.push(`${r.key}: ${Object.keys(r.diff ?? {}).join(', ')}`);
-  }
-  if (result.bulkActionId)
-    lines.push(`Undo within a minute with bulk action ${result.bulkActionId}.`);
-  return { text: lines.join('\n'), data: result as unknown as Record<string, unknown> };
-}
-
-export function registerViewTools(
-  server: McpServer,
-  ctx: ToolContext,
-  respond: Respond,
-  annotations: { read: ToolAnnotations; change: ToolAnnotations },
-  write: boolean,
-): void {
+export function registerViewTools(server: McpServer, ctx: ToolContext): void {
   const { services, actor } = ctx;
+  const scopeProject = (key: string | undefined) => (key ? projectByKey(ctx, key) : null);
 
   server.registerTool(
     'list_views',
     {
       title: 'List saved views',
       description:
-        'Lists the saved views you see: your own and the project’s shared ones. Without a project, lists your My issues views.',
-      inputSchema: {
-        project: projectKey.optional().describe('Project key, like TAIL. Omit for My issues.'),
-        page: z.enum(['list', 'board']).default('list').describe('The project page.'),
-      },
-      annotations: annotations.read,
+        'Lists saved views: your own and shared ones for a project’s list and board pages, or your My issues views without a project. Returns each view’s name, page, owner, id, and filters.',
+      inputSchema: { project: viewProject },
+      annotations: READ,
     },
     (args) =>
       respond(async () => {
-        const project = args.project ? await projectByKey(ctx, args.project) : null;
-        const views = await services.views.list(
-          actor,
-          project
-            ? { projectId: project.id, page: args.page }
-            : { projectId: null, page: 'my-issues' },
-        );
-        const text = views.length === 0 ? 'No saved views.' : views.map(viewLine).join('\n');
-        return { text, data: { views } };
+        const project = await scopeProject(args.project);
+        const pages = project ? (['list', 'board'] as const) : (['my-issues'] as const);
+        const views = (
+          await Promise.all(
+            pages.map((page) =>
+              services.views.list(actor, { projectId: project?.id ?? null, page }),
+            ),
+          )
+        ).flat();
+        const outputs = await Promise.all(views.map((view) => viewOutput(ctx, view)));
+        return {
+          text: outputs.length === 0 ? 'No saved views.' : outputs.map((o) => o.text).join('\n'),
+          data: { views: outputs.map((o) => o.data) },
+        };
       }),
   );
 
@@ -76,17 +64,19 @@ export function registerViewTools(
     'apply_view',
     {
       title: 'Apply a saved view',
-      description: 'Returns the issues a saved view shows, as the page would list them.',
+      description:
+        'Returns the issues a saved view shows, as its page lists them, with the same fields as search_issues.',
       inputSchema: {
-        view: SavedViewId.describe('A view id from list_views.'),
-        limit: z.number().int().min(1).max(100).default(20),
+        view: viewRef,
+        project: viewProject,
+        limit,
         cursor: z.number().int().positive().optional().describe('From a previous page.'),
       },
-      annotations: annotations.read,
+      annotations: READ,
     },
     (args) =>
       respond(async () => {
-        const view = await services.views.get(actor, args.view);
+        const view = await viewByRef(ctx, args.view, await scopeProject(args.project));
         const filters = parseFilters(new URLSearchParams(view.query));
         if (!view.projectId) {
           const page = await services.myIssues.list(actor, {
@@ -112,87 +102,80 @@ export function registerViewTools(
       }),
   );
 
-  if (!write) return;
+  if (!canWrite(ctx)) return;
+
   server.registerTool(
-    'bulk_update_issues',
+    'create_view',
     {
-      title: 'Bulk update issues',
+      title: 'Save a view',
       description:
-        'Sets the same fields on many issues in one project at once, named by key or by a filter query like the list page URL (at most 1000). Issues you may not change are skipped and listed. Use dry_run first to see what would change. Undo with the REST API within a minute.',
+        'Saves named filters as a view on a project’s list or board page, or on My issues without a project. shared: true shows it to every project member and needs the member role. Returns the view.',
       inputSchema: {
-        project: projectKey.describe('Project key, like TAIL.'),
-        keys: z.array(issueKey).min(1).max(1000).optional().describe('Issue keys, like TAIL-12.'),
-        query: z
-          .string()
-          .max(2000)
-          .optional()
-          .describe('Instead of keys: a filter query, like "priority=high&label=bug".'),
-        status: z.string().min(1).max(64).optional().describe('A status name.'),
-        priority: IssuePriority.optional(),
-        type: IssueType.optional(),
-        assignee: z
-          .string()
-          .min(1)
-          .max(254)
-          .optional()
-          .describe('"me", "none", or a member’s email.'),
-        add_labels: z.array(z.string().min(1).max(50)).min(1).max(20).optional(),
-        remove_labels: z.array(z.string().min(1).max(50)).min(1).max(20).optional(),
-        milestone: z
-          .string()
-          .min(1)
-          .max(255)
-          .nullable()
-          .optional()
-          .describe('A title; null removes it.'),
-        due_date: DueDate.nullable().optional(),
-        estimate: Estimate.nullable().optional(),
-        parent: issueKey.nullable().optional().describe('A parent issue key; null removes it.'),
-        cycle: z
-          .union([z.literal('current'), z.number().int().positive()])
-          .nullable()
-          .optional()
-          .describe('"current" or a cycle number; null takes the issues out of their cycle.'),
-        dry_run: z
-          .boolean()
-          .default(false)
-          .describe('Report what would change without changing it.'),
+        name: viewName,
+        project: viewProject,
+        page: z
+          .enum(['list', 'board'])
+          .default('list')
+          .describe('The project page it belongs to. Ignored without a project.'),
+        filter: issueFilter.default({}),
+        shared: z.boolean().default(false),
       },
-      annotations: annotations.change,
+      annotations: ADD,
     },
     (args) =>
       respond(async () => {
-        const project = await projectByKey(ctx, args.project);
-        const ids = args.keys
-          ? await Promise.all(
-              args.keys.map(async (k) => (await services.issues.getByKey(actor, k)).id),
-            )
-          : undefined;
-        const changes: BulkChanges = {
-          status: args.status,
-          priority: args.priority,
-          type: args.type,
-          ...(args.assignee !== undefined && {
-            assigneeId: await assigneeId(ctx, project, args.assignee),
-          }),
-          addLabels: args.add_labels,
-          removeLabels: args.remove_labels,
-          milestone: args.milestone,
-          dueDate: args.due_date,
-          estimate: args.estimate,
-          cycle: args.cycle,
-          ...(args.parent !== undefined && {
-            parentId: args.parent ? (await services.issues.getByKey(actor, args.parent)).id : null,
-          }),
-        };
-        const result = await services.bulk.update(actor, project.id, {
-          ...(ids ? { ids } : { query: args.query }),
-          changes: Object.fromEntries(
-            Object.entries(changes).filter(([, v]) => v !== undefined),
-          ) as BulkChanges,
-          dryRun: args.dry_run,
+        const project = await scopeProject(args.project);
+        const view = await services.views.create(actor, project?.id ?? null, {
+          name: args.name,
+          page: project ? args.page : 'my-issues',
+          query: await filterQuery(ctx, project, args.filter),
+          shared: args.shared,
         });
-        return bulkOutput(result);
+        return viewOutput(ctx, view, 'Saved ');
+      }),
+  );
+
+  server.registerTool(
+    'update_view',
+    {
+      title: 'Update a saved view',
+      description:
+        'Renames a saved view, replaces its filters, or shares or unshares it. filter replaces all of the view’s filters. Only the owner, or a member for a shared view, may change it.',
+      inputSchema: {
+        view: viewRef,
+        project: viewProject,
+        name: viewName.optional(),
+        filter: issueFilter.optional(),
+        shared: z.boolean().optional(),
+      },
+      annotations: CHANGE,
+    },
+    (args) =>
+      respond(async () => {
+        const view = await viewByRef(ctx, args.view, await scopeProject(args.project));
+        const project = view.projectId ? await services.projects.get(actor, view.projectId) : null;
+        const updated = await services.views.update(actor, view.id, {
+          name: args.name,
+          shared: args.shared,
+          ...(args.filter && { query: await filterQuery(ctx, project, args.filter) }),
+        });
+        return viewOutput(ctx, updated, 'Updated ');
+      }),
+  );
+
+  server.registerTool(
+    'delete_view',
+    {
+      title: 'Delete a saved view',
+      description: 'Deletes a saved view. Issues are not affected.',
+      inputSchema: { view: viewRef, project: viewProject },
+      annotations: REMOVE,
+    },
+    (args) =>
+      respond(async () => {
+        const view = await viewByRef(ctx, args.view, await scopeProject(args.project));
+        await services.views.remove(actor, view.id);
+        return { text: `Deleted the view ${view.name}.`, data: { deleted: view.id } };
       }),
   );
 }

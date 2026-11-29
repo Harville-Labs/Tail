@@ -59,12 +59,14 @@ describe.skipIf(!testDatabaseUrl)('get_report', () => {
       name: 'get_report',
       arguments: { project: 'TAIL', report: 'throughput', from: '2026-11-02', assignee: 'me' },
     });
-    expect(text(mine)).toContain('No issues were completed from 2026-11-02 to 2026-11-18.');
+    expect(text(mine)).toContain('No issues were completed from Nov 2, 2026 to Nov 18, 2026.');
     const bad = await client.callTool({
       name: 'get_report',
       arguments: { project: 'TAIL', report: 'milestone', milestone: 'Beta' },
     });
     expect(bad.isError).toBe(true);
-    expect(text(bad)).toBe('No milestone "Beta" in this project. Milestones: Launch.');
+    expect(text(bad)).toBe(
+      'Invalid input: No milestone "Beta" in this project. Milestones: Launch.',
+    );
   });
 });

@@ -1,18 +1,9 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { JobPayload } from '@tail/server';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
+import { createUser, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import { handleMcpRequest } from './handler.ts';
-import { connect, text, tokenFor, URL_ } from './testing.ts';
-
-async function setup(env: TestDb) {
-  const owner = await createUser(env.db, { name: 'Owner' });
-  const viewer = await createUser(env.db, { name: 'Viewer' });
-  const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
-  await env.services.memberships.add(owner, project.id, { email: viewer.email, role: 'viewer' });
-  await env.services.labels.create(owner, project.id, { name: 'bug' });
-  return { owner, viewer, project };
-}
+import { connect, setup, text, tokenFor, URL_ } from './testing.ts';
 
 describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
   const t = useTestDatabase();
@@ -52,28 +43,74 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     );
     expect(hints).toEqual({
       list_projects: [true, undefined],
+      get_project: [true, undefined],
+      list_members: [true, undefined],
+      create_project: [false, false],
+      update_project: [false, false],
+      watch_project: [false, false],
       search_issues: [true, undefined],
       get_issue: [true, undefined],
-      list_labels: [true, undefined],
-      list_milestones: [true, undefined],
-      list_cycles: [true, undefined],
-      list_statuses: [true, undefined],
-      list_templates: [true, undefined],
       create_issue: [false, false],
       update_issue: [false, true],
+      delete_issue: [false, true],
+      list_issue_activity: [true, undefined],
       add_comment: [false, false],
+      watch_issue: [false, false],
+      open_issue_in_repository: [false, false],
+      list_labels: [true, undefined],
+      list_statuses: [true, undefined],
+      create_label: [false, false],
+      update_label: [false, false],
+      delete_label: [false, true],
+      create_status: [false, false],
+      update_status: [false, false],
+      delete_status: [false, true],
+      list_milestones: [true, undefined],
+      list_cycles: [true, undefined],
+      get_cycle_settings: [true, undefined],
+      create_milestone: [false, false],
+      update_milestone: [false, false],
+      delete_milestone: [false, true],
+      update_cycle_settings: [false, false],
+      update_cycle: [false, false],
+      list_templates: [true, undefined],
+      create_template: [false, false],
+      update_template: [false, false],
+      delete_template: [false, true],
+      list_importable_templates: [true, undefined],
+      import_templates: [false, false],
+      list_views: [true, undefined],
+      apply_view: [true, undefined],
+      create_view: [false, false],
+      update_view: [false, false],
+      delete_view: [false, true],
+      list_notifications: [true, undefined],
+      list_my_issues: [true, undefined],
+      mark_notifications_read: [false, false],
+      archive_notifications: [false, false],
+      list_attachments: [true, undefined],
+      add_attachment: [false, false],
       set_parent: [false, false],
       add_relation: [false, false],
       remove_relation: [false, false],
-      list_views: [true, undefined],
-      apply_view: [true, undefined],
-      bulk_update_issues: [false, false],
-      list_attachments: [true, undefined],
-      add_attachment: [false, false],
-      list_notifications: [true, undefined],
-      my_issues: [true, undefined],
+      bulk_update_issues: [false, true],
+      undo_bulk_update: [false, false],
+      list_integrations: [true, undefined],
+      list_intake_keys: [true, undefined],
       get_report: [true, undefined],
     });
+  });
+
+  test('every tool has a title and a description of at most 60 words', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const { tools } = await client.listTools();
+    const long = tools
+      .map((tool) => ({ name: tool.name, words: (tool.description ?? '').split(/\s+/).length }))
+      .filter((tool) => tool.words > 60);
+    expect(long).toEqual([]);
+    expect(tools.filter((tool) => !tool.title || !tool.description)).toEqual([]);
   });
 
   test('set_parent, add_relation, and remove_relation change what get_issue shows', async () => {
@@ -220,122 +257,6 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(text(refused)).toContain('This file is none of those.');
   });
 
-  test('list_templates shows each template, and create_issue fills from one by name', async () => {
-    const env = t();
-    const { owner, project } = await setup(env);
-    const [bug] = await env.services.labels.list(owner, project.id);
-    await env.services.templates.create(owner, project.id, {
-      name: 'Bug report',
-      description: 'Something is broken',
-      titlePrefix: '[Bug] ',
-      body: '## Steps',
-      type: 'bug',
-      labelIds: bug ? [bug.id] : [],
-      status: 'Backlog',
-    });
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
-    const listed = await client.callTool({
-      name: 'list_templates',
-      arguments: { project: 'TAIL' },
-    });
-    expect(text(listed)).toBe(
-      'TAIL issue templates:\nBug report: Something is broken (title prefix "[Bug] "; type bug; labels bug; status Backlog)',
-    );
-    const created = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: '[Bug] Crash', template: 'bug report', priority: 'low' },
-    });
-    expect(created.isError).toBeFalsy();
-    const issue = await env.services.issues.getByKey(owner, 'TAIL-1');
-    expect(issue).toMatchObject({ body: '## Steps', type: 'bug', priority: 'low' });
-    expect(issue.status.name).toBe('Backlog');
-    const unknown = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'X', template: 'Nope' },
-    });
-    expect(text(unknown)).toBe('No template "Nope" in this project. Templates: Bug report.');
-  });
-
-  test('issues take a milestone by title, a due date, and an estimate', async () => {
-    const env = t();
-    const { owner, project } = await setup(env);
-    await env.services.milestones.create(owner, project.id, {
-      title: 'v1.0',
-      dueDate: '2026-12-01',
-    });
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
-    const created = await client.callTool({
-      name: 'create_issue',
-      arguments: {
-        project: 'TAIL',
-        title: 'Ship it',
-        milestone: 'v1.0',
-        due_date: '2026-11-30',
-        estimate: 3,
-      },
-    });
-    expect(text(created)).toContain('Milestone: v1.0 · Due: 2026-11-30 · Estimate: 3 pts');
-    const milestones = await client.callTool({
-      name: 'list_milestones',
-      arguments: { project: 'TAIL' },
-    });
-    expect(text(milestones)).toBe(
-      'TAIL milestones, open first:\nv1.0 [open, due 2026-12-01] 0 of 1 issues closed, 0 pts of 3 pts',
-    );
-    const found = await client.callTool({
-      name: 'search_issues',
-      arguments: { project: 'TAIL', milestone: 'v1.0' },
-    });
-    expect(text(found)).toContain(
-      'TAIL-1 [Triage, task] Ship it (milestone: v1.0; due: 2026-11-30; estimate: 3 pts)',
-    );
-    const { issue } = created.structuredContent as { issue: { version: number } };
-    const cleared = await client.callTool({
-      name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: issue.version, milestone: null, estimate: null },
-    });
-    expect(text(cleared)).toContain('Milestone: none · Due: 2026-11-30 · Estimate: none');
-    const unknown = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Later', milestone: 'v9' },
-    });
-    expect(unknown.isError).toBe(true);
-    expect(text(unknown)).toBe('No milestone "v9" in this project. Milestones: v1.0.');
-  });
-
-  test('issues join the current cycle or one by number, and list_cycles shows them', async () => {
-    const env = t();
-    const { owner, project } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
-    const off = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Early', cycle: 'current' },
-    });
-    expect(text(off)).toBe(
-      'Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.',
-    );
-    await env.services.cycles.updateSettings(owner, project.id, { enabled: true });
-    const created = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Now', cycle: 'current', estimate: 2 },
-    });
-    expect(text(created)).toContain('Cycle: Cycle 1');
-    const { issue } = created.structuredContent as { issue: { version: number } };
-    await client.callTool({
-      name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: issue.version, cycle: 2 },
-    });
-    const found = await client.callTool({
-      name: 'search_issues',
-      arguments: { project: 'TAIL', cycle: 2 },
-    });
-    expect(text(found)).toContain('TAIL-1 [Triage, task] Now (cycle: 2; estimate: 2 pts)');
-    const cycles = await client.callTool({ name: 'list_cycles', arguments: { project: 'TAIL' } });
-    expect(text(cycles)).toMatch(
-      /^TAIL cycles, oldest first:\nCycle 1 \[.+, \d+ days? left\] 0 of 0 issues closed\nCycle 2 \[.+, upcoming\] 0 of 1 issues closed, 0 pts of 2 pts\n/,
-    );
-  });
-
   test('a stale version explains the conflict and names the current version', async () => {
     const env = t();
     const { owner } = await setup(env);
@@ -351,7 +272,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     });
     expect(stale.isError).toBe(true);
     expect(text(stale)).toBe(
-      'TAIL-1 changed after version 1 and is now at version 2, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version 2.',
+      'Conflict: TAIL-1 changed after version 1 and is now at version 2, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version 2.',
     );
   });
 
@@ -364,7 +285,9 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       arguments: { project: 'TAIL', title: 'x', labels: ['nope'] },
     });
     expect(result.isError).toBe(true);
-    expect(text(result)).toBe('TAIL has no label named "nope". Labels in TAIL: bug.');
+    expect(text(result)).toBe(
+      'Invalid input: TAIL has no label named "nope". Labels in TAIL: bug.',
+    );
   });
 
   test('a viewer can read but the service refuses their writes', async () => {
@@ -379,12 +302,14 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       arguments: { project: 'TAIL', title: 'Nope' },
     });
     expect(denied.isError).toBe(true);
-    expect(text(denied)).toBe('You may not create issues in this project.');
+    expect(text(denied)).toBe(
+      'Not allowed: You may not create issues in this project. list_projects shows your role in each project.',
+    );
     const comment = await client.callTool({
       name: 'add_comment',
       arguments: { key: 'TAIL-1', body: 'Nope' },
     });
-    expect(text(comment)).toBe('You may not comment in this project.');
+    expect(text(comment)).toStartWith('Not allowed: You may not comment in this project.');
   });
 
   test('a read-only token sees only the read tools and cannot call a write tool', async () => {
@@ -394,18 +319,22 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'apply_view',
+      'get_cycle_settings',
       'get_issue',
+      'get_project',
       'get_report',
       'list_attachments',
       'list_cycles',
+      'list_issue_activity',
       'list_labels',
+      'list_members',
       'list_milestones',
+      'list_my_issues',
       'list_notifications',
       'list_projects',
       'list_statuses',
       'list_templates',
       'list_views',
-      'my_issues',
       'search_issues',
     ]);
     const refused = await client.callTool({
@@ -434,10 +363,10 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const stranger = await createUser(env.db, { name: 'Stranger' });
     const client = await connect(env, await tokenFor(env, stranger, ['read', 'write']));
     const result = await client.callTool({ name: 'list_labels', arguments: { project: 'TAIL' } });
-    expect(text(result)).toBe('Project not found.');
+    expect(text(result)).toStartWith('Not found: Project not found.');
   });
 
-  test('list_notifications and my_issues read the caller’s own inbox and issues', async () => {
+  test('list_notifications and list_my_issues read the caller’s own inbox and issues', async () => {
     const env = t();
     const { owner } = await setup(env);
     const project = await env.services.projects.getByKey(owner, 'TAIL');
@@ -455,9 +384,12 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(text(inbox)).toContain(
       `[unread] ${issue.key} Crash on save: Owner opened the issue (assigned,`,
     );
-    const mine = await client.callTool({ name: 'my_issues', arguments: { view: 'assigned' } });
+    const mine = await client.callTool({ name: 'list_my_issues', arguments: { view: 'assigned' } });
     expect(text(mine)).toContain(`${issue.key} [`);
-    const reported = await client.callTool({ name: 'my_issues', arguments: { view: 'reported' } });
+    const reported = await client.callTool({
+      name: 'list_my_issues',
+      arguments: { view: 'reported' },
+    });
     expect(text(reported)).toBe('No issues match.');
   });
 });

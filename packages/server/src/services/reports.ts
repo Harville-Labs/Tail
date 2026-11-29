@@ -10,6 +10,7 @@ import {
   type DateRange,
   dayOf,
   daysLeft,
+  dayTally,
   durations,
   EMPTY_FILTERS,
   historyOf,
@@ -36,6 +37,7 @@ import { and, asc, eq, inArray, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { Executor } from '../db/client.ts';
 import { issueEvents, issues, projectStatuses } from '../db/schema/index.ts';
 import { authorize, instanceToday, type ServiceContext } from './context.ts';
+import { categoriesOf } from './cycle-advance.ts';
 import { type CycleRow, daysByCycle, loadCycleSettings, loadCycles } from './cycles.ts';
 import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
 import { listConditions } from './issue-filters.ts';
@@ -163,7 +165,14 @@ export function reportService(ctx: ServiceContext) {
             : `No cycle ${params.cycle} in this project.`,
       );
     }
-    const recorded = (await daysByCycle(db, [cycle.id])).get(cycle.id) ?? [];
+    const saved = (await daysByCycle(db, [cycle.id])).get(cycle.id) ?? [];
+    const running = !cycle.closedAt && cycle.startDate <= today && today <= cycle.endDate;
+    const recorded = running
+      ? [
+          ...saved.filter((day) => day.date !== today),
+          { date: today, ...dayTally(await categoriesOf(db, cycle.id)) },
+        ]
+      : saved;
     const unit = params.unit ?? 'issues';
     const members = await loadHistories(db, eq(issues.cycleId, cycle.id));
     const until = cycle.endDate < today ? cycle.endDate : today;

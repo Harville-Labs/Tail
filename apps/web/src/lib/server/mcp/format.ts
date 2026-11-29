@@ -11,6 +11,7 @@ import type {
   CycleView,
   ExternalLinkView,
   IssueRelationsView,
+  IssueRepositoryView,
   IssueView,
   LabelView,
   MilestoneView,
@@ -99,6 +100,10 @@ function linkLine(link: ExternalLinkView): string {
   return `${kind} ${link.repo}#${link.externalNumber} (${link.state}${closes}): ${link.title} ${link.externalUrl}`;
 }
 
+function repositoryText(r: IssueRepositoryView): string {
+  return `${r.repo} (${r.state === 'available' ? 'not opened there' : r.state})`;
+}
+
 const keys = (issues: readonly { key: string }[]) => issues.map((i) => i.key);
 
 function progressText({ closed, total, points }: IssueRelationsView['progress']): string {
@@ -145,6 +150,7 @@ export function issueOutput(
   comments: CommentView[] = [],
   links: ExternalLinkView[] = [],
   relations?: IssueRelationsView,
+  repositories: IssueRepositoryView[] = [],
 ): ToolOutput {
   const header = [
     `${issue.key}: ${issue.title}`,
@@ -154,6 +160,9 @@ export function issueOutput(
     `Milestone: ${issue.milestone?.title ?? 'none'} · Due: ${issue.dueDate ?? 'none'} · Estimate: ${issue.estimate === null ? 'none' : formatPoints(issue.estimate)}`,
     ...(issue.cycle ? [`Cycle: ${cycleLabel(issue.cycle)}`] : []),
     ...links.map(linkLine),
+    ...(repositories.length > 0
+      ? [`Repositories: ${repositories.map(repositoryText).join(', ')}`]
+      : []),
     ...(relations ? relationLines(issue, relations) : []),
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
@@ -184,6 +193,12 @@ export function issueOutput(
           createdAt: c.createdAt.toISOString(),
         })),
         externalLinks: links,
+        repositories: repositories.map(({ repo, provider, state, externalUrl }) => ({
+          repo,
+          provider,
+          state,
+          externalUrl,
+        })),
         ...(relations && relationData(relations)),
       },
     },

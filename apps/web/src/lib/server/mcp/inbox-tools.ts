@@ -1,12 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { IssuePriority, IssueType, MyIssueView, NotificationId } from '@tail/domain';
-import type { InboxEntryView, IssueView } from '@tail/server';
+import { type InboxEntryView, InvalidInputError, type IssueView } from '@tail/server';
 import { z } from 'zod';
 import { issueLine, issueSummary, type ToolOutput } from './format.ts';
 import type { ToolContext } from './lookup.ts';
-
-type Respond = (work: () => Promise<ToolOutput>) => Promise<CallToolResult>;
+import { CHANGE, canWrite, issueKey, limit, READ, respond } from './tool-kit.ts';
 
 function entryLine(entry: InboxEntryView): string {
   const unread = entry.readAt ? '' : '[unread] ';
@@ -44,12 +42,7 @@ export function myIssuesOutput(issues: IssueView[], nextCursor: string | null): 
   return { text: lines.join('\n'), data: { issues: issues.map(issueSummary), nextCursor } };
 }
 
-export function registerInboxTools(
-  server: McpServer,
-  ctx: ToolContext,
-  respond: Respond,
-  annotations: { read: ToolAnnotations },
-): void {
+export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
   const { services, actor } = ctx;
 
   server.registerTool(
@@ -57,13 +50,13 @@ export function registerInboxTools(
     {
       title: 'List notifications',
       description:
-        'Lists your Tail inbox, newest first: issue events where you were mentioned or assigned, or on issues you reported, commented on, or watch. Reading the list does not mark anything read.',
+        'Lists your inbox, newest first: changes to issues where you were mentioned or assigned, or that you reported, commented on, or watch. Returns each entry’s id, issue key, who did what, and whether read. Reading marks nothing read.',
       inputSchema: {
         unread: z.boolean().optional().describe('Only entries you have not read.'),
-        limit: z.number().int().min(1).max(100).default(20),
+        limit,
         cursor: NotificationId.optional().describe('From a previous page.'),
       },
-      annotations: annotations.read,
+      annotations: READ,
     },
     (args) =>
       respond(async () => {
@@ -73,11 +66,11 @@ export function registerInboxTools(
   );
 
   server.registerTool(
-    'my_issues',
+    'list_my_issues',
     {
       title: 'My issues',
       description:
-        'Lists issues that concern you across every project you belong to, recently updated first.',
+        'Lists issues that concern you across every project you belong to, recently updated first, with the same fields as search_issues. view picks which: assigned (the default), reported, subscribed, or recent.',
       inputSchema: {
         view: MyIssueView.default('assigned').describe(
           'assigned, reported, subscribed (watched or mentioned), or recent (any of these, plus issues you commented on).',
@@ -86,16 +79,67 @@ export function registerInboxTools(
         priority: z.array(IssuePriority).optional().describe('Any of these priorities.'),
         type: z.array(IssueType).optional().describe('Any of these types.'),
         text: z.string().min(1).max(200).optional().describe('Matches the title or description.'),
-        limit: z.number().int().min(1).max(100).default(20),
+        limit,
         cursor: z.string().max(80).optional().describe('From a previous page.'),
       },
-      annotations: annotations.read,
+      annotations: READ,
     },
     (args) =>
       respond(async () => {
         const { text, ...filters } = args;
         const page = await services.myIssues.list(actor, { ...filters, q: text });
         return myIssuesOutput(page.issues, page.nextCursor);
+      }),
+  );
+
+  if (!canWrite(ctx)) return;
+
+  server.registerTool(
+    'mark_notifications_read',
+    {
+      title: 'Mark notifications read',
+      description:
+        'Marks inbox entries read: the ids from list_notifications, every entry on one issue (key), or all. Returns how many changed.',
+      inputSchema: {
+        ids: z.array(NotificationId).min(1).max(500).optional(),
+        key: issueKey.optional().describe('Every entry on this issue.'),
+        all: z.literal(true).optional().describe('Every entry in your inbox.'),
+      },
+      annotations: CHANGE,
+    },
+    (args) =>
+      respond(async () => {
+        const chosen = [args.ids, args.key, args.all].filter((v) => v !== undefined);
+        if (chosen.length !== 1) {
+          throw new InvalidInputError('Give exactly one of ids, key, or all.');
+        }
+        const which = args.ids
+          ? { ids: args.ids }
+          : args.key
+            ? { issueId: (await services.issues.getByKey(actor, args.key)).id }
+            : { all: true as const };
+        const count = await services.inbox.markRead(actor, which);
+        return { text: `Marked ${count} read.`, data: { marked: count } };
+      }),
+  );
+
+  server.registerTool(
+    'archive_notifications',
+    {
+      title: 'Archive notifications',
+      description:
+        'Removes every inbox entry on one issue from your inbox until something new happens on it. Returns how many were archived.',
+      inputSchema: { key: issueKey },
+      annotations: CHANGE,
+    },
+    (args) =>
+      respond(async () => {
+        const issue = await services.issues.getByKey(actor, args.key);
+        const count = await services.inbox.archive(actor, issue.id);
+        return {
+          text: `Archived ${count} ${count === 1 ? 'entry' : 'entries'} on ${issue.key}.`,
+          data: { archived: count },
+        };
       }),
   );
 }
