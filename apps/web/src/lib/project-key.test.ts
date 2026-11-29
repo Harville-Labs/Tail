@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { keyProblem, suggestKey } from './project-key.ts';
+import { keyFromRepository, keyProblem, nameFromRepository, suggestKey } from './project-key.ts';
 
 describe('project key', () => {
   test('2 to 10 uppercase letters have no problem', () => {
@@ -42,5 +42,33 @@ describe('project key', () => {
     for (const name of ['Tail', 'Acme Web', 'Café', 'customer-facing billing API']) {
       expect(keyProblem(suggestKey(name))).toBeNull();
     }
+  });
+});
+
+describe('project key from a repository', () => {
+  test('a repository name becomes its key and a readable name', () => {
+    expect(keyFromRepository('acme/tail', new Set())).toBe('TAIL');
+    expect(keyFromRepository('acme/web-app', new Set())).toBe('WA');
+    expect(keyFromRepository('acme/billingService', new Set())).toBe('BS');
+    expect(nameFromRepository('acme/web-app')).toBe('Web app');
+    expect(nameFromRepository('acme/billingService')).toBe('Billing service');
+  });
+
+  test('a key already in use gets a letter added', () => {
+    expect(keyFromRepository('acme/tail', new Set(['TAIL']))).toBe('TAILA');
+    expect(keyFromRepository('acme/tail', new Set(['TAIL', 'TAILA']))).toBe('TAILB');
+  });
+
+  test('a name with too few letters falls back to the owner, then to PROJ', () => {
+    expect(keyFromRepository('acme/x', new Set())).toBe('AX');
+    expect(keyFromRepository('9/2024', new Set())).toBe('PROJ');
+  });
+
+  test('the key always fits the 2 to 10 letter rule', () => {
+    const long = 'acme/a-b-c-d-e-f-g-h-i-j-k';
+    const taken = new Set(['ABCDEFGHIJ']);
+    const key = keyFromRepository(long, taken);
+    expect(keyProblem(key)).toBeNull();
+    expect(taken.has(key)).toBe(false);
   });
 });
