@@ -1,5 +1,6 @@
 import {
   CATEGORY_LABELS,
+  cycleLabel,
   formatPoints,
   type ProjectStatus,
   RELATION_SIDE_LABELS,
@@ -7,6 +8,7 @@ import {
 } from '@tail/domain';
 import type {
   CommentView,
+  CycleView,
   ExternalLinkView,
   IssueRelationsView,
   IssueView,
@@ -28,6 +30,7 @@ export function issueSummary(issue: IssueView) {
     assignee: issue.assignee?.name ?? null,
     labels: issue.labels.map((label) => label.name),
     milestone: issue.milestone?.title ?? null,
+    cycle: issue.cycle?.number ?? null,
     dueDate: issue.dueDate,
     estimate: issue.estimate,
     parent: issue.parent?.key ?? null,
@@ -44,6 +47,7 @@ export function issueLine(issue: IssueView): string {
     issue.assignee ? `assignee: ${issue.assignee.name}` : null,
     issue.labels.length > 0 ? `labels: ${issue.labels.map((l) => l.name).join(', ')}` : null,
     issue.milestone ? `milestone: ${issue.milestone.title}` : null,
+    issue.cycle ? `cycle: ${issue.cycle.number}` : null,
     issue.dueDate ? `due: ${issue.dueDate}` : null,
     issue.estimate !== null ? `estimate: ${formatPoints(issue.estimate)}` : null,
   ].filter(Boolean);
@@ -148,6 +152,7 @@ export function issueOutput(
     `Assignee: ${issue.assignee?.name ?? 'none'} · Reporter: ${issue.reporter?.name ?? issue.reporterEmail ?? 'unknown'}`,
     `Labels: ${issue.labels.map((l) => l.name).join(', ') || 'none'}`,
     `Milestone: ${issue.milestone?.title ?? 'none'} · Due: ${issue.dueDate ?? 'none'} · Estimate: ${issue.estimate === null ? 'none' : formatPoints(issue.estimate)}`,
+    ...(issue.cycle ? [`Cycle: ${cycleLabel(issue.cycle)}`] : []),
     ...links.map(linkLine),
     ...(relations ? relationLines(issue, relations) : []),
   ];
@@ -285,6 +290,40 @@ export function templatesOutput(
         labels,
         status,
       })),
+    },
+  };
+}
+
+function cycleLine(c: CycleView): string {
+  const { progress } = c;
+  const points = progress.points
+    ? `, ${formatPoints(progress.points.closed)} of ${formatPoints(progress.points.total)}`
+    : '';
+  const when =
+    c.state === 'current' ? `${c.daysLeft} ${c.daysLeft === 1 ? 'day' : 'days'} left` : c.state;
+  const carried = c.stats ? `; carried over ${c.stats.carriedOver.issues}` : '';
+  return `${cycleLabel(c)} [${c.startDate} to ${c.endDate}, ${when}] ${progress.closed} of ${progress.total} issues closed${points}${carried}`;
+}
+
+export function cyclesOutput(projectKey: string, cycles: CycleView[]): ToolOutput {
+  return {
+    text:
+      cycles.length === 0
+        ? `${projectKey} has no cycles. A maintainer turns them on in Settings → Cycles.`
+        : `${projectKey} cycles, oldest first:\n${cycles.map(cycleLine).join('\n')}`,
+    data: {
+      cycles: cycles.map(
+        ({ number, name, startDate, endDate, state, daysLeft, progress, stats }) => ({
+          number,
+          name,
+          startDate,
+          endDate,
+          state,
+          daysLeft,
+          progress,
+          stats,
+        }),
+      ),
     },
   };
 }

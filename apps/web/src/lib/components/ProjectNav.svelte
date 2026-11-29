@@ -9,8 +9,12 @@ import TabNav from './TabNav.svelte';
 let {
   project,
   watching,
-}: { project: { key: string; name: string; role: ProjectRole | null }; watching: boolean } =
-  $props();
+  cycles = false,
+}: {
+  project: { key: string; name: string; role: ProjectRole | null };
+  watching: boolean;
+  cycles?: boolean;
+} = $props();
 
 const base = $derived(`/projects/${project.key}`);
 const path = $derived(page.url.pathname);
@@ -23,6 +27,9 @@ const tabs = $derived([
     label: 'Milestones',
     active: path.startsWith(`${base}/milestones`),
   },
+  ...(cycles
+    ? [{ href: `${base}/cycles`, label: 'Cycles', active: path.startsWith(`${base}/cycles`) }]
+    : []),
   ...(allowed(project.role, 'label.manage')
     ? [{ href: `${base}/settings`, label: 'Settings', active: path.startsWith(`${base}/settings`) }]
     : []),

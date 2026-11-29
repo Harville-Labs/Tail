@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { IssueId, StatusId } from '@tail/domain';
+import { CycleId, IssueId, StatusId } from '@tail/domain';
 import { ConflictError } from '@tail/server';
 import { parseFilters, toListInput } from '#lib/filters.ts';
 import { projectKey } from '#lib/live.ts';
@@ -41,6 +41,27 @@ export const load: PageServerLoad = async ({ depends, locals, parent, url }) => 
 
 export const actions: Actions = {
   more: (event) => moreIssues(event, COLUMN_SIZE),
+  cycle: async ({ locals, request, url }) => {
+    const actor = requireSession(locals, url);
+    const form = await request.formData();
+    const id = IssueId.safeParse(formText(form, 'id'));
+    const cycleText = formText(form, 'cycle');
+    const cycle = CycleId.safeParse(cycleText);
+    const version = Number(formText(form, 'version'));
+    if (!id.success || (cycleText !== '' && !cycle.success)) {
+      return fail(400, { message: 'Choose an issue and a cycle from the board.', values: {} });
+    }
+    const { services } = await runtime();
+    try {
+      const updated = await services.issues.update(actor, id.data, {
+        version,
+        cycle: cycle.success ? cycle.data : null,
+      });
+      return { version: updated.version };
+    } catch (caught) {
+      return failAction(caught, {});
+    }
+  },
   move: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();

@@ -1,5 +1,14 @@
 import { z } from 'zod';
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
+import {
+  Cycle,
+  CycleIdParam,
+  CycleList,
+  CycleSettings,
+  ListCyclesQuery,
+  UpdateCycleBody,
+  UpdateCycleSettingsBody,
+} from './cycle-schemas.ts';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import {
   AddRelationBody,
@@ -210,6 +219,45 @@ export const paths = {
       responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
     },
   },
+  '/api/v1/projects/{key}/cycles': {
+    get: {
+      operationId: 'listCycles',
+      summary: 'List a project’s cycles with their progress and, once ended, their stats',
+      requestParams: { path: KeyParam, query: ListCyclesQuery },
+      responses: { ...ok(CycleList), ...errors(...READ, '422') },
+    },
+  },
+  '/api/v1/cycles/{id}': {
+    get: {
+      operationId: 'getCycle',
+      summary: 'Get a cycle by id, with its progress and stats',
+      requestParams: { path: CycleIdParam },
+      responses: { ...ok(Cycle), ...errors(...READ) },
+    },
+    patch: {
+      operationId: 'updateCycle',
+      summary: 'Name a cycle (maintainers and owners)',
+      requestParams: { path: CycleIdParam },
+      requestBody: body(UpdateCycleBody),
+      responses: { ...ok(Cycle), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/projects/{key}/cycle-settings': {
+    get: {
+      operationId: 'getCycleSettings',
+      summary: 'Get whether a project runs cycles, and how long they are',
+      requestParams: { path: KeyParam },
+      responses: { ...ok(CycleSettings), ...errors(...READ) },
+    },
+    patch: {
+      operationId: 'updateCycleSettings',
+      summary:
+        'Turn cycles on or off, or change their length and start day (maintainers and owners)',
+      requestParams: { path: KeyParam },
+      requestBody: body(UpdateCycleSettingsBody),
+      responses: { ...ok(CycleSettings), ...errors(...WRITE) },
+    },
+  },
   '/api/v1/projects/{key}/members': {
     get: {
       operationId: 'listMembers',
@@ -373,7 +421,7 @@ export function openApiDocument(origin: string) {
       title: 'Tail API',
       version: '1',
       description:
-        'Issues, comments, labels, milestones, templates, members, and your inbox. See docs/api.md.',
+        'Issues, comments, labels, milestones, cycles, templates, members, and your inbox. See docs/api.md.',
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],

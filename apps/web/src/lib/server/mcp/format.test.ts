@@ -31,6 +31,7 @@ const issue: IssueView = {
   parent: null,
   subIssues: { closed: 0, total: 0 },
   blocked: false,
+  cycle: null,
 };
 
 const synced: ExternalLinkView = {

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Badge, Button, Textarea } from '@sivir-ui/svelte';
-import { formatPoints, isClosedCategory } from '@tail/domain';
+import { cycleLabel, formatPoints, isClosedCategory } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
@@ -72,6 +72,16 @@ const milestoneOptions = $derived([
   ...data.milestones
     .filter((m) => m.state === 'open' || m.id === issue.milestone?.id)
     .map((m) => ({ value: m.id, label: m.state === 'closed' ? `${m.title} (closed)` : m.title })),
+]);
+const canPlanCycle = $derived(allowed(role, 'issue.edit'));
+const cycleOptions = $derived([
+  { value: '', label: 'None' },
+  ...data.cycles
+    .filter((c) => c.state !== 'past' || c.id === issue.cycle?.id)
+    .map((c) => ({
+      value: c.id,
+      label: `${cycleLabel(c)}${c.state === 'current' ? ' (current)' : c.state === 'past' ? ' (ended)' : ''}`,
+    })),
 ]);
 let commenting = $state(false);
 const canEdit = $derived(allowed(role, 'issue.edit'));
@@ -207,6 +217,24 @@ function onkeydown(event: KeyboardEvent) {
         {/if}
       {/snippet}
     </FieldSelect>
+    {#if data.cycleSettings.enabled || issue.cycle}
+      <FieldSelect
+        label="Cycle"
+        name="cycle"
+        value={issue.cycle?.id ?? ''}
+        options={cycleOptions}
+        version={issue.version}
+        disabled={!canPlanCycle || !data.cycleSettings.enabled}
+      >
+        {#snippet display()}
+          {#if issue.cycle}
+            <a href="/projects/{data.project.key}/cycles/{issue.cycle.number}" class="underline-offset-2 hover:underline">{cycleLabel(issue.cycle)}</a>
+          {:else}
+            <span class="text-foreground-muted">None</span>
+          {/if}
+        {/snippet}
+      </FieldSelect>
+    {/if}
     <InputField label="Due date" name="dueDate" type="date" value={issue.dueDate ?? ''} version={issue.version} disabled={!canTriage}>
       {#snippet display()}
         {#if issue.dueDate}

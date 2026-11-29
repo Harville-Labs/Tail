@@ -125,4 +125,28 @@ describe('activity', () => {
       'Ada Lovelace made this issue a sub-issue of TAIL-1',
     );
   });
+
+  test('cycle changes name the cycles, and Tail says why it moved an issue on', () => {
+    const one = { id: 'c1', number: 3, name: '' };
+    const two = { id: 'c2', number: 4, name: 'Launch' };
+    const entries = describeEvents(
+      [
+        event('issue.updated', { changes: { cycle: { from: null, to: one } } }),
+        {
+          ...event('issue.updated', {
+            changes: { cycle: { from: one, to: two } },
+            reason: { cycleEnded: true },
+          }),
+          actor: { kind: 'system' },
+        },
+        event('issue.updated', { changes: { cycle: { from: two, to: null } } }),
+      ],
+      names,
+    );
+    expect(entries.map((e) => `${e.actor} ${e.text}`)).toEqual([
+      'Ada Lovelace added this to Cycle 3',
+      'Tail moved this from Cycle 3 to Cycle 4: Launch because the cycle ended with it still open',
+      'Ada Lovelace removed this from Cycle 4: Launch',
+    ]);
+  });
 });

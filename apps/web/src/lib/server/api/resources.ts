@@ -1,7 +1,8 @@
-import { type IssueId, MilestoneId, TemplateId, type UserActor } from '@tail/domain';
+import { CycleId, type IssueId, MilestoneId, TemplateId, type UserActor } from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
 import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
+import { ListCyclesQuery, UpdateCycleBody, UpdateCycleSettingsBody } from './cycle-schemas.ts';
 import { ApiError, readJson } from './http.ts';
 import { AddRelationBody, RelationParams, SetParentBody } from './relation-schemas.ts';
 import {
@@ -74,6 +75,13 @@ async function milestone(req: ApiRequest, { services }: ApiDeps) {
   const id = MilestoneId.safeParse(param(req, 'id'));
   if (!id.success) throw new ApiError(404, 'not_found', 'Milestone not found.');
   return { actor, milestone: await services.milestones.get(actor, id.data) };
+}
+
+async function cycle(req: ApiRequest, { services }: ApiDeps) {
+  const actor = await authenticate(req.request, services);
+  const id = CycleId.safeParse(param(req, 'id'));
+  if (!id.success) throw new ApiError(404, 'not_found', 'Cycle not found.');
+  return { actor, cycle: await services.cycles.get(actor, id.data) };
 }
 
 function issueLocation(key: string): Record<string, string> {
@@ -238,6 +246,33 @@ export const deleteMilestone: Handler = async (req, deps) => {
   const { actor, milestone: current } = await milestone(req, deps);
   await deps.services.milestones.remove(actor, current.id);
   return new Response(null, { status: 204 });
+};
+
+export const listCycles: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const query = parseInput(ListCyclesQuery, queryObject(req.url));
+  return Response.json({ cycles: await deps.services.cycles.list(actor, p.id, query) });
+};
+
+export const getCycle: Handler = async (req, deps) => {
+  return Response.json((await cycle(req, deps)).cycle);
+};
+
+export const updateCycle: Handler = async (req, deps) => {
+  const { actor, cycle: current } = await cycle(req, deps);
+  const body = parseInput(UpdateCycleBody, await readJson(req.request, BODY_LIMIT));
+  return Response.json(await deps.services.cycles.update(actor, current.id, body));
+};
+
+export const getCycleSettings: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  return Response.json(await deps.services.cycles.settings(actor, p.id));
+};
+
+export const updateCycleSettings: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const body = parseInput(UpdateCycleSettingsBody, await readJson(req.request, BODY_LIMIT));
+  return Response.json(await deps.services.cycles.updateSettings(actor, p.id, body));
 };
 
 export const listMembers: Handler = async (req, deps) => {
