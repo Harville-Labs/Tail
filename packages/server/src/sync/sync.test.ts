@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { IssueId } from '@tail/domain';
 import { eq } from 'drizzle-orm';
-import { externalLinks, integrations } from '../db/schema/index.ts';
+import { externalLinks, integrations, issues } from '../db/schema/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { ProviderError } from '../providers/types.ts';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
-import { fakeProvider } from './fake-provider.ts';
+import { FAKE_AUTHOR, fakeProvider } from './fake-provider.ts';
 import { createSync } from './index.ts';
 
 async function setup(
@@ -69,6 +69,24 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
       { issueId: issue.id, event: 'issue.synced' },
     ]);
     expect(s.fake.writes).toEqual([]);
+  });
+
+  test('an imported issue keeps who opened it, and an older import gets it on the next pull', async () => {
+    const env = t();
+    const s = await setup(env);
+    const remote = s.fake.open({ title: 'Crash on save' });
+    await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
+    const { issue } = await issueFor(env, s, remote.externalId);
+    expect(issue.externalAuthor).toEqual(FAKE_AUTHOR);
+
+    await env.db
+      .update(issues)
+      .set({ externalAuthor: null, updatedAt: issue.updatedAt })
+      .where(eq(issues.id, issue.id));
+    await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
+    const pulled = await env.services.issues.get(s.owner, issue.id);
+    expect(pulled.externalAuthor).toEqual(FAKE_AUTHOR);
+    expect(pulled.updatedAt).toEqual(issue.updatedAt);
   });
 
   test('an edit on the provider updates the linked issue and writes nothing back', async () => {

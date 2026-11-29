@@ -1,4 +1,5 @@
 import { parseFilters, toListInput } from '#lib/filters.ts';
+import { projectKey } from '#lib/live.ts';
 import { totalCount } from '#lib/paging.ts';
 import { orHttpError, requireSession } from '#lib/server/guards.ts';
 import { moreIssues } from '#lib/server/issue-pages.ts';
@@ -7,9 +8,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 const PAGE_SIZE = 50;
 
-export const load: PageServerLoad = async ({ locals, parent, url }) => {
+export const load: PageServerLoad = async ({ depends, locals, parent, url }) => {
   const actor = requireSession(locals, url);
   const { project } = await parent();
+  depends(projectKey(project.id));
   const filters = parseFilters(url.searchParams);
   const input = toListInput(filters);
   const { services } = await runtime();

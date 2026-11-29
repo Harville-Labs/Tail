@@ -1,12 +1,14 @@
 import { fail } from '@sveltejs/kit';
 import { IssueId } from '@tail/domain';
+import { projectKey } from '#lib/live.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals, parent, url }) => {
+export const load: PageServerLoad = async ({ depends, locals, parent, url }) => {
   const actor = requireSession(locals, url);
   const { project } = await parent();
+  depends(projectKey(project.id));
   const { services } = await runtime();
   const page = await orHttpError(
     services.issues.list(actor, project.id, { status: ['triage'], limit: 200 }),

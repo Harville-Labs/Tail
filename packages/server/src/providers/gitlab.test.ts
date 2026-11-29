@@ -49,6 +49,7 @@ describe('GitLab provider against recorded responses', () => {
         state: 'open',
         labels: ['bug'],
       },
+      author: { name: 'acme', url: 'https://gitlab.com/acme' },
     });
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue',

@@ -13,17 +13,18 @@ let {
 }: { labels: Label[]; selected: Label[]; version: number; disabled?: boolean } = $props();
 
 let form: HTMLFormElement | undefined = $state();
-let chosen = $derived(selected.map((l) => l.id));
-const initial = $derived(
-  selected
-    .map((l) => l.id)
-    .sort()
-    .join(','),
-);
+let chosen = $state<string[]>([]);
+let initial = '';
 
-function close(open: boolean) {
-  if (!open && [...chosen].sort().join(',') !== initial)
+const idsOf = (ids: readonly string[]) => [...ids].sort().join(',');
+
+function toggle(open: boolean) {
+  if (open) {
+    chosen = selected.map((l) => l.id);
+    initial = idsOf(chosen);
+  } else if (idsOf(chosen) !== initial) {
     queueMicrotask(() => form?.requestSubmit());
+  }
 }
 </script>
 
@@ -35,7 +36,7 @@ function close(open: boolean) {
       <IssueForm {version} bind:form>
         <input type="hidden" name="labels" value="1" />
         {#each chosen as id (id)}<input type="hidden" name="labelIds" value={id} />{/each}
-        <DropdownMenu.Root onOpenChange={close}>
+        <DropdownMenu.Root onOpenChange={toggle}>
           <DropdownMenu.Trigger variant="ghost" size="sm" class="text-foreground-muted">
             {selected.length ? 'Edit' : 'Add labels'}
           </DropdownMenu.Trigger>

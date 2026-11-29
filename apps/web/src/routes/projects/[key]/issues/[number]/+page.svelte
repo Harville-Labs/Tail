@@ -75,6 +75,14 @@ let commenting = $state(false);
           {#if origin.link}
             <a href={origin.link.url} rel="noopener noreferrer" target="_blank" class="text-foreground underline-offset-2 hover:underline">{origin.link.label}</a>
           {/if}
+          {#if origin.author}
+            opened by
+            {#if origin.author.url}
+              <a href={origin.author.url} rel="noopener noreferrer" target="_blank" class="text-foreground underline-offset-2 hover:underline">{origin.author.name}</a>
+            {:else}
+              <span class="text-foreground">{origin.author.name}</span>
+            {/if}
+          {/if}
           on {formatDate(issue.createdAt)}
         </span>
       </p>

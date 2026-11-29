@@ -13,6 +13,7 @@ import {
   type ExternalComment,
   type ExternalIssue,
   type ExternalPullRequest,
+  externalAuthor,
   type IssuePage,
   type IssueProvider,
   type ProviderConnection,
@@ -27,6 +28,7 @@ const Issue = z.object({
   state: z.enum(['opened', 'closed']),
   labels: z.array(z.string()),
   confidential: z.boolean().optional(),
+  author: z.object({ username: z.string(), web_url: z.string() }).nullish(),
   updated_at: z.string(),
 });
 type Issue = z.infer<typeof Issue>;
@@ -111,6 +113,7 @@ function toIssue(issue: Issue): ExternalIssue {
     },
     updatedAt: new Date(issue.updated_at),
     tailId,
+    author: externalAuthor(issue.author?.username, issue.author?.web_url),
   };
 }
 

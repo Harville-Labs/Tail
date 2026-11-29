@@ -3,6 +3,7 @@ import '../app.css';
 import { Toaster } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import AppShell from '#lib/components/AppShell.svelte';
+import LiveUpdates from '#lib/components/LiveUpdates.svelte';
 import type { LayoutData } from './$types';
 
 let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -15,6 +16,7 @@ let { data, children }: { data: LayoutData; children: Snippet } = $props();
   Skip to content
 </a>
 {#if data.user}
+  <LiveUpdates />
   <AppShell user={data.user} projects={data.projects}>
     {@render children()}
   </AppShell>

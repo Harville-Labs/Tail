@@ -114,3 +114,12 @@ export const externalLinks = pgTable(
     ),
   ],
 );
+
+/** When opening an issue's page last queued a pull of this link, so page views pull at most every 30 s. */
+export const pullOnOpen = pgTable('pull_on_open', {
+  externalLinkId: uuid('external_link_id')
+    .$type<ExternalLinkId>()
+    .primaryKey()
+    .references(() => externalLinks.id, { onDelete: 'cascade' }),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+});

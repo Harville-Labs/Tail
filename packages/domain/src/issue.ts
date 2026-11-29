@@ -82,6 +82,13 @@ export function issuePath(key: IssueKey): string {
   return `/projects/${key.projectKey}/issues/${key.number}`;
 }
 
+/** Who opened an issue on GitHub or GitLab: their username and profile page. */
+export const ExternalAuthor = z.object({
+  name: z.string().trim().min(1).max(200),
+  url: z.url({ protocol: /^https?$/ }).nullable(),
+});
+export type ExternalAuthor = z.infer<typeof ExternalAuthor>;
+
 export const ISSUE_EVENT_KINDS = [
   'issue.created',
   'issue.updated',

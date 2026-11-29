@@ -20,15 +20,26 @@ let {
 } = $props();
 
 let editing = $state(false);
+let draft = $state({ body: '', version: 0 });
+
+function edit() {
+  draft = { body, version };
+  editing = true;
+}
 </script>
 
 {#if editing}
-  <IssueForm {version} class="flex flex-col gap-3" onsaved={() => (editing = false)}>
+  <IssueForm
+    version={draft.version}
+    class="flex flex-col gap-3"
+    onsaved={() => (editing = false)}
+    onconflict={() => (draft.version = version)}
+  >
     <AttachmentDropzone {projectKey}>
     <Textarea
       name="body"
       label="Description"
-      value={body}
+      value={draft.body}
       rows={10}
       autoresize
       description="Markdown is supported. Raw HTML is shown as text."
@@ -52,7 +63,7 @@ let editing = $state(false);
     <AttachmentList {attachments} />
     {#if editable}
       <div class="mt-3">
-        <Button size="sm" variant="ghost" onclick={() => (editing = true)}>
+        <Button size="sm" variant="ghost" onclick={edit}>
           {body ? 'Edit description' : 'Add a description'}
         </Button>
       </div>

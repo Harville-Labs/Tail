@@ -1,4 +1,5 @@
 import {
+  type ExternalAuthor,
   formatIssueKey,
   type IssueId,
   type IssuePriority,
@@ -29,6 +30,8 @@ export type IssueView = {
   assignee: UserRef | null;
   reporter: UserRef | null;
   reporterEmail: string | null;
+  /** Who opened it on GitHub or GitLab, for an imported issue. */
+  externalAuthor: ExternalAuthor | null;
   source: Source;
   version: number;
   createdAt: Date;
@@ -95,6 +98,7 @@ export async function loadIssueViews(
     assignee: ref(issue.assigneeId, assigneeName),
     reporter: ref(issue.reporterId, reporterName),
     reporterEmail: options.showReporterEmail ? issue.reporterEmail : null,
+    externalAuthor: issue.externalAuthor,
     source: issue.source,
     version: issue.version,
     createdAt: issue.createdAt,

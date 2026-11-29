@@ -103,6 +103,7 @@ describe('GitHub provider against recorded responses', () => {
     ]);
     const issue = await github.getIssue({ connection, externalId: n });
     expect(issue?.fields.title).toBe('Recorded issue, edited');
+    expect(issue?.author).toEqual({ name: 'acme', url: 'https://github.com/acme' });
     const comments = await github.listComments({ connection, issueExternalId: n });
     expect(comments.map((c) => [c.issueExternalId, c.author, c.body])).toEqual([
       [n, 'acme', 'Me too'],

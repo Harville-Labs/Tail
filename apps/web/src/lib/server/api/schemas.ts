@@ -76,6 +76,10 @@ export const Issue = z
     reporterEmail: z.string().nullable().meta({
       description: 'Set for intake issues, and shown only to callers who may triage.',
     }),
+    externalAuthor: z
+      .object({ name: z.string(), url: z.string().nullable() })
+      .nullable()
+      .meta({ description: 'Who opened an imported issue on GitHub or GitLab.' }),
     source: Source,
     version: z.number().int().meta({ description: 'Send it back with an update.' }),
     createdAt: Timestamp,

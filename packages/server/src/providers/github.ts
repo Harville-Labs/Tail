@@ -13,6 +13,7 @@ import {
   type ExternalComment,
   type ExternalIssue,
   type ExternalPullRequest,
+  externalAuthor,
   type IssuePage,
   type IssueProvider,
   type ProviderConnection,
@@ -28,6 +29,7 @@ const Issue = z.object({
   body: z.string().nullish(),
   state: z.enum(['open', 'closed']),
   labels: z.array(Label),
+  user: z.object({ login: z.string(), html_url: z.string() }).nullish(),
   updated_at: z.string(),
   pull_request: z.unknown().optional(),
 });
@@ -103,6 +105,7 @@ function toIssue(data: unknown): ExternalIssue {
     fields: { title: issue.title, body, state: issue.state, labels: normalizeLabels(names) },
     updatedAt: new Date(issue.updated_at),
     tailId,
+    author: externalAuthor(issue.user?.login, issue.user?.html_url),
   };
 }
 

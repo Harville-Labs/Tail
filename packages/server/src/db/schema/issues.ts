@@ -1,6 +1,7 @@
 import type {
   ActorRef,
   CommentId,
+  ExternalAuthor,
   IssueEventId,
   IssueEventKind,
   IssueId,
@@ -45,6 +46,7 @@ export const issues = pgTable(
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),
     reporterEmail: text('reporter_email'),
+    externalAuthor: jsonb('external_author').$type<ExternalAuthor>(),
     source: source('source').notNull(),
     version: integer('version').notNull().default(1),
     createdAt: createdAt(),

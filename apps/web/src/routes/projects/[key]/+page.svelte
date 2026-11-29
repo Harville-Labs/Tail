@@ -6,34 +6,60 @@ import FilterBar from '#lib/components/FilterBar.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
 import { activeFilterCount, filtersToSearch } from '#lib/filters.ts';
 import { whenVisible } from '#lib/infinite-scroll.ts';
-import { fetchMore } from '#lib/load-more.ts';
+import { fetchMore, fetchPages } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';
 import type { PageData } from './$types';
+
+type Issue = PageData['issues'][number];
+type Loaded = { base: PageData; issues: Issue[]; cursor: number | null };
 
 let { data }: { data: PageData } = $props();
 const base = $derived(`/projects/${data.project.key}`);
 const filtered = $derived(activeFilterCount(data.filters) > 0);
+const search = $derived(filtersToSearch(data.filters));
 
-let issues = $derived(data.issues);
-let cursor = $derived(data.cursor);
+let loaded = $state<Loaded | null>(null);
 let loading = $state(false);
+
+const extra = $derived(
+  loaded && filtersToSearch(loaded.base.filters) === search && data.cursor !== null ? loaded : null,
+);
+const issues = $derived(
+  extra
+    ? appendPage(
+        data.issues,
+        extra.issues.filter((issue) => issue.number < (data.cursor ?? 0)),
+      )
+    : data.issues,
+);
+const cursor = $derived(extra ? extra.cursor : data.cursor);
+
+$effect(() => {
+  const current = data;
+  if (!extra || extra.base === current) return;
+  const { length } = extra.issues;
+  void fetchPages<Issue>(search, current.cursor, length).then((result) => {
+    if (data !== current || result.kind === 'failed') return;
+    loaded = { base: current, issues: result.issues, cursor: result.cursor };
+  });
+});
 
 async function more() {
   if (loading || cursor === null) return;
   const from = data;
   loading = true;
-  const result = await fetchMore<(typeof data.issues)[number]>(
-    filtersToSearch(from.filters),
-    cursor,
-  );
+  const result = await fetchMore<Issue>(search, cursor);
   loading = false;
   if (from !== data) return;
   if (result.kind === 'failed') {
     toast.error("Couldn't load more issues", { description: result.message });
     return;
   }
-  issues = appendPage(issues, result.issues);
-  cursor = result.cursor;
+  loaded = {
+    base: from,
+    issues: appendPage(extra?.issues ?? [], result.issues),
+    cursor: result.cursor,
+  };
 }
 </script>
 

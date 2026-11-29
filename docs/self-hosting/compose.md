@@ -38,6 +38,8 @@ tail.example.com {
 }
 ```
 
+Open pages update live over a long-lived `GET /live` server-sent event stream. Caddy passes it through as is. Other proxies must not buffer it and must allow an idle read of at least 30 seconds; Tail sends a heartbeat every 25 seconds and an `X-Accel-Buffering: no` header, which nginx honors.
+
 Sign-in and the intake endpoint are rate-limited per client IP. Tell Tail which header your proxy writes the client's address into, or every client looks like the proxy:
 
 ```sh

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
 import { ISSUE_STATUSES, type IssueStatus } from '@tail/domain';
-import { tick } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { allowed } from '#lib/access.ts';
 import {
   type MoveResult,
@@ -16,11 +16,13 @@ import FilterBar from '#lib/components/FilterBar.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
 import { filtersToSearch } from '#lib/filters.ts';
 import { STATUS_LABELS } from '#lib/issues.ts';
-import { fetchMore } from '#lib/load-more.ts';
+import { fetchMore, fetchPages } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';
 import { deserialize } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
 import type { PageData } from './$types';
+
+type Issue = PageData['issues'][number];
 
 let { data }: { data: PageData } = $props();
 
@@ -32,6 +34,31 @@ let pending = $state<ReadonlySet<string>>(new Set());
 let dragging = $state<string | null>(null);
 let over = $state<IssueStatus | null>(null);
 let announcement = $state('');
+let loaded = $state<{ base: PageData; counts: Partial<Record<IssueStatus, number>> } | null>(null);
+
+const columnSearch = (filters: PageData['filters'], status: IssueStatus) =>
+  filtersToSearch({ ...filters, status: [status] });
+
+$effect(() => {
+  const current = data;
+  const previous = untrack(() => loaded);
+  if (!previous || previous.base === current) return;
+  if (filtersToSearch(previous.base.filters) !== filtersToSearch(current.filters)) {
+    loaded = null;
+    return;
+  }
+  loaded = { base: current, counts: previous.counts };
+  for (const status of ISSUE_STATUSES) {
+    const count = previous.counts[status] ?? 0;
+    const cursor = current.cursors[status];
+    if (count === 0 || cursor == null) continue;
+    void fetchPages<Issue>(columnSearch(current.filters, status), cursor, count).then((result) => {
+      if (data !== current || result.kind === 'failed') return;
+      cards = appendPage(cards, result.issues);
+      cursors = { ...cursors, [status]: result.cursor };
+    });
+  }
+});
 
 const canMove = $derived(allowed(data.project.role, 'issue.triage'));
 const columns = $derived(toColumns(cards));
@@ -97,10 +124,7 @@ async function more(status: IssueStatus) {
   if (cursor == null || loadingColumns.has(status)) return;
   const from = data;
   loadingColumns = new Set([...loadingColumns, status]);
-  const result = await fetchMore<(typeof data.issues)[number]>(
-    filtersToSearch({ ...from.filters, status: [status] }),
-    cursor,
-  );
+  const result = await fetchMore<Issue>(columnSearch(from.filters, status), cursor);
   loadingColumns = new Set([...loadingColumns].filter((s) => s !== status));
   if (from !== data) return;
   if (result.kind === 'failed') {
@@ -111,6 +135,11 @@ async function more(status: IssueStatus) {
   }
   cards = appendPage(cards, result.issues);
   cursors = { ...cursors, [status]: result.cursor };
+  const counts = loaded?.counts ?? {};
+  loaded = {
+    base: from,
+    counts: { ...counts, [status]: (counts[status] ?? 0) + result.issues.length },
+  };
 }
 
 function onCardKey(event: KeyboardEvent, id: string, status: IssueStatus) {

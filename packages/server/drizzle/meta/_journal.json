@@ -64,6 +64,13 @@
       "when": 1795954909493,
       "tag": "0008_leases",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795956236620,
+      "tag": "0009_live_updates",
+      "breakpoints": true
     }
   ]
 }

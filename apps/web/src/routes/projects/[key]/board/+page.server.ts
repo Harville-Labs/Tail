@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { ISSUE_STATUSES, IssueId, IssueStatus } from '@tail/domain';
 import { ConflictError } from '@tail/server';
 import { parseFilters, toListInput } from '#lib/filters.ts';
+import { projectKey } from '#lib/live.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { moreIssues } from '#lib/server/issue-pages.ts';
 import { runtime } from '#lib/server/runtime.ts';
@@ -9,9 +10,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 const COLUMN_SIZE = 25;
 
-export const load: PageServerLoad = async ({ locals, parent, url }) => {
+export const load: PageServerLoad = async ({ depends, locals, parent, url }) => {
   const actor = requireSession(locals, url);
   const { project } = await parent();
+  depends(projectKey(project.id));
   const filters = { ...parseFilters(url.searchParams), state: 'all' as const };
   const statuses = filters.status.length ? filters.status : ISSUE_STATUSES;
   const input = toListInput(filters);

@@ -4,6 +4,7 @@ import type { Executor, Transaction } from '../db/client.ts';
 import { externalLinks } from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
 import { ForbiddenError } from './errors.ts';
+import { announceChange } from './live.ts';
 
 export type NewExternalLink = {
   integrationId: IntegrationId;
@@ -29,6 +30,7 @@ export async function linkIssue(
 ): Promise<void> {
   await tx.insert(externalLinks).values({ kind: 'issue', issueId, ...link });
   await jobs.enqueue('notify.issue', { issueId, event: 'issue.synced' }, { tx });
+  await announceChange(tx, issueId);
 }
 
 export async function linkComment(
@@ -89,7 +91,9 @@ export async function savePullRequestLink(
     previous.pullRequestState !== link.pullRequestState ||
     previous.title !== link.title ||
     previous.externalUrl !== link.externalUrl;
-  if (shown) await jobs.enqueue('notify.issue', { issueId }, { tx });
+  if (!shown) return;
+  await jobs.enqueue('notify.issue', { issueId }, { tx });
+  await announceChange(tx, issueId);
 }
 
 /** Removes the links of a pull request to issues it no longer refers to. */
@@ -111,5 +115,8 @@ export async function unlinkPullRequest(
         inArray(externalLinks.issueId, [...issueIds]),
       ),
     );
-  for (const issueId of issueIds) await jobs.enqueue('notify.issue', { issueId }, { tx });
+  for (const issueId of issueIds) {
+    await jobs.enqueue('notify.issue', { issueId }, { tx });
+    await announceChange(tx, issueId);
+  }
 }

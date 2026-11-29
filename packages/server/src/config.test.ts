@@ -26,6 +26,14 @@ describe('loadConfig', () => {
     expect(config.origin).toBe('https://tail.example.com');
   });
 
+  test('live updates listen on DATABASE_URL unless DATABASE_LISTEN_URL names another', () => {
+    const url = 'postgres://u:p@pgbouncer/tail';
+    expect(loadConfig({ DATABASE_URL: url }).listenUrl).toBe(url);
+    const direct = 'postgres://u:p@db/tail';
+    expect(loadConfig({ DATABASE_URL: url, DATABASE_LISTEN_URL: direct }).listenUrl).toBe(direct);
+    expect(() => loadConfig({ DATABASE_LISTEN_URL: 'mysql://db' })).toThrow('DATABASE_LISTEN_URL');
+  });
+
   test('rejects a non-postgres database URL and a short secret key with a fix', () => {
     expect(() => loadConfig({ DATABASE_URL: 'mysql://db' })).toThrow('docker compose up -d db');
     expect(() => loadConfig({ TAIL_SECRET_KEY: 'c2hvcnQ=' })).toThrow('openssl rand -base64 32');

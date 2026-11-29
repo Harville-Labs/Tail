@@ -1,0 +1,42 @@
+import { type Actor, IssueId, ProjectId } from '@tail/domain';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Transaction } from '../db/client.ts';
+import { issues } from '../db/schema/index.ts';
+import { authorize, type ServiceContext } from './context.ts';
+import { ServiceError } from './errors.ts';
+
+/** The Postgres channel that issue and comment changes are announced on. */
+export const LIVE_CHANNEL = 'tail_issue_changes';
+
+/** What a change announcement carries: ids only, never content, so fanning it out leaks nothing. */
+export const LiveChange = z.strictObject({ projectId: ProjectId, issueId: IssueId });
+export type LiveChange = z.infer<typeof LiveChange>;
+
+/**
+ * Announces a change to an issue, its comments, or its links to every web replica. Postgres
+ * delivers it when `tx` commits and drops it on rollback, so pages never reload for a change that
+ * didn't happen. Call it before deleting the issue: it reads the issue's project.
+ */
+export async function announceChange(tx: Transaction, issueId: IssueId): Promise<void> {
+  await tx.execute(
+    sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', ${issues.projectId}, 'issueId', ${issues.id})::text) from ${issues} where ${issues.id} = ${issueId}`,
+  );
+}
+
+export function liveService(ctx: ServiceContext) {
+  return {
+    /** Whether the actor may hear about changes in the project: the rule for reading its issues. */
+    async canWatch(actor: Actor, projectId: ProjectId): Promise<boolean> {
+      try {
+        await authorize(ctx.db, actor, projectId, 'issue.read');
+        return true;
+      } catch (caught) {
+        if (caught instanceof ServiceError) return false;
+        throw caught;
+      }
+    },
+  };
+}
+
+export type LiveService = ReturnType<typeof liveService>;
