@@ -28,6 +28,10 @@ export function unreachable<E>(
   make: (message: string) => E,
 ): E {
   const reason = describeFailure(error);
-  console.warn(`[${provider.toLowerCase()}] request failed without an HTTP response: ${reason}`);
+  const where =
+    error instanceof Error ? (error.stack ?? '').split('\n').slice(1, 9).join('\n') : '';
+  console.warn(
+    `[${provider.toLowerCase()}] request failed without an HTTP response: ${reason}${where ? `\n${where}` : ''}`,
+  );
   return make(`${provider} could not be reached: ${reason}`);
 }
