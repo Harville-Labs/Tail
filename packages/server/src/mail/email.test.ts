@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { AlertLevel, ProjectRole, UserActor } from '@tail/domain';
-import { eq } from 'drizzle-orm';
-import { emailAlerts, user } from '../db/schema/index.ts';
+import { eq, sql } from 'drizzle-orm';
+import { emailAlerts, leases, user } from '../db/schema/index.ts';
 import type { JobName, JobPayload } from '../jobs/index.ts';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
 import { createEmail } from './email.ts';
-import { recordingMailer } from './transport.ts';
+import { type RecordingMailer, recordingMailer } from './transport.ts';
 
 const MAIL_ENV = { SMTP_URL: 'smtp://localhost:1025', MAIL_FROM: 'Tail <tail@example.test>' };
 
@@ -16,8 +16,7 @@ async function person(env: TestDb, name: string, verified = true): Promise<Perso
   return { ...created, name };
 }
 
-function harness(env: TestDb, at = new Date('2026-03-10T12:00:00Z')) {
-  const mailer = recordingMailer();
+function harness(env: TestDb, at = new Date('2026-03-10T12:00:00Z'), mailer = recordingMailer()) {
   let now = at;
   const email = createEmail({
     db: env.db,
@@ -183,6 +182,40 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
     await h.email.deliver(delivery);
     await h.email.deliver(delivery);
     expect(h.mailer.sent.map((m) => m.to)).toEqual([owner.email]);
+  });
+
+  test('two concurrent deliveries send once, and neither holds a transaction during the send', async () => {
+    const env = t();
+    const owner = await person(env, 'Olive Owner');
+    const member = await person(env, 'Max Member');
+    const shop = await project(env, owner, [[member, 'member']]);
+    const issue = await env.services.issues.create(owner, shop.id, { title: 'Slow search' });
+    await harness(env).drain();
+
+    const openTransactions: number[] = [];
+    const recorded = recordingMailer();
+    const slow: RecordingMailer = {
+      sent: recorded.sent,
+      async send(message) {
+        const [row] = await env.db.execute<{ open: number }>(sql`
+          select count(*)::int as open from pg_stat_activity
+          where datname = current_database() and state like 'idle in transaction%'
+        `);
+        openTransactions.push(row?.open ?? -1);
+        await Bun.sleep(150);
+        await recorded.send(message);
+      },
+    };
+    const h = harness(env, undefined, slow);
+    await env.services.comments.create(member, issue.id, { body: 'Reproduced.' });
+    for (const event of await h.take('email.issue-event')) await h.email.issueEvent(event);
+    const [delivery] = await h.take('email.deliver');
+    if (!delivery) throw new Error('No delivery job.');
+    await Promise.all([h.email.deliver(delivery), h.email.deliver(delivery)]);
+
+    expect(slow.sent.map((m) => m.to)).toEqual([owner.email]);
+    expect(openTransactions).toEqual([0]);
+    expect(await env.db.select().from(leases)).toEqual([]);
   });
 
   test('a digest user gets one digest a day at their hour with everything since the last one', async () => {

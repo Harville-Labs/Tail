@@ -8,7 +8,7 @@ import type {
   ProjectId,
   UserId,
 } from '@tail/domain';
-import { index, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { createdAt, id, updatedAt } from './columns.ts';
 import { chatProvider } from './enums.ts';
@@ -73,27 +73,6 @@ export const chatMessages = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [unique('chat_messages_channel_issue_unique').on(t.notificationChannelId, t.issueId)],
-);
-
-/**
- * A short lease one `notify.issue` run holds on a channel and issue while it calls the chat
- * provider, so concurrent runs never post twice. No transaction stays open across the call.
- */
-export const chatMessageClaims = pgTable(
-  'chat_message_claims',
-  {
-    notificationChannelId: uuid('notification_channel_id')
-      .$type<NotificationChannelId>()
-      .notNull()
-      .references(() => notificationChannels.id, { onDelete: 'cascade' }),
-    issueId: uuid('issue_id')
-      .$type<IssueId>()
-      .notNull()
-      .references(() => issues.id, { onDelete: 'cascade' }),
-    token: uuid('token').notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.notificationChannelId, t.issueId] })],
 );
 
 export const chatUserLinks = pgTable(

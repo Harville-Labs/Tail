@@ -6,6 +6,7 @@ import type { SecretBox } from '../crypto.ts';
 import type { Database } from '../db/client.ts';
 import { alertPreferences, emailAlerts, user } from '../db/schema/index.ts';
 import type { JobPayload, Jobs } from '../jobs/index.ts';
+import { withLease } from '../jobs/lease.ts';
 import { DEFAULT_DELIVERY, loadAlertContext, loadAlertFacts, loadAlertItem } from './facts.ts';
 import { type Footer, type RenderedEmail, renderAlert, renderDigest } from './render.ts';
 import type { Mailer, MailMessage } from './transport.ts';
@@ -13,6 +14,9 @@ import { unsubscribeTokens, unsubscribeUrl } from './unsubscribe.ts';
 
 export const DEFAULT_DIGEST_HOUR = 8;
 export const DEFAULT_TIME_ZONE = 'UTC';
+
+/** Ten times SMTP_TIMEOUTS' longest wait, so a live lease never lapses mid-send. */
+const DELIVER_LEASE = { seconds: 600, waitMs: 15_000 };
 
 const SealedMessage = z.object({
   to: z.string().min(3),
@@ -88,16 +92,16 @@ export function createEmail(deps: EmailDeps) {
       });
     },
 
+    /** Holds a lease, not a row lock, across the SMTP call, so a slow server pins no connection. */
     async deliver(payload: JobPayload<'email.deliver'>): Promise<void> {
-      await db.transaction(async (tx) => {
-        const [row] = await tx
+      await withLease(db, `email.deliver:${payload.alertId}`, DELIVER_LEASE, async () => {
+        const [row] = await db
           .select({ alert: emailAlerts, email: user.email })
           .from(emailAlerts)
           .innerJoin(user, eq(user.id, emailAlerts.userId))
-          .where(eq(emailAlerts.id, payload.alertId))
-          .for('update', { of: emailAlerts });
+          .where(eq(emailAlerts.id, payload.alertId));
         if (!row || row.alert.sentAt) return;
-        const item = await loadAlertItem(tx, config.origin, row.alert);
+        const item = await loadAlertItem(db, config.origin, row.alert);
         if (item) {
           const email = renderAlert(item, footer(row.alert.userId));
           await mailer.send({
@@ -105,7 +109,7 @@ export function createEmail(deps: EmailDeps) {
             thread: `<issue-${item.issueId}@${new URL(config.origin).hostname}>`,
           });
         }
-        await tx.update(emailAlerts).set({ sentAt: now() }).where(eq(emailAlerts.id, row.alert.id));
+        await db.update(emailAlerts).set({ sentAt: now() }).where(eq(emailAlerts.id, row.alert.id));
       });
     },
 

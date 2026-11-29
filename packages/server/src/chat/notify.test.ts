@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { NotificationEvent, NotificationMessage } from '@tail/domain';
 import { sql } from 'drizzle-orm';
-import { chatMessageClaims, chatMessages, notificationChannels } from '../db/schema/index.ts';
+import { chatMessages, leases, notificationChannels } from '../db/schema/index.ts';
 import type { JobPayload } from '../jobs/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { fakeProvider } from '../sync/fake-provider.ts';
 import { createSync } from '../sync/index.ts';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
-import { createNotify } from './notify.ts';
+import { createNotify, notifyLeaseKey } from './notify.ts';
 import type { ChatNotifier } from './types.ts';
 
 function recordingNotifier() {
@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     expect(s.fake.calls.map((c) => c.kind)).toEqual(['post', 'update']);
     expect(openTransactions).toEqual([0, 0]);
     expect(await env.db.select().from(chatMessages)).toHaveLength(1);
-    expect(await env.db.select().from(chatMessageClaims)).toEqual([]);
+    expect(await env.db.select().from(leases)).toEqual([]);
   });
 
   test('a claim left by a crashed run expires and the next run posts', async () => {
@@ -173,9 +173,8 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Crash' });
     const [channel] = await env.db.select().from(notificationChannels);
     if (!channel) throw new Error('setup added no channel');
-    await env.db.insert(chatMessageClaims).values({
-      notificationChannelId: channel.id,
-      issueId: issue.id,
+    await env.db.insert(leases).values({
+      key: notifyLeaseKey(channel.id, issue.id),
       token: crypto.randomUUID(),
       expiresAt: new Date(Date.now() - 1000),
     });
