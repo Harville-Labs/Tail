@@ -1,8 +1,10 @@
 <script lang="ts">
+import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 import { Badge, Button, Textarea } from '@sivir-ui/svelte';
 import { cycleLabel, isClosedCategory } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
+import { BACK_STORAGE_KEY, type BackTarget, backTarget } from '#lib/back-to-list.ts';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
 import DueDateField from '#lib/components/DueDateField.svelte';
@@ -28,8 +30,9 @@ import {
   TYPE_LABELS,
   TYPE_OPTIONS,
 } from '#lib/issues.ts';
-import { isSetParentKey } from '#lib/shortcuts.ts';
+import { isBackKey, isSetParentKey } from '#lib/shortcuts.ts';
 import { enhance } from '$app/forms';
+import { afterNavigate, goto } from '$app/navigation';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -89,11 +92,32 @@ const candidates = $derived(`/projects/${data.project.key}/issues/${issue.number
 const childIds = $derived(data.relations.subIssues.map((child) => child.id));
 let parentOpen = $state(false);
 
+let remembered = $state<BackTarget | null>(null);
+const back = $derived(remembered ?? backTarget(null, data.project.key));
+let cameFromBack = $state(false);
+
+afterNavigate(({ from }) => {
+  remembered = backTarget(sessionStorage.getItem(BACK_STORAGE_KEY), data.project.key);
+  cameFromBack = from !== null && from.url.pathname + from.url.search === remembered.href;
+});
+
+/** History back keeps the list's scroll and loaded pages when that is where you came from. */
+function goBack(event?: Event) {
+  event?.preventDefault();
+  if (cameFromBack) history.back();
+  else goto(back.href);
+}
+
 function onkeydown(event: KeyboardEvent) {
-  if (event.defaultPrevented || !canEdit) return;
+  if (event.defaultPrevented) return;
   const target = event.target instanceof HTMLElement ? event.target : null;
   const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
-  if (!isSetParentKey({ key, metaKey, ctrlKey, altKey, shiftKey, target })) return;
+  if (isBackKey({ key, metaKey, ctrlKey, altKey, shiftKey, target })) {
+    event.preventDefault();
+    goBack();
+    return;
+  }
+  if (!canEdit || !isSetParentKey({ key, metaKey, ctrlKey, altKey, shiftKey, target })) return;
   event.preventDefault();
   parentOpen = true;
 }
@@ -106,6 +130,15 @@ function onkeydown(event: KeyboardEvent) {
 <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="flex min-w-0 flex-col gap-6">
     <header class="flex flex-col gap-2">
+      <a
+        href={back.href}
+        onclick={goBack}
+        class="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-md)] text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)]"
+      >
+        <ArrowLeft aria-hidden="true" class="size-4" />
+        {back.label}
+        <kbd class="ml-1 rounded border border-border px-1 text-xs font-normal">Esc</kbd>
+      </a>
       <p class="text-foreground-muted">
         <span class="whitespace-nowrap tabular-nums">{issue.key}<span aria-hidden="true" class="pl-1.5">·</span></span>
         <span>

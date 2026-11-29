@@ -65,7 +65,22 @@ export function matchShortcut(
   return { action: null, pending: !pending && prefix ? key : null };
 }
 
-const ISSUE_SHORTCUTS: ShortcutHint[] = [{ keys: ['Shift', 'P'], label: 'Set the parent' }];
+const ISSUE_SHORTCUTS: ShortcutHint[] = [
+  { keys: ['Esc'], label: 'Back to the list' },
+  { keys: ['Shift', 'P'], label: 'Set the parent' },
+];
+
+/** Whether a keydown on an issue's page asks to go back to the list: Esc outside a field. */
+export function isBackKey(event: KeyInput & { shiftKey: boolean }): boolean {
+  return (
+    event.key === 'Escape' &&
+    !event.shiftKey &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !isTyping(event.target)
+  );
+}
 
 /** Whether a keydown on an issue's page asks to set its parent: Shift+P outside a field. */
 export function isSetParentKey(event: KeyInput & { shiftKey: boolean }): boolean {
