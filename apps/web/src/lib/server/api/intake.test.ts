@@ -77,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)('POST /api/v1/intake', () => {
 
     const { issues } = await env.services.issues.list(owner, project.id);
     const [issue] = issues;
-    expect(issue?.status).toBe('triage');
+    expect(issue?.status.name).toBe('Triage');
     expect(issue?.type).toBe('feedback');
     expect(issue?.source).toBe('intake');
     expect(issue?.reporterEmail).toBe('ada@example.com');

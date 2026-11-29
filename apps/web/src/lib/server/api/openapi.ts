@@ -28,6 +28,7 @@ import {
   NotificationPage,
   Project,
   ProjectList,
+  StatusList,
   UpdateIssueBody,
   UploadQuery,
 } from './schemas.ts';
@@ -132,6 +133,14 @@ export const paths = {
       responses: { ...ok(LabelList), ...errors(...READ) },
     },
   },
+  '/api/v1/projects/{key}/statuses': {
+    get: {
+      operationId: 'listStatuses',
+      summary: 'List a project’s statuses',
+      requestParams: { path: KeyParam },
+      responses: { ...ok(StatusList), ...errors(...READ) },
+    },
+  },
   '/api/v1/projects/{key}/members': {
     get: {
       operationId: 'listMembers',
@@ -232,7 +241,7 @@ export const paths = {
       operationId: 'submitFeedback',
       summary: 'Submit feedback from a website form',
       description:
-        'Public: authenticated by an intake key, not a token. Creates a `feedback` issue in `triage`. The body is capped at 16 KiB, and submissions are rate-limited per key and per client address.',
+        'Public: authenticated by an intake key, not a token. Creates a `feedback` issue in the project’s first triage status. The body is capped at 16 KiB, and submissions are rate-limited per key and per client address.',
       security: [],
       requestParams: {
         header: z.object({

@@ -2,44 +2,24 @@ import {
   type Actor,
   allows,
   ExternalAuthor,
-  ISSUE_STATUSES,
   type IssueId,
   IssuePriority,
-  IssueStatus,
   IssueType,
-  isClosed,
+  isClosedCategory,
   LabelId,
   type ProjectAccess,
   type ProjectId,
   type PullRequestState,
   parseIssueKey,
-  SyncState,
-  toSyncState,
+  type StatusId,
+  type StatusRef,
+  syncStateOf,
   UserId,
 } from '@tail/domain';
-import {
-  and,
-  count,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-  type SQL,
-  sql,
-} from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
-import {
-  intakeKeys,
-  issueLabels,
-  issues,
-  labels,
-  memberships,
-  projects,
-} from '../db/schema/index.ts';
+import { intakeKeys, issueLabels, issues, memberships, projects } from '../db/schema/index.ts';
 import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
@@ -50,11 +30,13 @@ import {
   NotFoundError,
   parseInput,
 } from './errors.ts';
+import { ListIssuesInput, listConditions } from './issue-filters.ts';
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
 import { announceChange } from './live.ts';
 import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
+import { findStatus, loadStatuses, loadWorkflow, StatusInput, statusRef } from './statuses.ts';
 import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
@@ -64,7 +46,8 @@ export const CreateIssueInput = z.object({
   title: Title,
   body: Body.default(''),
   type: IssueType.optional(),
-  status: IssueStatus.optional(),
+  /** A status id or name. */
+  status: StatusInput.optional(),
   priority: IssuePriority.optional(),
   assigneeId: UserId.nullable().optional(),
   labelIds: z.array(LabelId).max(50).optional(),
@@ -79,23 +62,11 @@ export const UpdateIssueInput = z.object({
   title: Title.optional(),
   body: Body.optional(),
   type: IssueType.optional(),
-  status: IssueStatus.optional(),
+  /** A status id or name. */
+  status: StatusInput.optional(),
   priority: IssuePriority.optional(),
   assigneeId: UserId.nullable().optional(),
   labelIds: z.array(LabelId).max(50).optional(),
-});
-
-export const ListIssuesInput = z.object({
-  status: z.array(IssueStatus).optional(),
-  state: SyncState.optional(),
-  priority: z.array(IssuePriority).optional(),
-  type: z.array(IssueType).optional(),
-  assigneeId: UserId.nullable().optional(),
-  label: z.string().trim().min(1).optional(),
-  labels: z.array(z.string().trim().min(1)).max(10).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
-  limit: z.number().int().min(1).max(200).default(50),
-  cursor: z.number().int().positive().optional(),
 });
 
 /** Why sync changed an issue, recorded on its `issue.updated` event. */
@@ -116,40 +87,7 @@ async function assertAssignable(db: Executor, projectId: ProjectId, userId: User
   if (!row) throw new InvalidInputError('The assignee must be a member of this project.');
 }
 
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-export type ListFilters = z.output<typeof ListIssuesInput>;
-
-/** The filters as conditions, within one project or, with null, across projects. */
-export function listConditions(
-  db: Executor,
-  projectId: ProjectId | null,
-  f: Omit<Partial<ListFilters>, 'cursor'>,
-): (SQL | undefined)[] {
-  const conditions: (SQL | undefined)[] = [projectId ? eq(issues.projectId, projectId) : undefined];
-  if (f.status) conditions.push(inArray(issues.status, f.status));
-  if (f.state === 'closed') conditions.push(isNotNull(issues.closedAt));
-  if (f.state === 'open') conditions.push(isNull(issues.closedAt));
-  if (f.priority) conditions.push(inArray(issues.priority, f.priority));
-  if (f.type) conditions.push(inArray(issues.type, f.type));
-  if (f.assigneeId === null) conditions.push(isNull(issues.assigneeId));
-  if (f.assigneeId) conditions.push(eq(issues.assigneeId, f.assigneeId));
-  if (f.q) {
-    const pattern = `%${escapeLike(f.q)}%`;
-    conditions.push(or(ilike(issues.title, pattern), ilike(issues.body, pattern)));
-  }
-  for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
-    const labelled = db
-      .select({ issueId: issueLabels.issueId })
-      .from(issueLabels)
-      .innerJoin(labels, eq(labels.id, issueLabels.labelId))
-      .where(and(projectId ? eq(labels.projectId, projectId) : undefined, eq(labels.name, name)));
-    conditions.push(inArray(issues.id, labelled));
-  }
-  return conditions;
-}
+export { ListIssuesInput, listConditions };
 
 export function issueService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
@@ -193,7 +131,11 @@ export function issueService(ctx: ServiceContext) {
           .where(eq(intakeKeys.id, actor.intakeKeyId));
         labelIds = key?.defaultLabelIds ?? [];
       }
-      const status = actor.kind === 'intake' ? 'triage' : (data.status ?? 'triage');
+      const workflow = await loadWorkflow(db, projectId);
+      const status =
+        actor.kind === 'intake' || data.status === undefined
+          ? workflow.defaults.triage
+          : findStatus(workflow.statuses, data.status);
       const assigneeId = data.assigneeId ?? null;
       await assertAssignable(db, projectId, assigneeId);
       const source = await sourceFor(db, actor);
@@ -215,7 +157,7 @@ export function issueService(ctx: ServiceContext) {
             number: counter.number,
             title: data.title,
             body: data.body,
-            status,
+            statusId: status.id,
             priority: data.priority ?? 'none',
             type: data.type ?? (actor.kind === 'intake' ? 'feedback' : 'task'),
             assigneeId,
@@ -223,7 +165,7 @@ export function issueService(ctx: ServiceContext) {
             reporterEmail: data.reporterEmail ?? null,
             externalAuthor: data.externalAuthor ?? null,
             source,
-            closedAt: isClosed(status) ? new Date() : null,
+            closedAt: isClosedCategory(status.category) ? new Date() : null,
           })
           .returning({ id: issues.id });
         if (!row) throw new Error('Inserting the issue returned no row.');
@@ -254,7 +196,7 @@ export function issueService(ctx: ServiceContext) {
     ): Promise<IssuePage> {
       const { access } = await authorize(db, actor, projectId, 'issue.read');
       const f = parseInput(ListIssuesInput, input);
-      const conditions = listConditions(db, projectId, f);
+      const conditions = listConditions(db, projectId, f, await loadStatuses(db, projectId));
       if (f.cursor) conditions.push(lt(issues.number, f.cursor));
       const views = await loadIssueViews(db, {
         where: and(...conditions),
@@ -266,24 +208,25 @@ export function issueService(ctx: ServiceContext) {
       return { issues: page, nextCursor: views.length > f.limit && last ? last.number : null };
     },
 
-    /** How many issues match the filters in each status; `limit` and `cursor` are ignored. */
+    /**
+     * How many issues match the filters in each of the project's statuses, by status id; `limit`
+     * and `cursor` are ignored.
+     */
     async countByStatus(
       actor: Actor,
       projectId: ProjectId,
       input: z.input<typeof ListIssuesInput> = {},
-    ): Promise<Record<IssueStatus, number>> {
+    ): Promise<Record<StatusId, number>> {
       await authorize(db, actor, projectId, 'issue.read');
       const f = parseInput(ListIssuesInput, input);
+      const statuses = await loadStatuses(db, projectId);
       const rows = await db
-        .select({ status: issues.status, count: count() })
+        .select({ statusId: issues.statusId, count: count() })
         .from(issues)
-        .where(and(...listConditions(db, projectId, f)))
-        .groupBy(issues.status);
-      const counts = Object.fromEntries(ISSUE_STATUSES.map((s) => [s, 0])) as Record<
-        IssueStatus,
-        number
-      >;
-      for (const row of rows) counts[row.status] = row.count;
+        .where(and(...listConditions(db, projectId, f, statuses)))
+        .groupBy(issues.statusId);
+      const counts = Object.fromEntries(statuses.map((s) => [s.id, 0])) as Record<StatusId, number>;
+      for (const row of rows) counts[row.statusId] = row.count;
       return counts;
     },
 
@@ -342,8 +285,11 @@ export function issueService(ctx: ServiceContext) {
       }
       if (triage.assigneeId !== undefined) await assertAssignable(db, projectId, triage.assigneeId);
 
-      const changes = diff(current, { title, body, ...triage });
-      const status = triage.status ?? current.status;
+      const status =
+        triage.status === undefined
+          ? current.status
+          : findStatus(await loadStatuses(db, projectId), triage.status);
+      const changes = diff(current, { title, body, ...triage, status });
       await db.transaction(async (tx) => {
         let labelsChanged = false;
         if (labelIds !== undefined) {
@@ -363,10 +309,11 @@ export function issueService(ctx: ServiceContext) {
           if (version !== current.version) throw staleVersion();
           return;
         }
+        const closed = isClosedCategory(status.category);
         const closedAt =
-          isClosed(status) === isClosed(current.status)
+          closed === isClosedCategory(current.status.category)
             ? current.closedAt
-            : isClosed(status)
+            : closed
               ? new Date()
               : null;
         const updated = await tx
@@ -375,6 +322,7 @@ export function issueService(ctx: ServiceContext) {
             ...(title !== undefined && { title }),
             ...(body !== undefined && { body }),
             ...triage,
+            statusId: status.id,
             closedAt,
             version: sql`${issues.version} + 1`,
           })
@@ -395,7 +343,7 @@ export function issueService(ctx: ServiceContext) {
           changes.title !== undefined ||
           changes.body !== undefined ||
           labelsChanged ||
-          toSyncState(status) !== toSyncState(current.status);
+          syncStateOf(status) !== syncStateOf(current.status);
         if (syncedChanged && (await isSynced(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });
         }
@@ -447,7 +395,7 @@ function diff(
     title?: string | undefined;
     body?: string | undefined;
     type?: IssueView['type'] | undefined;
-    status?: IssueView['status'] | undefined;
+    status: StatusRef;
     priority?: IssueView['priority'] | undefined;
     assigneeId?: UserId | null | undefined;
   },
@@ -459,7 +407,10 @@ function diff(
   if (next.body !== undefined && next.body !== current.body) {
     changes.body = { edited: true };
   }
-  for (const field of ['type', 'status', 'priority'] as const) {
+  if (next.status.id !== current.status.id) {
+    changes.status = { from: statusRef(current.status), to: statusRef(next.status) };
+  }
+  for (const field of ['type', 'priority'] as const) {
     const value = next[field];
     if (value !== undefined && value !== current[field]) {
       changes[field] = { from: current[field], to: value };

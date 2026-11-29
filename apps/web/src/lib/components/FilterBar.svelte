@@ -2,7 +2,7 @@
 import Search from '@lucide/svelte/icons/search';
 import X from '@lucide/svelte/icons/x';
 import { Button, Input } from '@sivir-ui/svelte';
-import type { IssuePriority, IssueStatus, IssueType } from '@tail/domain';
+import type { IssuePriority, IssueType, ProjectStatus, StatusId } from '@tail/domain';
 import {
   activeFilterCount,
   EMPTY_FILTERS,
@@ -11,7 +11,7 @@ import {
   type IssueState,
   toggle,
 } from '#lib/filters.ts';
-import { PRIORITY_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '#lib/issues.ts';
+import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import FilterMenu from './FilterMenu.svelte';
@@ -20,11 +20,13 @@ let {
   filters,
   members,
   labels,
+  statuses = [],
   showState = true,
   showStatus = true,
   showAssignee = true,
 }: {
   filters: IssueFilters;
+  statuses?: readonly ProjectStatus[];
   members: { userId: string; name: string }[];
   labels: { name: string }[];
   showState?: boolean;
@@ -102,9 +104,9 @@ const count = $derived(activeFilterCount(filters));
     {#if showStatus}
       <FilterMenu
         label="Status"
-        options={STATUS_OPTIONS}
+        options={statusOptions(statuses)}
         selected={filters.status}
-        onchange={(v) => apply({ ...filters, status: toggle(filters.status, v as IssueStatus) })}
+        onchange={(v) => apply({ ...filters, status: toggle(filters.status, v as StatusId) })}
       />
     {/if}
     <FilterMenu

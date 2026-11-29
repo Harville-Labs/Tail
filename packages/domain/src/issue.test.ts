@@ -1,12 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { formatIssueKey, ISSUE_STATUSES, isClosed, ProjectKey, parseIssueKey } from './issue.ts';
-
-describe('isClosed', () => {
-  test('only done and canceled are closed', () => {
-    const closed = ISSUE_STATUSES.filter(isClosed);
-    expect(closed).toEqual(['done', 'canceled']);
-  });
-});
+import { formatIssueKey, ProjectKey, parseIssueKey } from './issue.ts';
 
 describe('ProjectKey', () => {
   test('accepts 2 to 10 uppercase letters', () => {

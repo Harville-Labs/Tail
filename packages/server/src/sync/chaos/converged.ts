@@ -5,7 +5,7 @@ import {
   type ProjectId,
   type SyncedFields,
   shouldImport,
-  toSyncState,
+  syncStateOf,
   type UserActor,
 } from '@tail/domain';
 import { and, eq } from 'drizzle-orm';
@@ -103,7 +103,7 @@ export async function divergence(input: {
     const local: SyncedFields = {
       title: view.title,
       body: view.body,
-      state: toSyncState(view.status),
+      state: syncStateOf(view.status),
       labels: normalizeLabels(view.labels.map((label) => label.name)),
     };
     const theirs = remote.fields;

@@ -1,73 +1,82 @@
 import { describe, expect, test } from 'bun:test';
-import { moveCard, neighbourStatus, settleMove, shiftCount, toColumns } from './board.ts';
+import { statusNamed, testStatuses } from '@tail/domain/testing';
+import {
+  byCategory,
+  moveCard,
+  neighbourStatus,
+  settleMove,
+  shiftCount,
+  toColumns,
+} from './board.ts';
 
-const card = (id: string, status: 'todo' | 'done' | 'triage', number: number) => ({
+const statuses = testStatuses([{ name: 'QA', category: 'review' }]);
+const s = (name: string) => statusNamed(statuses, name);
+const card = (id: string, status: string, number: number) => ({
   id,
-  status,
+  status: s(status),
   version: 1,
   number,
 });
 
 describe('board', () => {
-  test('groups cards into every status column, newest first', () => {
-    const columns = toColumns([card('a', 'todo', 1), card('b', 'todo', 3), card('c', 'done', 2)]);
-    expect(Object.keys(columns)).toEqual([
-      'triage',
-      'backlog',
-      'todo',
-      'in_progress',
-      'in_review',
-      'done',
-      'canceled',
+  test('groups cards into one column per status, newest first', () => {
+    const columns = toColumns(statuses, [
+      card('a', 'Todo', 1),
+      card('b', 'Todo', 3),
+      card('c', 'Done', 2),
     ]);
-    expect(columns.todo.map((c) => c.id)).toEqual(['b', 'a']);
-    expect(columns.done.map((c) => c.id)).toEqual(['c']);
-    expect(columns.backlog).toEqual([]);
+    expect([...columns.keys()]).toEqual(statuses.map((x) => x.id));
+    expect(columns.get(s('Todo').id)?.map((c) => c.id)).toEqual(['b', 'a']);
+    expect(columns.get(s('Done').id)?.map((c) => c.id)).toEqual(['c']);
+    expect(columns.get(s('QA').id)).toEqual([]);
   });
 
-  test('neighbour status stops at the board edges', () => {
-    expect(neighbourStatus('todo', 1)).toBe('in_progress');
-    expect(neighbourStatus('todo', -1)).toBe('backlog');
-    expect(neighbourStatus('triage', -1)).toBeNull();
-    expect(neighbourStatus('canceled', 1)).toBeNull();
+  test('columns are grouped by category, and an empty category has no group', () => {
+    const groups = byCategory(statuses.filter((x) => x.name !== 'In progress'));
+    expect(groups.map((g) => [g.category, g.statuses.map((x) => x.name)])).toEqual([
+      ['triage', ['Triage']],
+      ['backlog', ['Backlog']],
+      ['unstarted', ['Todo']],
+      ['review', ['In review', 'QA']],
+      ['completed', ['Done']],
+      ['canceled', ['Canceled']],
+    ]);
+  });
+
+  test('neighbour status follows board order and stops at the edges', () => {
+    expect(neighbourStatus(statuses, s('In review').id, 1)).toBe(s('QA'));
+    expect(neighbourStatus(statuses, s('Todo').id, -1)).toBe(s('Backlog'));
+    expect(neighbourStatus(statuses, s('Triage').id, -1)).toBeNull();
+    expect(neighbourStatus(statuses, s('Canceled').id, 1)).toBeNull();
   });
 
   test('moving a card changes only that card, and a no-op move keeps the array', () => {
-    const cards = [card('a', 'todo', 1), card('b', 'todo', 2)];
-    const moved = moveCard(cards, 'a', 'done');
-    expect(moved.map((c) => c.status)).toEqual(['done', 'todo']);
-    expect(moveCard(cards, 'a', 'todo')).toBe(cards);
-    expect(moveCard(cards, 'missing', 'done')).toBe(cards);
+    const cards = [card('a', 'Todo', 1), card('b', 'Todo', 2)];
+    const moved = moveCard(cards, 'a', s('Done'));
+    expect(moved.map((c) => c.status.name)).toEqual(['Done', 'Todo']);
+    expect(moveCard(cards, 'a', s('Todo'))).toBe(cards);
+    expect(moveCard(cards, 'missing', s('Done'))).toBe(cards);
   });
 
   test('a confirmed move keeps the new status and takes the server version', () => {
-    const before = card('a', 'todo', 1);
-    const moved = moveCard([before], 'a', 'done');
+    const before = card('a', 'Todo', 1);
+    const moved = moveCard([before], 'a', s('Done'));
     expect(settleMove(moved, before, { kind: 'moved', version: 2 })).toEqual([
-      { ...before, status: 'done', version: 2 },
+      { ...before, status: s('Done'), version: 2 },
     ]);
   });
 
   test('a conflicting or failed move puts the card back', () => {
-    const before = card('a', 'todo', 1);
-    const moved = moveCard([before], 'a', 'done');
+    const before = card('a', 'Todo', 1);
+    const moved = moveCard([before], 'a', s('Done'));
     expect(settleMove(moved, before, { kind: 'conflict', message: 'stale' })).toEqual([before]);
     expect(settleMove(moved, before, { kind: 'failed', message: 'offline' })).toEqual([before]);
   });
 
   test('a move takes one from the old column count and adds one to the new', () => {
-    const counts = {
-      triage: 0,
-      backlog: 4,
-      todo: 30,
-      in_progress: 1,
-      in_review: 0,
-      done: 200,
-      canceled: 0,
-    };
+    const counts = { todo: 30, done: 200, qa: 0 };
     const moved = shiftCount(counts, 'todo', 'done');
-    expect(moved.todo).toBe(29);
-    expect(moved.done).toBe(201);
+    expect(moved).toEqual({ todo: 29, done: 201, qa: 0 });
     expect(counts.todo).toBe(30);
     expect(shiftCount(moved, 'done', 'todo')).toEqual(counts);
     expect(shiftCount(counts, 'todo', 'todo')).toEqual(counts);

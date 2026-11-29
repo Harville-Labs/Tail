@@ -49,7 +49,7 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 
 ## What to expect
 
-- **Edits on one side** reach the other side. Closing an issue on GitLab moves it to `done` in Tail unless it is already closed there (for example `canceled`); reopening moves it to `todo` unless it is already open.
+- **Edits on one side** reach the other side. Closing an issue on GitLab moves it to the first Completed status in Tail unless it is already closed there (for example in a Canceled status). Reopening moves it to the first Unstarted status unless it is already open. Tail decides by the status's [category](../guide/issues.md#statuses), so renamed and added statuses sync the same way. Issues imported from GitLab start in the first Triage status, or the first Completed status if they are closed.
 - **Labels** are matched by name. A label that exists on one side only is created on the other. Scoped labels like `priority::high` sync as plain names. GitLab's API splits label names at commas, so a Tail label with a comma in its name becomes several labels on GitLab.
 - **Edits on both sides** to different fields keep both edits. When both sides change the same field, the later edit wins, and the issue's activity shows a `sync.conflict` event with both values (the description's text is not copied into the event).
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
@@ -90,10 +90,10 @@ The issue page, `GET /api/v1/issues/{key}`, and the MCP `get_issue` tool show ea
 
 When a link is new or its state changes, Tail moves the issue's status:
 
-- A merge request that is ready for review (not a draft) moves an open issue that is before `in_review` to `in_review`.
-- A merged merge request that closes the issue moves it to `done`. GitLab also closes its own issue, and that sync lands on `done` too, in either order.
+- A merge request that is ready for review (not a draft) moves an open issue to the first Review status. If the project has no Review status, it moves the issue to the first Started status instead.
+- A merged merge request that closes the issue moves it to the first Completed status. GitLab also closes its own issue, and that sync lands on the same status, in either order.
 - A draft, a merge request closed without merging, or a merged one that does not close the issue changes no status.
-- An issue is never moved backwards or out of `done` or `canceled`, and a status you set by hand stays until the merge request changes again.
+- An issue is never moved to an earlier category or out of a Completed or Canceled status, and a status you set by hand stays until the merge request changes again.
 
 Each move shows in the issue's activity as the integration's, naming the merge request. Tail checks merge requests updated in the last 14 days when the integration starts, then those updated since each 5-minute check.
 

@@ -1,5 +1,6 @@
 import type { AlertActivity, AlertFacts, AlertLevel } from './alerts.ts';
 import { CommentId, UserId } from './ids.ts';
+import { statusRef } from './testing.ts';
 
 export const uuid = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const id = (n: number) => UserId.parse(uuid(n));
@@ -40,7 +41,7 @@ export const ACTIVITIES: Record<string, (assignee: UserId | null) => AlertActivi
   'issue created': (assignee) => ({ kind: 'issue.created', assigneeId: assignee }),
   'status changed': () => ({
     kind: 'issue.changed',
-    status: { from: 'todo', to: 'done' },
+    status: { from: statusRef('Todo'), to: statusRef('Done') },
     assignee: null,
   }),
   'assignee changed': (assignee) => ({

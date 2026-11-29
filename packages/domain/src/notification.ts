@@ -1,15 +1,10 @@
-import {
-  type IssueStatus,
-  type IssueType,
-  type Source,
-  STATUS_LABELS,
-  TYPE_LABELS,
-} from './issue.ts';
+import { type IssueType, type Source, TYPE_LABELS } from './issue.ts';
+import type { StatusRef } from './status.ts';
 
 export type NotificationIssue = {
   key: string;
   title: string;
-  status: IssueStatus;
+  status: StatusRef;
   type: IssueType;
   source: Source;
 };
@@ -87,7 +82,7 @@ export function renderNotification(input: NotificationInput): NotificationMessag
     title: issue.title,
     url: input.issueUrl,
     fields: [
-      { label: 'Status', value: STATUS_LABELS[issue.status] },
+      { label: 'Status', value: issue.status.name },
       { label: 'Type', value: TYPE_LABELS[issue.type] },
       { label: 'Reported', value: SOURCE_LABELS[issue.source] },
     ],

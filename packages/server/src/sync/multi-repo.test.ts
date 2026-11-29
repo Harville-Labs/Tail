@@ -202,7 +202,7 @@ describe.skipIf(!testDatabaseUrl)('sync with several repositories', () => {
     await s.sync.linkPullRequest({ integrationId: s.b.id, externalId: '100' });
     await s.sync.linkPullRequest({ integrationId: s.b.id, externalId: '101' });
 
-    expect((await env.services.issues.get(s.owner, issue.id)).status).toBe('done');
+    expect((await env.services.issues.get(s.owner, issue.id)).status.name).toBe('Done');
     const links = await env.services.externalLinks.listForIssue(s.owner, issue.id);
     expect(links.map((l) => [l.kind, l.repo, l.externalNumber, l.closesIssue])).toEqual([
       ['issue', 'acme/a', remote.number, null],

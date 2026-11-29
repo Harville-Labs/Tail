@@ -9,8 +9,11 @@ import { ServiceError } from './errors.ts';
 /** The Postgres channel that issue and comment changes are announced on. */
 export const LIVE_CHANNEL = 'tail_issue_changes';
 
-/** What a change announcement carries: ids only, never content, so fanning it out leaks nothing. */
-export const LiveChange = z.strictObject({ projectId: ProjectId, issueId: IssueId });
+/**
+ * What a change announcement carries: ids only, never content, so fanning it out leaks nothing.
+ * `issueId` is null for a change to the project's statuses, which refreshes every project page.
+ */
+export const LiveChange = z.strictObject({ projectId: ProjectId, issueId: IssueId.nullable() });
 export type LiveChange = z.infer<typeof LiveChange>;
 
 /**
@@ -38,6 +41,13 @@ export async function announceInbox(tx: Transaction, userIds: Iterable<UserId>):
       sql`select pg_notify(${INBOX_CHANNEL}, json_build_object('userId', ${userId}::uuid)::text)`,
     );
   }
+}
+
+/** Announces a change to a project's statuses, which refreshes every page of the project. */
+export async function announceProjectChange(tx: Transaction, projectId: ProjectId): Promise<void> {
+  await tx.execute(
+    sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', ${projectId}::uuid, 'issueId', null)::text)`,
+  );
 }
 
 export function liveService(ctx: ServiceContext) {

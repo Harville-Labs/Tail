@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { StatusId } from '@tail/domain';
 import { parseIssueUpdate, parseRepositoryChoice } from './issue-form.ts';
 
 const LABEL = '0190f5a0-0000-7000-8000-0000000000c1';
 const USER = '0190f5a0-0000-7000-8000-0000000000a1';
+const DONE = StatusId.parse('0190f5a0-0000-7000-8000-0000000000d1');
 
 function form(entries: [string, string][]): FormData {
   const data = new FormData();
@@ -16,12 +18,12 @@ describe('issue edit form', () => {
       parseIssueUpdate(
         form([
           ['version', '3'],
-          ['status', 'done'],
+          ['status', DONE],
         ]),
       ),
     ).toEqual({
       ok: true,
-      update: { version: 3, status: 'done' },
+      update: { version: 3, status: DONE },
     });
   });
 
@@ -51,7 +53,15 @@ describe('issue edit form', () => {
   });
 
   test('bad values and a missing version are rejected with a message', () => {
-    expect(parseIssueUpdate(form([['status', 'done']])).ok).toBe(false);
+    expect(parseIssueUpdate(form([['status', DONE]])).ok).toBe(false);
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '1'],
+          ['status', 'done'],
+        ]),
+      ).ok,
+    ).toBe(false);
     expect(
       parseIssueUpdate(
         form([

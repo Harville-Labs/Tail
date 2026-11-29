@@ -4,7 +4,6 @@ import {
   IntegrationId,
   IssueId,
   IssuePriority,
-  IssueStatus,
   IssueType,
   LabelId,
   MyIssueView,
@@ -14,6 +13,8 @@ import {
   ProjectRole,
   PullRequestState,
   Source,
+  StatusCategory,
+  StatusId,
   SyncState,
   UserId,
 } from '@tail/domain';
@@ -71,6 +72,25 @@ export const Label = z.object({ id: LabelId, name: z.string(), color: z.string()
 
 const UserRef = z.object({ id: UserId, name: z.string() }).meta({ id: 'UserRef' });
 
+const StatusFields = {
+  id: StatusId,
+  name: z.string().meta({ example: 'In progress' }),
+  category: StatusCategory.meta({
+    description:
+      'What the status means to Tail. `completed` and `canceled` are closed; the rest are open.',
+  }),
+  color: z.string().meta({ example: '#6e56cf' }),
+};
+
+export const IssueStatusRef = z.object(StatusFields).meta({ id: 'IssueStatus' });
+
+export const Status = z
+  .object({
+    ...StatusFields,
+    position: z.number().int().meta({ description: 'Order within its category, from 0.' }),
+  })
+  .meta({ id: 'Status', description: 'One of a project’s workflow statuses.' });
+
 export const Issue = z
   .object({
     id: IssueId,
@@ -79,7 +99,7 @@ export const Issue = z
     number: z.number().int(),
     title: z.string(),
     body: z.string().meta({ description: 'Markdown.' }),
-    status: IssueStatus,
+    status: IssueStatusRef,
     priority: IssuePriority,
     type: IssueType,
     assignee: UserRef.nullable(),
@@ -203,6 +223,9 @@ export const MyIssuePage = z.object({
 });
 export const CommentList = z.object({ comments: z.array(Comment) });
 export const LabelList = z.object({ labels: z.array(Label) });
+export const StatusList = z.object({
+  statuses: z.array(Status).meta({ description: 'In board order: by category, then position.' }),
+});
 export const MemberList = z.object({ members: z.array(Member) });
 export const AttachmentList = z.object({ attachments: z.array(Attachment) });
 
@@ -284,7 +307,10 @@ const Flag = z
 export const ListProjectsQuery = z.object({ includeArchived: Flag });
 
 export const ListIssuesQuery = z.object({
-  status: list(IssueStatus).meta({ description: 'Comma-separated statuses.' }),
+  status: list(z.string().trim().min(1).max(64)).meta({
+    description: 'Comma-separated status ids or names.',
+  }),
+  category: list(StatusCategory).meta({ description: 'Comma-separated status categories.' }),
   state: SyncState.optional().meta({ description: '`open` or `closed`.' }),
   priority: list(IssuePriority).meta({ description: 'Comma-separated priorities.' }),
   type: list(IssueType).meta({ description: 'Comma-separated types.' }),

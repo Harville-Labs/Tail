@@ -190,7 +190,7 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     await runNotifyJobs(env, s.notify);
     await env.services.issues.update(s.owner, issue.id, {
       version: issue.version,
-      status: 'in_progress',
+      status: 'In progress',
     });
     expect(await runNotifyJobs(env, s.notify)).toEqual([
       { issueId: issue.id, event: 'issue.status_changed' },

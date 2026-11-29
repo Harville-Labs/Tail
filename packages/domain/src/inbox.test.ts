@@ -11,6 +11,7 @@ import {
 } from './alert-fixtures.ts';
 import { ALERT_LEVELS } from './alerts.ts';
 import { type InboxReason, inboxRecipients, inboxSummary } from './inbox.ts';
+import { statusRef } from './testing.ts';
 
 /** The inbox rules, written out as a table: Participating at every email level. */
 function expected(role: Role): InboxReason | null {
@@ -91,5 +92,12 @@ describe('inboxSummary', () => {
     expect(summary('assignee changed', ME)).toBe('assigned it to you');
     expect(summary('assignee changed', OTHER)).toBe('assigned it to Grace');
     expect(inboxSummary(null, ME, nameOf)).toBe('updated the issue');
+  });
+
+  test('a status change names the statuses as they were called at the time', () => {
+    const status = { from: statusRef('Todo'), to: { ...statusRef('Done'), name: 'Shipped' } };
+    expect(inboxSummary({ kind: 'issue.changed', status, assignee: null }, ME, nameOf)).toBe(
+      'changed the status from Todo to Shipped',
+    );
   });
 });

@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ISSUE_STATUSES, isClosed } from './issue.ts';
-import {
-  merge,
-  normalizeLabels,
-  type SyncedFields,
-  type SyncSide,
-  statusForSyncState,
-  toSyncState,
-} from './sync.ts';
+import { merge, normalizeLabels, type SyncedFields, type SyncSide } from './sync.ts';
 
 const base: SyncedFields = { title: 'Crash', body: 'It crashes', state: 'open', labels: ['bug'] };
 const earlier = new Date('2026-11-01T10:00:00Z');
@@ -134,25 +126,5 @@ describe('merge', () => {
 describe('normalizeLabels', () => {
   test('sorts and removes duplicates', () => {
     expect(normalizeLabels(['b', 'a', 'b'])).toEqual(['a', 'b']);
-  });
-});
-
-describe('status mapping', () => {
-  test('closed statuses sync as closed and the rest as open', () => {
-    for (const status of ISSUE_STATUSES) {
-      expect(toSyncState(status)).toBe(isClosed(status) ? 'closed' : 'open');
-    }
-  });
-
-  test('closing maps to done unless the issue is already closed', () => {
-    expect(statusForSyncState('closed', 'in_progress')).toBe('done');
-    expect(statusForSyncState('closed', 'canceled')).toBe('canceled');
-    expect(statusForSyncState('closed', 'done')).toBe('done');
-  });
-
-  test('reopening maps to todo unless the issue is already open', () => {
-    expect(statusForSyncState('open', 'done')).toBe('todo');
-    expect(statusForSyncState('open', 'canceled')).toBe('todo');
-    expect(statusForSyncState('open', 'in_review')).toBe('in_review');
   });
 });

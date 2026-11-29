@@ -1,15 +1,18 @@
+import { statusesKey } from '#lib/live.ts';
 import { orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals, params, url }) => {
+export const load: LayoutServerLoad = async ({ depends, locals, params, url }) => {
   const actor = requireSession(locals, url);
   const { services } = await runtime();
   const project = await orHttpError(services.projects.getByKey(actor, params.key));
-  const [labels, members, watching] = await Promise.all([
+  depends(statusesKey(project.id));
+  const [labels, statuses, members, watching] = await Promise.all([
     orHttpError(services.labels.list(actor, project.id)),
+    orHttpError(services.statuses.list(actor, project.id)),
     orHttpError(services.memberships.list(actor, project.id)),
     orHttpError(services.alertSettings.projectWatching(actor, project.id)),
   ]);
-  return { project, labels, members, watching };
+  return { project, labels, statuses, members, watching };
 };

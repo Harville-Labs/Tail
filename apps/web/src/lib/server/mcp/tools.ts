@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { IssuePriority, IssueStatus, IssueType } from '@tail/domain';
+import { IssuePriority, IssueType } from '@tail/domain';
 import { ConflictError, ServiceError } from '@tail/server';
 import { z } from 'zod';
 import { registerAttachmentTools } from './attachment-tools.ts';
@@ -10,6 +10,7 @@ import {
   issuesOutput,
   labelsOutput,
   projectsOutput,
+  statusesOutput,
   type ToolOutput,
 } from './format.ts';
 import { registerInboxTools } from './inbox-tools.ts';
@@ -18,6 +19,11 @@ import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.t
 const projectKey = z.string().min(2).max(10).describe('Project key, like TAIL.');
 const issueKey = z.string().min(3).max(24).describe('Issue key, like TAIL-12.');
 const labelNames = z.array(z.string().min(1).max(50)).max(50);
+const statusName = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe('A status name from list_statuses, like In progress.');
 const assignee = z
   .string()
   .min(1)
@@ -66,7 +72,7 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
       inputSchema: {
         project: projectKey,
         text: z.string().min(1).max(200).optional().describe('Matches the title or description.'),
-        status: z.array(IssueStatus).optional().describe('Any of these statuses.'),
+        status: z.array(statusName).optional().describe('Any of these statuses.'),
         assignee: assignee.optional(),
         labels: z
           .array(z.string().min(1).max(50))
@@ -129,6 +135,22 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
         return labelsOutput(project.key, await services.labels.list(actor, project.id));
       }),
   );
+
+  server.registerTool(
+    'list_statuses',
+    {
+      title: 'List statuses',
+      description:
+        'Lists the workflow statuses of a project in board order, each with its category. Use these names for status in search_issues, create_issue, and update_issue.',
+      inputSchema: { project: projectKey },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        return statusesOutput(project.key, await services.statuses.list(actor, project.id));
+      }),
+  );
 }
 
 function registerWriteTools(server: McpServer, ctx: ToolContext): void {
@@ -145,7 +167,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
         title: z.string().min(1).max(256),
         body: z.string().max(65536).optional().describe('Markdown description.'),
         type: IssueType.optional(),
-        status: IssueStatus.optional(),
+        status: statusName.optional(),
         priority: IssuePriority.optional(),
         labels: labelNames.optional().describe('Label names that already exist in the project.'),
         assignee: assignee.optional(),
@@ -190,7 +212,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
         version: z.number().int().positive().describe('The version get_issue returned.'),
         title: z.string().min(1).max(256).optional(),
         body: z.string().max(65536).optional(),
-        status: IssueStatus.optional(),
+        status: statusName.optional(),
         priority: IssuePriority.optional(),
         labels: labelNames.optional(),
         assignee: assignee.optional(),

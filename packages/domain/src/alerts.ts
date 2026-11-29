@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ActorRef } from './actor.ts';
 import { CommentId, UserId } from './ids.ts';
-import { IssueStatus, STATUS_LABELS } from './issue.ts';
+import { StatusRef } from './status.ts';
 
 export const ALERT_LEVELS = ['off', 'mentions', 'participating', 'all'] as const;
 export const AlertLevel = z.enum(ALERT_LEVELS);
@@ -34,7 +34,7 @@ export type AlertActivity =
   | { kind: 'issue.created'; assigneeId: UserId | null }
   | {
       kind: 'issue.changed';
-      status: { from: IssueStatus; to: IssueStatus } | null;
+      status: { from: StatusRef; to: StatusRef } | null;
       assignee: { from: UserId | null; to: UserId | null } | null;
     }
   | { kind: 'comment.created'; commentId: CommentId };
@@ -42,7 +42,7 @@ export type AlertActivity =
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 const UpdatedPayload = z.object({
   changes: z.object({
-    status: Change(IssueStatus).optional(),
+    status: Change(StatusRef).optional(),
     assigneeId: Change(UserId.nullable()).optional(),
   }),
 });
@@ -167,7 +167,7 @@ export function describeIssueChange(
   const parts: string[] = [];
   if (change.status) {
     const { from, to } = change.status;
-    parts.push(`changed the status from ${STATUS_LABELS[from]} to ${STATUS_LABELS[to]}`);
+    parts.push(`changed the status from ${from.name} to ${to.name}`);
   }
   if (change.assignee) {
     const { to } = change.assignee;

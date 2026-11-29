@@ -5,17 +5,17 @@ import {
   IMPORT_SCOPES,
   INSTANCE_ROLES,
   ISSUE_PRIORITIES,
-  ISSUE_STATUSES,
   ISSUE_TYPES,
   PROJECT_ROLES,
   PULL_REQUEST_STATES,
   SOURCES,
+  STATUS_CATEGORIES,
 } from '@tail/domain';
 import { pgEnum } from 'drizzle-orm/pg-core';
 
 export const instanceRole = pgEnum('instance_role', INSTANCE_ROLES);
 export const projectRole = pgEnum('project_role', PROJECT_ROLES);
-export const issueStatus = pgEnum('issue_status', ISSUE_STATUSES);
+export const statusCategory = pgEnum('status_category', STATUS_CATEGORIES);
 export const issuePriority = pgEnum('issue_priority', ISSUE_PRIORITIES);
 export const issueType = pgEnum('issue_type', ISSUE_TYPES);
 export const source = pgEnum('source', SOURCES);

@@ -65,7 +65,7 @@ async function more() {
 
 <svelte:head><title>Issues · {data.project.name} · Tail</title></svelte:head>
 
-<FilterBar filters={data.filters} members={data.members} labels={data.labels} />
+<FilterBar filters={data.filters} members={data.members} labels={data.labels} statuses={data.statuses} />
 
 <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
   {#if issues.length === 0}

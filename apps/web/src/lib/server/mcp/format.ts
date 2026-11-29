@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS, type ProjectStatus } from '@tail/domain';
 import type {
   CommentView,
   ExternalLinkView,
@@ -12,7 +13,7 @@ export function issueSummary(issue: IssueView) {
   return {
     key: issue.key,
     title: issue.title,
-    status: issue.status,
+    status: issue.status.name,
     priority: issue.priority,
     type: issue.type,
     assignee: issue.assignee?.name ?? null,
@@ -23,7 +24,7 @@ export function issueSummary(issue: IssueView) {
 }
 
 export function issueLine(issue: IssueView): string {
-  const tags = [issue.status, issue.priority === 'none' ? null : issue.priority, issue.type];
+  const tags = [issue.status.name, issue.priority === 'none' ? null : issue.priority, issue.type];
   const extras = [
     issue.assignee ? `assignee: ${issue.assignee.name}` : null,
     issue.labels.length > 0 ? `labels: ${issue.labels.map((l) => l.name).join(', ')}` : null,
@@ -83,7 +84,7 @@ export function issueOutput(
 ): ToolOutput {
   const header = [
     `${issue.key}: ${issue.title}`,
-    `Status: ${issue.status} · Priority: ${issue.priority} · Type: ${issue.type} · Version: ${issue.version}`,
+    `Status: ${issue.status.name} · Priority: ${issue.priority} · Type: ${issue.type} · Version: ${issue.version}`,
     `Assignee: ${issue.assignee?.name ?? 'none'} · Reporter: ${issue.reporter?.name ?? issue.reporterEmail ?? 'unknown'}`,
     `Labels: ${issue.labels.map((l) => l.name).join(', ') || 'none'}`,
     ...links.map(linkLine),
@@ -132,6 +133,14 @@ export function commentOutput(issueKey: string, comment: CommentView): ToolOutpu
         createdAt: comment.createdAt.toISOString(),
       },
     },
+  };
+}
+
+export function statusesOutput(projectKey: string, statuses: ProjectStatus[]): ToolOutput {
+  const line = (s: ProjectStatus) => `${s.name} (${CATEGORY_LABELS[s.category].toLowerCase()})`;
+  return {
+    text: `${projectKey} statuses, in board order: ${statuses.map(line).join(', ')}`,
+    data: { statuses: statuses.map(({ name, category, color }) => ({ name, category, color })) },
   };
 }
 

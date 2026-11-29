@@ -59,7 +59,11 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
 
     const { link, issue } = await issueFor(env, s, remote.externalId);
-    expect(issue).toMatchObject({ title: 'Crash on save', body: 'Steps', status: 'triage' });
+    expect(issue).toMatchObject({
+      title: 'Crash on save',
+      body: 'Steps',
+      status: { name: 'Triage' },
+    });
     expect(issue.source).toBe('gitlab');
     expect(issue.labels.map((l) => l.name)).toEqual(['bug']);
     expect(link.baseSnapshot).toEqual(remote.fields);
@@ -99,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
 
     const { link, issue } = await issueFor(env, s, remote.externalId);
-    expect(issue).toMatchObject({ title: 'New', status: 'done' });
+    expect(issue).toMatchObject({ title: 'New', status: { name: 'Done' } });
     expect(issue.labels.map((l) => l.name)).toEqual(['ui']);
     expect(link.baseSnapshot).toMatchObject({ title: 'New', state: 'closed', labels: ['ui'] });
     expect(s.fake.writes).toEqual([]);
@@ -115,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     const edited = await env.services.issues.update(s.owner, issue.id, {
       version: issue.version,
       title: 'Edited in Tail',
-      status: 'canceled',
+      status: 'Canceled',
     });
     expect(await jobsNamed(env, 'sync.push-issue')).toEqual([{ issueId: issue.id }]);
     await s.sync.pushIssue({ issueId: issue.id });
@@ -129,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
     const after = await issueFor(env, s, remote.externalId);
     expect(after.issue.version).toBe(edited.version);
-    expect(after.issue.status).toBe('canceled');
+    expect(after.issue.status.name).toBe('Canceled');
     expect(s.fake.writes).toHaveLength(1);
   });
 
@@ -235,9 +239,9 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     await s.sync.poll({ integrationId: s.integration.id });
 
     const page = await env.services.issues.list(s.owner, s.project.id);
-    expect(page.issues.map((i) => [i.title, i.status])).toEqual([
-      ['Two', 'done'],
-      ['One', 'triage'],
+    expect(page.issues.map((i) => [i.title, i.status.name])).toEqual([
+      ['Two', 'Done'],
+      ['One', 'Triage'],
     ]);
     const view = await env.services.integrations.get(s.owner, s.integration.id);
     expect(view.lastPolledAt).not.toBeNull();

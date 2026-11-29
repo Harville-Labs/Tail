@@ -21,6 +21,10 @@ import {
   localClock,
 } from './alerts.ts';
 import { CommentId, IntakeKeyId, IntegrationId } from './ids.ts';
+import { statusRef } from './testing.ts';
+
+const TODO = statusRef('Todo');
+const DONE = statusRef('Done');
 
 /** The rules, written out as a table: what ME gets at each level. */
 function expected(role: Role, level: AlertLevel, event: string): AlertReason | null {
@@ -95,14 +99,14 @@ describe('alertActivity', () => {
         kind: 'issue.updated',
         actor: user,
         payload: {
-          changes: { status: { from: 'todo', to: 'done' }, assigneeId: { from: null, to: ME } },
+          changes: { status: { from: TODO, to: DONE }, assigneeId: { from: null, to: ME } },
         },
       },
       null,
     );
     expect(changed).toEqual({
       kind: 'issue.changed',
-      status: { from: 'todo', to: 'done' },
+      status: { from: TODO, to: DONE },
       assignee: { from: null, to: ME },
     });
     const retitled = {

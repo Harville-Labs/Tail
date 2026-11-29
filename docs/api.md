@@ -21,6 +21,7 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/projects/{key}/issues`                 | Issues, newest first, filtered and paged (below).                                                                     |
 | `POST /api/v1/projects/{key}/issues`                | Create an issue.                                                                                                      |
 | `GET /api/v1/projects/{key}/labels`                 | The project's labels.                                                                                                 |
+| `GET /api/v1/projects/{key}/statuses`               | The project's statuses, in board order (below).                                                                       |
 | `GET /api/v1/projects/{key}/members`                | Members and their roles.                                                                                              |
 | `GET /api/v1/issues/{key}`                          | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
 | `PATCH /api/v1/issues/{key}`                        | Update an issue. Send the `version` you read.                                                                         |
@@ -46,21 +47,30 @@ curl -H "Authorization: Bearer tail_pat_..." --data-binary @screenshot.png \
 
 Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, or `labelIds` on create needs the triage permission, as in the web UI.
 
+### Statuses
+
+Each project has its own statuses, and each status belongs to a fixed category: `triage`, `backlog`, `unstarted`, `started`, `review`, `completed`, or `canceled`. Statuses in `completed` and `canceled` are closed. [Working with issues](guide/issues.md#statuses) explains the categories.
+
+`GET /api/v1/projects/{key}/statuses` answers `{ "statuses": [...] }`, each with `id`, `name`, `category`, `color`, and `position` (its order within the category, from 0). The list is in board order: by category, then by position.
+
+An issue's `status` is an object: `{ "id": "...", "name": "In progress", "category": "started", "color": "#6e56cf" }`. When you create or update an issue, send `status` as a status id or a status name. Names match ignoring case. A status the project doesn't have answers `422`, and the message lists the project's statuses. A new issue without `status` starts in the project's first `triage` status.
+
 ### Listing issues
 
 `GET /api/v1/projects/{key}/issues` takes these query parameters, all optional:
 
-| Parameter  | Meaning                                                         |
-| ---------- | --------------------------------------------------------------- |
-| `status`   | Comma-separated statuses, such as `triage,backlog`. May repeat. |
-| `state`    | `open` or `closed`.                                             |
-| `priority` | Comma-separated priorities.                                     |
-| `type`     | Comma-separated types.                                          |
-| `assignee` | A user id, or `none` for unassigned issues.                     |
-| `label`    | A label name.                                                   |
-| `q`        | Text to find in the title or body.                              |
-| `limit`    | 1 to 200, default 50.                                           |
-| `cursor`   | The `nextCursor` from the previous page.                        |
+| Parameter  | Meaning                                                                      |
+| ---------- | ---------------------------------------------------------------------------- |
+| `status`   | Comma-separated status ids or names, such as `Todo,In progress`. May repeat. |
+| `category` | Comma-separated status categories, such as `triage,backlog`. May repeat.     |
+| `state`    | `open` or `closed`.                                                          |
+| `priority` | Comma-separated priorities.                                                  |
+| `type`     | Comma-separated types.                                                       |
+| `assignee` | A user id, or `none` for unassigned issues.                                  |
+| `label`    | A label name.                                                                |
+| `q`        | Text to find in the title or body.                                           |
+| `limit`    | 1 to 200, default 50.                                                        |
+| `cursor`   | The `nextCursor` from the previous page.                                     |
 
 The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page.
 
@@ -133,7 +143,7 @@ curl -X POST https://tail.example.com/api/v1/intake \
 | `email` | no       | Where to reach the reporter. Shown only to people who may triage, never logged.                                                                  |
 | `meta`  | no       | Up to 20 fields of strings (500 characters at most), numbers, or booleans, such as the page URL or app version. Shown as a table under the body. |
 
-A submission becomes an issue of type `feedback` in `triage`, with the key's default labels. The answer is `201 {"received": true}`; it does not reveal the issue key.
+A submission becomes an issue of type `feedback` in the project's first `triage` status, with the key's default labels. The answer is `201 {"received": true}`; it does not reveal the issue key.
 
 **Limits.** The body is capped at 16 KiB, checked before it is parsed. Each client address may submit 10 times a minute (bursts up to 10), and each key 60 times a minute (bursts up to 60). Over the limit, the answer is `429` with `Retry-After`.
 

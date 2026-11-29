@@ -24,7 +24,7 @@ From most to least access:
 | Role           | Can                                                                                                             |
 | -------------- | --------------------------------------------------------------------------------------------------------------- |
 | **Owner**      | Everything a maintainer can, plus delete issues, manage members, and change the project's name and description. |
-| **Maintainer** | Everything a member can, plus manage labels, intake keys, integrations, and chat notifications.                 |
+| **Maintainer** | Everything a member can, plus manage labels, statuses, intake keys, integrations, and chat notifications.       |
 | **Member**     | Everything a reporter can, plus edit any field of any issue and triage.                                         |
 | **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                            |
 | **Viewer**     | Read issues and comments.                                                                                       |
@@ -44,6 +44,21 @@ Maintainers and owners see **Settings**:
 | **General**           | Name and description.                                                                                                                        |
 | **Members and roles** | Members, roles, and pending invites.                                                                                                         |
 | **Labels**            | Label names and colors. Labels sync with GitHub and GitLab by name.                                                                          |
+| **Statuses**          | The project's workflow statuses, grouped by category. See [Statuses](#statuses).                                                             |
 | **Intake keys**       | Public keys for website feedback forms. See [Feedback forms](feedback-forms.md).                                                             |
 | **Integrations**      | GitHub and GitLab sync. See [GitHub](../integrations/github.md) and [GitLab](../integrations/gitlab.md).                                     |
 | **Notifications**     | Slack channels and Discord webhooks that hear about issues. See [Slack](../integrations/slack.md) and [Discord](../integrations/discord.md). |
+
+## Statuses
+
+**Settings → Statuses** lists the project's statuses under their categories, in board order. What each category means is in [Working with issues](issues.md#statuses). Maintainers and owners manage it.
+
+- **Add status** in a category adds a status at the end of that category. Names are unique in a project, ignoring case, up to 40 characters, and may not contain a comma.
+- **Edit** renames a status or changes its color.
+- Drag a status by its handle to reorder it within its category, or focus the handle and press ++up++ or ++down++. Statuses can't move to another category.
+- The first status in a category is its default, marked **Default**. Tail moves issues to the default when it acts on its own: new issues, sync, pull requests, and triage.
+- **Delete** removes a status. If issues are in it, choose a status in the same project to move them to. Moving an issue between an open and a closed status sets or clears its closed date, records the change in its activity, and syncs the change to GitHub or GitLab.
+
+Each project keeps at least one status in Triage, Backlog, Unstarted, Completed, and Canceled, so the last status in one of those can't be deleted. Started and Review may be empty.
+
+Renaming a status doesn't rewrite history. The issue activity shows the name a status had when the change happened.

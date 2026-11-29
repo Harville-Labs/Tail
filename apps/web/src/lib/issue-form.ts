@@ -1,10 +1,9 @@
 import {
   IssuePriority,
-  IssueStatus,
   IssueType,
   LabelId,
   type IssuePriority as Priority,
-  type IssueStatus as Status,
+  StatusId,
   type IssueType as Type,
   UserId,
 } from '@tail/domain';
@@ -13,7 +12,7 @@ export type IssueUpdate = {
   version: number;
   title?: string;
   body?: string;
-  status?: Status;
+  status?: StatusId;
   priority?: Priority;
   type?: Type;
   assigneeId?: UserId | null;
@@ -42,7 +41,7 @@ export function parseIssueUpdate(form: FormData): ParsedUpdate {
   const body = text(form, 'body');
   if (body !== undefined) update.body = body;
   const fields = [
-    ['status', IssueStatus],
+    ['status', StatusId],
     ['priority', IssuePriority],
     ['type', IssueType],
   ] as const;
