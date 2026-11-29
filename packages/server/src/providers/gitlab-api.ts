@@ -1,5 +1,6 @@
 import type { ProviderConnection } from './types.ts';
 import { ProviderError } from './types.ts';
+import { unreachable } from './unreachable.ts';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
@@ -97,7 +98,11 @@ export function gitlabApi(
         ...(signal && { signal }),
       });
     } catch (error) {
-      throw new ProviderError('unavailable', 'GitLab could not be reached.', { cause: error });
+      throw unreachable(
+        'GitLab',
+        error,
+        (message) => new ProviderError('unavailable', message, { cause: error }),
+      );
     }
     const text = await response.text();
     let data: unknown = null;
