@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import recorded from './fixtures/github-recovery.json';
 import { createGitHubProvider } from './github.ts';
+import { octokit } from './github-client.ts';
 import { meteredFetch } from './metered-fetch.ts';
 import { type Exchange, replayFetch, stubGitHubApp } from './replay.ts';
 import { ProviderError } from './types.ts';
@@ -158,5 +159,45 @@ describe('rate-limit budget', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(metered.budget(token)).toMatchObject({ limit: 2000, remaining: 1999 });
+  });
+});
+
+describe('responses keep their URL', () => {
+  const repositories = {
+    method: 'GET',
+    path: '/installation/repositories?per_page=100',
+    requestBody: null,
+    status: 200,
+    headers: { 'content-type': 'application/json', etag: '"repos-v1"' },
+    body: {
+      total_count: 2,
+      repository_selection: 'selected',
+      repositories: [
+        { full_name: 'acme/api', private: true, html_url: 'https://github.com/acme/api' },
+        { full_name: 'acme/web', private: false, html_url: 'https://github.com/acme/web' },
+      ],
+    },
+  } satisfies Exchange;
+
+  test('a stored page keeps the request URL, which paginating a wrapped list needs', async () => {
+    const replay = replayFetch([repositories]);
+    const metered = meteredFetch({ fetch: replay.fetch });
+    const client = octokit({ baseUrl: 'https://api.github.com', fetch: metered.fetch, token });
+
+    const rows = await client.paginate(client.rest.apps.listReposAccessibleToInstallation, {
+      per_page: 100,
+    });
+
+    expect(rows.map((row) => row.full_name)).toEqual(['acme/api', 'acme/web']);
+  });
+
+  test('every response carries the URL it answered', async () => {
+    const replay = replayFetch([repositories]);
+    const metered = meteredFetch({ fetch: replay.fetch });
+    const url = 'https://api.github.com/installation/repositories?per_page=100';
+
+    const response = await metered.fetch(url, { headers: { authorization: `token ${token}` } });
+
+    expect(response.url).toBe(url);
   });
 });

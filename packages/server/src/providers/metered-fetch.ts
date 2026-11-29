@@ -56,6 +56,17 @@ function readBudget(headers: Headers, now: Date): RateBudget | null {
  * ETag are revalidated with If-None-Match, and a 304 is answered from the stored body, which
  * GitHub does not count against the rate limit.
  */
+/**
+ * A Response made here, or one from a fetch that leaves `url` empty, gets the URL it answered.
+ * Octokit's paginate reads `response.url` for wrapped lists such as an installation's
+ * repositories, and `new URL('')` throws.
+ */
+function withUrl(response: Response, url: string): Response {
+  if (response.url) return response;
+  Object.defineProperty(response, 'url', { value: url });
+  return response;
+}
+
 export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date }) {
   const now = options.now ?? (() => new Date());
   const budgets = new Map<string, RateBudget>();
@@ -87,12 +98,15 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
     if (budget && inReserve(budget, at)) {
       tally.held += 1;
       const seconds = Math.ceil((budget.resetAt.getTime() - at.getTime()) / 1000);
-      return new Response(
-        JSON.stringify({ message: 'Tail is holding requests until the rate limit resets.' }),
-        {
-          status: 429,
-          headers: { 'content-type': 'application/json', 'retry-after': String(seconds) },
-        },
+      return withUrl(
+        new Response(
+          JSON.stringify({ message: 'Tail is holding requests until the rate limit resets.' }),
+          {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'retry-after': String(seconds) },
+          },
+        ),
+        request.url,
       );
     }
     const cacheKey = `${token} ${request.url}`;
@@ -109,7 +123,10 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
       for (const [name, value] of response.headers) {
         if (RATE_HEADERS.some((prefix) => name.startsWith(prefix))) headers.set(name, value);
       }
-      return new Response(cached.body.slice(0), { status: cached.status, headers });
+      return withUrl(
+        new Response(cached.body.slice(0), { status: cached.status, headers }),
+        request.url,
+      );
     }
     const etag = response.headers.get('etag');
     if (request.method === 'GET' && response.status === 200 && etag) {
@@ -117,9 +134,12 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
       if (body.byteLength <= MAX_CACHED_BYTES) {
         remember(cacheKey, { etag, status: 200, headers: storable(response.headers), body });
       }
-      return new Response(body.slice(0), { status: 200, headers: storable(response.headers) });
+      return withUrl(
+        new Response(body.slice(0), { status: 200, headers: storable(response.headers) }),
+        request.url,
+      );
     }
-    return response;
+    return withUrl(response, request.url);
   }
 
   return {
