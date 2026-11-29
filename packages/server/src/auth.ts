@@ -15,6 +15,12 @@ import { promoteFirstUser } from './services/users.ts';
 
 export const API_TOKEN_PREFIX = 'tail_pat_';
 
+/**
+ * The only header better-auth reads the client address from. The web app's hook overwrites it on
+ * every request with the address Tail trusts, so a client-sent copy never reaches better-auth.
+ */
+export const CLIENT_ADDRESS_HEADER = 'x-tail-client-address';
+
 /** Tail mints and lists API tokens only through `services.apiTokens`, so the plugin's HTTP routes stay off. */
 const API_KEY_ROUTES = ['create', 'get', 'list', 'update', 'delete', 'verify'].map(
   (route) => `/api-key/${route}`,
@@ -160,9 +166,7 @@ export function createAuth(options: {
     }),
     advanced: {
       database: { generateId: false },
-      ...(config.trustedProxyHeader && {
-        ipAddress: { ipAddressHeaders: [config.trustedProxyHeader] },
-      }),
+      ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] },
     },
     ...emailOptions(config.mail ? options.sendAccountEmail : undefined, auth.passwordEnabled),
     account: {

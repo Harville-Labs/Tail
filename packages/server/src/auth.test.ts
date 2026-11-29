@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { actorForSession, createAuth } from './auth.ts';
+import { actorForSession, CLIENT_ADDRESS_HEADER, createAuth } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { connect } from './db/client.ts';
 import { rateLimit, user } from './db/schema/index.ts';
@@ -50,13 +50,15 @@ describe.skipIf(!testDatabaseUrl)('auth', () => {
     expect(b?.instanceRole ?? 'user').toBe('user');
   });
 
-  test('reads the client address from the trusted proxy header when one is set', async () => {
+  test('reads the client address only from the header the web hook stamps', async () => {
     const { db } = t();
     const headersFor = async (env: Record<string, string>) =>
       (await createAuth({ config: loadConfig(env), db }).$context).options.advanced?.ipAddress
         ?.ipAddressHeaders;
-    expect(await headersFor({})).toBeUndefined();
-    expect(await headersFor({ TAIL_TRUSTED_PROXY_HEADER: 'X-Real-IP' })).toEqual(['x-real-ip']);
+    expect(await headersFor({})).toEqual([CLIENT_ADDRESS_HEADER]);
+    expect(await headersFor({ TAIL_TRUSTED_PROXY_HEADER: 'X-Real-IP' })).toEqual([
+      CLIENT_ADDRESS_HEADER,
+    ]);
   });
 
   test('sign-in attempts from one address share a budget across web replicas', async () => {
@@ -73,7 +75,7 @@ describe.skipIf(!testDatabaseUrl)('auth', () => {
             headers: {
               'content-type': 'application/json',
               origin: config.origin,
-              'x-forwarded-for': '203.0.113.7',
+              [CLIENT_ADDRESS_HEADER]: '203.0.113.7',
             },
             body: JSON.stringify({ email: 'nobody@example.test', password: 'wrong password' }),
           }),
