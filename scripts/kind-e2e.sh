@@ -169,9 +169,10 @@ web=$1 origin=$2 jar=/tmp/jar
 curl -fsS -o /dev/null -c "$jar" -H "origin: $origin" -H 'content-type: application/json' \
   -d '{"name":"CI","email":"ci@example.test","password":"correct horse battery"}' \
   "$web/api/auth/sign-up/email"
-code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" -H "origin: $origin" \
+created=$(curl -fsS -b "$jar" -H "origin: $origin" -H 'x-sveltekit-action: true' \
   --data-urlencode key=CI --data-urlencode name=CI --data-urlencode description= "$web/projects/new")
-[ "$code" = 303 ] || { echo "creating the project answered $code, want 303" >&2; exit 1; }
+echo "$created" | grep -q '"location":"/projects/CI"' \
+  || { echo "creating the project answered $created" >&2; exit 1; }
 token=$(curl -fsS -b "$jar" -H "origin: $origin" -H 'x-sveltekit-action: true' \
   --data-urlencode name=ci --data-urlencode scope=write "$web/settings/tokens?/create" \
   | grep -o 'tail_pat_[A-Za-z0-9_-]*' | head -n 1)
