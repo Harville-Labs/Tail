@@ -13,6 +13,7 @@ import ProviderIcon from '#lib/components/ProviderIcon.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
 import Timeline from '#lib/components/Timeline.svelte';
 import TitleEditor from '#lib/components/TitleEditor.svelte';
+import { describeOrigin } from '#lib/issue-origin.ts';
 import {
   formatDate,
   PRIORITY_OPTIONS,
@@ -39,6 +40,7 @@ const activity = $derived(
     names,
   ),
 );
+const origin = $derived(describeOrigin(issue, data.links));
 const synced = $derived(data.links.filter((link) => link.kind === 'issue'));
 const pullRequests = $derived(data.links.filter((link) => link.kind !== 'issue'));
 const pullRequestHeading = $derived(
@@ -69,7 +71,11 @@ let commenting = $state(false);
         <span>{issue.key}</span>
         <span aria-hidden="true">·</span>
         <span>
-          {issue.reporter?.name ?? issue.reporterEmail ?? 'Feedback form'} opened this on {formatDate(issue.createdAt)}
+          {origin.text}
+          {#if origin.link}
+            <a href={origin.link.url} rel="noopener noreferrer" target="_blank" class="text-foreground underline-offset-2 hover:underline">{origin.link.label}</a>
+          {/if}
+          on {formatDate(issue.createdAt)}
         </span>
       </p>
       <TitleEditor title={issue.title} issueKey={issue.key} version={issue.version} editable={canEditText} />

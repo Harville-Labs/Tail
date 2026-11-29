@@ -1,6 +1,7 @@
 import {
   type Actor,
   allows,
+  ISSUE_STATUSES,
   type IssueId,
   IssuePriority,
   IssueStatus,
@@ -15,7 +16,19 @@ import {
   toSyncState,
   UserId,
 } from '@tail/domain';
-import { and, eq, ilike, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import {
@@ -117,6 +130,32 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
+type ListFilters = z.output<typeof ListIssuesInput>;
+
+function listConditions(db: Executor, projectId: ProjectId, f: ListFilters): (SQL | undefined)[] {
+  const conditions: (SQL | undefined)[] = [eq(issues.projectId, projectId)];
+  if (f.status) conditions.push(inArray(issues.status, f.status));
+  if (f.state === 'closed') conditions.push(isNotNull(issues.closedAt));
+  if (f.state === 'open') conditions.push(isNull(issues.closedAt));
+  if (f.priority) conditions.push(inArray(issues.priority, f.priority));
+  if (f.type) conditions.push(inArray(issues.type, f.type));
+  if (f.assigneeId === null) conditions.push(isNull(issues.assigneeId));
+  if (f.assigneeId) conditions.push(eq(issues.assigneeId, f.assigneeId));
+  if (f.q) {
+    const pattern = `%${escapeLike(f.q)}%`;
+    conditions.push(or(ilike(issues.title, pattern), ilike(issues.body, pattern)));
+  }
+  for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
+    const labelled = db
+      .select({ issueId: issueLabels.issueId })
+      .from(issueLabels)
+      .innerJoin(labels, eq(labels.id, issueLabels.labelId))
+      .where(and(eq(labels.projectId, projectId), eq(labels.name, name)));
+    conditions.push(inArray(issues.id, labelled));
+  }
+  return conditions;
+}
+
 export function issueService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
 
@@ -216,27 +255,8 @@ export function issueService(ctx: ServiceContext) {
     ): Promise<IssuePage> {
       const { access } = await authorize(db, actor, projectId, 'issue.read');
       const f = parseInput(ListIssuesInput, input);
-      const conditions: (SQL | undefined)[] = [eq(issues.projectId, projectId)];
-      if (f.status) conditions.push(inArray(issues.status, f.status));
-      if (f.state === 'closed') conditions.push(isNotNull(issues.closedAt));
-      if (f.state === 'open') conditions.push(isNull(issues.closedAt));
-      if (f.priority) conditions.push(inArray(issues.priority, f.priority));
-      if (f.type) conditions.push(inArray(issues.type, f.type));
-      if (f.assigneeId === null) conditions.push(isNull(issues.assigneeId));
-      if (f.assigneeId) conditions.push(eq(issues.assigneeId, f.assigneeId));
+      const conditions = listConditions(db, projectId, f);
       if (f.cursor) conditions.push(lt(issues.number, f.cursor));
-      if (f.q) {
-        const pattern = `%${escapeLike(f.q)}%`;
-        conditions.push(or(ilike(issues.title, pattern), ilike(issues.body, pattern)));
-      }
-      for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
-        const labelled = db
-          .select({ issueId: issueLabels.issueId })
-          .from(issueLabels)
-          .innerJoin(labels, eq(labels.id, issueLabels.labelId))
-          .where(and(eq(labels.projectId, projectId), eq(labels.name, name)));
-        conditions.push(inArray(issues.id, labelled));
-      }
       const views = await loadIssueViews(db, {
         where: and(...conditions),
         limit: f.limit + 1,
@@ -245,6 +265,27 @@ export function issueService(ctx: ServiceContext) {
       const page = views.slice(0, f.limit);
       const last = page.at(-1);
       return { issues: page, nextCursor: views.length > f.limit && last ? last.number : null };
+    },
+
+    /** How many issues match the filters in each status; `limit` and `cursor` are ignored. */
+    async countByStatus(
+      actor: Actor,
+      projectId: ProjectId,
+      input: z.input<typeof ListIssuesInput> = {},
+    ): Promise<Record<IssueStatus, number>> {
+      await authorize(db, actor, projectId, 'issue.read');
+      const f = parseInput(ListIssuesInput, input);
+      const rows = await db
+        .select({ status: issues.status, count: count() })
+        .from(issues)
+        .where(and(...listConditions(db, projectId, f)))
+        .groupBy(issues.status);
+      const counts = Object.fromEntries(ISSUE_STATUSES.map((s) => [s, 0])) as Record<
+        IssueStatus,
+        number
+      >;
+      for (const row of rows) counts[row.status] = row.count;
+      return counts;
     },
 
     async get(actor: Actor, issueId: IssueId): Promise<IssueView> {

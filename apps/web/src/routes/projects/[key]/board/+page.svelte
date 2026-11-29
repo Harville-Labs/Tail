@@ -1,13 +1,23 @@
 <script lang="ts">
-import { toast } from '@sivir-ui/svelte';
+import { Button, toast } from '@sivir-ui/svelte';
 import { ISSUE_STATUSES, type IssueStatus } from '@tail/domain';
 import { tick } from 'svelte';
 import { allowed } from '#lib/access.ts';
-import { type MoveResult, moveCard, neighbourStatus, settleMove, toColumns } from '#lib/board.ts';
+import {
+  type MoveResult,
+  moveCard,
+  neighbourStatus,
+  settleMove,
+  shiftCount,
+  toColumns,
+} from '#lib/board.ts';
 import BoardCard from '#lib/components/BoardCard.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
+import { filtersToSearch } from '#lib/filters.ts';
 import { STATUS_LABELS } from '#lib/issues.ts';
+import { fetchMore } from '#lib/load-more.ts';
+import { appendPage } from '#lib/paging.ts';
 import { deserialize } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
 import type { PageData } from './$types';
@@ -15,6 +25,9 @@ import type { PageData } from './$types';
 let { data }: { data: PageData } = $props();
 
 let cards = $derived(data.issues);
+let counts = $derived(data.counts);
+let cursors = $derived(data.cursors);
+let loadingColumns = $state<ReadonlySet<IssueStatus>>(new Set());
 let pending = $state<ReadonlySet<string>>(new Set());
 let dragging = $state<string | null>(null);
 let over = $state<IssueStatus | null>(null);
@@ -56,6 +69,7 @@ async function move(id: string, status: IssueStatus, refocus = false) {
   const previous = cards.find((c) => c.id === id);
   if (!canMove || !previous || previous.status === status || pending.has(id)) return;
   cards = [...moveCard(cards, id, status)];
+  counts = shiftCount(counts, previous.status, status);
   pending = new Set([...pending, id]);
   announcement = `${previous.key} moved to ${STATUS_LABELS[status]}.`;
   if (refocus) {
@@ -64,6 +78,7 @@ async function move(id: string, status: IssueStatus, refocus = false) {
   }
   const result = await send(id, status, previous.version);
   cards = [...settleMove(cards, previous, result)];
+  if (result.kind !== 'moved') counts = shiftCount(counts, status, previous.status);
   pending = new Set([...pending].filter((p) => p !== id));
   if (result.kind === 'conflict') {
     announcement = `${previous.key} went back to ${STATUS_LABELS[previous.status]}. ${result.message}`;
@@ -75,6 +90,27 @@ async function move(id: string, status: IssueStatus, refocus = false) {
     announcement = `${previous.key} went back to ${STATUS_LABELS[previous.status]}.`;
     toast.error(`Couldn't move ${previous.key}`, { description: result.message });
   }
+}
+
+async function more(status: IssueStatus) {
+  const cursor = cursors[status];
+  if (cursor == null || loadingColumns.has(status)) return;
+  const from = data;
+  loadingColumns = new Set([...loadingColumns, status]);
+  const result = await fetchMore<(typeof data.issues)[number]>(
+    filtersToSearch({ ...from.filters, status: [status] }),
+    cursor,
+  );
+  loadingColumns = new Set([...loadingColumns].filter((s) => s !== status));
+  if (from !== data) return;
+  if (result.kind === 'failed') {
+    toast.error(`Couldn't load more ${STATUS_LABELS[status]} issues`, {
+      description: result.message,
+    });
+    return;
+  }
+  cards = appendPage(cards, result.issues);
+  cursors = { ...cursors, [status]: result.cursor };
 }
 
 function onCardKey(event: KeyboardEvent, id: string, status: IssueStatus) {
@@ -123,7 +159,7 @@ function onCardKey(event: KeyboardEvent, id: string, status: IssueStatus) {
         <h2 id="column-{status}" class="flex items-center gap-2 px-2 py-1.5 font-medium">
           <StatusIcon {status} />
           {STATUS_LABELS[status]}
-          <span class="text-foreground-muted tabular-nums">{columns[status].length}</span>
+          <span class="text-foreground-muted tabular-nums">{counts[status]}</span>
         </h2>
         <ul class="flex min-h-16 flex-col gap-2">
           {#each columns[status] as card (card.id)}
@@ -150,10 +186,19 @@ function onCardKey(event: KeyboardEvent, id: string, status: IssueStatus) {
             </li>
           {/each}
         </ul>
+        {#if cursors[status] != null}
+          <Button
+            class="mt-2 w-full"
+            variant="ghost"
+            size="sm"
+            loading={loadingColumns.has(status)}
+            aria-label="Load more {STATUS_LABELS[status]} issues"
+            onclick={() => more(status)}
+          >
+            Load more
+          </Button>
+        {/if}
       </li>
     {/each}
   </ol>
 </div>
-{#if data.more}
-  <p class="text-foreground-muted">The board shows the 200 newest matches. Filter to see older issues.</p>
-{/if}
