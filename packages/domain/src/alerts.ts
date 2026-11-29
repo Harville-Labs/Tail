@@ -263,11 +263,16 @@ const SUPPORTED_TIME_ZONES: ReadonlySet<string> = new Set([
  * as an alias of a listed zone (browsers and servers can name the same zone differently, like
  * Europe/Kiev and Europe/Kyiv).
  */
+/**
+ * Whether the runtime knows `zone` as an IANA time zone, aliases included. Runtimes disagree on
+ * which alias is canonical (Europe/Kiev and Europe/Kyiv), so this asks the runtime instead of
+ * matching its list.
+ */
 export function isSupportedTimeZone(zone: string): boolean {
   if (SUPPORTED_TIME_ZONES.has(zone)) return true;
   try {
-    const canonical = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions();
-    return SUPPORTED_TIME_ZONES.has(canonical.timeZone);
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
   } catch {
     return false;
   }
