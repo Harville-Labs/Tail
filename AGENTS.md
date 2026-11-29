@@ -64,6 +64,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - UI components come from `@sivir-ui/svelte`; restyle by overriding its tokens in `apps/web/src/app.css`, never by forking a component.
 - Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
 - SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
+- **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses seven GitLab endpoints, each parsed with Zod.
 - Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
 
 ## Things not to do
