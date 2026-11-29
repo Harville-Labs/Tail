@@ -1,0 +1,23 @@
+{
+  "name": "tail",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun --filter @tail/web dev",
+    "build": "bun --filter @tail/web build",
+    "worker": "bun --filter @tail/worker start",
+    "db:generate": "bun --filter @tail/server db:generate",
+    "db:migrate": "bun --filter @tail/server db:migrate",
+    "format": "biome check --write .",
+    "check": "scripts/check.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/bun": "^1.4.5",
+    "typescript": "^6.0.3"
+  }
+}

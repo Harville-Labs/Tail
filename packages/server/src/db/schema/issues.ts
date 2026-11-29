@@ -1,0 +1,129 @@
+import type {
+  ActorRef,
+  CommentId,
+  IssueEventId,
+  IssueEventKind,
+  IssueId,
+  LabelId,
+  ProjectId,
+  UserId,
+} from '@tail/domain';
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { user } from './auth.ts';
+import { createdAt, id, updatedAt } from './columns.ts';
+import { issuePriority, issueStatus, issueType, source } from './enums.ts';
+import { projects } from './projects.ts';
+
+export const issues = pgTable(
+  'issues',
+  {
+    id: id().$type<IssueId>(),
+    projectId: uuid('project_id')
+      .$type<ProjectId>()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    status: issueStatus('status').notNull(),
+    priority: issuePriority('priority').notNull().default('none'),
+    type: issueType('type').notNull().default('task'),
+    assigneeId: uuid('assignee_id')
+      .$type<UserId>()
+      .references(() => user.id, { onDelete: 'set null' }),
+    reporterId: uuid('reporter_id')
+      .$type<UserId>()
+      .references(() => user.id, { onDelete: 'set null' }),
+    reporterEmail: text('reporter_email'),
+    source: source('source').notNull(),
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  (t) => [
+    unique('issues_project_number_unique').on(t.projectId, t.number),
+    index('issues_project_status_idx').on(t.projectId, t.status),
+    index('issues_assignee_idx').on(t.assigneeId),
+  ],
+);
+
+export const labels = pgTable(
+  'labels',
+  {
+    id: id().$type<LabelId>(),
+    projectId: uuid('project_id')
+      .$type<ProjectId>()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique('labels_project_name_unique').on(t.projectId, t.name)],
+);
+
+export const issueLabels = pgTable(
+  'issue_labels',
+  {
+    issueId: uuid('issue_id')
+      .$type<IssueId>()
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    labelId: uuid('label_id')
+      .$type<LabelId>()
+      .notNull()
+      .references(() => labels.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.issueId, t.labelId] }),
+    index('issue_labels_label_idx').on(t.labelId),
+  ],
+);
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: id().$type<CommentId>(),
+    issueId: uuid('issue_id')
+      .$type<IssueId>()
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .$type<UserId>()
+      .references(() => user.id, { onDelete: 'set null' }),
+    externalAuthor: text('external_author'),
+    body: text('body').notNull(),
+    source: source('source').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('comments_issue_idx').on(t.issueId, t.createdAt)],
+);
+
+export const issueEvents = pgTable(
+  'issue_events',
+  {
+    id: id().$type<IssueEventId>(),
+    issueId: uuid('issue_id')
+      .$type<IssueId>()
+      .notNull()
+      .references(() => issues.id, { onDelete: 'cascade' }),
+    actor: jsonb('actor').$type<ActorRef>().notNull(),
+    kind: text('kind').$type<IssueEventKind>().notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [index('issue_events_issue_idx').on(t.issueId, t.createdAt)],
+);

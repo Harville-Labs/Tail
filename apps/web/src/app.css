@@ -1,0 +1,13 @@
+/* Sivir imports Tailwind and declares the theme tokens its components read. */
+@import "@sivir-ui/svelte/ui.css";
+
+@source "../src/**/*.{svelte,ts}";
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
