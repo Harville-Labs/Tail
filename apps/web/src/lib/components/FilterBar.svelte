@@ -19,6 +19,7 @@ import {
   type Shape,
   type StatusId,
 } from '@tail/domain';
+import type { Snippet } from 'svelte';
 import { DUE_LABELS, SHAPE_OPTIONS, toggle } from '#lib/filters.ts';
 import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
 import { goto } from '$app/navigation';
@@ -36,6 +37,7 @@ let {
   showStatus = true,
   showAssignee = true,
   showPlanning = true,
+  leading,
 }: {
   filters: IssueFilters;
   statuses?: readonly ProjectStatus[];
@@ -48,6 +50,8 @@ let {
   showStatus?: boolean;
   showAssignee?: boolean;
   showPlanning?: boolean;
+  /** Controls at the start of the search row, such as the Views menu. */
+  leading?: Snippet;
 } = $props();
 
 let query = $derived(filters.q);
@@ -97,6 +101,7 @@ const count = $derived(activeFilterCount(filters));
 
 <div class="mb-4 flex flex-col gap-3">
   <div class="flex flex-wrap items-center gap-2">
+    {@render leading?.()}
     <div class="min-w-0 flex-1 basis-56">
       <Input
         data-search

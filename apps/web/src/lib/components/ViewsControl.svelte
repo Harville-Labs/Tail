@@ -91,7 +91,7 @@ async function remove() {
 }
 </script>
 
-<div class="mb-3 flex flex-wrap items-center gap-2">
+<div class="flex min-w-0 flex-wrap items-center gap-2">
   <DropdownMenu.Root>
     <DropdownMenu.Trigger variant={activeView ? 'secondary' : 'ghost'} size="sm" class="gap-1">
       <Bookmark size={14} aria-hidden="true" />

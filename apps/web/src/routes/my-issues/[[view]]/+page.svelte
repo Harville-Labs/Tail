@@ -75,8 +75,6 @@ async function more() {
   <TabNav label="My issues" {tabs} />
 </div>
 
-<ViewsControl views={data.views} activeView={data.activeView} canShare={false} />
-
 <FilterBar
   filters={data.filters}
   members={[]}
@@ -84,7 +82,11 @@ async function more() {
   showStatus={false}
   showAssignee={false}
   showPlanning={false}
-/>
+>
+  {#snippet leading()}
+    <ViewsControl views={data.views} activeView={data.activeView} canShare={false} />
+  {/snippet}
+</FilterBar>
 
 <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
   {#if issues.length === 0}
