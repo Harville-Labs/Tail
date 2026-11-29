@@ -32,3 +32,7 @@ export const ChatUserLinkId = z.uuid().brand('ChatUserLinkId');
 export type ChatUserLinkId = z.infer<typeof ChatUserLinkId>;
 export const AttachmentId = z.uuid().brand('AttachmentId');
 export type AttachmentId = z.infer<typeof AttachmentId>;
+export const EmailAlertId = z.uuid().brand('EmailAlertId');
+export type EmailAlertId = z.infer<typeof EmailAlertId>;
+export const ProjectInviteId = z.uuid().brand('ProjectInviteId');
+export type ProjectInviteId = z.infer<typeof ProjectInviteId>;

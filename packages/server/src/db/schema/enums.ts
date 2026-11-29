@@ -1,4 +1,6 @@
 import {
+  ALERT_DELIVERIES,
+  ALERT_LEVELS,
   CHAT_PROVIDERS,
   INSTANCE_ROLES,
   ISSUE_PRIORITIES,
@@ -21,3 +23,5 @@ export const integrationStatus = pgEnum('integration_status', ['active', 'paused
 export const externalLinkKind = pgEnum('external_link_kind', ['issue', 'comment', 'pull_request']);
 export const pullRequestState = pgEnum('pull_request_state', PULL_REQUEST_STATES);
 export const chatProvider = pgEnum('chat_provider', CHAT_PROVIDERS);
+export const alertLevel = pgEnum('alert_level', ALERT_LEVELS);
+export const alertDelivery = pgEnum('alert_delivery', ALERT_DELIVERIES);
