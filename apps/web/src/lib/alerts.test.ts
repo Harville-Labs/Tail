@@ -4,7 +4,7 @@ import {
   initialTimeZone,
   parseProjectLevel,
   parseWatchChoice,
-  watchChoices,
+  watchChoiceOf,
 } from './alerts.ts';
 
 describe('email alert form helpers', () => {
@@ -26,11 +26,11 @@ describe('email alert form helpers', () => {
     expect(initialTimeZone('America/Chicago', 'Europe/Berlin')).toBe('America/Chicago');
   });
 
-  test('the watch control offers the two states you are not in', () => {
-    expect(watchChoices('watching').map((c) => c.value)).toEqual(['default', 'mute']);
-    expect(watchChoices('muted').map((c) => c.value)).toEqual(['default', 'watch']);
-    expect(watchChoices('participating').map((c) => c.value)).toEqual(['watch', 'mute']);
-    expect(watchChoices('not_watching').map((c) => c.value)).toEqual(['watch', 'mute']);
+  test('the watch control selects the choice that matches the state', () => {
+    expect(watchChoiceOf('watching')).toBe('watch');
+    expect(watchChoiceOf('muted')).toBe('mute');
+    expect(watchChoiceOf('participating')).toBe('default');
+    expect(watchChoiceOf('not_watching')).toBe('default');
   });
 
   test('watch choices map to watch, mute, and back to default', () => {
