@@ -20,11 +20,11 @@ When Tail moves an issue on its own, it uses the category's default: the first s
 
 When a synced issue closes on GitHub as **not planned** (or as a duplicate), Tail moves it to the Canceled default; closed as completed, or on GitLab, which has no close reason, it moves to the Completed default. Either way an issue already in that category stays where it is. Canceling an issue in Tail closes the GitHub issue as not planned. When it reopens, Tail moves it to the Unstarted default unless it is already open. A linked pull or merge request that is ready for review moves the issue to the Review default, or to the Started default if the project has no Review status. When the pull request merges and closes the issue, Tail moves it to the Completed default. A pull request never moves an issue to an earlier category or out of a closed one.
 
-Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, labels, and optionally a milestone, a due date, and an estimate. Those three are covered in [Milestones and planning](milestones.md).
+Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, labels, and optionally a milestone, a due date, and an estimate. Those three are covered in [Milestones and planning](milestones.md). A project that runs [cycles](cycles.md) also puts issues in a cycle.
 
 ## The issue list
 
-A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
+A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, cycle, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
 
 ## The board
 

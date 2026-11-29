@@ -24,6 +24,9 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/projects/{key}/milestones`                | The project's milestones with their progress (below).                                                                 |
 | `POST /api/v1/projects/{key}/milestones`               | Create a milestone. Maintainers and owners.                                                                           |
 | `GET /api/v1/projects/{key}/statuses`                  | The project's statuses, in board order (below).                                                                       |
+| `GET /api/v1/projects/{key}/cycles`                    | The project's cycles with their progress and, once ended, their stats (below).                                        |
+| `GET /api/v1/projects/{key}/cycle-settings`            | Whether the project runs cycles, and how (below).                                                                     |
+| `PATCH /api/v1/projects/{key}/cycle-settings`          | Turn cycles on or off, or change them. Maintainers and owners.                                                        |
 | `GET /api/v1/projects/{key}/templates`                 | The project's issue templates, in order (below). `?archived=true` adds archived ones.                                 |
 | `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
 | `GET /api/v1/issues/{key}`                             | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
@@ -33,6 +36,8 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/templates/{id}`                           | One issue template, by id.                                                                                            |
 | `PATCH /api/v1/milestones/{id}`                        | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
 | `DELETE /api/v1/milestones/{id}`                       | Delete a milestone; its issues lose it. Maintainers and owners.                                                       |
+| `GET /api/v1/cycles/{id}`                              | One cycle, by id.                                                                                                     |
+| `PATCH /api/v1/cycles/{id}`                            | Name a cycle: `{ "name": "Launch prep" }`. Maintainers and owners.                                                    |
 | `GET /api/v1/issues/{key}/comments`                    | Comments, oldest first.                                                                                               |
 | `POST /api/v1/issues/{key}/comments`                   | Add a comment.                                                                                                        |
 | `GET /api/v1/issues/{key}/repositories`                | The project's connected repositories and whether the issue is in each (below).                                        |
@@ -55,7 +60,7 @@ curl -H "Authorization: Bearer tail_pat_..." --data-binary @screenshot.png \
   "https://tail.example.com/api/v1/projects/TAIL/attachments?filename=screenshot.png"
 ```
 
-Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, `labelIds`, `milestone`, `dueDate`, or `estimate` on create needs the triage permission, as in the web UI.
+Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, `labelIds`, `milestone`, `dueDate`, or `estimate` on create needs the triage permission, and `cycle` needs the edit permission, as in the web UI.
 
 ### Statuses
 
@@ -81,25 +86,26 @@ curl -H "Authorization: Bearer tail_pat_..." -H "content-type: application/json"
 
 `GET /api/v1/projects/{key}/issues` takes these query parameters, all optional:
 
-| Parameter   | Meaning                                                                      |
-| ----------- | ---------------------------------------------------------------------------- |
-| `status`    | Comma-separated status ids or names, such as `Todo,In progress`. May repeat. |
-| `category`  | Comma-separated status categories, such as `triage,backlog`. May repeat.     |
-| `state`     | `open` or `closed`.                                                          |
-| `priority`  | Comma-separated priorities.                                                  |
-| `type`      | Comma-separated types.                                                       |
-| `assignee`  | A user id, or `none` for unassigned issues.                                  |
-| `label`     | A label name.                                                                |
-| `q`         | Text to find in the title or body.                                           |
-| `milestone` | A milestone title or id, or `none` for issues without one.                   |
-| `due`       | `overdue`, `soon` (open, due within three days), `set`, or `none`.           |
-| `today`     | Your date for `due`, like `2026-11-29`. Defaults to today in UTC.            |
-| `sort`      | `number` (newest first, the default) or `due` (soonest first).               |
-| `hasParent` | `true` for sub-issues only, `false` for top-level issues only.               |
-| `epic`      | `true` for issues with sub-issues, `false` for the rest.                     |
-| `blocked`   | `true` for issues an open issue blocks, `false` for the rest.                |
-| `limit`     | 1 to 200, default 50.                                                        |
-| `cursor`    | The `nextCursor` from the previous page.                                     |
+| Parameter   | Meaning                                                                               |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `status`    | Comma-separated status ids or names, such as `Todo,In progress`. May repeat.          |
+| `category`  | Comma-separated status categories, such as `triage,backlog`. May repeat.              |
+| `state`     | `open` or `closed`.                                                                   |
+| `priority`  | Comma-separated priorities.                                                           |
+| `type`      | Comma-separated types.                                                                |
+| `assignee`  | A user id, or `none` for unassigned issues.                                           |
+| `label`     | A label name.                                                                         |
+| `q`         | Text to find in the title or body.                                                    |
+| `milestone` | A milestone title or id, or `none` for issues without one.                            |
+| `cycle`     | `current`, a cycle number, a cycle id, or `none` for issues in no cycle.              |
+| `due`       | `overdue`, `soon` (open, due within three days), `set`, or `none`.                    |
+| `today`     | Your date for `due` and `cycle=current`, like `2026-11-29`. Defaults to today in UTC. |
+| `sort`      | `number` (newest first, the default) or `due` (soonest first).                        |
+| `hasParent` | `true` for sub-issues only, `false` for top-level issues only.                        |
+| `epic`      | `true` for issues with sub-issues, `false` for the rest.                              |
+| `blocked`   | `true` for issues an open issue blocks, `false` for the rest.                         |
+| `limit`     | 1 to 200, default 50.                                                                 |
+| `cursor`    | The `nextCursor` from the previous page.                                              |
 
 The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page. With `sort=due` it counts issues already returned rather than naming an issue number, so issues filed while you page can shift a page by one.
 
@@ -110,6 +116,16 @@ A milestone groups issues toward a release or a date. `GET /api/v1/projects/{key
 Create a milestone with `POST /api/v1/projects/{key}/milestones` and `{ "title": "v1.0", "dueDate": "2026-12-01" }`; `description` and `state` are optional. The answer is `201` with the milestone and a `Location` of `/api/v1/milestones/{id}`. Change one with `PATCH /api/v1/milestones/{id}`, sending only the fields to change; `{ "state": "closed" }` closes it. A title the project already uses answers `409`. Deleting a milestone leaves its issues without one. Creating, changing, and deleting milestones needs the maintainer or owner role.
 
 An issue has `milestone` (`{ "id", "title", "state", "dueDate" }` or `null`), `dueDate` (a date or `null`), and `estimate` (whole points from 0 to 1000, or `null`). When you create or update an issue, send `milestone` as a milestone title or id, and `null` to remove any of the three. An unknown milestone answers `422` and the message lists the project's milestones.
+
+### Cycles
+
+A project runs [cycles](guide/cycles.md) once a maintainer turns them on. `GET /api/v1/projects/{key}/cycle-settings` answers `{ "enabled": true, "lengthWeeks": 2, "startWeekday": 1, "upcoming": 2, "cooldownDays": 0 }`. `startWeekday` is 1 (Monday) to 7 (Sunday). `PATCH` the same path with only the fields to change; turning cycles on creates the current and upcoming cycles in the same request.
+
+`GET /api/v1/projects/{key}/cycles` answers `{ "cycles": [...] }`, oldest first. `?state=current`, `?state=upcoming`, or `?state=past` lists one kind. Each has `id`, `projectId`, `number`, `name` (empty when unnamed), `startDate` and `endDate` (inclusive UTC dates), `state`, `daysLeft` (counting today; 0 once ended), `progress`, `stats`, and `closedAt`. `progress` is like a milestone's, plus `byCategory`: `{ "started": { "issues": 2, "points": 5 } }` for each status category that has issues. The current cycle is the one whose dates contain today's UTC date.
+
+`days` lists the cycle's scope and completed counts for each day the daily job ran in it, oldest first: `{ "date": "2026-12-08", "scope": { "issues": 9, "points": 21 }, "completed": { "issues": 2, "points": 5 } }`. The end day holds the counts at the moment the cycle ended. `stats` is `null` until the cycle ends. Then it holds `scopeAtStart`, `added`, `completed`, and `carriedOver`, each `{ "issues": 3, "points": 8 }`, with `points` `null` when no issue has an estimate. When a cycle ends, its open issues move to the next cycle.
+
+An issue has `cycle` (`{ "id", "number", "name", "startDate", "endDate" }` or `null`). When you create or update an issue, send `cycle` as `"current"`, a cycle number, or a cycle id, and `null` to take the issue out. Only the current cycle and upcoming ones take issues; any other cycle, or a project with cycles off, answers `422` with a message that lists the open cycles. Cycles are not synced to GitHub or GitLab.
 
 ### Linked issues and pull requests
 
