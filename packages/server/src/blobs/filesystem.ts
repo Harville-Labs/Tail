@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { type FileHandle, mkdir, open, rename, rm, stat } from 'node:fs/promises';
+import { type FileHandle, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assertKey, type BlobStore, type ByteRange } from './types.ts';
+import { assertKey, type BlobEntry, type BlobStore, type ByteRange, isKey } from './types.ts';
 
 const READ_CHUNK = 64 * 1024;
 
@@ -54,7 +54,34 @@ export function filesystemBlobStore(root: string): BlobStore {
     async delete(key) {
       await rm(pathOf(key), { force: true });
     },
+
+    async list({ after, limit }) {
+      const entries: BlobEntry[] = [];
+      const fanOut = (await names(root)).filter((dir) => /^[0-9a-f]{2}$/.test(dir));
+      for (const dir of fanOut.sort()) {
+        if (dir < after.slice(0, 2)) continue;
+        const keys = (await names(join(root, dir))).filter((key) => isKey(key) && key > after);
+        for (const key of keys.sort()) {
+          const modified = await stat(join(root, dir, key)).catch((caught) => {
+            if (isMissing(caught)) return null;
+            throw caught;
+          });
+          if (modified) entries.push({ key, modifiedAt: modified.mtime });
+          if (entries.length >= limit) return entries;
+        }
+      }
+      return entries;
+    },
   };
+}
+
+async function names(dir: string): Promise<string[]> {
+  try {
+    return await readdir(dir);
+  } catch (caught) {
+    if (isMissing(caught)) return [];
+    throw caught;
+  }
 }
 
 /** Opens the file on the first read, so a response nobody reads never holds a descriptor. */

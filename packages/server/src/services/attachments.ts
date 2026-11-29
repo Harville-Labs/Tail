@@ -21,6 +21,7 @@ import {
   sniffContentType,
 } from '../attachments/content.ts';
 import { capped, peek, TooLargeError } from '../attachments/stream.ts';
+import { sweepOrphanBlobs } from '../attachments/sweep.ts';
 import type { ByteRange } from '../blobs/index.ts';
 import type { Executor, Transaction } from '../db/client.ts';
 import { attachments } from '../db/schema/index.ts';
@@ -66,6 +67,7 @@ export type UploadInput = {
 
 const PENDING_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const CLEANUP_BATCH = 200;
+const SWEEP_KEYS = 2000;
 
 type Row = typeof attachments.$inferSelect;
 
@@ -225,7 +227,8 @@ export function attachmentService(ctx: ServiceContext) {
 
     /**
      * Deletes uploads never attached within 24 hours and attachments whose issue was deleted,
-     * blob first, so a run cut short is finished by the next. Returns how many it removed.
+     * blob first, so a run cut short is finished by the next, then sweeps part of the store for
+     * day-old objects with no row. Returns how many attachments and orphans it removed.
      */
     async cleanup(now: Date = new Date()): Promise<number> {
       const cutoff = new Date(now.getTime() - PENDING_LIFETIME_MS);
@@ -246,8 +249,10 @@ export function attachmentService(ctx: ServiceContext) {
           await db.delete(attachments).where(eq(attachments.id, row.id));
         }
         removed += doomed.length;
-        if (doomed.length < CLEANUP_BATCH) return removed;
+        if (doomed.length < CLEANUP_BATCH) break;
       }
+      const start = randomBytes(16).toString('hex');
+      return removed + (await sweepOrphanBlobs(db, blobs, { cutoff, start, maxKeys: SWEEP_KEYS }));
     },
   };
 }

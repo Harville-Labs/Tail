@@ -88,6 +88,20 @@ for (const [name, store] of drivers) {
       expect(await blobs().get(key)).toBeNull();
     });
 
+    test('list returns keys after a cursor in key order, a page at a time', async () => {
+      const prefix = randomBytes(12).toString('hex');
+      const keys = ['00000001', '00000002', '00000003'].map((suffix) => prefix + suffix);
+      for (const key of keys.toReversed()) {
+        await blobs().put(key, streamOf(Buffer.from(key)), { contentType: 'text/plain' });
+      }
+      const first = await blobs().list({ after: `${prefix}00000000`, limit: 2 });
+      expect(first.map((entry) => entry.key)).toEqual(keys.slice(0, 2));
+      expect(Math.abs((first[0]?.modifiedAt.getTime() ?? 0) - Date.now())).toBeLessThan(60_000);
+      const next = await blobs().list({ after: keys[1] ?? '', limit: 2 });
+      expect(next[0]?.key).toBe(keys[2]);
+      for (const key of keys) await blobs().delete(key);
+    });
+
     test('keys that are not 32 hex characters are refused before touching storage', async () => {
       await expect(blobs().get('../../etc/passwd')).rejects.toThrow('32 lowercase hex');
       await expect(blobs().delete('A'.repeat(32))).rejects.toThrow('32 lowercase hex');
