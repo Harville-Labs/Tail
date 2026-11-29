@@ -1,13 +1,17 @@
 <script lang="ts">
+import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 import Search from '@lucide/svelte/icons/search';
 import X from '@lucide/svelte/icons/x';
-import { Button, Input } from '@sivir-ui/svelte';
+import { Button, DropdownMenu, Input } from '@sivir-ui/svelte';
 import type { IssuePriority, IssueType, ProjectStatus, StatusId } from '@tail/domain';
 import {
   activeFilterCount,
+  DUE_LABELS,
+  type DueFilter,
   EMPTY_FILTERS,
   filtersToSearch,
   type IssueFilters,
+  type IssueSort,
   type IssueState,
   toggle,
 } from '#lib/filters.ts';
@@ -20,18 +24,22 @@ let {
   filters,
   members,
   labels,
+  milestones = [],
   statuses = [],
   showState = true,
   showStatus = true,
   showAssignee = true,
+  showPlanning = true,
 }: {
   filters: IssueFilters;
   statuses?: readonly ProjectStatus[];
   members: { userId: string; name: string }[];
   labels: { name: string }[];
+  milestones?: readonly { title: string }[];
   showState?: boolean;
   showStatus?: boolean;
   showAssignee?: boolean;
+  showPlanning?: boolean;
 } = $props();
 
 let query = $derived(filters.q);
@@ -55,6 +63,15 @@ const assigneeOptions = $derived([
   ...members.map((m) => ({ value: m.userId, label: m.name })),
 ]);
 const labelOptions = $derived(labels.map((l) => ({ value: l.name, label: l.name })));
+const milestoneOptions = $derived([
+  { value: 'none', label: 'No milestone' },
+  ...milestones.map((m) => ({ value: m.title, label: m.title })),
+]);
+const dueOptions = Object.entries(DUE_LABELS).map(([value, label]) => ({ value, label }));
+const sorts: { value: IssueSort; label: string }[] = [
+  { value: 'number', label: 'Newest' },
+  { value: 'due', label: 'Due date' },
+];
 const states: { value: IssueState; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'closed', label: 'Closed' },
@@ -135,12 +152,44 @@ const count = $derived(activeFilterCount(filters));
       selected={filters.label ? [filters.label] : []}
       onchange={(v) => apply({ ...filters, label: filters.label === v ? null : v })}
     />
+    {#if showPlanning}
+      <FilterMenu
+        label="Milestone"
+        options={milestoneOptions}
+        selected={filters.milestone ? [filters.milestone] : []}
+        onchange={(v) => apply({ ...filters, milestone: filters.milestone === v ? null : v })}
+      />
+      <FilterMenu
+        label="Due"
+        options={dueOptions}
+        selected={filters.due ? [filters.due] : []}
+        onchange={(v) =>
+          apply({ ...filters, due: filters.due === v ? null : (v as DueFilter) })}
+      />
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger variant={filters.sort === 'number' ? 'ghost' : 'secondary'} size="sm" class="gap-1">
+          <ArrowDownUp size={14} aria-hidden="true" />
+          {sorts.find((s) => s.value === filters.sort)?.label}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content>
+          <DropdownMenu.Label>Sort by</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup
+            value={filters.sort}
+            onValueChange={(v) => apply({ ...filters, sort: v === 'due' ? 'due' : 'number' })}
+          >
+            {#each sorts as sort (sort.value)}
+              <DropdownMenu.RadioItem value={sort.value}>{sort.label}</DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    {/if}
     {#if count > 0}
       <Button
         variant="ghost"
         size="sm"
         class="gap-1 text-foreground-muted"
-        onclick={() => apply({ ...EMPTY_FILTERS, state: filters.state })}
+        onclick={() => apply({ ...EMPTY_FILTERS, state: filters.state, sort: filters.sort })}
       >
         <X size={14} aria-hidden="true" />
         Clear {count === 1 ? 'filter' : `${count} filters`}

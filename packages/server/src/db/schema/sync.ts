@@ -3,6 +3,9 @@ import type {
   ExternalLinkId,
   IntegrationId,
   IssueId,
+  MilestoneId,
+  MilestoneLinkId,
+  OptionalSyncedField,
   PollCursor,
   ProjectId,
 } from '@tail/domain';
@@ -31,6 +34,7 @@ import {
 } from './enums.ts';
 import { githubInstallations } from './github.ts';
 import { comments, issues } from './issues.ts';
+import { milestones } from './milestones.ts';
 import { projects } from './projects.ts';
 
 /** The provider's rate-limit headers from the latest response with this integration's token. */
@@ -72,6 +76,12 @@ export const integrations = pgTable(
     webhookProblem: text('webhook_problem'),
     webhookCheckedAt: timestamp('webhook_checked_at', { withTimezone: true }),
     rateLimit: jsonb('rate_limit').$type<RateLimitSnapshot>(),
+    /** Optional fields the provider refused or ignored on a write, so sync stops sending them. */
+    unsupportedFields: text('unsupported_fields')
+      .array()
+      .$type<OptionalSyncedField[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -125,6 +135,32 @@ export const externalLinks = pgTable(
       'external_links_target_check',
       sql`(${t.kind} = 'issue' and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is null) or (${t.kind} = 'comment' and ${t.commentId} is not null and ${t.issueId} is null and ${t.pullRequestState} is null) or (${t.kind} not in ('issue', 'comment') and ${t.issueId} is not null and ${t.commentId} is null and ${t.pullRequestState} is not null and ${t.title} is not null and ${t.closesIssue} is not null)`,
     ),
+  ],
+);
+
+/** A Tail milestone's copy in one repository, with the fields both sides last agreed on. */
+export const milestoneLinks = pgTable(
+  'milestone_links',
+  {
+    id: id().$type<MilestoneLinkId>(),
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .notNull()
+      .references(() => integrations.id, { onDelete: 'cascade' }),
+    milestoneId: uuid('milestone_id')
+      .$type<MilestoneId>()
+      .notNull()
+      .references(() => milestones.id, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    externalUrl: text('external_url').notNull(),
+    baseSnapshot: jsonb('base_snapshot').$type<unknown>().notNull(),
+    externalUpdatedAt: timestamp('external_updated_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('milestone_links_milestone_unique').on(t.integrationId, t.milestoneId),
+    unique('milestone_links_external_unique').on(t.integrationId, t.externalId),
   ],
 );
 

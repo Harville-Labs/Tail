@@ -1,11 +1,14 @@
 <script lang="ts">
 import { Badge, Button, Textarea } from '@sivir-ui/svelte';
+import { formatPoints, isClosedCategory } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
+import DueDate from '#lib/components/DueDate.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import InputField from '#lib/components/InputField.svelte';
 import IssueRepositories from '#lib/components/IssueRepositories.svelte';
 import IssueWatch from '#lib/components/IssueWatch.svelte';
 import LabelPicker from '#lib/components/LabelPicker.svelte';
@@ -59,6 +62,12 @@ const prBadge = (state: string | null): PullRequestBadge =>
 const assigneeOptions = $derived([
   { value: '', label: 'Nobody' },
   ...data.members.map((m) => ({ value: m.userId, label: m.name })),
+]);
+const milestoneOptions = $derived([
+  { value: '', label: 'None' },
+  ...data.milestones
+    .filter((m) => m.state === 'open' || m.id === issue.milestone?.id)
+    .map((m) => ({ value: m.id, label: m.state === 'closed' ? `${m.title} (closed)` : m.title })),
 ]);
 let commenting = $state(false);
 </script>
@@ -147,6 +156,50 @@ let commenting = $state(false);
       {/snippet}
     </FieldSelect>
     <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
+    <FieldSelect
+      label="Milestone"
+      name="milestone"
+      value={issue.milestone?.id ?? ''}
+      options={milestoneOptions}
+      version={issue.version}
+      disabled={!canTriage}
+    >
+      {#snippet display()}
+        {#if issue.milestone}
+          <a href="/projects/{data.project.key}/milestones/{issue.milestone.id}" class="underline-offset-2 hover:underline">{issue.milestone.title}</a>
+        {:else}
+          <span class="text-foreground-muted">None</span>
+        {/if}
+      {/snippet}
+    </FieldSelect>
+    <InputField label="Due date" name="dueDate" type="date" value={issue.dueDate ?? ''} version={issue.version} disabled={!canTriage}>
+      {#snippet display()}
+        {#if issue.dueDate}
+          <DueDate dueDate={issue.dueDate} closed={isClosedCategory(issue.status.category)} />
+        {:else}
+          <span class="text-foreground-muted">None</span>
+        {/if}
+      {/snippet}
+      {#snippet hint()}
+        {#if issue.dueDate}
+          <DueDate dueDate={issue.dueDate} closed={isClosedCategory(issue.status.category)} />
+        {/if}
+      {/snippet}
+    </InputField>
+    <InputField
+      label="Estimate"
+      name="estimate"
+      type="number"
+      min={0}
+      max={1000}
+      value={issue.estimate === null ? '' : String(issue.estimate)}
+      version={issue.version}
+      disabled={!canTriage}
+    >
+      {#snippet display()}
+        <span class={issue.estimate === null ? 'text-foreground-muted' : ''}>{issue.estimate === null ? 'None' : formatPoints(issue.estimate)}</span>
+      {/snippet}
+    </InputField>
     <IssueWatch state={data.watch} />
     {#if issue.reporterEmail}
       <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">

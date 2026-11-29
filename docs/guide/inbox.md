@@ -14,7 +14,7 @@ The inbox (`/inbox`, or ++g++ then ++n++) lists updates on issues that concern y
 | Commented | you commented on the issue                           |
 | Watching  | you chose **Watch** on the issue                     |
 
-Updates are new issues, comments, status changes, and assignment changes: the same events that can send email. Title, label, and priority edits, and issues that sync imports from GitHub or GitLab, add nothing.
+Updates are new issues, comments, and changes to status, assignee, milestone, or due date: the same events that can send email. Title, label, priority, and estimate edits, and issues that sync imports from GitHub or GitLab, add nothing.
 
 The inbox follows these rules whatever email level you chose:
 

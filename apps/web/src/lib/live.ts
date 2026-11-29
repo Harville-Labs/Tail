@@ -8,7 +8,7 @@ export type LiveChange = z.infer<typeof Change>;
 
 /** The `depends` key of loads that show a project's issues: list, board, and triage. */
 export const projectKey = (projectId: string) => `tail:project:${projectId}`;
-/** The `depends` key of the project layout's load, which holds the project's statuses. */
+/** The `depends` key of the project layout's load, which holds the project's statuses and milestones. */
 export const statusesKey = (projectId: string) => `tail:statuses:${projectId}`;
 /** The `depends` key of an issue page's load. */
 export const issueKey = (issueId: string) => `tail:issue:${issueId}`;

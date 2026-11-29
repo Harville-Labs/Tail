@@ -1,6 +1,6 @@
 # GitLab
 
-One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. Tail syncs each issue's title, description, open or closed state, labels (by name), and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. Tail syncs each issue's title, description, open or closed state, labels (by name), milestone (by title), due date, weight, and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
 
 Tail never copies anything private out of GitLab. It skips confidential issues, internal notes, and system notes (the "changed the title" and "added label" lines GitLab writes itself).
 
@@ -60,6 +60,19 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 - **Resync now** runs the check at once; **Full resync** re-reads every issue in the import scope. What happens during outages, and how long until both sides agree again, is in [recovery.md](recovery.md).
 - **Deleted or transferred issues** are unlinked, with a line in the Tail issue's activity. The Tail issue stays.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
+
+## Milestones, due dates, and weight
+
+| Field     | GitLab tier                                      |
+| --------- | ------------------------------------------------ |
+| Milestone | Free, Premium, and Ultimate (project milestones) |
+| Due date  | Free, Premium, and Ultimate                      |
+| Weight    | Premium and Ultimate                             |
+
+- **Milestones** match by title. When an issue's milestone is missing on the other side, sync creates it there as a project milestone, with its description, due date, and state. After that, each milestone's title, description, due date, and open or closed state sync both ways, merged against what both sides last agreed on. A milestone deleted on GitLab is unlinked and kept in Tail. Group milestones are read by title, but Tail only creates and edits project milestones.
+- **Due dates** sync both ways.
+- **Weight** syncs with Tail's estimate. GitLab Free returns no weight, so estimates stay in Tail. If GitLab ignores or refuses a weight Tail sends, Tail remembers that for the integration and stops sending it, without an error.
+- **Close reasons**: GitLab has none. Closing on GitLab moves an issue to the first Completed status unless it is already closed, and closing in Tail, as done or canceled, closes it on GitLab.
 
 ## Several repositories in one project
 

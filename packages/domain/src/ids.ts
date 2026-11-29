@@ -40,3 +40,7 @@ export const NotificationId = z.uuid().brand('NotificationId');
 export type NotificationId = z.infer<typeof NotificationId>;
 export const StatusId = z.uuid().brand('StatusId');
 export type StatusId = z.infer<typeof StatusId>;
+export const MilestoneId = z.uuid().brand('MilestoneId');
+export type MilestoneId = z.infer<typeof MilestoneId>;
+export const MilestoneLinkId = z.uuid().brand('MilestoneLinkId');
+export type MilestoneLinkId = z.infer<typeof MilestoneLinkId>;

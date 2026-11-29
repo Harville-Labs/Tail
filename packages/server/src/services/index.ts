@@ -15,6 +15,7 @@ import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
 import { liveService } from './live.ts';
 import { membershipService } from './memberships.ts';
+import { milestoneService } from './milestones.ts';
 import { myIssueService } from './my-issues.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
@@ -39,6 +40,7 @@ export function createServices(ctx: ServiceContext) {
     attachments: attachmentService(ctx),
     labels: labelService(ctx),
     statuses: statusService(ctx),
+    milestones: milestoneService(ctx),
     live: liveService(ctx),
     inbox: inboxService(ctx),
     myIssues: myIssueService(ctx),
@@ -79,6 +81,7 @@ export * from './issues.ts';
 export * from './labels.ts';
 export * from './live.ts';
 export * from './memberships.ts';
+export * from './milestones.ts';
 export * from './my-issues.ts';
 export * from './notifications.ts';
 export * from './projects.ts';

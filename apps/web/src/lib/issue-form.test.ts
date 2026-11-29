@@ -82,6 +82,50 @@ describe('issue edit form', () => {
       ).ok,
     ).toBe(false);
   });
+
+  test('milestone, due date, and estimate are set, and an empty value removes them', () => {
+    const MILESTONE = '0190f5a0-0000-7000-8000-0000000000e1';
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '2'],
+          ['milestone', MILESTONE],
+          ['dueDate', '2026-12-01'],
+          ['estimate', '3'],
+        ]),
+      ),
+    ).toEqual({
+      ok: true,
+      update: { version: 2, milestone: MILESTONE as never, dueDate: '2026-12-01', estimate: 3 },
+    });
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '2'],
+          ['milestone', ''],
+          ['dueDate', ''],
+          ['estimate', ''],
+        ]),
+      ),
+    ).toEqual({ ok: true, update: { version: 2, milestone: null, dueDate: null, estimate: null } });
+  });
+
+  test('a bad due date or estimate is rejected with a message', () => {
+    const one = (name: string, value: string) =>
+      parseIssueUpdate(
+        form([
+          ['version', '1'],
+          [name, value],
+        ]),
+      );
+    expect(one('dueDate', '2026-02-30')).toEqual({
+      ok: false,
+      message: 'Enter the due date as a date, like 2026-12-01.',
+    });
+    expect(one('estimate', '2.5').ok).toBe(false);
+    expect(one('estimate', '1001').ok).toBe(false);
+    expect(one('milestone', 'v1.0').ok).toBe(false);
+  });
 });
 
 describe('parseRepositoryChoice', () => {

@@ -18,13 +18,13 @@ Statuses in Completed and Canceled are closed. The rest are open. Maintainers an
 
 When Tail moves an issue on its own, it uses the category's default: the first status in that category. New issues, feedback, and issues imported from GitHub or GitLab start in the Triage default, unless you pick another status when you file one.
 
-GitHub and GitLab only know open and closed. When a synced issue closes there, Tail moves it to the Completed default unless it is already closed. When it reopens, Tail moves it to the Unstarted default unless it is already open. A linked pull or merge request that is ready for review moves the issue to the Review default, or to the Started default if the project has no Review status. When the pull request merges and closes the issue, Tail moves it to the Completed default. A pull request never moves an issue to an earlier category or out of a closed one.
+When a synced issue closes on GitHub as **not planned** (or as a duplicate), Tail moves it to the Canceled default; closed as completed, or on GitLab, which has no close reason, it moves to the Completed default. Either way an issue already in that category stays where it is. Canceling an issue in Tail closes the GitHub issue as not planned. When it reopens, Tail moves it to the Unstarted default unless it is already open. A linked pull or merge request that is ready for review moves the issue to the Review default, or to the Started default if the project has no Review status. When the pull request merges and closes the issue, Tail moves it to the Completed default. A pull request never moves an issue to an earlier category or out of a closed one.
 
-Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, and labels.
+Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, labels, and optionally a milestone, a due date, and an estimate. Those three are covered in [Milestones and planning](milestones.md).
 
 ## The issue list
 
-A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, or text. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
+A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, due date, or text, and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
 
 ## The board
 
@@ -39,7 +39,7 @@ A project opens on its issue list, newest first. Filter by open or closed, statu
 The header says where the issue came from: the web app, the API, MCP, Slack, Discord, a feedback form, or the GitHub or GitLab issue it was imported from.
 
 - Click the title or description to edit it.
-- Status, priority, type, assignee, and labels save as you pick them.
+- Status, priority, type, assignee, labels, milestone, due date, and estimate save as you pick them. An overdue or soon-due date is marked.
 - Comments and the activity history are below the description.
 - Linked GitHub or GitLab issues and pull or merge requests are listed with their state.
 - **Also open in…** opens the issue in another repository the project connects. It needs the member role or higher.

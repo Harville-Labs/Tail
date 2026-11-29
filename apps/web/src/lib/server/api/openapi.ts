@@ -9,6 +9,7 @@ import {
   CommentList,
   CreateCommentBody,
   CreateIssueBody,
+  CreateMilestoneBody,
   ErrorBody,
   Issue,
   IssueDetail,
@@ -18,11 +19,15 @@ import {
   KeyParam,
   LabelList,
   ListIssuesQuery,
+  ListMilestonesQuery,
   ListNotificationsQuery,
   ListProjectsQuery,
   MarkedRead,
   MarkNotificationsReadBody,
   MemberList,
+  Milestone,
+  MilestoneIdParam,
+  MilestoneList,
   MyIssuePage,
   MyIssuesQuery,
   NotificationPage,
@@ -30,6 +35,7 @@ import {
   ProjectList,
   StatusList,
   UpdateIssueBody,
+  UpdateMilestoneBody,
   UploadQuery,
 } from './schemas.ts';
 
@@ -38,7 +44,8 @@ const ERRORS = {
   '401': 'The token is missing, unknown, expired, or revoked.',
   '403': 'Your role or the token’s scopes do not allow this.',
   '404': 'Not found, or you have no access to the project.',
-  '409': 'The issue changed since you read it, or the project is archived.',
+  '409':
+    'The issue changed since you read it, the project is archived, or a milestone with that title exists.',
   '413': 'The body is too large, or the file is over ATTACHMENT_MAX_BYTES.',
   '415': 'The body is not application/json.',
   '422': 'The input is invalid; `error.issues` says which fields.',
@@ -96,7 +103,7 @@ export const paths = {
   '/api/v1/projects/{key}/issues': {
     get: {
       operationId: 'listIssues',
-      summary: 'List issues, newest first',
+      summary: 'List issues, newest first or by due date',
       requestParams: { path: KeyParam, query: ListIssuesQuery },
       responses: { ...ok(IssuePage), ...errors(...READ, '422') },
     },
@@ -139,6 +146,42 @@ export const paths = {
       summary: 'List a project’s statuses',
       requestParams: { path: KeyParam },
       responses: { ...ok(StatusList), ...errors(...READ) },
+    },
+  },
+  '/api/v1/projects/{key}/milestones': {
+    get: {
+      operationId: 'listMilestones',
+      summary: 'List a project’s milestones with their progress',
+      requestParams: { path: KeyParam, query: ListMilestonesQuery },
+      responses: { ...ok(MilestoneList), ...errors(...READ, '422') },
+    },
+    post: {
+      operationId: 'createMilestone',
+      summary: 'Create a milestone (maintainers and owners)',
+      requestParams: { path: KeyParam },
+      requestBody: body(CreateMilestoneBody),
+      responses: { ...ok(Milestone, 'Created', '201'), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/milestones/{id}': {
+    get: {
+      operationId: 'getMilestone',
+      summary: 'Get a milestone by id, with its progress',
+      requestParams: { path: MilestoneIdParam },
+      responses: { ...ok(Milestone), ...errors(...READ) },
+    },
+    patch: {
+      operationId: 'updateMilestone',
+      summary: 'Update, close, or reopen a milestone (maintainers and owners)',
+      requestParams: { path: MilestoneIdParam },
+      requestBody: body(UpdateMilestoneBody),
+      responses: { ...ok(Milestone), ...errors(...WRITE) },
+    },
+    delete: {
+      operationId: 'deleteMilestone',
+      summary: 'Delete a milestone; its issues keep going without one (maintainers and owners)',
+      requestParams: { path: MilestoneIdParam },
+      responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
     },
   },
   '/api/v1/projects/{key}/members': {
@@ -273,7 +316,8 @@ export function openApiDocument(origin: string) {
     info: {
       title: 'Tail API',
       version: '1',
-      description: 'Issues, comments, labels, members, and your inbox. See docs/api.md.',
+      description:
+        'Issues, comments, labels, milestones, members, and your inbox. See docs/api.md.',
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],

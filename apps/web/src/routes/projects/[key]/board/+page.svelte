@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
-import { CATEGORY_LABELS, type ProjectStatus } from '@tail/domain';
+import { CATEGORY_LABELS, formatPoints, type ProjectStatus, sumEstimates } from '@tail/domain';
 import { tick, untrack } from 'svelte';
 import { allowed } from '#lib/access.ts';
 import {
@@ -66,7 +66,7 @@ const statuses = $derived(
     ? data.statuses.filter((s) => data.filters.status.includes(s.id))
     : data.statuses,
 );
-const columns = $derived(toColumns(statuses, cards));
+const columns = $derived(toColumns(statuses, cards, data.filters.sort));
 const groups = $derived(byCategory(statuses));
 const base = $derived(`/projects/${data.project.key}`);
 
@@ -157,6 +157,7 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
   filters={data.filters}
   members={data.members}
   labels={data.labels}
+  milestones={data.milestones}
   statuses={data.statuses}
   showState={false}
 />
@@ -180,6 +181,7 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
         </h2>
         <ol class="flex gap-3">
           {#each group.statuses as status (status.id)}
+            {@const points = sumEstimates(columns.get(status.id) ?? [])}
             <li
               aria-labelledby="column-{status.id}"
               class="flex w-72 shrink-0 flex-col rounded-[var(--radius-lg)] bg-secondary/50 p-2 transition-colors duration-[var(--motion-duration-hover)] {over === status.id && dragging
@@ -205,6 +207,9 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
                 <StatusIcon {status} />
                 {status.name}
                 <span class="text-foreground-muted tabular-nums">{counts[status.id] ?? 0}</span>
+                {#if points !== null}
+                  <span class="ml-auto text-xs font-normal text-foreground-muted tabular-nums" title="Estimate of the cards shown">{formatPoints(points)}</span>
+                {/if}
               </h3>
               <ul class="flex min-h-16 flex-col gap-2">
                 {#each columns.get(status.id) ?? [] as card (card.id)}

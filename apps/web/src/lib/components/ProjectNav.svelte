@@ -18,6 +18,11 @@ const tabs = $derived([
   { href: base, label: 'Issues', active: path === base || path.startsWith(`${base}/issues`) },
   { href: `${base}/board`, label: 'Board', active: path === `${base}/board` },
   { href: `${base}/triage`, label: 'Triage', active: path === `${base}/triage` },
+  {
+    href: `${base}/milestones`,
+    label: 'Milestones',
+    active: path.startsWith(`${base}/milestones`),
+  },
   ...(allowed(project.role, 'label.manage')
     ? [{ href: `${base}/settings`, label: 'Settings', active: path.startsWith(`${base}/settings`) }]
     : []),

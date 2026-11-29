@@ -21,11 +21,16 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/projects/{key}/issues`                 | Issues, newest first, filtered and paged (below).                                                                     |
 | `POST /api/v1/projects/{key}/issues`                | Create an issue.                                                                                                      |
 | `GET /api/v1/projects/{key}/labels`                 | The project's labels.                                                                                                 |
+| `GET /api/v1/projects/{key}/milestones`             | The project's milestones with their progress (below).                                                                 |
+| `POST /api/v1/projects/{key}/milestones`            | Create a milestone. Maintainers and owners.                                                                           |
 | `GET /api/v1/projects/{key}/statuses`               | The project's statuses, in board order (below).                                                                       |
 | `GET /api/v1/projects/{key}/members`                | Members and their roles.                                                                                              |
 | `GET /api/v1/issues/{key}`                          | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
 | `PATCH /api/v1/issues/{key}`                        | Update an issue. Send the `version` you read.                                                                         |
 | `DELETE /api/v1/issues/{key}`                       | Delete an issue. Owners only.                                                                                         |
+| `GET /api/v1/milestones/{id}`                       | One milestone, by id.                                                                                                 |
+| `PATCH /api/v1/milestones/{id}`                     | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
+| `DELETE /api/v1/milestones/{id}`                    | Delete a milestone; its issues lose it. Maintainers and owners.                                                       |
 | `GET /api/v1/issues/{key}/comments`                 | Comments, oldest first.                                                                                               |
 | `POST /api/v1/issues/{key}/comments`                | Add a comment.                                                                                                        |
 | `GET /api/v1/issues/{key}/repositories`             | The project's connected repositories and whether the issue is in each (below).                                        |
@@ -45,7 +50,7 @@ curl -H "Authorization: Bearer tail_pat_..." --data-binary @screenshot.png \
   "https://tail.example.com/api/v1/projects/TAIL/attachments?filename=screenshot.png"
 ```
 
-Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, or `labelIds` on create needs the triage permission, as in the web UI.
+Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, `labelIds`, `milestone`, `dueDate`, or `estimate` on create needs the triage permission, as in the web UI.
 
 ### Statuses
 
@@ -59,20 +64,32 @@ An issue's `status` is an object: `{ "id": "...", "name": "In progress", "catego
 
 `GET /api/v1/projects/{key}/issues` takes these query parameters, all optional:
 
-| Parameter  | Meaning                                                                      |
-| ---------- | ---------------------------------------------------------------------------- |
-| `status`   | Comma-separated status ids or names, such as `Todo,In progress`. May repeat. |
-| `category` | Comma-separated status categories, such as `triage,backlog`. May repeat.     |
-| `state`    | `open` or `closed`.                                                          |
-| `priority` | Comma-separated priorities.                                                  |
-| `type`     | Comma-separated types.                                                       |
-| `assignee` | A user id, or `none` for unassigned issues.                                  |
-| `label`    | A label name.                                                                |
-| `q`        | Text to find in the title or body.                                           |
-| `limit`    | 1 to 200, default 50.                                                        |
-| `cursor`   | The `nextCursor` from the previous page.                                     |
+| Parameter   | Meaning                                                                      |
+| ----------- | ---------------------------------------------------------------------------- |
+| `status`    | Comma-separated status ids or names, such as `Todo,In progress`. May repeat. |
+| `category`  | Comma-separated status categories, such as `triage,backlog`. May repeat.     |
+| `state`     | `open` or `closed`.                                                          |
+| `priority`  | Comma-separated priorities.                                                  |
+| `type`      | Comma-separated types.                                                       |
+| `assignee`  | A user id, or `none` for unassigned issues.                                  |
+| `label`     | A label name.                                                                |
+| `q`         | Text to find in the title or body.                                           |
+| `milestone` | A milestone title or id, or `none` for issues without one.                   |
+| `due`       | `overdue`, `soon` (open, due within three days), `set`, or `none`.           |
+| `today`     | Your date for `due`, like `2026-11-29`. Defaults to today in UTC.            |
+| `sort`      | `number` (newest first, the default) or `due` (soonest first).               |
+| `limit`     | 1 to 200, default 50.                                                        |
+| `cursor`    | The `nextCursor` from the previous page.                                     |
 
-The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page.
+The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page. With `sort=due` it counts issues already returned rather than naming an issue number, so issues filed while you page can shift a page by one.
+
+### Milestones, due dates, and estimates
+
+A milestone groups issues toward a release or a date. `GET /api/v1/projects/{key}/milestones` answers `{ "milestones": [...] }`, open ones first, then by due date and title. `?state=open` or `?state=closed` lists one kind. Each has `id`, `projectId`, `title`, `description`, `dueDate` (a date like `2026-12-01`, or `null`), `state` (`open` or `closed`), `createdAt`, `updatedAt`, and `progress`: `{ "total": 5, "closed": 2, "points": { "total": 13, "closed": 5 } }`. `points` is `null` when no issue in the milestone has an estimate.
+
+Create a milestone with `POST /api/v1/projects/{key}/milestones` and `{ "title": "v1.0", "dueDate": "2026-12-01" }`; `description` and `state` are optional. The answer is `201` with the milestone and a `Location` of `/api/v1/milestones/{id}`. Change one with `PATCH /api/v1/milestones/{id}`, sending only the fields to change; `{ "state": "closed" }` closes it. A title the project already uses answers `409`. Deleting a milestone leaves its issues without one. Creating, changing, and deleting milestones needs the maintainer or owner role.
+
+An issue has `milestone` (`{ "id", "title", "state", "dueDate" }` or `null`), `dueDate` (a date or `null`), and `estimate` (whole points from 0 to 1000, or `null`). When you create or update an issue, send `milestone` as a milestone title or id, and `null` to remove any of the three. An unknown milestone answers `422` and the message lists the project's milestones.
 
 ### Linked issues and pull requests
 

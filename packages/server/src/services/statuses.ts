@@ -1,6 +1,7 @@
 import {
   type Actor,
   boardOrder,
+  closeReasonOf,
   DEFAULT_STATUSES,
   type ProjectId,
   type ProjectStatus,
@@ -235,6 +236,7 @@ export function statusService(ctx: ServiceContext) {
         const to = statuses.find((s) => s.id === replacementId);
         if (from && to && moving.length > 0) {
           const flips = syncStateOf(from) !== syncStateOf(to);
+          const reasonChanges = closeReasonOf(from) !== closeReasonOf(to);
           const ids = moving.map((m) => m.id);
           await tx
             .update(issues)
@@ -244,7 +246,7 @@ export function statusService(ctx: ServiceContext) {
               ...(flips && { closedAt: syncStateOf(to) === 'closed' ? new Date() : null }),
             })
             .where(inArray(issues.id, ids));
-          if (flips) {
+          if (flips || reasonChanges) {
             for (const issueId of ids) {
               await recordActivity(tx, ctx, {
                 projectId,

@@ -6,11 +6,15 @@ import type {
   IssueEventKind,
   IssueId,
   LabelId,
+  MilestoneId,
   ProjectId,
   StatusId,
   UserId,
 } from '@tail/domain';
+import { sql } from 'drizzle-orm';
 import {
+  check,
+  date,
   foreignKey,
   index,
   integer,
@@ -25,6 +29,7 @@ import {
 import { user } from './auth.ts';
 import { createdAt, id, updatedAt } from './columns.ts';
 import { issuePriority, issueType, source } from './enums.ts';
+import { milestones } from './milestones.ts';
 import { projects } from './projects.ts';
 import { projectStatuses } from './statuses.ts';
 
@@ -45,6 +50,11 @@ export const issues = pgTable(
     assigneeId: uuid('assignee_id')
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),
+    milestoneId: uuid('milestone_id')
+      .$type<MilestoneId>()
+      .references(() => milestones.id, { onDelete: 'set null' }),
+    dueDate: date('due_date', { mode: 'string' }),
+    estimate: integer('estimate'),
     reporterId: uuid('reporter_id')
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),
@@ -60,6 +70,8 @@ export const issues = pgTable(
     unique('issues_project_number_unique').on(t.projectId, t.number),
     index('issues_project_status_idx').on(t.projectId, t.statusId),
     index('issues_assignee_idx').on(t.assigneeId),
+    index('issues_milestone_idx').on(t.milestoneId),
+    check('issues_estimate_check', sql`${t.estimate} >= 0`),
     foreignKey({
       name: 'issues_status_fk',
       columns: [t.projectId, t.statusId],

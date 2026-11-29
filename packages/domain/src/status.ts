@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { StatusId } from './ids.ts';
-import type { SyncState } from './sync.ts';
+import type { CloseReason, SyncState } from './sync.ts';
 
 /** The fixed categories every project status belongs to, in board order. */
 export const STATUS_CATEGORIES = [
@@ -123,18 +123,38 @@ export function syncStateOf(status: { category: StatusCategory }): SyncState {
   return isClosedCategory(status.category) ? 'closed' : 'open';
 }
 
+/** Why an issue in this status is closed, from its category; null while open. */
+export function closeReasonOf(status: { category: StatusCategory }): CloseReason | null {
+  if (status.category === 'completed') return 'completed';
+  if (status.category === 'canceled') return 'not_planned';
+  return null;
+}
+
+const CLOSED_BY_REASON: Record<CloseReason, 'completed' | 'canceled'> = {
+  completed: 'completed',
+  not_planned: 'canceled',
+};
+
 /**
- * Maps a provider's open/closed state onto a Tail status. A status that already agrees with the
- * state is kept, so closing on GitHub leaves a canceled issue canceled. Otherwise closed takes the
- * `completed` default and open takes the `unstarted` default.
+ * Maps a provider's open/closed state, and its close reason when it has one, onto a Tail status.
+ * A status that already agrees is kept, so closing on GitHub leaves a canceled issue canceled.
+ * Otherwise open takes the `unstarted` default; closed takes the default of the reason's category
+ * (`completed` or `canceled`), or the `completed` default when the reason is unknown.
  */
 export function statusForSyncState(
   workflow: Workflow,
   state: SyncState,
   current: StatusRef,
+  closeReason: CloseReason | null = null,
 ): StatusRef {
-  if (syncStateOf(current) === state) return current;
-  return state === 'closed' ? workflow.defaults.completed : workflow.defaults.unstarted;
+  if (state === 'open') {
+    return syncStateOf(current) === 'open' ? current : workflow.defaults.unstarted;
+  }
+  if (closeReason === null) {
+    return syncStateOf(current) === 'closed' ? current : workflow.defaults.completed;
+  }
+  const category = CLOSED_BY_REASON[closeReason];
+  return current.category === category ? current : workflow.defaults[category];
 }
 
 /** Why a status can't be removed, or null when it can. */

@@ -108,12 +108,38 @@ describe('alertActivity', () => {
       kind: 'issue.changed',
       status: { from: TODO, to: DONE },
       assignee: { from: null, to: ME },
+      milestone: null,
+      dueDate: null,
     });
     const retitled = {
       changes: { title: { from: 'a', to: 'b' }, priority: { from: 'low', to: 'high' } },
     };
     expect(
       alertActivity({ kind: 'issue.updated', actor: user, payload: retitled }, null),
+    ).toBeNull();
+  });
+
+  test('milestone and due date changes alert; an estimate change does not', () => {
+    const planned = alertActivity(
+      {
+        kind: 'issue.updated',
+        actor: user,
+        payload: {
+          changes: {
+            milestone: { from: null, to: { id: uuid(5), title: 'v1.0' } },
+            dueDate: { from: null, to: '2026-12-01' },
+          },
+        },
+      },
+      null,
+    );
+    expect(planned).toMatchObject({
+      milestone: { from: null, to: 'v1.0' },
+      dueDate: { from: null, to: '2026-12-01' },
+    });
+    const estimated = { changes: { estimate: { from: null, to: 3 } } };
+    expect(
+      alertActivity({ kind: 'issue.updated', actor: user, payload: estimated }, null),
     ).toBeNull();
   });
 

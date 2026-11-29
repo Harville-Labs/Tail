@@ -120,6 +120,13 @@
       "when": 1795972450409,
       "tag": "0016_project_statuses_required",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795973519139,
+      "tag": "0017_planning_fields",
+      "breakpoints": true
     }
   ]
 }

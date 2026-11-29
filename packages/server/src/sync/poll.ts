@@ -14,6 +14,7 @@ import { outboundBacklog } from './catch-up.ts';
 import type { IntegrationRow, SyncEnv } from './context.ts';
 import { withIntegrationLock } from './context.ts';
 import { pushLocalIssue, syncRemoteIssue } from './issues.ts';
+import { syncMilestoneLinks } from './milestones.ts';
 import { syncPullRequest } from './pull-requests.ts';
 
 const POLL_OVERLAP_MS = 60_000;
@@ -158,14 +159,18 @@ async function checkWebhook(env: SyncEnv, row: IntegrationRow) {
 
 /**
  * One poll run: pull what changed on the provider page by page, push what Tail has that the
- * provider lacks, link recent pull requests, and judge whether webhooks are arriving. A long
+ * provider lacks, merge linked milestones, link recent pull requests, and judge whether
+ * webhooks are arriving. A long
  * catch-up stops after a few pages and queues its own follow-up, paced by the rate budget.
  */
 export async function pollOnce(env: SyncEnv, row: IntegrationRow): Promise<void> {
   const startedAt = env.now();
   const pulled = await pullPages(env, row);
   await pushBacklog(env);
-  if (pulled.done) await recheckLinks(env);
+  if (pulled.done) {
+    await recheckLinks(env);
+    await withIntegrationLock(env, () => syncMilestoneLinks(env));
+  }
   if (!pulled.done) {
     await env.jobs.enqueue(
       'sync.poll',

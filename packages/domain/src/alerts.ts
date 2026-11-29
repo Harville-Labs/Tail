@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ActorRef } from './actor.ts';
 import { CommentId, UserId } from './ids.ts';
+import { DueDate, formatDueDate } from './planning.ts';
 import { StatusRef } from './status.ts';
 
 export const ALERT_LEVELS = ['off', 'mentions', 'participating', 'all'] as const;
@@ -29,21 +30,32 @@ export const ALERT_REASON_LABELS: Record<AlertReason, string> = {
   watching: 'you watch this project',
 };
 
-/** What happened, as far as email alerts care. Other edits (title, labels, priority) send nothing. */
+type FromTo<T> = { from: T; to: T };
+
+/**
+ * What happened, as far as email alerts care. Other edits (title, labels, priority, estimate)
+ * send nothing.
+ */
 export type AlertActivity =
   | { kind: 'issue.created'; assigneeId: UserId | null }
   | {
       kind: 'issue.changed';
-      status: { from: StatusRef; to: StatusRef } | null;
-      assignee: { from: UserId | null; to: UserId | null } | null;
+      status: FromTo<StatusRef> | null;
+      assignee: FromTo<UserId | null> | null;
+      /** Milestone titles. */
+      milestone: FromTo<string | null> | null;
+      dueDate: FromTo<string | null> | null;
     }
   | { kind: 'comment.created'; commentId: CommentId };
 
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
+const MilestoneSnapshot = z.object({ title: z.string() }).nullable();
 const UpdatedPayload = z.object({
   changes: z.object({
     status: Change(StatusRef).optional(),
     assigneeId: Change(UserId.nullable()).optional(),
+    milestone: Change(MilestoneSnapshot).optional(),
+    dueDate: Change(DueDate.nullable()).optional(),
   }),
 });
 const CommentPayload = z.object({ commentId: CommentId });
@@ -64,12 +76,16 @@ export function alertActivity(
     case 'issue.updated': {
       const parsed = UpdatedPayload.safeParse(event.payload);
       if (!parsed.success) return null;
-      const { status, assigneeId } = parsed.data.changes;
-      if (!status && !assigneeId) return null;
+      const { status, assigneeId, milestone, dueDate } = parsed.data.changes;
+      if (!status && !assigneeId && !milestone && !dueDate) return null;
       return {
         kind: 'issue.changed',
         status: status ?? null,
         assignee: assigneeId ?? null,
+        milestone: milestone
+          ? { from: milestone.from?.title ?? null, to: milestone.to?.title ?? null }
+          : null,
+        dueDate: dueDate ?? null,
       };
     }
     case 'comment.created': {
@@ -158,7 +174,7 @@ export function alertRecipients(facts: AlertFacts): AlertRecipient[] {
   return recipients;
 }
 
-/** The status and assignee part of an alert's sentence, from the recipient's point of view. */
+/** The changes part of an alert's sentence, from the recipient's point of view. */
 export function describeIssueChange(
   change: Extract<AlertActivity, { kind: 'issue.changed' }>,
   recipient: UserId,
@@ -176,6 +192,14 @@ export function describeIssueChange(
         ? 'removed the assignee'
         : `assigned it to ${to === recipient ? 'you' : nameOf(to)}`,
     );
+  }
+  if (change.milestone) {
+    const { from, to } = change.milestone;
+    parts.push(to === null ? `removed it from milestone ${from}` : `added it to milestone ${to}`);
+  }
+  if (change.dueDate) {
+    const { to } = change.dueDate;
+    parts.push(to === null ? 'removed the due date' : `set the due date to ${formatDueDate(to)}`);
   }
   return parts.join(' and ');
 }

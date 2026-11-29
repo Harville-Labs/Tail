@@ -16,11 +16,13 @@ import {
   issueLabels,
   issues,
   labels,
+  milestones,
   projectStatuses,
   projects,
   user,
 } from '../db/schema/index.ts';
 import type { LabelView } from './labels.ts';
+import type { MilestoneRef } from './milestones.ts';
 
 export type UserRef = { id: UserId; name: string };
 
@@ -48,6 +50,11 @@ export type IssueView = {
   updatedAt: Date;
   closedAt: Date | null;
   labels: LabelView[];
+  milestone: MilestoneRef | null;
+  /** A calendar date, like `2026-12-01`. */
+  dueDate: string | null;
+  /** Points. */
+  estimate: number | null;
 };
 
 const assignee = alias(user, 'assignee');
@@ -62,6 +69,7 @@ export async function loadIssueViews(
   options: {
     where: SQL | undefined;
     limit?: number;
+    offset?: number;
     showReporterEmail: boolean;
     orderBy?: SQL[];
   },
@@ -78,14 +86,22 @@ export async function loadIssueViews(
       },
       assigneeName: assignee.name,
       reporterName: reporter.name,
+      milestone: {
+        id: milestones.id,
+        title: milestones.title,
+        state: milestones.state,
+        dueDate: milestones.dueDate,
+      },
     })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
     .innerJoin(projectStatuses, eq(projectStatuses.id, issues.statusId))
     .leftJoin(assignee, eq(assignee.id, issues.assigneeId))
     .leftJoin(reporter, eq(reporter.id, issues.reporterId))
+    .leftJoin(milestones, eq(milestones.id, issues.milestoneId))
     .where(options.where)
-    .orderBy(...(options.orderBy ?? [desc(issues.number)]));
+    .orderBy(...(options.orderBy ?? [desc(issues.number)]))
+    .offset(options.offset ?? 0);
   const rows = options.limit === undefined ? await query : await query.limit(options.limit);
   if (rows.length === 0) return [];
 
@@ -107,7 +123,7 @@ export async function loadIssueViews(
     .orderBy(asc(labels.name));
   const labelsByIssue = Map.groupBy(labelRows, (row) => row.issueId);
 
-  return rows.map(({ issue, projectKey, status, assigneeName, reporterName }) => ({
+  return rows.map(({ issue, projectKey, status, assigneeName, reporterName, milestone }) => ({
     id: issue.id,
     projectId: issue.projectId,
     key: formatIssueKey({ projectKey, number: issue.number }),
@@ -127,5 +143,8 @@ export async function loadIssueViews(
     updatedAt: issue.updatedAt,
     closedAt: issue.closedAt,
     labels: (labelsByIssue.get(issue.id) ?? []).map(({ id, name, color }) => ({ id, name, color })),
+    milestone: milestone?.id ? milestone : null,
+    dueDate: issue.dueDate,
+    estimate: issue.estimate,
   }));
 }

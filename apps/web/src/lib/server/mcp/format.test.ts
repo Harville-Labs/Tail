@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { IssueId, ProjectId } from '@tail/domain';
 import { statusRef } from '@tail/domain/testing';
 import type { ExternalLinkView, IssueView } from '@tail/server';
-import { issueOutput } from './format.ts';
+import { issueOutput, milestonesOutput } from './format.ts';
 
 const at = new Date('2026-11-29T12:00:00Z');
 const issue: IssueView = {
@@ -25,6 +25,9 @@ const issue: IssueView = {
   updatedAt: at,
   closedAt: null,
   labels: [],
+  milestone: null,
+  dueDate: null,
+  estimate: null,
 };
 
 const synced: ExternalLinkView = {
@@ -66,7 +69,7 @@ describe('issueOutput', () => {
         },
       ],
     );
-    expect(output.text.split('\n').slice(4, 7)).toEqual([
+    expect(output.text.split('\n').slice(5, 8)).toEqual([
       'Synced with github acme/app: https://github.com/acme/app/issues/5',
       'Pull request acme/app#6 (open, closes this issue): Stop the crash https://github.com/acme/app/pull/6',
       'Merge request acme/app#2 (merged): Notes https://gitlab.com/acme/app/-/merge_requests/2',
@@ -78,5 +81,46 @@ describe('issueOutput', () => {
         { kind: 'merge_request', state: 'merged' },
       ],
     });
+  });
+});
+
+describe('planning fields', () => {
+  test('an issue shows its milestone, due date, and estimate', () => {
+    const output = issueOutput({
+      ...issue,
+      milestone: {
+        id: 'm' as never,
+        title: 'v1.0',
+        state: 'open',
+        dueDate: '2026-12-01',
+      },
+      dueDate: '2026-11-30',
+      estimate: 3,
+    });
+    expect(output.text.split('\n')[4]).toBe('Milestone: v1.0 · Due: 2026-11-30 · Estimate: 3 pts');
+    expect(output.data.issue).toMatchObject({
+      milestone: 'v1.0',
+      dueDate: '2026-11-30',
+      estimate: 3,
+    });
+  });
+
+  test('milestones list their state, due date, and progress', () => {
+    const output = milestonesOutput('TAIL', [
+      {
+        id: 'm' as never,
+        projectId: 'project' as ProjectId,
+        title: 'v1.0',
+        description: '',
+        dueDate: '2026-12-01',
+        state: 'open',
+        createdAt: at,
+        updatedAt: at,
+        progress: { total: 4, closed: 1, points: { total: 8, closed: 3 } },
+      },
+    ]);
+    expect(output.text).toBe(
+      'TAIL milestones, open first:\nv1.0 [open, due 2026-12-01] 1 of 4 issues closed, 3 pts of 8 pts',
+    );
   });
 });

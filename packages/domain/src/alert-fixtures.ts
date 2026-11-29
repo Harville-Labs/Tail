@@ -43,11 +43,15 @@ export const ACTIVITIES: Record<string, (assignee: UserId | null) => AlertActivi
     kind: 'issue.changed',
     status: { from: statusRef('Todo'), to: statusRef('Done') },
     assignee: null,
+    milestone: null,
+    dueDate: null,
   }),
   'assignee changed': (assignee) => ({
     kind: 'issue.changed',
     status: null,
     assignee: { from: OTHER, to: assignee },
+    milestone: null,
+    dueDate: null,
   }),
   'comment added': () => ({ kind: 'comment.created', commentId: CommentId.parse(uuid(9)) }),
 };

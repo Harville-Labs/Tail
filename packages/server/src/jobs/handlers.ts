@@ -8,6 +8,7 @@ import type { JobHandler, JobName } from './index.ts';
 export const SYNC_JOBS = [
   'sync.pull-issue',
   'sync.push-issue',
+  'sync.push-milestone',
   'sync.link-pull-request',
   'sync.poll',
 ] as const satisfies readonly JobName[];
@@ -19,6 +20,7 @@ export function syncJobHandlers(sync: Sync): SyncJobHandlers {
   return {
     'sync.pull-issue': (payload) => sync.pullIssue(payload),
     'sync.push-issue': (payload) => sync.pushIssue(payload),
+    'sync.push-milestone': (payload) => sync.pushMilestone(payload),
     'sync.link-pull-request': (payload) => sync.linkPullRequest(payload),
     'sync.poll': (payload) => sync.poll(payload),
   };
@@ -30,6 +32,7 @@ export async function registerHandlers(runtime: Runtime): Promise<void> {
   const sync = syncJobHandlers(runtime.sync);
   await jobs.work('sync.pull-issue', sync['sync.pull-issue']);
   await jobs.work('sync.push-issue', sync['sync.push-issue']);
+  await jobs.work('sync.push-milestone', sync['sync.push-milestone']);
   await jobs.work('sync.link-pull-request', sync['sync.link-pull-request']);
   await jobs.work('sync.poll', sync['sync.poll']);
   await jobs.work('notify.issue', (payload) => notify.issue(payload));

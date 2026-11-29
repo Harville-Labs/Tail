@@ -1,7 +1,16 @@
-import { type ExternalAuthor, normalizeLabels, type SyncedFields } from '@tail/domain';
+import {
+  type ExternalAuthor,
+  type MilestoneFields,
+  normalizeLabels,
+  OPTIONAL_SYNCED_FIELDS,
+  type OptionalSyncedField,
+  type RemoteFields,
+  type SyncedFields,
+} from '@tail/domain';
 import {
   type ExternalComment,
   type ExternalIssue,
+  type ExternalMilestone,
   type ExternalPullRequest,
   type IssueProvider,
   ProviderError,
@@ -17,14 +26,36 @@ export const FAKE_AUTHOR: ExternalAuthor = {
 };
 const FAKE_BOT: ExternalAuthor = { name: 'tail-bot', url: 'https://github.example/tail-bot' };
 
-type Write = 'createIssue' | 'updateIssue' | 'createComment' | 'updateComment';
+type Write =
+  | 'createIssue'
+  | 'updateIssue'
+  | 'createComment'
+  | 'updateComment'
+  | 'createMilestone'
+  | 'updateMilestone';
+
+const EMPTY_PLANNING = { closeReason: null, milestone: null, dueDate: null, estimate: null };
 
 /**
  * An in-memory provider for sync tests. The webhook secret is sent as the signature. Listings
  * page `pageSize` issues at a time, so checkpointed polls are exercised with few issues.
+ * `carries` lists the optional fields it has, like GitLab with due dates and weight; the rest
+ * are left out of every read. `ignores` lists fields it reads but drops on write, leaving them
+ * out of the write's answer, like a GitLab that refuses weight.
  */
-export function fakeProvider(options: { pageSize?: number; repo?: string } = {}) {
+export function fakeProvider(
+  options: {
+    pageSize?: number;
+    repo?: string;
+    carries?: readonly OptionalSyncedField[];
+    ignores?: readonly OptionalSyncedField[];
+  } = {},
+) {
   const pageSize = options.pageSize ?? 100;
+  const carries = new Set(options.carries ?? OPTIONAL_SYNCED_FIELDS);
+  const ignores = new Set(options.ignores ?? []);
+  const milestones = new Map<string, ExternalMilestone>();
+  let nextMilestone = 500;
   const web = `https://github.example/${options.repo ?? 'acme/app'}`;
   const issues = new Map<string, ExternalIssue>();
   const comments = new Map<string, ExternalComment[]>();
@@ -44,9 +75,25 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
     return new Date(clock);
   }
 
+  function carried(fields: RemoteFields, dropped: ReadonlySet<OptionalSyncedField> = new Set()) {
+    const out: RemoteFields = {
+      ...EMPTY_PLANNING,
+      ...fields,
+      labels: normalizeLabels(fields.labels),
+    };
+    if (out.state === 'open') out.closeReason = null;
+    for (const field of OPTIONAL_SYNCED_FIELDS) {
+      if (!carries.has(field) || dropped.has(field)) delete out[field];
+    }
+    return out;
+  }
+
+  const milestoneTitled = (title: string | null) =>
+    title === null ? undefined : [...milestones.values()].find((m) => m.fields.title === title);
+
   function store(
     number: number,
-    fields: SyncedFields,
+    fields: RemoteFields,
     updatedAt: Date,
     tailId: string | null = null,
     author: ExternalAuthor | null = issues.get(String(number))?.author ?? null,
@@ -56,7 +103,9 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
       externalId: String(number),
       number,
       url: `${web}/issues/${number}`,
-      fields: { ...fields, labels: normalizeLabels(fields.labels) },
+      fields: carried(fields),
+      milestoneId: milestoneTitled(fields.milestone)?.externalId ?? null,
+      stateReason: fields.state === 'closed' ? (fields.closeReason ?? 'completed') : null,
       updatedAt,
       tailId,
       copies: [...copies],
@@ -101,6 +150,27 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
   function requireIssue(externalId: string) {
     if (!issues.has(externalId))
       throw new ProviderError('not_found', `No fake issue ${externalId}.`);
+  }
+
+  function saveMilestone(externalId: string, fields: MilestoneFields, at?: Date) {
+    const milestone: ExternalMilestone = {
+      externalId,
+      url: `${web}/milestone/${externalId}`,
+      fields,
+      updatedAt: tick(at),
+    };
+    milestones.set(externalId, milestone);
+    return milestone;
+  }
+
+  /** Sync must name the provider's own milestone for the title it sets. */
+  function assertMilestone(title: string | null, milestoneId: string | null) {
+    const expected = milestoneTitled(title)?.externalId ?? null;
+    if (expected !== milestoneId) {
+      throw new Error(
+        `Milestone "${title}" is ${expected} on the fake, but sync sent ${milestoneId}.`,
+      );
+    }
   }
 
   const byUpdate = (a: ExternalIssue, b: ExternalIssue) =>
@@ -154,26 +224,55 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
       return webhookStatus;
     },
     issueUrlPrefix: () => `${web}/issues/`,
-    async createIssue({ fields, tailId, copies }) {
+    async createIssue({ fields, tailId, copies, milestoneId }) {
       check();
-      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT, copies);
+      assertMilestone(fields.milestone, milestoneId);
+      const kept = Object.fromEntries([...ignores].map((field) => [field, EMPTY_PLANNING[field]]));
+      const issue = store(nextNumber++, { ...fields, ...kept }, tick(), tailId, FAKE_BOT, copies);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
-      return issue;
+      return { ...issue, fields: carried(issue.fields, ignores) };
     },
-    async updateIssue({ externalId, patch, copies }) {
+    async updateIssue({ externalId, patch, copies, milestoneId }) {
       check();
       requireIssue(externalId);
+      if (patch.milestone !== undefined) assertMilestone(patch.milestone, milestoneId ?? null);
       const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
       const body = patch.body !== undefined;
-      return store(
+      const accepted = Object.fromEntries(
+        Object.entries(patch).filter(
+          ([field]) =>
+            !ignores.has(field as OptionalSyncedField) &&
+            (carries.has(field as OptionalSyncedField) ||
+              !OPTIONAL_SYNCED_FIELDS.includes(field as OptionalSyncedField)),
+        ),
+      );
+      const issue = store(
         current.number,
-        { ...current.fields, ...patch },
+        { ...current.fields, ...accepted },
         tick(),
         body ? null : current.tailId,
         current.author,
         body ? copies : current.copies,
       );
+      return { ...issue, fields: carried(issue.fields, ignores) };
+    },
+    async listMilestones() {
+      check();
+      return [...milestones.values()];
+    },
+    async createMilestone({ fields }) {
+      check();
+      const milestone = saveMilestone(String(nextMilestone++), fields);
+      writes.push({ kind: 'createMilestone', externalId: milestone.externalId });
+      return milestone;
+    },
+    async updateMilestone({ externalId, patch }) {
+      check();
+      const current = milestones.get(externalId);
+      if (!current) throw new ProviderError('not_found', `No fake milestone ${externalId}.`);
+      writes.push({ kind: 'updateMilestone', externalId });
+      return saveMilestone(externalId, { ...current.fields, ...patch });
     },
     async getPullRequest({ externalId }) {
       check();
@@ -210,7 +309,7 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
     writes,
     /** An issue someone opened on the provider. */
     open(fields: Partial<SyncedFields> & { title: string }, updatedAt?: Date) {
-      const full = { body: '', state: 'open' as const, labels: [], ...fields };
+      const full = { body: '', state: 'open' as const, labels: [], milestone: null, ...fields };
       return store(nextNumber++, full, tick(updatedAt), null, FAKE_AUTHOR);
     },
     /** An edit someone made on the provider. */
@@ -219,6 +318,18 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
       if (!current) throw new Error(`No fake issue ${externalId}`);
       const tailId = patch.body === undefined ? current.tailId : null;
       return store(current.number, { ...current.fields, ...patch }, tick(updatedAt), tailId);
+    },
+    milestones,
+    /** A milestone someone made on the provider. */
+    milestone(fields: Partial<MilestoneFields> & { title: string }, updatedAt?: Date) {
+      const full = { description: '', dueDate: null, state: 'open' as const, ...fields };
+      return saveMilestone(String(nextMilestone++), full, updatedAt);
+    },
+    /** An edit someone made to a milestone on the provider. */
+    editMilestone(externalId: string, patch: Partial<MilestoneFields>, updatedAt?: Date) {
+      const current = milestones.get(externalId);
+      if (!current) throw new Error(`No fake milestone ${externalId}`);
+      return saveMilestone(externalId, { ...current.fields, ...patch }, updatedAt);
     },
     /** Someone deleted or transferred the issue. */
     remove(externalId: string) {
@@ -283,6 +394,9 @@ export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProv
     issueUrlPrefix: (connection) => pick({ connection }).issueUrlPrefix(connection),
     createIssue: (input) => pick(input).createIssue(input),
     updateIssue: (input) => pick(input).updateIssue(input),
+    listMilestones: (input) => pick(input).listMilestones(input),
+    createMilestone: (input) => pick(input).createMilestone(input),
+    updateMilestone: (input) => pick(input).updateMilestone(input),
     getPullRequest: (input) => pick(input).getPullRequest(input),
     listPullRequestsUpdatedSince: (input) => pick(input).listPullRequestsUpdatedSince(input),
     listComments: (input) => pick(input).listComments(input),

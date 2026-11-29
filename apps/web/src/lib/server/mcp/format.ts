@@ -1,9 +1,10 @@
-import { CATEGORY_LABELS, type ProjectStatus } from '@tail/domain';
+import { CATEGORY_LABELS, formatPoints, type ProjectStatus } from '@tail/domain';
 import type {
   CommentView,
   ExternalLinkView,
   IssueView,
   LabelView,
+  MilestoneView,
   ProjectView,
 } from '@tail/server';
 
@@ -18,6 +19,9 @@ export function issueSummary(issue: IssueView) {
     type: issue.type,
     assignee: issue.assignee?.name ?? null,
     labels: issue.labels.map((label) => label.name),
+    milestone: issue.milestone?.title ?? null,
+    dueDate: issue.dueDate,
+    estimate: issue.estimate,
     version: issue.version,
     updatedAt: issue.updatedAt.toISOString(),
   };
@@ -28,6 +32,9 @@ export function issueLine(issue: IssueView): string {
   const extras = [
     issue.assignee ? `assignee: ${issue.assignee.name}` : null,
     issue.labels.length > 0 ? `labels: ${issue.labels.map((l) => l.name).join(', ')}` : null,
+    issue.milestone ? `milestone: ${issue.milestone.title}` : null,
+    issue.dueDate ? `due: ${issue.dueDate}` : null,
+    issue.estimate !== null ? `estimate: ${formatPoints(issue.estimate)}` : null,
   ].filter(Boolean);
   const suffix = extras.length > 0 ? ` (${extras.join('; ')})` : '';
   return `${issue.key} [${tags.filter(Boolean).join(', ')}] ${issue.title}${suffix}`;
@@ -87,6 +94,7 @@ export function issueOutput(
     `Status: ${issue.status.name} · Priority: ${issue.priority} · Type: ${issue.type} · Version: ${issue.version}`,
     `Assignee: ${issue.assignee?.name ?? 'none'} · Reporter: ${issue.reporter?.name ?? issue.reporterEmail ?? 'unknown'}`,
     `Labels: ${issue.labels.map((l) => l.name).join(', ') || 'none'}`,
+    `Milestone: ${issue.milestone?.title ?? 'none'} · Due: ${issue.dueDate ?? 'none'} · Estimate: ${issue.estimate === null ? 'none' : formatPoints(issue.estimate)}`,
     ...links.map(linkLine),
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
@@ -151,5 +159,32 @@ export function labelsOutput(projectKey: string, labels: LabelView[]): ToolOutpu
         ? `${projectKey} has no labels.`
         : `${projectKey} labels: ${labels.map((l) => l.name).join(', ')}`,
     data: { labels: labels.map(({ name, color }) => ({ name, color })) },
+  };
+}
+
+function milestoneLine(m: MilestoneView): string {
+  const { progress } = m;
+  const points = progress.points
+    ? `, ${formatPoints(progress.points.closed)} of ${formatPoints(progress.points.total)}`
+    : '';
+  const due = m.dueDate ? `due ${m.dueDate}` : 'no due date';
+  return `${m.title} [${m.state}, ${due}] ${progress.closed} of ${progress.total} issues closed${points}`;
+}
+
+export function milestonesOutput(projectKey: string, milestones: MilestoneView[]): ToolOutput {
+  return {
+    text:
+      milestones.length === 0
+        ? `${projectKey} has no milestones.`
+        : `${projectKey} milestones, open first:\n${milestones.map(milestoneLine).join('\n')}`,
+    data: {
+      milestones: milestones.map(({ title, description, dueDate, state, progress }) => ({
+        title,
+        description,
+        dueDate,
+        state,
+        progress,
+      })),
+    },
   };
 }

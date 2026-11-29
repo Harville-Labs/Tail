@@ -1,8 +1,6 @@
 import {
   type ClosingSyntax,
-  normalizeLabels,
   type PullRequestState,
-  readDescription,
   readMarker,
   withMarker,
   writeDescription,
@@ -11,32 +9,17 @@ import { z } from 'zod';
 import type { GitHubAppClient } from './github-app.ts';
 import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
 import { call, octokit, parse, repoParts } from './github-client.ts';
+import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
 import {
   DEFAULT_BASE_URLS,
   type ExternalComment,
-  type ExternalIssue,
   type ExternalPullRequest,
-  externalAuthor,
   type IssuePage,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
 } from './types.ts';
-
-const Label = z.union([z.string(), z.object({ name: z.string() })]);
-
-const Issue = z.object({
-  number: z.number().int(),
-  html_url: z.string(),
-  title: z.string(),
-  body: z.string().nullish(),
-  state: z.enum(['open', 'closed']),
-  labels: z.array(Label),
-  user: z.object({ login: z.string(), html_url: z.string() }).nullish(),
-  updated_at: z.string(),
-  pull_request: z.unknown().optional(),
-});
 
 const PullRequest = z.object({
   number: z.number().int(),
@@ -97,24 +80,6 @@ const Comment = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
-
-/** Reads an issue. Issues the app itself opened carry no author: Tail wrote them. */
-function toIssue(data: unknown, bot: string | null): ExternalIssue {
-  const issue = parse(Issue, data);
-  const { body, tailId, copies } = readDescription(issue.body ?? '');
-  const names = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
-  return {
-    externalId: String(issue.number),
-    number: issue.number,
-    url: issue.html_url,
-    fields: { title: issue.title, body, state: issue.state, labels: normalizeLabels(names) },
-    updatedAt: new Date(issue.updated_at),
-    tailId,
-    copies,
-    author:
-      issue.user?.login === bot ? null : externalAuthor(issue.user?.login, issue.user?.html_url),
-  };
-}
 
 const PAGE_SIZE = 100;
 const RECENT_ISSUES = 50;
@@ -287,7 +252,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return `${web}/${repo}/issues/`;
     },
 
-    async createIssue({ connection, signal, fields, tailId, copies }) {
+    async createIssue({ connection, signal, fields, tailId, copies, milestoneId }) {
       const { octokit, owner, repo, bot } = await client(connection, signal);
       const { data } = await call(() =>
         octokit.rest.issues.create({
@@ -296,30 +261,90 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
           title: fields.title,
           body: writeDescription(fields.body, { copies, tailId }),
           labels: fields.labels,
+          ...(milestoneId !== null && { milestone: Number(milestoneId) }),
         }),
       );
       const created = toIssue(data, bot);
       if (fields.state === 'open') return created;
       const { data: closed } = await call(() =>
-        octokit.rest.issues.update({ owner, repo, issue_number: created.number, state: 'closed' }),
+        octokit.rest.issues.update({
+          owner,
+          repo,
+          issue_number: created.number,
+          state: 'closed',
+          state_reason: fields.closeReason ?? 'completed',
+        }),
       );
       return toIssue(closed, bot);
     },
 
-    async updateIssue({ connection, signal, externalId, patch, copies }) {
+    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId }) {
       const { octokit, owner, repo, bot } = await client(connection, signal);
+      const issue_number = Number(externalId);
+      const reason = patch.closeReason ?? null;
+      if (patch.state === undefined && reason !== null) {
+        // GitHub ignores state_reason unless the state changes, so a new reason on a closed
+        // issue needs a reopen first.
+        await call(() => octokit.rest.issues.update({ owner, repo, issue_number, state: 'open' }));
+      }
+      const closes = patch.state === 'closed' || (patch.state === undefined && reason !== null);
       const { data } = await call(() =>
         octokit.rest.issues.update({
           owner,
           repo,
-          issue_number: Number(externalId),
+          issue_number,
           ...(patch.title !== undefined && { title: patch.title }),
           ...(patch.body !== undefined && { body: writeDescription(patch.body, { copies }) }),
-          ...(patch.state !== undefined && { state: patch.state }),
+          ...(patch.state === 'open' && { state: 'open' as const }),
+          ...(closes && { state: 'closed' as const, state_reason: reason ?? 'completed' }),
           ...(patch.labels !== undefined && { labels: patch.labels }),
+          ...(patch.milestone !== undefined && {
+            milestone: milestoneId ? Number(milestoneId) : null,
+          }),
         }),
       );
       return toIssue(data, bot);
+    },
+
+    async listMilestones({ connection, signal }) {
+      const { octokit, owner, repo } = await client(connection, signal);
+      const rows = await call(() =>
+        octokit.paginate(octokit.rest.issues.listMilestones, {
+          owner,
+          repo,
+          state: 'all',
+          per_page: 100,
+        }),
+      );
+      return rows.map(toMilestone);
+    },
+
+    async createMilestone({ connection, signal, fields }) {
+      const { octokit, owner, repo } = await client(connection, signal);
+      const { data } = await call(() =>
+        octokit.rest.issues.createMilestone({
+          owner,
+          repo,
+          title: fields.title,
+          description: fields.description,
+          state: fields.state,
+          ...milestoneBody({ dueDate: fields.dueDate }),
+        }),
+      );
+      return toMilestone(data);
+    },
+
+    async updateMilestone({ connection, signal, externalId, patch }) {
+      const { octokit, owner, repo } = await client(connection, signal);
+      const { data } = await call(() =>
+        octokit.request('PATCH /repos/{owner}/{repo}/milestones/{milestone_number}', {
+          owner,
+          repo,
+          milestone_number: Number(externalId),
+          ...milestoneBody(patch),
+        }),
+      );
+      return toMilestone(data);
     },
 
     async getPullRequest({ connection, signal, externalId }) {

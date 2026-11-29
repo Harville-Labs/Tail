@@ -93,4 +93,20 @@ describe('activity', () => {
       'unlinked this issue: its copy #12 was deleted, moved, or made private on the provider',
     );
   });
+
+  test('milestone, due date, and estimate changes read as sentences', () => {
+    const line = (field: string, from: unknown, to: unknown) =>
+      describeEvents([event('issue.updated', { changes: { [field]: { from, to } } })], names)[0]
+        ?.text;
+    const v1 = { id: 'm1', title: 'v1.0' };
+    const v2 = { id: 'm2', title: 'v2.0' };
+    expect(line('milestone', null, v1)).toBe('added this to milestone v1.0');
+    expect(line('milestone', v1, v2)).toBe('moved this from milestone v1.0 to v2.0');
+    expect(line('milestone', v1, null)).toBe('removed this from milestone v1.0');
+    expect(line('dueDate', null, '2026-12-01')).toBe('set the due date to Dec 1, 2026');
+    expect(line('dueDate', '2026-12-01', null)).toBe('removed the due date');
+    expect(line('estimate', null, 3)).toBe('set the estimate to 3 pts');
+    expect(line('estimate', 3, 1)).toBe('set the estimate to 1 pt');
+    expect(line('estimate', 3, null)).toBe('removed the estimate');
+  });
 });

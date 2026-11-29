@@ -19,9 +19,19 @@ describe('attachment links across sync', () => {
     );
     const created = await github.createIssue({
       connection,
-      fields: { title: 'Bug', body: `See ${link}`, state: 'open', labels: [] },
+      fields: {
+        title: 'Bug',
+        body: `See ${link}`,
+        state: 'open',
+        labels: [],
+        closeReason: null,
+        milestone: null,
+        dueDate: null,
+        estimate: null,
+      },
       tailId: '0193a0d2-0000-7000-8000-00000000000b',
       copies: [],
+      milestoneId: null,
     });
     expect(fake.issues.get(created.externalId)?.fields.body).toBe(
       `See ![shot](${origin}/attachments/0193a0d2-0000-7000-8000-00000000000a/shot.png)`,

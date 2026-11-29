@@ -1,6 +1,6 @@
-import { IntegrationId, type IssueId, webhookHealth } from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import { integrations, issues } from '../db/schema/index.ts';
+import { IntegrationId, type IssueId, type MilestoneId, webhookHealth } from '@tail/domain';
+import { and, eq, inArray } from 'drizzle-orm';
+import { integrations, issues, milestoneLinks } from '../db/schema/index.ts';
 import type { ProviderKind, WebhookRequest } from '../providers/types.ts';
 import { schedulePoll } from '../services/integrations.ts';
 import {
@@ -14,6 +14,7 @@ import {
 } from './context.ts';
 import { applyInstallationEvent, integrationsFor, parseAppDelivery } from './github-app-webhook.ts';
 import { pullRemoteIssue, pushLocalIssue } from './issues.ts';
+import { syncMilestoneLinks } from './milestones.ts';
 import { pollOnce } from './poll.ts';
 import { syncPullRequest } from './pull-requests.ts';
 
@@ -133,6 +134,24 @@ export function createSync(deps: SyncDeps) {
         const env = syncEnv(deps, row);
         await recordingErrors(env, () =>
           withIntegrationLock(env, () => pushLocalIssue(env, payload.issueId)),
+        );
+      }
+    },
+
+    /** Merges a Tail milestone with its copy in every repository that has one. */
+    async pushMilestone(payload: { milestoneId: MilestoneId }) {
+      const linked = db
+        .select({ id: milestoneLinks.integrationId })
+        .from(milestoneLinks)
+        .where(eq(milestoneLinks.milestoneId, payload.milestoneId));
+      const rows = await db
+        .select()
+        .from(integrations)
+        .where(and(inArray(integrations.id, linked), eq(integrations.status, 'active')));
+      for (const row of rows) {
+        const env = syncEnv(deps, row);
+        await recordingErrors(env, () =>
+          withIntegrationLock(env, () => syncMilestoneLinks(env, payload.milestoneId)),
         );
       }
     },

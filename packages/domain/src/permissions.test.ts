@@ -22,6 +22,7 @@ const docTable: Record<Action, readonly ProjectRole[]> = {
   'issue.triage': ['owner', 'maintainer', 'member'],
   'label.manage': ['owner', 'maintainer'],
   'status.manage': ['owner', 'maintainer'],
+  'milestone.manage': ['owner', 'maintainer'],
   'intake.manage': ['owner', 'maintainer'],
   'integration.manage': ['owner', 'maintainer'],
   'notification.manage': ['owner', 'maintainer'],
@@ -89,6 +90,7 @@ describe('projectAccess and allows', () => {
     expect(allows(own, 'issue.create')).toBe(true);
     expect(allows(own, 'issue.edit')).toBe(true);
     expect(allows(own, 'comment.create')).toBe(true);
+    expect(allows(own, 'milestone.manage')).toBe(true);
     expect(allows(own, 'issue.delete')).toBe(false);
     expect(allows(own, 'member.manage')).toBe(false);
     expect(allows(projectAccess(sync, otherProject, null), 'issue.read')).toBe(false);
