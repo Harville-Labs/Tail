@@ -148,6 +148,13 @@
       "when": 1795977674090,
       "tag": "0020_cycles",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795979015400,
+      "tag": "0021_saved_views_bulk_edit",
+      "breakpoints": true
     }
   ]
 }
