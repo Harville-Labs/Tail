@@ -25,9 +25,11 @@ dump() {
   kubectl get pods -A -o wide >&2 || true
   echo "--- events" >&2
   kubectl -n "$ns" get events --sort-by=.lastTimestamp >&2 || true
-  for pod in $(kubectl -n "$ns" get pods -o name 2>/dev/null); do
-    echo "--- logs $pod" >&2
-    kubectl -n "$ns" logs "$pod" --all-containers --tail=80 >&2 || true
+  for namespace in "$ns" deps; do
+    for pod in $(kubectl -n "$namespace" get pods -o name 2>/dev/null); do
+      echo "--- logs $namespace/$pod" >&2
+      kubectl -n "$namespace" logs "$pod" --all-containers --tail=80 >&2 || true
+    done
   done
 }
 trap 'status=$?; [ "$status" -eq 0 ] || dump; exit "$status"' EXIT
@@ -77,6 +79,8 @@ spec:
   template:
     metadata: { labels: { app: s3 } }
     spec:
+      # SeaweedFS reads S3_PORT, which a Service named s3 would set to tcp://...
+      enableServiceLinks: false
       containers:
         - name: seaweedfs
           image: chrislusf/seaweedfs:4.55
