@@ -8,6 +8,7 @@ import { Sidebar, Tooltip } from '@sivir-ui/svelte';
 import type { ProjectRole } from '@tail/domain';
 import { type Snippet, tick } from 'svelte';
 import { allowed } from '#lib/access.ts';
+import { pageWidth } from '#lib/page-width.ts';
 import { matchShortcut, type ShortcutAction } from '#lib/shortcuts.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
@@ -207,7 +208,11 @@ function onkeydown(event: KeyboardEvent) {
       <Sidebar.Trigger aria-label="Open navigation" />
       <a href="/projects" class="font-semibold">Tail</a>
     </div>
-    <div id="main" tabindex="-1" class="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 outline-none md:px-8 md:py-8">
+    <div
+      id="main"
+      tabindex="-1"
+      class="mx-auto w-full min-w-0 px-4 py-6 outline-none md:px-8 md:py-8 {pageWidth(page.route.id) === 'full' ? 'max-w-none' : 'max-w-6xl'}"
+    >
       {@render children()}
     </div>
   </Sidebar.Inset>
