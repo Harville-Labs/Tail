@@ -1,6 +1,7 @@
 import { Octokit } from '@octokit/rest';
 import type { z } from 'zod';
 import { DEFAULT_BASE_URLS, ProviderError } from './types.ts';
+import { unreachable } from './unreachable.ts';
 
 export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const result = schema.safeParse(data);
@@ -34,7 +35,11 @@ export function toProviderError(error: unknown, forbidden?: string): unknown {
   if (error instanceof ProviderError) return error;
   const status = httpStatus(error);
   if (status === null || !(error instanceof Error)) {
-    return new ProviderError('unavailable', 'GitHub could not be reached.', { cause: error });
+    return unreachable(
+      'GitHub',
+      error,
+      (message) => new ProviderError('unavailable', message, { cause: error }),
+    );
   }
   const headers = 'response' in error ? (error.response as { headers?: unknown })?.headers : null;
   const remaining = header(headers, 'x-ratelimit-remaining');
