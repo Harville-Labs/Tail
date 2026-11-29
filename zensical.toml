@@ -16,6 +16,7 @@ nav = [
     "guide/projects.md",
     "guide/inbox.md",
     "guide/issues.md",
+    "guide/views.md",
     "guide/milestones.md",
     "guide/cycles.md",
     "guide/templates.md",
