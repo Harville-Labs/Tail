@@ -10,7 +10,7 @@ Every endpoint except `/api/v1/intake` and `/api/v1/openapi.json` takes a person
 curl -H "Authorization: Bearer tail_pat_..." https://tail.example.com/api/v1/projects
 ```
 
-Create tokens from a signed-in browser session; a token cannot create other tokens. A token acts as its user, with that user's project roles. A read-only token (scope `read`) may only read issues and comments, whatever the role. A missing, unknown, expired, or revoked token answers `401` with a `WWW-Authenticate: Bearer` header.
+Create tokens on **API tokens** in your settings (your name, then **API tokens**), from a signed-in browser session; a token cannot create other tokens. Each token has a name, read-only or read and write access, and an expiry of 30 days, 90 days, 1 year, or never. Tail shows the token once, with a curl example and an MCP client config to copy. A token acts as its user, with that user's project roles. A read-only token (scope `read`) may only read issues and comments, whatever the role. A missing, unknown, expired, or revoked token answers `401` with a `WWW-Authenticate: Bearer` header.
 
 ## Endpoints
 

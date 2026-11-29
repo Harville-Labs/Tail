@@ -7,5 +7,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const actor = requireSession(locals, url);
   const { services } = await runtime();
   if (await services.setup.due(actor)) redirect(303, '/setup');
-  return { projects: await orHttpError(services.projects.list(actor)) };
+  const [projects, openIssues] = await Promise.all([
+    orHttpError(services.projects.list(actor)),
+    orHttpError(services.projects.openIssueCounts(actor)),
+  ]);
+  return { projects, openIssues };
 };

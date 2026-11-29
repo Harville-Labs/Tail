@@ -85,13 +85,15 @@ const reasonLabel = (reason: string) => INBOX_REASON_LABELS[reason as InboxReaso
     : 'Updates on issues you’re assigned, mentioned in, reported, commented on, or watch.'}
 >
   {#snippet actions()}
+    {#if unread > 0}
     <form method="POST" action="?/readAll" use:enhance={reportFailure} bind:this={readAllForm}>
-      <Button type="submit" variant="outline" size="sm" class="gap-1.5" disabled={unread === 0}>
+      <Button type="submit" variant="outline" size="sm" class="gap-1.5">
         <CheckCheck size={14} aria-hidden="true" />
         Mark all read
         <kbd class="ml-1">⇧I</kbd>
       </Button>
     </form>
+    {/if}
   {/snippet}
 </PageHeader>
 

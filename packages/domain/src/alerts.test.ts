@@ -18,7 +18,9 @@ import {
   alertRecipients,
   digestDue,
   findMentions,
+  isSupportedTimeZone,
   localClock,
+  TimeZone,
 } from './alerts.ts';
 import { describeRelated } from './hierarchy.ts';
 import { CommentId, IntakeKeyId, IntegrationId, IssueId } from './ids.ts';
@@ -233,5 +235,16 @@ describe('digestDue', () => {
     expect(digestDue({ ...berlin, digestHour: 8 }, at)).toEqual({ due: true, date: '2026-03-10' });
     expect(digestDue({ ...berlin, digestHour: 9 }, at).due).toBe(false);
     expect(digestDue({ ...berlin, digestHour: 8, lastDigestOn: '2026-03-10' }, at).due).toBe(false);
+  });
+});
+
+describe('digest time zones', () => {
+  test('listed zones and their aliases pass, anything else does not', () => {
+    expect(isSupportedTimeZone('America/Chicago')).toBe(true);
+    expect(isSupportedTimeZone('UTC')).toBe(true);
+    expect(isSupportedTimeZone('Europe/Kiev')).toBe(true);
+    expect(isSupportedTimeZone('Mars/Olympus_Mons')).toBe(false);
+    expect(TimeZone.safeParse(' Europe/Berlin ').data).toBe('Europe/Berlin');
+    expect(TimeZone.safeParse('not a zone').success).toBe(false);
   });
 });

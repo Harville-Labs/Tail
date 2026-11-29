@@ -25,7 +25,7 @@ The inbox follows these rules whatever email level you chose:
 
 Unread issues are bold, and the sidebar shows how many unread entries you have. Both update live while the page is open.
 
-Open an issue from the inbox to mark its entries read. **Mark all read** marks everything read. **Archive** hides an issue's entries until something new happens on it.
+Open an issue from the inbox to mark its entries read. **Mark all read**, shown while something is unread, marks everything read. **Archive** hides an issue's entries until something new happens on it.
 
 | Keys          | Action                          |
 | ------------- | ------------------------------- |

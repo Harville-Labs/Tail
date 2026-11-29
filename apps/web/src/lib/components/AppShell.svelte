@@ -4,7 +4,7 @@ import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 import Inbox from '@lucide/svelte/icons/inbox';
 import Plus from '@lucide/svelte/icons/plus';
 import Search from '@lucide/svelte/icons/search';
-import { Sidebar } from '@sivir-ui/svelte';
+import { Sidebar, Tooltip } from '@sivir-ui/svelte';
 import type { ProjectRole } from '@tail/domain';
 import { type Snippet, tick } from 'svelte';
 import { allowed } from '#lib/access.ts';
@@ -40,6 +40,14 @@ let pending: string | null = null;
 const currentKey = $derived(page.params.key ?? null);
 const creatable = $derived(projects.filter((p) => allowed(p.role, 'issue.create')));
 const path = $derived(page.url.pathname);
+const newIssueBlocked = $derived(
+  creatable.length > 0
+    ? null
+    : projects.length === 0
+      ? 'Create or join a project to file issues'
+      : 'Your role in your projects can’t create issues',
+);
+const searchBlocked = $derived(projects.length === 0 ? 'Create or join a project to search' : null);
 
 async function focusSearch() {
   let field = document.querySelector<HTMLInputElement>('[data-search]');
@@ -133,20 +141,32 @@ function onkeydown(event: KeyboardEvent) {
               <Sidebar.ItemLabel>My issues</Sidebar.ItemLabel>
             </Sidebar.ItemButton>
           </Sidebar.Item>
-          <Sidebar.Item>
-            <Sidebar.ItemButton onclick={() => run('new-issue')} disabled={creatable.length === 0}>
-              <Plus size={16} aria-hidden="true" />
-              <Sidebar.ItemLabel>New issue</Sidebar.ItemLabel>
-              <kbd class="ml-auto">C</kbd>
-            </Sidebar.ItemButton>
-          </Sidebar.Item>
-          <Sidebar.Item>
-            <Sidebar.ItemButton onclick={() => run('search')} disabled={projects.length === 0}>
-              <Search size={16} aria-hidden="true" />
-              <Sidebar.ItemLabel>Search</Sidebar.ItemLabel>
-              <kbd class="ml-auto">/</kbd>
-            </Sidebar.ItemButton>
-          </Sidebar.Item>
+          {#each [
+            { action: 'new-issue' as const, label: 'New issue', key: 'C', icon: Plus, blocked: newIssueBlocked },
+            { action: 'search' as const, label: 'Search', key: '/', icon: Search, blocked: searchBlocked },
+          ] as item (item.action)}
+            <Sidebar.Item>
+              {#if item.blocked}
+                <Tooltip.Root placement="right">
+                  <Tooltip.Trigger class="w-full">
+                    <Sidebar.ItemButton aria-disabled="true" aria-describedby="why-{item.action}">
+                      <item.icon size={16} aria-hidden="true" />
+                      <Sidebar.ItemLabel>{item.label}</Sidebar.ItemLabel>
+                      <kbd class="ml-auto">{item.key}</kbd>
+                    </Sidebar.ItemButton>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>{item.blocked}</Tooltip.Content>
+                </Tooltip.Root>
+                <span id="why-{item.action}" class="sr-only">{item.blocked}</span>
+              {:else}
+                <Sidebar.ItemButton onclick={() => run(item.action)}>
+                  <item.icon size={16} aria-hidden="true" />
+                  <Sidebar.ItemLabel>{item.label}</Sidebar.ItemLabel>
+                  <kbd class="ml-auto">{item.key}</kbd>
+                </Sidebar.ItemButton>
+              {/if}
+            </Sidebar.Item>
+          {/each}
         </Sidebar.Menu>
       </div>
     </Sidebar.Header>

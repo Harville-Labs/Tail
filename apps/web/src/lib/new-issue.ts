@@ -27,3 +27,11 @@ export function draftFor(
     labelIds: [...(template?.labelIds ?? [])],
   };
 }
+
+/** The template a template choice names, or null for a blank issue or an id that isn't there. */
+export function templateById<T extends { id: string }>(
+  templates: readonly T[],
+  id: string,
+): T | null {
+  return templates.find((t) => t.id === id) ?? null;
+}

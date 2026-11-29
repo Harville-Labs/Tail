@@ -75,23 +75,17 @@ const WATCH_VALUES: Record<WatchChoice, boolean | null> = {
   default: null,
 };
 
-export function watchChoices(state: IssueWatchState): { value: WatchChoice; label: string }[] {
-  if (state === 'watching') {
-    return [
-      { value: 'default', label: 'Unwatch' },
-      { value: 'mute', label: 'Mute' },
-    ];
-  }
-  if (state === 'muted') {
-    return [
-      { value: 'default', label: 'Unmute' },
-      { value: 'watch', label: 'Watch' },
-    ];
-  }
-  return [
-    { value: 'watch', label: 'Watch' },
-    { value: 'mute', label: 'Mute' },
-  ];
+export const WATCH_CHOICES: { value: WatchChoice; label: string }[] = [
+  { value: 'default', label: 'Default' },
+  { value: 'watch', label: 'Watch' },
+  { value: 'mute', label: 'Mute' },
+];
+
+/** Which watch choice an issue's watch state shows as selected. */
+export function watchChoiceOf(state: IssueWatchState): WatchChoice {
+  if (state === 'watching') return 'watch';
+  if (state === 'muted') return 'mute';
+  return 'default';
 }
 
 /** The issue subscription a Watch form asks for: true, false, null, or undefined when invalid. */

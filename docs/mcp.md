@@ -149,7 +149,7 @@ A member asks their assistant to plan v1. The assistant works from the tool list
 
 ## Client setup
 
-Create a personal API token in Tail first. Replace `https://tail.example.com` with your Tail's address and `tail_pat_...` with the token. Prefer a read-only token for an assistant that only needs to look things up.
+Create a personal API token in Tail first, under your name, then **API tokens**. That page also shows this instance's MCP address, and after you create a token it shows a config snippet with the address and token filled in. Replace `https://tail.example.com` with your Tail's address and `tail_pat_...` with the token. Prefer a read-only token for an assistant that only needs to look things up.
 
 ### Claude Code
 

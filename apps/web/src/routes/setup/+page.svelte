@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Alert, Button, Card, Input, TaskSteps } from '@sivir-ui/svelte';
+import Check from '@lucide/svelte/icons/check';
+import { Alert, Button, Card, Input } from '@sivir-ui/svelte';
 import { untrack } from 'svelte';
 import FormError from '#lib/components/FormError.svelte';
 import GitHubAppForm from '#lib/components/GitHubAppForm.svelte';
@@ -91,7 +92,26 @@ function back() {
   </header>
 
   <div class="grid gap-8 md:grid-cols-[13rem_1fr]">
-    <TaskSteps steps={STEPS} {current} label="Setup progress" class="md:pt-2" />
+    <ol aria-label="Setup progress" class="flex flex-col gap-1 md:pt-2">
+      {#each STEPS as step, i (step.id)}
+        {@const phase = i < current ? 'done' : i === current ? 'current' : 'todo'}
+        <li aria-current={phase === 'current' ? 'step' : undefined} class="flex h-8 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-medium tabular-nums {phase === 'current'
+              ? 'bg-primary text-[var(--color-on-primary)]'
+              : phase === 'done'
+                ? 'bg-accent-tint text-primary'
+                : 'text-foreground-muted shadow-[inset_0_0_0_var(--border-size)_var(--color-border-strong)]'}"
+          >
+            {#if phase === 'done'}<Check size={12} strokeWidth={2.5} />{:else}{i + 1}{/if}
+          </span>
+          <span class={phase === 'current' ? 'font-medium text-foreground' : phase === 'done' ? 'text-foreground' : 'text-foreground-muted'}>
+            {step.label}{#if phase === 'done'}<span class="sr-only"> (done)</span>{/if}
+          </span>
+        </li>
+      {/each}
+    </ol>
 
     <div class="flex min-w-0 flex-col gap-4">
       <FormError message={form && 'message' in form ? form.message : undefined} />

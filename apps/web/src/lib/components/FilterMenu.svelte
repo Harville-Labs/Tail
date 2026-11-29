@@ -30,6 +30,7 @@ const chosen = $derived(
   <DropdownMenu.Content>
     {#each options as option (option.value)}
       <DropdownMenu.CheckboxItem
+        class="justify-start"
         checked={selected.includes(option.value)}
         onclick={(e) => e.preventDefault()}
         onCheckedChange={() => onchange(option.value)}

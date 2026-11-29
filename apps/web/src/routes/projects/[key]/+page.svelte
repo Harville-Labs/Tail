@@ -179,12 +179,6 @@ async function more() {
 
 <svelte:window {onkeydown} />
 
-<ViewsControl
-  views={data.views}
-  activeView={data.activeView}
-  canShare={allowed(data.project.role, 'view.manage_shared')}
-/>
-
 <FilterBar
   filters={data.filters}
   members={data.members}
@@ -192,7 +186,15 @@ async function more() {
   milestones={data.milestones}
   cycles={data.cycleSettings.enabled ? data.cycles : []}
   statuses={data.statuses}
-/>
+>
+  {#snippet leading()}
+    <ViewsControl
+      views={data.views}
+      activeView={data.activeView}
+      canShare={allowed(data.project.role, 'view.manage_shared')}
+    />
+  {/snippet}
+</FilterBar>
 
 <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
   {#if issues.length === 0}

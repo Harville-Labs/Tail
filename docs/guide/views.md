@@ -1,6 +1,6 @@
 # Saved views
 
-A saved view is a named set of filters and a sort for the issue list, the board, or My issues. Open it from **Views** above the filters, and the page shows what it saved.
+A saved view is a named set of filters and a sort for the issue list, the board, or My issues. Open it from **Views**, at the start of the search row, and the page shows what it saved.
 
 ## Save a view
 

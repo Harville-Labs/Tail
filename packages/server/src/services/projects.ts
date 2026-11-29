@@ -5,9 +5,9 @@ import {
   ProjectKey,
   type ProjectRole,
 } from '@tail/domain';
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { memberships, projects } from '../db/schema/index.ts';
+import { issues, memberships, projects } from '../db/schema/index.ts';
 import {
   authorize,
   type ProjectRow,
@@ -56,6 +56,28 @@ function view(row: ProjectRow, role: ProjectRole | null): ProjectView {
 export function projectService(ctx: ServiceContext) {
   const { db } = ctx;
 
+  async function list(
+    actor: Actor,
+    input: z.input<typeof ListProjectsInput> = {},
+  ): Promise<ProjectView[]> {
+    const user = requireUser(actor, 'list projects');
+    const { includeArchived } = parseInput(ListProjectsInput, input);
+    const archived: SQL | undefined = includeArchived ? undefined : isNull(projects.archivedAt);
+    const rows = await db
+      .select({ project: projects, role: memberships.role })
+      .from(projects)
+      .leftJoin(
+        memberships,
+        and(eq(memberships.projectId, projects.id), eq(memberships.userId, user.userId)),
+      )
+      .where(archived)
+      .orderBy(asc(projects.name));
+    return rows.flatMap(({ project, role }) => {
+      const effective = effectiveRole(user.instanceRole, role);
+      return effective ? [view(project, effective)] : [];
+    });
+  }
+
   async function getByKey(actor: Actor, key: string): Promise<ProjectView> {
     const parsed = ProjectKey.safeParse(key.toUpperCase());
     if (!parsed.success) throw new NotFoundError('Project not found.');
@@ -90,26 +112,28 @@ export function projectService(ctx: ServiceContext) {
       }
     },
 
-    async list(
-      actor: Actor,
-      input: z.input<typeof ListProjectsInput> = {},
-    ): Promise<ProjectView[]> {
-      const user = requireUser(actor, 'list projects');
-      const { includeArchived } = parseInput(ListProjectsInput, input);
-      const archived: SQL | undefined = includeArchived ? undefined : isNull(projects.archivedAt);
+    list,
+
+    /** How many open issues each listed project holds, by project id. */
+    async openIssueCounts(actor: Actor): Promise<Record<ProjectId, number>> {
+      const visible = await list(actor);
+      const counts = Object.fromEntries(visible.map((p) => [p.id, 0])) as Record<ProjectId, number>;
+      if (visible.length === 0) return counts;
       const rows = await db
-        .select({ project: projects, role: memberships.role })
-        .from(projects)
-        .leftJoin(
-          memberships,
-          and(eq(memberships.projectId, projects.id), eq(memberships.userId, user.userId)),
+        .select({ projectId: issues.projectId, n: count() })
+        .from(issues)
+        .where(
+          and(
+            inArray(
+              issues.projectId,
+              visible.map((p) => p.id),
+            ),
+            isNull(issues.closedAt),
+          ),
         )
-        .where(archived)
-        .orderBy(asc(projects.name));
-      return rows.flatMap(({ project, role }) => {
-        const effective = effectiveRole(user.instanceRole, role);
-        return effective ? [view(project, effective)] : [];
-      });
+        .groupBy(issues.projectId);
+      for (const row of rows) counts[row.projectId] = row.n;
+      return counts;
     },
 
     getByKey,

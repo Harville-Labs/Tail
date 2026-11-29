@@ -1,14 +1,14 @@
 <script lang="ts">
 import { Badge, Button, Textarea } from '@sivir-ui/svelte';
-import { cycleLabel, formatPoints, isClosedCategory } from '@tail/domain';
+import { cycleLabel, isClosedCategory } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
-import DueDate from '#lib/components/DueDate.svelte';
+import DueDateField from '#lib/components/DueDateField.svelte';
+import EstimateField from '#lib/components/EstimateField.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
-import InputField from '#lib/components/InputField.svelte';
 import IssueParent from '#lib/components/IssueParent.svelte';
 import IssueRelations from '#lib/components/IssueRelations.svelte';
 import IssueRepositories from '#lib/components/IssueRepositories.svelte';
@@ -106,9 +106,8 @@ function onkeydown(event: KeyboardEvent) {
 <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
   <article class="flex min-w-0 flex-col gap-6">
     <header class="flex flex-col gap-2">
-      <p class="flex flex-wrap items-center gap-x-2 text-foreground-muted">
-        <span>{issue.key}</span>
-        <span aria-hidden="true">·</span>
+      <p class="text-foreground-muted">
+        <span class="whitespace-nowrap tabular-nums">{issue.key}<span aria-hidden="true" class="pl-1.5">·</span></span>
         <span>
           {origin.text}
           {#if origin.link}
@@ -235,34 +234,8 @@ function onkeydown(event: KeyboardEvent) {
         {/snippet}
       </FieldSelect>
     {/if}
-    <InputField label="Due date" name="dueDate" type="date" value={issue.dueDate ?? ''} version={issue.version} disabled={!canTriage}>
-      {#snippet display()}
-        {#if issue.dueDate}
-          <DueDate dueDate={issue.dueDate} closed={isClosedCategory(issue.status.category)} />
-        {:else}
-          <span class="text-foreground-muted">None</span>
-        {/if}
-      {/snippet}
-      {#snippet hint()}
-        {#if issue.dueDate}
-          <DueDate dueDate={issue.dueDate} closed={isClosedCategory(issue.status.category)} />
-        {/if}
-      {/snippet}
-    </InputField>
-    <InputField
-      label="Estimate"
-      name="estimate"
-      type="number"
-      min={0}
-      max={1000}
-      value={issue.estimate === null ? '' : String(issue.estimate)}
-      version={issue.version}
-      disabled={!canTriage}
-    >
-      {#snippet display()}
-        <span class={issue.estimate === null ? 'text-foreground-muted' : ''}>{issue.estimate === null ? 'None' : formatPoints(issue.estimate)}</span>
-      {/snippet}
-    </InputField>
+    <DueDateField value={issue.dueDate} closed={isClosedCategory(issue.status.category)} version={issue.version} disabled={!canTriage} />
+    <EstimateField value={issue.estimate} version={issue.version} disabled={!canTriage} />
     <IssueParent
       parent={data.relations.parent}
       exclude={[issue.id, ...childIds]}
@@ -272,9 +245,9 @@ function onkeydown(event: KeyboardEvent) {
     />
     <IssueWatch state={data.watch} />
     {#if issue.reporterEmail}
-      <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">
+      <div class="grid min-h-[var(--size-control-md)] grid-cols-[6rem_1fr] items-center gap-2">
         <span class="text-foreground-muted">Reporter</span>
-        <a class="truncate text-primary underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
+        <a class="truncate px-3 text-primary underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
       </div>
     {/if}
     <IssueRepositories links={synced} repositories={data.repositories} canAdd={allowed(role, 'issue.edit')} />

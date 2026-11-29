@@ -42,7 +42,7 @@ Everything happens in one step: if anything fails partway, no issue changes. Peo
 
 ## The board
 
-**Board** shows one column per status, grouped under its category. Move a card by dragging it, by focusing it and pressing ++shift+left++ or ++shift+right++, or with its **Move** menu. The move shows at once. If the server refuses it, the card goes back; if someone else changed the issue first, the board reloads and says so.
+**Board** shows one column per status, grouped by category. A category's name shows above its columns when it adds something, so a lone **Triage** column has no second **Triage** heading above it. Move a card by dragging it, by focusing it and pressing ++shift+left++ or ++shift+right++, or with its **Move** menu. The move shows at once. If the server refuses it, the card goes back; if someone else changed the issue first, the board reloads and says so.
 
 ## Triage
 
@@ -58,7 +58,7 @@ The header says where the issue came from: the web app, the API, MCP, Slack, Dis
 - Linked GitHub or GitLab issues and pull or merge requests are listed with their state.
 - **Also open in…** opens the issue in another repository the project connects. It needs the member role or higher.
 - **Parent**, **Sub-issues**, and **Relations** are described in [Sub-issues, epics, and relations](#sub-issues-epics-and-relations).
-- **Watch** or **Mute** controls whether the issue sends you [email](notifications.md).
+- **Email** switches between **Default**, **Watch**, and **Mute** to control whether the issue sends you [email](notifications.md). Under **Default**, it says whether you are participating.
 
 If someone else saved the issue while you were editing, Tail refuses your edit rather than overwriting theirs and offers **Reload**.
 
@@ -66,7 +66,7 @@ If someone else saved the issue while you were editing, Tail refuses your edit r
 
 An issue can have a parent issue in the same project. An issue with sub-issues is an epic: its page lists them with their status and a progress bar of how many are closed, with their estimate totals when they have estimates, and the list and board show its count, like `1/3`. A sub-issue shows its parent's key. Sub-issues can have their own sub-issues; the page shows one level at a time.
 
-- **Parent**, in the details, sets or changes the parent from a searchable list of the project's issues, or removes it. ++shift+p++ opens it. Tail refuses a parent that is already below the issue, since that would make a loop.
+- **Parent**, in the details, sets the parent from a searchable list of the project's issues. Once set, it links to the parent; its ✕ removes it, and ++shift+p++ opens the list to change it. Tail refuses a parent that is already below the issue, since that would make a loop.
 - **Sub-issues** creates a new sub-issue from a title, or adds an existing issue as one.
 - **Relations** relates the issue to another issue in any project you can read: it **blocks** it, is **blocked by** it, is a **duplicate of** it, or is **duplicated by** it. Each relation shows on both issues.
 
@@ -109,7 +109,7 @@ Attach screenshots, GIFs, videos, and other files by pasting them, dropping them
 | ++shift+x++                       | Select from the last chosen issue to the focused one    |
 | ++esc++                           | Clear the selection                                     |
 
-Shortcuts are off while you type in a field or a menu is open. The inbox has its own keys; see [Inbox and My issues](inbox.md#inbox).
+Press ++question++ for the full list, grouped by where each shortcut works. Shortcuts are off while you type in a field or a menu is open. The inbox has its own keys; see [Inbox and My issues](inbox.md#inbox).
 
 ## Theme
 

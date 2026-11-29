@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Alert, Button, Input, RadioGroup } from '@sivir-ui/svelte';
+import { Alert, Button, RadioGroup } from '@sivir-ui/svelte';
 import {
   ALERT_LEVEL_CHOICES,
   DELIVERY_CHOICES,
@@ -14,6 +14,7 @@ import FormError from '#lib/components/FormError.svelte';
 import FormSelect from '#lib/components/FormSelect.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
 import SettingsSection from '#lib/components/SettingsSection.svelte';
+import TimeZoneSelect from '#lib/components/TimeZoneSelect.svelte';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
 
@@ -76,13 +77,11 @@ $effect(() => {
     </fieldset>
     <div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
       <FormSelect label="Digest time" name="digestHour" options={DIGEST_HOUR_OPTIONS} bind:value={digestHour} />
-      <Input
+      <TimeZoneSelect
         label="Time zone"
         name="timeZone"
-        required
-        autocomplete="off"
         bind:value={timeZone}
-        description="An IANA name, such as Europe/Berlin. The digest goes out at this hour in this zone."
+        description="The digest goes out at this hour in this zone."
       />
     </div>
     <div class="flex items-center gap-3">

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type IssueTemplate, LabelId, StatusId, TemplateId } from '@tail/domain';
-import { draftFor } from './new-issue.ts';
+import { draftFor, templateById } from './new-issue.ts';
 
 const triage = {
   id: StatusId.parse('0193a0d2-0000-7000-8000-000000000001'),
@@ -60,4 +60,11 @@ describe('draftFor', () => {
       labelIds: [],
     });
   });
+});
+
+test('a template choice resolves to its template, or null for blank or unknown', () => {
+  const templates = [{ id: 'a' }, { id: 'b' }];
+  expect(templateById(templates, 'b')).toEqual({ id: 'b' });
+  expect(templateById(templates, '')).toBeNull();
+  expect(templateById(templates, 'gone')).toBeNull();
 });

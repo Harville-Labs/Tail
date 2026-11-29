@@ -91,7 +91,7 @@ async function remove() {
 }
 </script>
 
-<div class="mb-3 flex flex-wrap items-center gap-2">
+<div class="flex min-w-0 flex-wrap items-center gap-2">
   <DropdownMenu.Root>
     <DropdownMenu.Trigger variant={activeView ? 'secondary' : 'ghost'} size="sm" class="gap-1">
       <Bookmark size={14} aria-hidden="true" />
@@ -157,7 +157,7 @@ async function remove() {
 <Modal.Root bind:open={dialogOpen} orientation="vertical">
   <Modal.Content size="sm">
     {#if dialog}
-      <form class="flex flex-col" id="view-dialog-{formId}" onsubmit={submitDialog}>
+      <form class="flex flex-col gap-4" id="view-dialog-{formId}" onsubmit={submitDialog}>
         <Modal.Header>
           <Modal.Title>{dialog.mode === 'save' ? 'Save view' : 'Rename view'}</Modal.Title>
         </Modal.Header>

@@ -23,12 +23,14 @@ let {
 
 let form: HTMLFormElement | undefined = $state();
 let current = $derived(value);
+const longest = $derived(Math.max(...options.map((o) => o.label.length)));
 </script>
 
 <form
   method="POST"
   {action}
   bind:this={form}
+  style:min-width="{longest + 6}ch"
   use:enhance={() =>
     async ({ result, update }) => {
       if (toastFailure(result, "Couldn't save the change")) await invalidateAll();
@@ -45,7 +47,7 @@ let current = $derived(value);
       queueMicrotask(() => form?.requestSubmit());
     }}
   >
-    <Select.Trigger aria-label={label} size="sm">
+    <Select.Trigger aria-label={label} size="sm" class="w-full">
       <span class="min-w-0 truncate">{options.find((o) => o.value === current)?.label ?? ''}</span>
     </Select.Trigger>
     <Select.Content>
