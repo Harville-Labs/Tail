@@ -2,6 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { type IssueFilters, MyIssueView, parseFilters, toListInput } from '@tail/domain';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
+import { loadViews, viewActions } from '#lib/server/views.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE_SIZE = 50;
@@ -32,10 +33,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const view = viewFrom(params.view);
   const filters = filtersFrom(url.searchParams);
   const { services } = await runtime();
-  const [page, labels] = await orHttpError(
+  const [page, labels, views] = await orHttpError(
     Promise.all([
       services.myIssues.list(actor, { ...toListInput(filters), view, limit: PAGE_SIZE }),
       services.myIssues.labelNames(actor),
+      loadViews(services, actor, { projectId: null, page: 'my-issues' }, url),
     ]),
   );
   return {
@@ -44,10 +46,12 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     cursor: page.nextCursor,
     filters,
     labels: labels.map((name) => ({ name })),
+    ...views,
   };
 };
 
 export const actions: Actions = {
+  ...viewActions(async () => ({ projectId: null, page: 'my-issues' })),
   more: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();

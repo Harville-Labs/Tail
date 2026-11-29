@@ -5,6 +5,7 @@ import { projectKey } from '#lib/live.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { moreIssues } from '#lib/server/issue-pages.ts';
 import { runtime } from '#lib/server/runtime.ts';
+import { loadViews, projectOf, viewActions } from '#lib/server/views.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const COLUMN_SIZE = 25;
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ depends, locals, parent, url }) => 
   const statuses = filters.status.length ? all.filter((s) => filters.status.includes(s.id)) : all;
   const input = toListInput(filters);
   const { services } = await runtime();
-  const [counts, columns] = await orHttpError(
+  const [counts, columns, views] = await orHttpError(
     Promise.all([
       services.issues.countByStatus(actor, project.id, input),
       Promise.all(
@@ -30,12 +31,19 @@ export const load: PageServerLoad = async ({ depends, locals, parent, url }) => 
           }),
         })),
       ),
+      loadViews(services, actor, { projectId: project.id, page: 'board' }, url),
     ]),
   );
   const cursors: Partial<Record<string, number | null>> = Object.fromEntries(
     columns.map(({ status, page }) => [status, page.nextCursor]),
   );
-  return { issues: columns.flatMap(({ page }) => page.issues), cursors, counts, filters };
+  return {
+    issues: columns.flatMap(({ page }) => page.issues),
+    cursors,
+    counts,
+    filters,
+    ...views,
+  };
 };
 
 export const actions: Actions = {
@@ -61,6 +69,7 @@ export const actions: Actions = {
       return failAction(caught, {});
     }
   },
+  ...viewActions(async (event) => ({ projectId: await projectOf(event), page: 'board' })),
   move: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();

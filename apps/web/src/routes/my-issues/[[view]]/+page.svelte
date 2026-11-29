@@ -12,6 +12,7 @@ import FilterBar from '#lib/components/FilterBar.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
 import TabNav from '#lib/components/TabNav.svelte';
+import ViewsControl from '#lib/components/ViewsControl.svelte';
 import { whenVisible } from '#lib/infinite-scroll.ts';
 import { issueHref } from '#lib/issues.ts';
 import { fetchMore } from '#lib/load-more.ts';
@@ -73,6 +74,8 @@ async function more() {
 <div class="mb-4">
   <TabNav label="My issues" {tabs} />
 </div>
+
+<ViewsControl views={data.views} activeView={data.activeView} canShare={false} />
 
 <FilterBar
   filters={data.filters}

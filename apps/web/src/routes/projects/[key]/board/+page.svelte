@@ -22,6 +22,7 @@ import {
 import BoardCard from '#lib/components/BoardCard.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
+import ViewsControl from '#lib/components/ViewsControl.svelte';
 import { fetchMore, fetchPages } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';
 import { deserialize } from '$app/forms';
@@ -196,6 +197,8 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
 </script>
 
 <svelte:head><title>Board · {data.project.name} · Tail</title></svelte:head>
+
+<ViewsControl views={data.views} activeView={data.activeView} canShare={allowed(data.project.role, 'view.manage_shared')} />
 
 <FilterBar
   filters={data.filters}

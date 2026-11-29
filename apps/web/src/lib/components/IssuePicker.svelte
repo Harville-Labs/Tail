@@ -9,6 +9,7 @@ let {
   placeholder,
   exclude = [],
   open = $bindable(false),
+  triggerClass = '',
   onpick,
 }: {
   /** The candidates route, answering `{ issues }`. */
@@ -16,6 +17,7 @@ let {
   placeholder: string;
   exclude?: readonly string[];
   open?: boolean;
+  triggerClass?: string;
   onpick: (issue: PickedIssue) => void;
 } = $props();
 
@@ -46,7 +48,7 @@ $effect(() => {
     if (issue) onpick(issue);
   }}
 >
-  <Combobox.Trigger {placeholder} aria-label={placeholder} searchPlacement="menu" variant="ghost" size="sm" class="text-foreground-muted" />
+  <Combobox.Trigger {placeholder} aria-label={placeholder} searchPlacement="menu" variant="ghost" size="sm" class="text-foreground-muted {triggerClass}" />
   <Combobox.Content class="w-96 max-w-[calc(100vw-2rem)]">
     <Combobox.Results>
       {#if issues === null}
