@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createSecretBox, deriveKey, hashToken, randomToken, SecretBoxError } from './crypto.ts';
+import { createSecretBox, deriveKey, randomToken, SecretBoxError } from './crypto.ts';
 
 const key = Buffer.alloc(32, 9);
 
@@ -25,12 +25,9 @@ describe('secret box', () => {
 });
 
 describe('tokens', () => {
-  test('hashes are SHA-256 hex and random tokens carry their prefix', () => {
-    expect(hashToken('abc')).toBe(
-      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-    );
-    const token = randomToken('tail_pat_', 32);
-    expect(token).toMatch(/^tail_pat_[A-Za-z0-9_-]{43}$/);
+  test('random tokens carry their prefix', () => {
+    const token = randomToken('tail_pk_', 32);
+    expect(token).toMatch(/^tail_pk_[A-Za-z0-9_-]{43}$/);
   });
 
   test('derived keys differ by purpose', () => {

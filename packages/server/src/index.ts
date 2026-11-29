@@ -1,6 +1,6 @@
 export { type Auth, actorForSession, createAuth } from './auth.ts';
 export { type Config, ConfigError, getConfig, loadConfig } from './config.ts';
-export { createSecretBox, hashToken, type SecretBox } from './crypto.ts';
+export { createSecretBox, type SecretBox } from './crypto.ts';
 export {
   connect,
   type Database,

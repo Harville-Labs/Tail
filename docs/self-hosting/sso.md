@@ -6,7 +6,22 @@ The Keycloak steps below were tested end to end against Keycloak 26. The other p
 
 ## How configuration works
 
-Everything is set with environment variables, read once at startup. In Helm, put them under the chart's environment values and the client secrets in a Kubernetes Secret.
+Everything is set with environment variables, read once at startup. With Docker Compose, put them in the stack's environment ([compose.md](compose.md)). With Helm, put plain values in `extraEnv` and client secrets in a Secret listed in `extraEnvFrom` ([helm.md](helm.md)):
+
+```yaml
+extraEnv:
+  - name: OIDC_PROVIDERS
+    value: keycloak
+  - name: OIDC_KEYCLOAK_ISSUER
+    value: https://sso.example.com/realms/acme
+  - name: OIDC_KEYCLOAK_CLIENT_ID
+    value: tail
+extraEnvFrom:
+  - secretRef:
+      name: tail-oidc # holds OIDC_KEYCLOAK_CLIENT_SECRET
+```
+
+The variables:
 
 ```sh
 OIDC_PROVIDERS=keycloak,google            # provider ids: lowercase letters and digits
