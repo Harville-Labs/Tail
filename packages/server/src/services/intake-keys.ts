@@ -5,7 +5,7 @@ import {
   LabelId,
   type ProjectId,
 } from '@tail/domain';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { randomToken } from '../crypto.ts';
 import { intakeKeys, projects } from '../db/schema/index.ts';
@@ -116,6 +116,23 @@ export function intakeKeyService(ctx: ServiceContext) {
         actor: { kind: 'intake', intakeKeyId: row.id, projectId: row.projectId },
         allowedOrigins: row.allowedOrigins,
       };
+    },
+
+    /** Whether any active key allows this origin. CORS preflights carry no key, so they ask this. */
+    async allowsOrigin(origin: string): Promise<boolean> {
+      const [row] = await db
+        .select({ id: intakeKeys.id })
+        .from(intakeKeys)
+        .innerJoin(projects, eq(projects.id, intakeKeys.projectId))
+        .where(
+          and(
+            sql`${origin} = any(${intakeKeys.allowedOrigins})`,
+            isNull(intakeKeys.revokedAt),
+            isNull(projects.archivedAt),
+          ),
+        )
+        .limit(1);
+      return row !== undefined;
     },
   };
 }

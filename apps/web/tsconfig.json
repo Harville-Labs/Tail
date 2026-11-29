@@ -11,6 +11,6 @@
     "allowImportingTsExtensions": true,
     "moduleResolution": "bundler",
     "skipLibCheck": true,
-    "types": ["$app/types", "node"]
+    "types": ["$app/types", "node", "bun"]
   }
 }

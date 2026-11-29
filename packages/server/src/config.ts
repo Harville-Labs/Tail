@@ -33,6 +33,12 @@ const Env = z.object({
     )
     .optional(),
   DISCORD_BOT_TOKEN: z.string().min(1).optional(),
+  TAIL_TRUSTED_PROXY_HEADER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9-]+$/, 'must be a header name, like x-forwarded-for')
+    .optional(),
 });
 
 export type Config = {
@@ -43,6 +49,7 @@ export type Config = {
   secretKey: Buffer;
   slack: SlackConfig | null;
   discord: DiscordConfig | null;
+  trustedProxyHeader: string | null;
 };
 
 export type SlackConfig = { signingSecret: string; clientId: string; clientSecret: string };
@@ -103,6 +110,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             botToken: e.DISCORD_BOT_TOKEN ?? null,
           }
         : null,
+    trustedProxyHeader: e.TAIL_TRUSTED_PROXY_HEADER ?? null,
   };
 }
 

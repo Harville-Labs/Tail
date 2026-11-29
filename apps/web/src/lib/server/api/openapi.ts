@@ -1,0 +1,202 @@
+import { z } from 'zod';
+import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
+import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
+import {
+  Comment,
+  CommentList,
+  CreateCommentBody,
+  CreateIssueBody,
+  ErrorBody,
+  Issue,
+  IssueKeyParam,
+  IssuePage,
+  KeyParam,
+  LabelList,
+  ListIssuesQuery,
+  ListProjectsQuery,
+  MemberList,
+  Project,
+  ProjectList,
+  UpdateIssueBody,
+} from './schemas.ts';
+
+const ERRORS = {
+  '400': 'The body is not valid JSON.',
+  '401': 'The token is missing, unknown, expired, or revoked.',
+  '403': 'Your role or the token’s scopes do not allow this.',
+  '404': 'Not found, or you have no access to the project.',
+  '409': 'The issue changed since you read it, or the project is archived.',
+  '413': 'The body is too large.',
+  '415': 'The body is not application/json.',
+  '422': 'The input is invalid; `error.issues` says which fields.',
+  '429': 'Too many requests; wait for `Retry-After` seconds.',
+} as const;
+
+type ErrorStatus = keyof typeof ERRORS;
+
+function errors(...statuses: ErrorStatus[]) {
+  return Object.fromEntries(
+    statuses.map((status) => [
+      status,
+      { description: ERRORS[status], content: { 'application/json': { schema: ErrorBody } } },
+    ]),
+  );
+}
+
+function ok(schema: z.ZodType, description = 'OK', status = '200') {
+  return { [status]: { description, content: { 'application/json': { schema } } } };
+}
+
+function body(schema: z.ZodType) {
+  return { required: true, content: { 'application/json': { schema } } };
+}
+
+const READ = ['401', '403', '404'] as const satisfies ErrorStatus[];
+const WRITE = [
+  '400',
+  '401',
+  '403',
+  '404',
+  '409',
+  '413',
+  '415',
+  '422',
+] as const satisfies ErrorStatus[];
+
+export const paths = {
+  '/api/v1/projects': {
+    get: {
+      operationId: 'listProjects',
+      summary: 'List the projects you can see',
+      requestParams: { query: ListProjectsQuery },
+      responses: { ...ok(ProjectList), ...errors('401', '422') },
+    },
+  },
+  '/api/v1/projects/{key}': {
+    get: {
+      operationId: 'getProject',
+      summary: 'Get a project by key',
+      requestParams: { path: KeyParam },
+      responses: { ...ok(Project), ...errors(...READ) },
+    },
+  },
+  '/api/v1/projects/{key}/issues': {
+    get: {
+      operationId: 'listIssues',
+      summary: 'List issues, newest first',
+      requestParams: { path: KeyParam, query: ListIssuesQuery },
+      responses: { ...ok(IssuePage), ...errors(...READ, '422') },
+    },
+    post: {
+      operationId: 'createIssue',
+      summary: 'Create an issue',
+      requestParams: { path: KeyParam },
+      requestBody: body(CreateIssueBody),
+      responses: { ...ok(Issue, 'Created', '201'), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/projects/{key}/labels': {
+    get: {
+      operationId: 'listLabels',
+      summary: 'List a project’s labels',
+      requestParams: { path: KeyParam },
+      responses: { ...ok(LabelList), ...errors(...READ) },
+    },
+  },
+  '/api/v1/projects/{key}/members': {
+    get: {
+      operationId: 'listMembers',
+      summary: 'List a project’s members and their roles',
+      requestParams: { path: KeyParam },
+      responses: { ...ok(MemberList), ...errors(...READ) },
+    },
+  },
+  '/api/v1/issues/{key}': {
+    get: {
+      operationId: 'getIssue',
+      summary: 'Get an issue by key',
+      requestParams: { path: IssueKeyParam },
+      responses: { ...ok(Issue), ...errors(...READ) },
+    },
+    patch: {
+      operationId: 'updateIssue',
+      summary: 'Update an issue',
+      requestParams: { path: IssueKeyParam },
+      requestBody: body(UpdateIssueBody),
+      responses: { ...ok(Issue), ...errors(...WRITE) },
+    },
+    delete: {
+      operationId: 'deleteIssue',
+      summary: 'Delete an issue (owners only)',
+      requestParams: { path: IssueKeyParam },
+      responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
+    },
+  },
+  '/api/v1/issues/{key}/comments': {
+    get: {
+      operationId: 'listComments',
+      summary: 'List an issue’s comments, oldest first',
+      requestParams: { path: IssueKeyParam },
+      responses: { ...ok(CommentList), ...errors(...READ) },
+    },
+    post: {
+      operationId: 'createComment',
+      summary: 'Comment on an issue',
+      requestParams: { path: IssueKeyParam },
+      requestBody: body(CreateCommentBody),
+      responses: { ...ok(Comment, 'Created', '201'), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/intake': {
+    post: {
+      operationId: 'submitFeedback',
+      summary: 'Submit feedback from a website form',
+      description:
+        'Public: authenticated by an intake key, not a token. Creates a `feedback` issue in `triage`. The body is capped at 16 KiB, and submissions are rate-limited per key and per client address.',
+      security: [],
+      requestParams: {
+        header: z.object({
+          [INTAKE_KEY_HEADER]: z.string().optional().meta({
+            description: 'The public intake key, tail_pk_... (or send it in the `key` field).',
+          }),
+        }),
+      },
+      requestBody: body(IntakeBody),
+      responses: {
+        ...ok(IntakeReceipt, 'Received', '201'),
+        ...errors('400', '401', '403', '413', '415', '422', '429'),
+      },
+    },
+  },
+  '/api/v1/openapi.json': {
+    get: {
+      operationId: 'getOpenApi',
+      summary: 'This document',
+      security: [],
+      responses: { '200': { description: 'The OpenAPI 3.1 document' } },
+    },
+  },
+} satisfies ZodOpenApiPathsObject;
+
+export function openApiDocument(origin: string) {
+  return createDocument({
+    openapi: '3.1.0',
+    info: {
+      title: 'Tail API',
+      version: '1',
+      description: 'Issues, comments, labels, and members. See docs/api.md.',
+    },
+    servers: [{ url: origin }],
+    security: [{ bearer: [] }],
+    components: {
+      securitySchemes: {
+        bearer: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'A personal API token, tail_pat_...',
+        },
+      },
+    },
+    paths,
+  });
+}

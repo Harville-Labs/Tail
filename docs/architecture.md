@@ -43,7 +43,7 @@ type Actor =
 
 The service loads the actor's role in the project and asks `allows(projectAccess(actor, projectId, membership), action)` from `packages/domain`, which applies `can(role, action)`, the token's scopes, and the intake and sync rules. An instance admin acts as `owner` in every project. A user with no access gets the same not-found error as for a missing project. The UI, REST, MCP, intake, sync, and chat all call the same services, so a permission rule lives in one place.
 
-`createServices({ db, jobs })` in `packages/server/src/services/index.ts` returns the services as `services.projects`, `services.issues`, and so on. `startRuntime()` in `packages/server/src/runtime.ts` builds them, with the database pool, the job queue, and auth, for both processes. Services throw `ServiceError` subclasses with a `code` of `not_found`, `forbidden`, `conflict`, or `invalid`, which routes map to 404, 403, 409, and 400.
+`createServices({ db, jobs })` in `packages/server/src/services/index.ts` returns the services as `services.projects`, `services.issues`, and so on. `startRuntime()` in `packages/server/src/runtime.ts` builds them, with the database pool, the job queue, and auth, for both processes. Services throw `ServiceError` subclasses with a `code` of `not_found`, `forbidden`, `conflict`, or `invalid`, which the UI maps to 404, 403, 409, and 400, and the REST API to 404, 403, 409, and 422.
 
 ## Data model
 
@@ -128,9 +128,9 @@ Routes: `/integrations/slack/commands`, `/integrations/slack/interactions`, `/in
 
 ## REST API and intake
 
-`/api/v1/*`, JSON, authenticated with `Authorization: Bearer tail_pat_...`. Request and response bodies are Zod schemas; `GET /api/v1/openapi.json` is generated from them.
+`/api/v1/*`, JSON, authenticated with `Authorization: Bearer tail_pat_...`. Request and response bodies are Zod schemas; `GET /api/v1/openapi.json` is generated from them. See [api.md](api.md).
 
-`POST /api/v1/intake` takes a public intake key (`tail_pk_...`) and a small body (`title`, `body`, optional `email`, optional `meta` object). It is the endpoint a website's feedback form posts to. It answers CORS preflight only for the key's `allowed_origins`, is rate-limited per key and per client IP, caps the body at 16 KiB, and creates an issue in `triage`.
+`POST /api/v1/intake` takes a public intake key (`tail_pk_...`) and a small body (`title`, `body`, optional `email`, optional `meta` object). It is the endpoint a website's feedback form posts to. It answers CORS preflight only for origins an active key allows and accepts the post only from its own key's `allowed_origins`, is rate-limited in process per key and per client IP, caps the body at 16 KiB, and creates an issue in `triage`.
 
 ## MCP
 
