@@ -83,6 +83,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       list_labels: [true, undefined],
       list_milestones: [true, undefined],
       list_statuses: [true, undefined],
+      list_templates: [true, undefined],
       create_issue: [false, false],
       update_issue: [false, true],
       add_comment: [false, false],
@@ -240,6 +241,42 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(text(refused)).toContain('This file is none of those.');
   });
 
+  test('list_templates shows each template, and create_issue fills from one by name', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const [bug] = await env.services.labels.list(owner, project.id);
+    await env.services.templates.create(owner, project.id, {
+      name: 'Bug report',
+      description: 'Something is broken',
+      titlePrefix: '[Bug] ',
+      body: '## Steps',
+      type: 'bug',
+      labelIds: bug ? [bug.id] : [],
+      status: 'Backlog',
+    });
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const listed = await client.callTool({
+      name: 'list_templates',
+      arguments: { project: 'TAIL' },
+    });
+    expect(text(listed)).toBe(
+      'TAIL issue templates:\nBug report: Something is broken (title prefix "[Bug] "; type bug; labels bug; status Backlog)',
+    );
+    const created = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: '[Bug] Crash', template: 'bug report', priority: 'low' },
+    });
+    expect(created.isError).toBeFalsy();
+    const issue = await env.services.issues.getByKey(owner, 'TAIL-1');
+    expect(issue).toMatchObject({ body: '## Steps', type: 'bug', priority: 'low' });
+    expect(issue.status.name).toBe('Backlog');
+    const unknown = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'X', template: 'Nope' },
+    });
+    expect(text(unknown)).toBe('No template "Nope" in this project. Templates: Bug report.');
+  });
+
   test('issues take a milestone by title, a due date, and an estimate', async () => {
     const env = t();
     const { owner, project } = await setup(env);
@@ -351,6 +388,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'list_notifications',
       'list_projects',
       'list_statuses',
+      'list_templates',
       'my_issues',
       'search_issues',
     ]);

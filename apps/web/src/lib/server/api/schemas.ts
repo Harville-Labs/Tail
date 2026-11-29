@@ -21,6 +21,7 @@ import {
   StatusCategory,
   StatusId,
   SyncState,
+  TemplateId,
   UserId,
 } from '@tail/domain';
 import {
@@ -278,6 +279,29 @@ export const StatusList = z.object({
 });
 export const MemberList = z.object({ members: z.array(Member) });
 export const AttachmentList = z.object({ attachments: z.array(Attachment) });
+export const Template = z
+  .object({
+    id: TemplateId,
+    name: z.string(),
+    description: z.string(),
+    titlePrefix: z.string().meta({
+      description: 'Shown at the start of the title in the new issue form, like `[Bug] `.',
+    }),
+    body: z.string().meta({ description: 'Markdown a new issue starts with.' }),
+    type: IssueType.nullable(),
+    priority: IssuePriority.nullable(),
+    labelIds: z.array(LabelId),
+    statusId: StatusId.nullable().meta({ description: 'Null starts issues in triage.' }),
+    position: z.number().int(),
+    archived: z.boolean(),
+  })
+  .meta({
+    id: 'Template',
+    description: 'Defaults for a new issue. Null leaves the project default.',
+  });
+export const TemplateList = z.object({
+  templates: z.array(Template).meta({ description: 'In the order the project set.' }),
+});
 export const MilestoneList = z.object({
   milestones: z.array(Milestone).meta({ description: 'Open first, then by due date and title.' }),
 });
@@ -330,6 +354,10 @@ export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
       description:
         'The connected repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps it in Tail only. Omit it to use the repositories selected by default.',
     }),
+    templateId: TemplateId.optional().meta({
+      description:
+        'A template of the project. Its body, type, priority, labels, and status fill the fields you leave out; the title is used as sent.',
+    }),
   })
   .meta({
     id: 'CreateIssue',
@@ -355,6 +383,14 @@ export const UploadQuery = z.object({
 });
 export const IssueKeyParam = z.object({ key: z.string().meta({ example: 'TAIL-12' }) });
 export const MilestoneIdParam = z.object({ id: MilestoneId });
+export const TemplateIdParam = z.object({ id: TemplateId });
+export const ListTemplatesQuery = z.object({
+  archived: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true')
+    .meta({ description: '`true` includes archived templates.' }),
+});
 export const ListMilestonesQuery = z.object({
   state: MilestoneState.optional().meta({ description: '`open` or `closed`; both when omitted.' }),
 });

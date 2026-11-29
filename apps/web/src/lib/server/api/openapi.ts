@@ -28,6 +28,7 @@ import {
   ListMilestonesQuery,
   ListNotificationsQuery,
   ListProjectsQuery,
+  ListTemplatesQuery,
   MarkedRead,
   MarkNotificationsReadBody,
   MemberList,
@@ -40,6 +41,9 @@ import {
   Project,
   ProjectList,
   StatusList,
+  Template,
+  TemplateIdParam,
+  TemplateList,
   UpdateIssueBody,
   UpdateMilestoneBody,
   UploadQuery,
@@ -152,6 +156,22 @@ export const paths = {
       summary: 'List a project’s statuses',
       requestParams: { path: KeyParam },
       responses: { ...ok(StatusList), ...errors(...READ) },
+    },
+  },
+  '/api/v1/projects/{key}/templates': {
+    get: {
+      operationId: 'listTemplates',
+      summary: 'List a project’s issue templates',
+      requestParams: { path: KeyParam, query: ListTemplatesQuery },
+      responses: { ...ok(TemplateList), ...errors(...READ, '422') },
+    },
+  },
+  '/api/v1/templates/{id}': {
+    get: {
+      operationId: 'getTemplate',
+      summary: 'Get an issue template by id',
+      requestParams: { path: TemplateIdParam },
+      responses: { ...ok(Template), ...errors(...READ) },
     },
   },
   '/api/v1/projects/{key}/milestones': {
@@ -353,7 +373,7 @@ export function openApiDocument(origin: string) {
       title: 'Tail API',
       version: '1',
       description:
-        'Issues, comments, labels, milestones, members, and your inbox. See docs/api.md.',
+        'Issues, comments, labels, milestones, templates, members, and your inbox. See docs/api.md.',
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],
