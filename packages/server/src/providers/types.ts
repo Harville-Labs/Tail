@@ -1,4 +1,9 @@
-import type { ClosingSyntax, PullRequestState, SyncedFields } from '@tail/domain';
+import {
+  type ClosingSyntax,
+  ExternalAuthor,
+  type PullRequestState,
+  type SyncedFields,
+} from '@tail/domain';
 
 export type ProviderKind = 'github' | 'gitlab';
 
@@ -21,7 +26,18 @@ export type ExternalIssue = {
   updatedAt: Date;
   /** The Tail issue this was created from, read from its hidden marker. */
   tailId: string | null;
+  /** Who opened it, when the provider still knows. */
+  author: ExternalAuthor | null;
 };
+
+/** The author a provider response names. A profile URL that isn't http(s) is dropped, not shown. */
+export function externalAuthor(name: string | undefined, url: string | undefined) {
+  if (!name) return null;
+  const withUrl = ExternalAuthor.safeParse({ name, url: url ?? null });
+  return withUrl.success
+    ? withUrl.data
+    : (ExternalAuthor.safeParse({ name, url: null }).data ?? null);
+}
 
 /** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
 export type IssuePage = {

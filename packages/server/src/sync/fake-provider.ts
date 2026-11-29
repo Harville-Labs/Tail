@@ -1,4 +1,4 @@
-import { normalizeLabels, type SyncedFields } from '@tail/domain';
+import { type ExternalAuthor, normalizeLabels, type SyncedFields } from '@tail/domain';
 import {
   type ExternalComment,
   type ExternalIssue,
@@ -9,6 +9,13 @@ import {
 } from '../providers/types.ts';
 
 type PullRequestInput = Partial<Omit<ExternalPullRequest, 'externalId' | 'number' | 'url'>>;
+
+/** Who opens issues on the fake provider, and the token's own account that Tail pushes as. */
+export const FAKE_AUTHOR: ExternalAuthor = {
+  name: 'octocat',
+  url: 'https://github.example/octocat',
+};
+const FAKE_BOT: ExternalAuthor = { name: 'tail-bot', url: 'https://github.example/tail-bot' };
 
 type Write = 'createIssue' | 'updateIssue' | 'createComment' | 'updateComment';
 
@@ -41,6 +48,7 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
     fields: SyncedFields,
     updatedAt: Date,
     tailId: string | null = null,
+    author: ExternalAuthor | null = issues.get(String(number))?.author ?? null,
   ): ExternalIssue {
     const issue: ExternalIssue = {
       externalId: String(number),
@@ -49,6 +57,7 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
       fields: { ...fields, labels: normalizeLabels(fields.labels) },
       updatedAt,
       tailId,
+      author,
     };
     issues.set(issue.externalId, issue);
     return issue;
@@ -141,7 +150,7 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
     },
     async createIssue({ fields, tailId }) {
       check();
-      const issue = store(nextNumber++, fields, tick(), tailId);
+      const issue = store(nextNumber++, fields, tick(), tailId, FAKE_BOT);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return issue;
     },
@@ -189,7 +198,7 @@ export function fakeProvider(options: { pageSize?: number } = {}) {
     /** An issue someone opened on the provider. */
     open(fields: Partial<SyncedFields> & { title: string }, updatedAt?: Date) {
       const full = { body: '', state: 'open' as const, labels: [], ...fields };
-      return store(nextNumber++, full, tick(updatedAt));
+      return store(nextNumber++, full, tick(updatedAt), null, FAKE_AUTHOR);
     },
     /** An edit someone made on the provider. */
     edit(externalId: string, patch: Partial<SyncedFields>, updatedAt?: Date) {

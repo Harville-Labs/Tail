@@ -49,6 +49,7 @@ const OidcEnv = z.strictObject({
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: postgresUrl.optional(),
+  DATABASE_LISTEN_URL: postgresUrl.optional(),
   TEST_DATABASE_URL: postgresUrl.optional(),
   TEST_S3_ENDPOINT: z.url().optional(),
   ORIGIN: z.url().optional(),
@@ -131,6 +132,8 @@ const Env = z.object({
 export type Config = {
   production: boolean;
   databaseUrl: string;
+  /** A direct or session-pooled connection for LISTEN, which transaction pooling breaks. */
+  listenUrl: string;
   testDatabaseUrl: string | undefined;
   testS3Endpoint: string | undefined;
   origin: string;
@@ -231,9 +234,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     }
   }
   const storage = loadStorage(e, production);
+  const databaseUrl = e.DATABASE_URL ?? 'postgres://tail:tail@localhost:55432/tail';
   return {
     production,
-    databaseUrl: e.DATABASE_URL ?? 'postgres://tail:tail@localhost:55432/tail',
+    databaseUrl,
+    listenUrl: e.DATABASE_LISTEN_URL ?? databaseUrl,
     testDatabaseUrl: e.TEST_DATABASE_URL,
     testS3Endpoint: e.TEST_S3_ENDPOINT,
     origin: e.ORIGIN ?? 'http://localhost:5173',

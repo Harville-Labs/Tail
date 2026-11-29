@@ -92,6 +92,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
     secretKeyRef:
       name: {{ .Values.database.existingSecret }}
       key: {{ .Values.database.urlKey }}
+{{- if .Values.database.listenUrlKey }}
+- name: DATABASE_LISTEN_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.existingSecret }}
+      key: {{ .Values.database.listenUrlKey }}
+{{- end }}
 {{- end }}
 - name: STORAGE_DRIVER
   value: {{ .Values.storage.driver | quote }}

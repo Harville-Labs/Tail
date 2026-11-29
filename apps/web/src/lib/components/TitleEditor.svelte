@@ -12,8 +12,10 @@ let {
 
 let editing = $state(false);
 let field: HTMLInputElement | undefined = $state();
+let draft = $state({ title: '', version: 0 });
 
 async function edit() {
+  draft = { title, version };
   editing = true;
   await tick();
   field?.select();
@@ -21,13 +23,18 @@ async function edit() {
 </script>
 
 {#if editing}
-  <IssueForm {version} class="flex flex-wrap items-center gap-2" onsaved={() => (editing = false)}>
+  <IssueForm
+    version={draft.version}
+    class="flex flex-wrap items-center gap-2"
+    onsaved={() => (editing = false)}
+    onconflict={() => (draft.version = version)}
+  >
     <div class="min-w-0 flex-1 basis-64">
       <Input
         bind:element={field}
         name="title"
         aria-label="Title"
-        value={title}
+        value={draft.title}
         required
         maxlength={256}
         onkeydown={(e) => {

@@ -11,6 +11,7 @@ import { integrationService } from './integrations.ts';
 import { inviteService } from './invites.ts';
 import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
+import { liveService } from './live.ts';
 import { membershipService } from './memberships.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
@@ -28,6 +29,7 @@ export function createServices(ctx: ServiceContext) {
     comments: commentService(ctx),
     attachments: attachmentService(ctx),
     labels: labelService(ctx),
+    live: liveService(ctx),
     events: eventService(ctx),
     externalLinks: externalLinkService(ctx),
     apiTokens: apiTokenService(ctx),
@@ -57,6 +59,7 @@ export * from './invites.ts';
 export type { IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
 export * from './labels.ts';
+export * from './live.ts';
 export * from './memberships.ts';
 export * from './notifications.ts';
 export * from './projects.ts';

@@ -13,6 +13,7 @@ import type { Config } from '../config.ts';
 import type { Transaction } from '../db/client.ts';
 import { issueEvents } from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
+import { announceChange } from './live.ts';
 import { notifyChat } from './notifications.ts';
 
 export type IssueActivity = {
@@ -43,7 +44,8 @@ function chatNotice(activity: IssueActivity): { event?: NotificationEvent } | nu
 
 /**
  * The one place an issue event happens. Appends the `issue_events` row and, in the same
- * transaction, queues everything that announces it: chat messages and email alerts.
+ * transaction, queues everything that announces it: chat messages, email alerts, and the live
+ * update that refreshes open pages.
  */
 export async function recordActivity(
   tx: Transaction,
@@ -56,6 +58,7 @@ export async function recordActivity(
     .values({ issueId: activity.issueId, actor, kind: activity.kind, payload: activity.payload })
     .returning({ id: issueEvents.id });
   if (!row) throw new Error('Inserting the issue event returned no row.');
+  await announceChange(tx, activity.issueId);
   const chat = chatNotice(activity);
   if (chat) await notifyChat(tx, ctx.jobs, activity.projectId, activity.issueId, chat.event);
   const alerts = alertActivity({ kind: activity.kind, actor, payload: activity.payload }, null);

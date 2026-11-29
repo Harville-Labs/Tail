@@ -17,10 +17,13 @@ secretKey:
   key: TAIL_SECRET_KEY
 
 # Your own Postgres 18. Set existingSecret to a Secret holding a postgres:// URL
-# under urlKey, and turn postgresql.enabled off.
+# under urlKey, and turn postgresql.enabled off. When DATABASE_URL goes through
+# a transaction-pooling PgBouncer, set listenUrlKey to a key in the same Secret
+# holding a direct or session-pooled URL, for live updates (LISTEN).
 database:
   existingSecret: ""
   urlKey: DATABASE_URL
+  listenUrlKey: ""
 
 # A single-replica Postgres run by this release, with a generated password.
 postgresql:

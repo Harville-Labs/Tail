@@ -30,3 +30,23 @@ export async function fetchMore<T>(search: string, cursor: number): Promise<More
     return { kind: 'failed', message: 'Tail could not be reached. Check your connection.' };
   }
 }
+
+/**
+ * Fetches pages below `cursor` until at least `count` issues arrive or none are left, to show
+ * again the pages a reader had loaded before the first page was refreshed.
+ */
+export async function fetchPages<T>(
+  search: string,
+  cursor: number | null,
+  count: number,
+): Promise<MoreResult<T>> {
+  const issues: T[] = [];
+  let next = cursor;
+  while (next !== null && issues.length < count) {
+    const page = await fetchMore<T>(search, next);
+    if (page.kind === 'failed') return page;
+    issues.push(...page.issues);
+    next = page.cursor;
+  }
+  return { kind: 'page', issues, cursor: next };
+}

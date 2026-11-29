@@ -43,6 +43,14 @@ export {
 export { migrateDatabase, schemaReady } from './db/migrate.ts';
 export { registerHandlers } from './jobs/handlers.ts';
 export * from './jobs/index.ts';
+export {
+  createLiveHub,
+  LIVE_ACCESS_TTL_MS,
+  type LiveHub,
+  type LiveMessage,
+  MAX_LIVE_PER_USER,
+} from './live/hub.ts';
+export { listenForChanges } from './live/listen.ts';
 export { createProviders, type ProviderRegistry, providerRegistry } from './providers/registry.ts';
 export { type BucketPolicy, createRateLimiter, type RateLimiter } from './rate-limit.ts';
 export { type Runtime, startRuntime } from './runtime.ts';

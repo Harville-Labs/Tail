@@ -180,6 +180,9 @@ async function reconcile(
     });
   }
   if (!isEmpty(result.toLocal)) await applyLocal(env, issue, result.toLocal);
+  if (remote.author && !issue.externalAuthor && issue.source === env.integration.provider) {
+    await env.services.issues.attributeExternal(env.actor, issue.id, remote.author);
+  }
   await recordConflicts(env, issue.id, result.conflicts);
   await env.db
     .update(externalLinks)
@@ -243,6 +246,7 @@ export async function syncRemoteIssue(
       body: remote.fields.body,
       status: statusForSyncState(remote.fields.state, 'triage'),
       labelIds: await labelIds(env, remote.fields.labels),
+      ...(remote.author && { externalAuthor: remote.author }),
     },
     { link: linkFor(env, remote) },
   );

@@ -1,6 +1,7 @@
 import {
   type Actor,
   allows,
+  ExternalAuthor,
   ISSUE_STATUSES,
   type IssueId,
   IssuePriority,
@@ -53,6 +54,7 @@ import {
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
+import { announceChange } from './live.ts';
 import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
@@ -67,6 +69,7 @@ export const CreateIssueInput = z.object({
   assigneeId: UserId.nullable().optional(),
   labelIds: z.array(LabelId).max(50).optional(),
   reporterEmail: z.email().max(254).optional(),
+  externalAuthor: ExternalAuthor.optional(),
 });
 
 export const UpdateIssueInput = z.object({
@@ -186,6 +189,9 @@ export function issueService(ctx: ServiceContext) {
       if (data.reporterEmail !== undefined && actor.kind !== 'intake') {
         throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
       }
+      if (data.externalAuthor !== undefined && actor.kind !== 'sync') {
+        throw new InvalidInputError('externalAuthor is only accepted from sync.');
+      }
 
       let labelIds = data.labelIds ?? [];
       if (actor.kind === 'intake') {
@@ -221,6 +227,7 @@ export function issueService(ctx: ServiceContext) {
             assigneeId,
             reporterId: actor.kind === 'user' ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
+            externalAuthor: data.externalAuthor ?? null,
             source,
             closedAt: isClosed(status) ? new Date() : null,
           })
@@ -404,9 +411,31 @@ export function issueService(ctx: ServiceContext) {
       return viewById(db, issueId, access);
     },
 
+    /** Records who opened an imported issue on the provider, for issues imported without one. */
+    async attributeExternal(actor: Actor, issueId: IssueId, author: ExternalAuthor): Promise<void> {
+      if (actor.kind !== 'sync') throw new ForbiddenError('Only sync may set an external author.');
+      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.edit');
+      const data = parseInput(ExternalAuthor, author);
+      await db.transaction(async (tx) => {
+        const set = await tx
+          .update(issues)
+          .set({ externalAuthor: data, updatedAt: sql`${issues.updatedAt}` })
+          .where(
+            and(
+              eq(issues.id, issueId),
+              isNull(issues.externalAuthor),
+              inArray(issues.source, ['github', 'gitlab']),
+            ),
+          )
+          .returning({ id: issues.id });
+        if (set.length > 0) await announceChange(tx, issueId);
+      });
+    },
+
     async remove(actor: Actor, issueId: IssueId): Promise<void> {
       await authorize(db, actor, await issueProjectId(db, issueId), 'issue.delete');
       await db.transaction(async (tx) => {
+        await announceChange(tx, issueId);
         await tx.delete(issues).where(eq(issues.id, issueId));
         await jobs.enqueue('attachments.cleanup', {}, { tx });
       });

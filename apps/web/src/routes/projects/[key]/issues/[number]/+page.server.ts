@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { parseWatchChoice } from '#lib/alerts.ts';
 import { parseIssueUpdate } from '#lib/issue-form.ts';
+import { issueKey as liveKey } from '#lib/live.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -10,18 +11,20 @@ function issueKey(projectKey: string, number: string): string {
   return `${projectKey}-${number}`;
 }
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+export const load: PageServerLoad = async ({ depends, locals, params, url }) => {
   const actor = requireSession(locals, url);
   const { services } = await runtime();
   const issue = await orHttpError(
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
+  depends(liveKey(issue.id));
   const [comments, events, links, attachments, watch] = await Promise.all([
     orHttpError(services.comments.list(actor, issue.id)),
     orHttpError(services.events.list(actor, issue.id)),
     orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
     orHttpError(services.attachments.list(actor, issue.id)),
     orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
+    services.externalLinks.requestPull(actor, issue.id),
   ]);
   return { issue, comments, events, links, attachments, watch };
 };

@@ -7,6 +7,7 @@ const issue = (source: Source, reporter: { name: string } | null = ada, reporter
   source,
   reporter,
   reporterEmail,
+  externalAuthor: null,
 });
 const githubIssue: OriginLink = {
   provider: 'github',
@@ -53,6 +54,18 @@ describe('issue origin', () => {
       describeOrigin({ ...issue('intake', null), reporterEmail: 'sam@example.com' }, []),
     ).toEqual({ text: 'sam@example.com sent this through a feedback form', link: null });
     expect(describeOrigin(issue('intake', null), []).text).toBe('Sent through a feedback form');
+  });
+
+  test('an import names who opened it on the provider, with their profile', () => {
+    const octocat = { name: 'octocat', url: 'https://github.com/octocat' };
+    const imported = { ...issue('github', null), externalAuthor: octocat };
+    expect(describeOrigin(imported, [githubIssue])).toEqual({
+      text: 'Imported from GitHub issue',
+      link: { label: 'acme/web#412', url: githubIssue.externalUrl },
+      author: octocat,
+    });
+    expect(describeOrigin(imported, []).author).toEqual(octocat);
+    expect(describeOrigin(issue('github', null), [githubIssue]).author).toBeUndefined();
   });
 
   test('a GitHub import links its GitHub issue, not a linked pull request', () => {

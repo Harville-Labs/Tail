@@ -14,6 +14,10 @@ const BODY_HEADERS = new Set(['content-encoding', 'content-length', 'transfer-en
 /** Requests kept back for user edits and webhooks once a budget runs low: a tenth of it. */
 export const reserveFor = (limit: number) => Math.max(10, Math.ceil(limit * 0.1));
 
+/** Whether only the reserve is left of a budget that has not reset yet. */
+export const inReserve = (budget: Pick<RateBudget, 'limit' | 'remaining' | 'resetAt'>, at: Date) =>
+  budget.remaining <= reserveFor(budget.limit) && budget.resetAt > at;
+
 function fingerprint(authorization: string | null): string {
   const token = (authorization ?? '').replace(/^\S+\s+/, '');
   return createHash('sha256').update(token).digest('hex').slice(0, 32);
@@ -80,7 +84,7 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
     const tally = countsFor(token);
     const budget = budgets.get(token);
     const at = now();
-    if (budget && budget.remaining <= reserveFor(budget.limit) && budget.resetAt > at) {
+    if (budget && inReserve(budget, at)) {
       tally.held += 1;
       const seconds = Math.ceil((budget.resetAt.getTime() - at.getTime()) / 1000);
       return new Response(

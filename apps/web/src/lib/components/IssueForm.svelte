@@ -9,12 +9,14 @@ let {
   form = $bindable(),
   class: className = '',
   onsaved,
+  onconflict,
   children,
 }: {
   version: number;
   form?: HTMLFormElement;
   class?: string;
   onsaved?: () => void;
+  onconflict?: () => void;
   children: Snippet;
 } = $props();
 </script>
@@ -35,6 +37,7 @@ let {
               : message,
         });
         await invalidateAll();
+        if (result.status === 409) onconflict?.();
         return;
       }
       await update({ reset: false });

@@ -76,6 +76,9 @@
         "urlKey": {
           "type": "string",
           "minLength": 1
+        },
+        "listenUrlKey": {
+          "type": "string"
         }
       }
     },
