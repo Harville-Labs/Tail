@@ -154,6 +154,23 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
     expect(page2.nextCursor).toBeNull();
   });
 
+  test('countByStatus counts every match per status, ignoring the page', async () => {
+    const env = t();
+    const { owner, viewer, project } = await setup(env);
+    const s = env.services.issues;
+    await s.create(owner, project.id, { title: 'Crash on login', status: 'todo' });
+    await s.create(owner, project.id, { title: 'Crash on save', status: 'todo' });
+    await s.create(owner, project.id, { title: 'Crash on exit', status: 'done' });
+    await s.create(owner, project.id, { title: 'Dark mode', status: 'todo' });
+    const counts = await s.countByStatus(viewer, project.id, { q: 'crash', limit: 1, cursor: 2 });
+    expect(counts.todo).toBe(2);
+    expect(counts.done).toBe(1);
+    expect(counts.backlog).toBe(0);
+    const open = await s.countByStatus(viewer, project.id, { state: 'open' });
+    expect(open.done).toBe(0);
+    expect(open.todo).toBe(3);
+  });
+
   test('only an owner may delete an issue', async () => {
     const env = t();
     const { owner, reporter, project } = await setup(env);

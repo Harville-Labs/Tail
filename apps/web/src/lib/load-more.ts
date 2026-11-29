@@ -1,0 +1,32 @@
+import { deserialize } from '$app/forms';
+
+export type MoreResult<T> =
+  | { kind: 'page'; issues: T[]; cursor: number | null }
+  | { kind: 'failed'; message: string };
+
+/** Posts to the page's `more` action for the issues below `cursor` that match `search`. */
+export async function fetchMore<T>(search: string, cursor: number): Promise<MoreResult<T>> {
+  const body = new FormData();
+  body.set('search', search);
+  body.set('cursor', String(cursor));
+  try {
+    const response = await fetch('?/more', {
+      method: 'POST',
+      body,
+      headers: { 'x-sveltekit-action': 'true' },
+    });
+    const result = deserialize(await response.text());
+    if (result.type === 'success' && result.data) {
+      return {
+        kind: 'page',
+        issues: result.data.issues as T[],
+        cursor: result.data.cursor as number | null,
+      };
+    }
+    const message =
+      result.type === 'failure' ? String(result.data?.message) : 'Tail could not load more issues.';
+    return { kind: 'failed', message };
+  } catch {
+    return { kind: 'failed', message: 'Tail could not be reached. Check your connection.' };
+  }
+}

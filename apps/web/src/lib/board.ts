@@ -47,3 +47,13 @@ export function settleMove<C extends BoardCard>(
     return result.kind === 'moved' ? { ...c, version: result.version } : previous;
   });
 }
+
+/** Column counts after one card moves from one status to another. */
+export function shiftCount(
+  counts: Readonly<Record<IssueStatus, number>>,
+  from: IssueStatus,
+  to: IssueStatus,
+): Record<IssueStatus, number> {
+  if (from === to) return { ...counts };
+  return { ...counts, [from]: Math.max(0, counts[from] - 1), [to]: counts[to] + 1 };
+}

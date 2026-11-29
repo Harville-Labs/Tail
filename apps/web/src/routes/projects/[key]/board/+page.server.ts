@@ -1,23 +1,44 @@
 import { fail } from '@sveltejs/kit';
-import { IssueId, IssueStatus } from '@tail/domain';
+import { ISSUE_STATUSES, IssueId, IssueStatus } from '@tail/domain';
 import { ConflictError } from '@tail/server';
 import { parseFilters, toListInput } from '#lib/filters.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
+import { moreIssues } from '#lib/server/issue-pages.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+const COLUMN_SIZE = 25;
 
 export const load: PageServerLoad = async ({ locals, parent, url }) => {
   const actor = requireSession(locals, url);
   const { project } = await parent();
   const filters = { ...parseFilters(url.searchParams), state: 'all' as const };
+  const statuses = filters.status.length ? filters.status : ISSUE_STATUSES;
+  const input = toListInput(filters);
   const { services } = await runtime();
-  const page = await orHttpError(
-    services.issues.list(actor, project.id, { ...toListInput(filters), limit: 200 }),
+  const [counts, columns] = await orHttpError(
+    Promise.all([
+      services.issues.countByStatus(actor, project.id, input),
+      Promise.all(
+        statuses.map(async (status) => ({
+          status,
+          page: await services.issues.list(actor, project.id, {
+            ...input,
+            status: [status],
+            limit: COLUMN_SIZE,
+          }),
+        })),
+      ),
+    ]),
   );
-  return { issues: page.issues, more: page.nextCursor !== null, filters };
+  const cursors: Partial<Record<IssueStatus, number | null>> = Object.fromEntries(
+    columns.map(({ status, page }) => [status, page.nextCursor]),
+  );
+  return { issues: columns.flatMap(({ page }) => page.issues), cursors, counts, filters };
 };
 
 export const actions: Actions = {
+  more: (event) => moreIssues(event, COLUMN_SIZE),
   move: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();

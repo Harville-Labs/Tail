@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { moveCard, neighbourStatus, settleMove, toColumns } from './board.ts';
+import { moveCard, neighbourStatus, settleMove, shiftCount, toColumns } from './board.ts';
 
 const card = (id: string, status: 'todo' | 'done' | 'triage', number: number) => ({
   id,
@@ -53,5 +53,23 @@ describe('board', () => {
     const moved = moveCard([before], 'a', 'done');
     expect(settleMove(moved, before, { kind: 'conflict', message: 'stale' })).toEqual([before]);
     expect(settleMove(moved, before, { kind: 'failed', message: 'offline' })).toEqual([before]);
+  });
+
+  test('a move takes one from the old column count and adds one to the new', () => {
+    const counts = {
+      triage: 0,
+      backlog: 4,
+      todo: 30,
+      in_progress: 1,
+      in_review: 0,
+      done: 200,
+      canceled: 0,
+    };
+    const moved = shiftCount(counts, 'todo', 'done');
+    expect(moved.todo).toBe(29);
+    expect(moved.done).toBe(201);
+    expect(counts.todo).toBe(30);
+    expect(shiftCount(moved, 'done', 'todo')).toEqual(counts);
+    expect(shiftCount(counts, 'todo', 'todo')).toEqual(counts);
   });
 });
