@@ -14,3 +14,4 @@ export * from './rate-limits.ts';
 export * from './relations.ts';
 export * from './statuses.ts';
 export * from './sync.ts';
+export * from './templates.ts';

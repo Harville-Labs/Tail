@@ -9,6 +9,7 @@ import type {
   MilestoneId,
   ProjectId,
   StatusId,
+  TemplateId,
   UserId,
 } from '@tail/domain';
 import { sql } from 'drizzle-orm';
@@ -33,6 +34,7 @@ import { issuePriority, issueType, source } from './enums.ts';
 import { milestones } from './milestones.ts';
 import { projects } from './projects.ts';
 import { projectStatuses } from './statuses.ts';
+import { issueTemplates } from './templates.ts';
 
 export const issues = pgTable(
   'issues',
@@ -66,6 +68,9 @@ export const issues = pgTable(
     reporterEmail: text('reporter_email'),
     externalAuthor: jsonb('external_author').$type<ExternalAuthor>(),
     source: source('source').notNull(),
+    templateId: uuid('template_id')
+      .$type<TemplateId>()
+      .references(() => issueTemplates.id, { onDelete: 'set null' }),
     version: integer('version').notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

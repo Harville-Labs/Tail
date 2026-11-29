@@ -14,7 +14,12 @@ describe('GitHub App manifest', () => {
       setup_url: 'https://tail.example.com/integrations/github/setup',
       setup_on_update: true,
       public: false,
-      default_permissions: { issues: 'write', pull_requests: 'read', metadata: 'read' },
+      default_permissions: {
+        issues: 'write',
+        pull_requests: 'read',
+        contents: 'read',
+        metadata: 'read',
+      },
       default_events: [
         'issues',
         'issue_comment',

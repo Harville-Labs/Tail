@@ -62,7 +62,12 @@ export function fakeGitHubApp(options: { appId?: number; now?: () => Date } = {}
           {
             token: `ghs_token_${found.id}_${minted}`,
             expires_at: new Date(now().getTime() + 60 * 60_000).toISOString(),
-            permissions: { issues: 'write', metadata: 'read', pull_requests: 'read' },
+            permissions: {
+              issues: 'write',
+              metadata: 'read',
+              pull_requests: 'read',
+              contents: 'read',
+            },
             repository_selection: 'selected',
           },
           201,

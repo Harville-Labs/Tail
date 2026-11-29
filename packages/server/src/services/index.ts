@@ -24,6 +24,8 @@ import { repositoryService } from './repositories.ts';
 import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
 import { statusService } from './statuses.ts';
+import { templateImportService } from './template-import.ts';
+import { templateService } from './templates.ts';
 import { userService } from './users.ts';
 
 export function createServices(ctx: ServiceContext) {
@@ -44,6 +46,8 @@ export function createServices(ctx: ServiceContext) {
     labels: labelService(ctx),
     statuses: statusService(ctx),
     milestones: milestoneService(ctx),
+    templates: templateService(ctx),
+    templateImport: templateImportService(ctx),
     live: liveService(ctx),
     inbox: inboxService(ctx),
     myIssues: myIssueService(ctx),
@@ -94,4 +98,6 @@ export * from './setup.ts';
 export * from './sign-in-methods.ts';
 export * from './statuses.ts';
 export type { NewExternalLink } from './sync-links.ts';
+export * from './template-import.ts';
+export * from './templates.ts';
 export { promoteFirstUser, type UserView } from './users.ts';
