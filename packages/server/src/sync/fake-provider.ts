@@ -147,6 +147,8 @@ export function fakeProvider(options: { pageSize?: number; repo?: string } = {})
         throw new ProviderError('repository_not_found', 'The fake repository was deleted.');
       }
     },
+    webhookUrl: ({ origin, integrationId }) => `${origin}/webhooks/gitlab/${integrationId}`,
+    ensureWebhook: async () => 'managed',
     async getWebhookStatus() {
       check();
       return webhookStatus;

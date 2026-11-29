@@ -1,4 +1,5 @@
 import { createGitHubProvider } from './github.ts';
+import type { GitHubAppClient } from './github-app.ts';
 import { createGitLabProvider } from './gitlab.ts';
 import type { IssueProvider, ProviderKind } from './types.ts';
 
@@ -16,9 +17,12 @@ export function providerRegistry(
   };
 }
 
-export function createProviders(options: { fetch: typeof fetch }): ProviderRegistry {
+export function createProviders(options: {
+  fetch: typeof fetch;
+  githubApp: GitHubAppClient;
+}): ProviderRegistry {
   return providerRegistry({
-    github: createGitHubProvider(options),
+    github: createGitHubProvider({ fetch: options.fetch, app: options.githubApp }),
     gitlab: createGitLabProvider(options),
   });
 }

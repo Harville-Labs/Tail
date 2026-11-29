@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { issueSyncTargets } from '../db/schema/index.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
+import {
+  connectGitHubRepository,
+  createUser,
+  type TestDb,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '../testing.ts';
 import { ForbiddenError, InvalidInputError } from './errors.ts';
 
 async function setup(env: TestDb) {
@@ -10,15 +16,21 @@ async function setup(env: TestDb) {
   const reporter = await createUser(db, { name: 'Reporter' });
   const project = await services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
   await services.memberships.add(owner, project.id, { email: reporter.email, role: 'reporter' });
-  const connect = async (provider: 'github' | 'gitlab', repo: string, pushNewIssues: boolean) =>
-    (
-      await services.integrations.create(owner, project.id, {
+  const connect = async (provider: 'github' | 'gitlab', repo: string, pushNewIssues: boolean) => {
+    if (provider === 'gitlab') {
+      const { integration } = await services.integrations.create(owner, project.id, {
         provider,
         repo,
         token: 'test-token',
         pushNewIssues,
-      })
-    ).integration;
+      });
+      return integration;
+    }
+    const { integrationId } = await connectGitHubRepository(env, project.id, repo, {
+      pushNewIssues,
+    });
+    return services.integrations.get(owner, integrationId);
+  };
   const a = await connect('github', 'acme/a', true);
   const b = await connect('gitlab', 'acme/b', false);
   await env.jobs.boss.deleteAllJobs();

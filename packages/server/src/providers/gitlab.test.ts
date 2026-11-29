@@ -10,7 +10,11 @@ const n = String(created.iid);
 const project = '/api/v4/projects/acme%2Fapp';
 const issuePath = `${project}/issues/${n}`;
 const tailId = '0193a0d2-0000-7000-8000-00000000000a';
-const connection = { baseUrl: 'https://gitlab.com', repo: 'acme/app', token: 'glpat-x' };
+const connection = {
+  baseUrl: 'https://gitlab.com',
+  repo: 'acme/app',
+  auth: { kind: 'token' as const, token: 'glpat-x' },
+};
 
 function replaying(steps: readonly Exchange[]) {
   const replay = replayFetch(steps);

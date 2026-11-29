@@ -2,7 +2,7 @@ import type { ProviderKind } from '@tail/server/providers';
 
 const JSON_ONLY: Record<ProviderKind, string> = {
   github:
-    'Tail reads GitHub webhooks as JSON. In the webhook settings, set Content type to application/json, then redeliver.',
+    "Tail reads GitHub webhooks as JSON. Its GitHub App sends them that way; if you edited the app's webhook settings on GitHub, set Content type back to application/json.",
   gitlab: 'Tail reads GitLab webhooks as JSON. Send them with Content-Type application/json.',
 };
 

@@ -12,11 +12,23 @@ export const DEFAULT_BASE_URLS: Record<ProviderKind, string> = {
   gitlab: 'https://gitlab.com',
 };
 
+/**
+ * How a provider call authenticates: a GitLab access token, or a GitHub App installation whose
+ * short-lived tokens the GitHub provider mints and caches. The installation is null once it was
+ * uninstalled on GitHub.
+ */
+export type ProviderAuth =
+  | { kind: 'token'; token: string }
+  | { kind: 'installation'; installationId: number | null };
+
 export type ProviderConnection = {
   baseUrl: string;
   repo: string;
-  token: string;
+  auth: ProviderAuth;
 };
+
+/** What `ensureWebhook` did: added one, found one, or nothing because the provider routes them itself. */
+export type WebhookSetup = 'created' | 'exists' | 'managed';
 
 export type ExternalIssue = {
   externalId: string;
@@ -139,6 +151,10 @@ export interface IssueProvider {
   /** Throws `repository_not_found` when the repository is gone or the token cannot see it. */
   checkRepository(input: Call): Promise<void>;
   getWebhookStatus(input: Call & { url: string }): Promise<WebhookStatus>;
+  /** Where this integration's webhooks arrive at Tail. */
+  webhookUrl(input: { origin: string; integrationId: string }): string;
+  /** Adds Tail's webhook to the repository when it is missing. */
+  ensureWebhook(input: Call & { url: string; secret: string }): Promise<WebhookSetup>;
   /** The web URL an issue number is appended to, like `https://github.com/acme/app/issues/`. */
   issueUrlPrefix(connection: Pick<ProviderConnection, 'baseUrl' | 'repo'>): string;
   /**

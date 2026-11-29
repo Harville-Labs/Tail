@@ -7,9 +7,9 @@ export type Notice = { tone: 'success' | 'warning' | 'neutral'; text: string; st
 
 const FIX_STEPS: Record<ProviderName, string[]> = {
   github: [
-    'On GitHub, open the repository’s Settings → Webhooks and find the webhook whose payload URL is the one below.',
-    'If it is missing, add it with the URL and secret below, content type application/json, and the Issues, Issue comments, and Pull requests events.',
-    'If it shows failed deliveries, fix what the response says (usually the URL or a firewall), then use Redeliver on the failed ones.',
+    'On GitHub, open the Tail GitHub App’s settings, then Advanced → Recent Deliveries, and look for failed deliveries.',
+    'Check that the app’s webhook URL is this server’s /webhooks/github address and that GitHub can reach it.',
+    'Fix what the failed delivery’s response says (usually the URL or a firewall), then use Redeliver on it.',
   ],
   gitlab: [
     'On GitLab, open the project’s Settings → Webhooks and find the webhook with the URL below.',

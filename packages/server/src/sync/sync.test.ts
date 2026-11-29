@@ -15,13 +15,13 @@ async function setup(
   const owner = await createUser(env.db, { name: 'Owner' });
   const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
   const { integration, webhookSecret } = await env.services.integrations.create(owner, project.id, {
-    provider: 'github',
+    provider: 'gitlab',
     repo: 'acme/app',
     token: 'test-token',
     ...options,
   });
   const fake = fakeProvider();
-  const sync = createSync({ ...env, providers: providerRegistry({ github: fake.provider }) });
+  const sync = createSync({ ...env, providers: providerRegistry({ gitlab: fake.provider }) });
   await env.jobs.boss.deleteAllJobs();
   return { owner, project, integration, webhookSecret, fake, sync };
 }
@@ -60,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
 
     const { link, issue } = await issueFor(env, s, remote.externalId);
     expect(issue).toMatchObject({ title: 'Crash on save', body: 'Steps', status: 'triage' });
-    expect(issue.source).toBe('github');
+    expect(issue.source).toBe('gitlab');
     expect(issue.labels.map((l) => l.name)).toEqual(['bug']);
     expect(link.baseSnapshot).toEqual(remote.fields);
     const comments = await env.services.comments.list(s.owner, issue.id);
@@ -212,12 +212,12 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
       headers: new Headers({ 'x-signature': signature }),
       rawBody: JSON.stringify({ issue: '7', comment: '99' }),
     });
-    const base = { provider: 'github' as const, integrationId: s.integration.id };
+    const base = { provider: 'gitlab' as const, integrationId: s.integration.id };
     expect(await s.sync.receiveWebhook({ ...base, request: request('wrong') })).toBe(
       'unauthorized',
     );
     expect(
-      await s.sync.receiveWebhook({ ...base, provider: 'gitlab', request: request('x') }),
+      await s.sync.receiveWebhook({ ...base, provider: 'github', request: request('x') }),
     ).toBe('not_found');
     expect(await s.sync.receiveWebhook({ ...base, request: request(s.webhookSecret) })).toBe(
       'queued',

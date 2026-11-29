@@ -44,7 +44,7 @@ function cursorFor(row: IntegrationRow, env: SyncEnv): PollCursor {
  */
 function followUpAt(env: SyncEnv): Date {
   const now = env.now();
-  const budget = env.budget?.(env.connection.token);
+  const budget = env.budget?.(env.connection);
   if (!budget || budget.remaining > budget.limit / 2) return now;
   const spendable = Math.max(1, budget.remaining - reserveFor(budget.limit));
   const runs = Math.max(1, spendable / (REQUESTS_PER_PAGE * PAGES_PER_RUN));
@@ -148,7 +148,7 @@ async function checkWebhook(env: SyncEnv, row: IntegrationRow) {
   if (row.webhookCheckedAt && now.getTime() - row.webhookCheckedAt.getTime() < WEBHOOK_CHECK_MS) {
     return {};
   }
-  const url = `${env.origin}/webhooks/${row.provider}/${row.id}`;
+  const url = env.provider.webhookUrl({ origin: env.origin, integrationId: row.id });
   const status = await env.provider.getWebhookStatus({ connection: env.connection, url });
   return {
     webhookCheckedAt: now,

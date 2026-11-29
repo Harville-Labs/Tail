@@ -11,5 +11,6 @@ export * from './notification.ts';
 export * from './permissions.ts';
 export * from './pull-request.ts';
 export * from './roles.ts';
+export * from './setup.ts';
 export * from './sync.ts';
 export * from './sync-recovery.ts';

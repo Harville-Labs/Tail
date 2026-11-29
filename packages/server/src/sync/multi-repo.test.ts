@@ -3,22 +3,27 @@ import type { IssueId } from '@tail/domain';
 import { and, eq } from 'drizzle-orm';
 import { externalLinks } from '../db/schema/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
+import {
+  connectGitHubRepository,
+  createUser,
+  type TestDb,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '../testing.ts';
 import { type FakeProvider, fakeProvider, fakeRepositories } from './fake-provider.ts';
 import { createSync } from './index.ts';
 
 async function setup(env: TestDb) {
   const owner = await createUser(env.db, { name: 'Owner' });
   const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
-  const connect = (repo: string, pushNewIssues: boolean) =>
-    env.services.integrations.create(owner, project.id, {
-      provider: 'github',
-      repo,
-      token: 'test-token',
+  const connect = async (repo: string, pushNewIssues: boolean) => {
+    const { integrationId } = await connectGitHubRepository(env, project.id, repo, {
       pushNewIssues,
     });
-  const a = (await connect('acme/a', true)).integration;
-  const b = (await connect('acme/b', true)).integration;
+    return env.services.integrations.get(owner, integrationId);
+  };
+  const a = await connect('acme/a', true);
+  const b = await connect('acme/b', true);
   const fakeA = fakeProvider({ repo: 'acme/a' });
   const fakeB = fakeProvider({ repo: 'acme/b' });
   const github = fakeRepositories({ 'acme/a': fakeA, 'acme/b': fakeB });

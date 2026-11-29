@@ -11,34 +11,68 @@ import {
 } from '@tail/domain';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { randomToken } from '../crypto.ts';
+import { randomToken, type SecretBox } from '../crypto.ts';
 import { integrations, type RateLimitSnapshot } from '../db/schema/index.ts';
-import { DEFAULT_BASE_URLS, type ProviderKind } from '../providers/types.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from './errors.ts';
+import { type GitLabAccount, readGitLabAccount } from '../providers/gitlab-account.ts';
+import {
+  DEFAULT_BASE_URLS,
+  type ProviderConnection,
+  ProviderError,
+  type ProviderKind,
+  type WebhookSetup,
+} from '../providers/types.ts';
+import { authorize, requireAdmin, type ServiceContext } from './context.ts';
+import {
+  ConflictError,
+  InvalidInputError,
+  isUniqueViolation,
+  NotFoundError,
+  parseInput,
+} from './errors.ts';
 
 const Token = z.string().trim().min(1).max(1000);
 
+const BaseUrl = z
+  .url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' })
+  .transform((url) => url.replace(/\/+$/, ''));
+
+const ImportFields = {
+  pushNewIssues: z.boolean().default(false),
+  importScope: ImportScope.default('open'),
+  importSince: z.coerce.date().optional(),
+};
+
+const sinceNeedsDate = {
+  check: (input: { importScope: ImportScope; importSince?: Date | undefined }) =>
+    input.importScope !== 'since' || input.importSince !== undefined,
+  params: {
+    path: ['importSince'],
+    error: 'is required when importing issues updated since a date',
+  },
+};
+
+/** Which issues Tail imports from a repository, for GitLab tokens and GitHub App installations. */
+export const ImportOptions = z
+  .object(ImportFields)
+  .refine(sinceNeedsDate.check, sinceNeedsDate.params);
+
+/** A GitLab project connected with an access token. GitHub connects through the app. */
 export const CreateIntegrationInput = z
   .object({
-    provider: z.enum(['github', 'gitlab']),
-    baseUrl: z
-      .url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' })
-      .transform((url) => url.replace(/\/+$/, ''))
-      .optional(),
+    provider: z.literal('gitlab', {
+      error: 'must be gitlab. GitHub repositories connect through the Tail GitHub App.',
+    }),
+    baseUrl: BaseUrl.optional(),
     repo: z
       .string()
       .trim()
       .regex(/^[\w.-]+(\/[\w.-]+)+$/, 'must be a repository path like owner/name'),
     token: Token,
-    pushNewIssues: z.boolean().default(false),
-    importScope: ImportScope.default('open'),
-    importSince: z.coerce.date().optional(),
+    ...ImportFields,
   })
-  .refine((input) => input.importScope !== 'since' || input.importSince !== undefined, {
-    path: ['importSince'],
-    error: 'is required when importing issues updated since a date',
-  });
+  .refine(sinceNeedsDate.check, sinceNeedsDate.params);
+
+export const CheckGitLabInput = z.object({ baseUrl: BaseUrl.optional(), token: Token });
 
 /**
  * `status: 'active'` resumes a paused integration only. A stopped one (status `error`) restarts
@@ -64,10 +98,14 @@ export type IntegrationView = {
   importSince: Date | null;
   rateLimit: RateLimitSnapshot | null;
   webhook: WebhookHealth;
+  /** Where the provider delivers this integration's webhooks. */
+  webhookUrl: string;
+  /** The GitHub App installation it syncs through; null for GitLab or once uninstalled. */
+  githubInstallationId: number | null;
   createdAt: Date;
 };
 
-const columns = {
+export const integrationColumns = {
   id: integrations.id,
   projectId: integrations.projectId,
   provider: integrations.provider,
@@ -83,14 +121,59 @@ const columns = {
   lastWebhookAt: integrations.lastWebhookAt,
   webhookMissedAt: integrations.webhookMissedAt,
   webhookProblem: integrations.webhookProblem,
+  githubInstallationId: integrations.githubInstallationId,
   createdAt: integrations.createdAt,
 };
 
+const columns = integrationColumns;
+
 type Row = { [K in keyof typeof columns]: (typeof integrations.$inferSelect)[K] };
 
-function toView(row: Row): IntegrationView {
+export function integrationView(
+  ctx: Pick<ServiceContext, 'providers' | 'config'>,
+  row: Row,
+): IntegrationView {
   const { lastWebhookAt, webhookMissedAt, webhookProblem, ...view } = row;
-  return { ...view, webhook: webhookHealth({ lastWebhookAt, webhookMissedAt, webhookProblem }) };
+  return {
+    ...view,
+    webhook: webhookHealth({ lastWebhookAt, webhookMissedAt, webhookProblem }),
+    webhookUrl: ctx.providers
+      .get(row.provider)
+      .webhookUrl({ origin: ctx.config.origin, integrationId: row.id }),
+  };
+}
+
+/** Maps a provider failure while checking a token to a message for the person who typed it. */
+function tokenProblem(error: unknown, baseUrl: string): never {
+  if (!(error instanceof ProviderError)) throw error;
+  if (error.kind === 'auth') {
+    throw new InvalidInputError(
+      `GitLab at ${baseUrl} refused the token. Check that you copied all of it, that it has not expired, and that it has the api scope.`,
+    );
+  }
+  if (error.kind === 'unavailable' || error.kind === 'invalid' || error.kind === 'not_found') {
+    throw new InvalidInputError(
+      `Tail could not read GitLab at ${baseUrl}. Check the GitLab URL, and that this server can reach it.`,
+    );
+  }
+  throw new InvalidInputError(error.message);
+}
+
+/** How an integration authenticates: its sealed GitLab token, or its GitHub App installation. */
+export function connectionFor(
+  secrets: SecretBox,
+  integration: typeof integrations.$inferSelect,
+): ProviderConnection {
+  const { baseUrl, repo } = integration;
+  if (integration.tokenCiphertext) {
+    const token = secrets.open(integration.tokenCiphertext);
+    return { baseUrl, repo, auth: { kind: 'token', token } };
+  }
+  return {
+    baseUrl,
+    repo,
+    auth: { kind: 'installation', installationId: integration.githubInstallationId },
+  };
 }
 
 /**
@@ -108,6 +191,7 @@ export async function schedulePoll(
 
 export function integrationService(ctx: ServiceContext) {
   const { db, jobs, secrets } = ctx;
+  const toView = (row: Row) => integrationView(ctx, row);
 
   async function authorizeIntegration(actor: Actor, integrationId: IntegrationId) {
     const [row] = await db.select().from(integrations).where(eq(integrations.id, integrationId));
@@ -137,10 +221,58 @@ export function integrationService(ctx: ServiceContext) {
       return toView(row);
     },
 
-    /** The secret to paste into the provider's webhook settings. */
-    async webhookSecret(actor: Actor, integrationId: IntegrationId): Promise<string> {
+    /** The secret to paste into GitLab's webhook settings; null for GitHub, which uses the app's. */
+    async webhookSecret(actor: Actor, integrationId: IntegrationId): Promise<string | null> {
       const row = await authorizeIntegration(actor, integrationId);
-      return secrets.open(row.webhookSecretCiphertext);
+      return row.webhookSecretCiphertext ? secrets.open(row.webhookSecretCiphertext) : null;
+    },
+
+    /**
+     * Checks a GitLab token before it is saved: who it signs in as, and the projects it can
+     * sync with their roles. `projectId` null is first-run setup, for instance admins.
+     */
+    async checkGitLab(
+      actor: Actor,
+      projectId: ProjectId | null,
+      input: z.input<typeof CheckGitLabInput>,
+    ): Promise<GitLabAccount> {
+      if (projectId) await authorize(db, actor, projectId, 'integration.manage');
+      else requireAdmin(actor, 'set up Tail');
+      const data = parseInput(CheckGitLabInput, input);
+      const baseUrl = data.baseUrl ?? DEFAULT_BASE_URLS.gitlab;
+      try {
+        return await readGitLabAccount({ fetch: ctx.fetch, baseUrl, token: data.token });
+      } catch (error) {
+        tokenProblem(error, baseUrl);
+      }
+    },
+
+    /**
+     * Adds Tail's webhook on the provider when the token may. A failure is returned, not
+     * thrown, so the page can show the manual steps instead.
+     */
+    async ensureWebhook(
+      actor: Actor,
+      integrationId: IntegrationId,
+    ): Promise<{ result: WebhookSetup } | { failed: string }> {
+      const row = await authorizeIntegration(actor, integrationId);
+      const provider = ctx.providers.get(row.provider);
+      try {
+        const result = await provider.ensureWebhook({
+          connection: connectionFor(secrets, row),
+          url: provider.webhookUrl({ origin: ctx.config.origin, integrationId }),
+          secret: row.webhookSecretCiphertext ? secrets.open(row.webhookSecretCiphertext) : '',
+        });
+        return { result };
+      } catch (error) {
+        if (!(error instanceof ProviderError)) throw error;
+        return {
+          failed:
+            error.kind === 'auth' || error.kind === 'forbidden'
+              ? 'The token may not manage webhooks, which needs the Maintainer role.'
+              : error.message,
+        };
+      }
     },
 
     async create(
@@ -190,6 +322,11 @@ export function integrationService(ctx: ServiceContext) {
     ): Promise<IntegrationView> {
       const current = await authorizeIntegration(actor, integrationId);
       const data = parseInput(UpdateIntegrationInput, input);
+      if (data.token !== undefined && current.provider !== 'gitlab') {
+        throw new InvalidInputError(
+          'GitHub repositories sync through the Tail GitHub App and have no token to replace.',
+        );
+      }
       const restarts = data.token !== undefined && data.status !== 'paused';
       const unpauses = data.status === 'active' && current.status === 'paused';
       return db.transaction(async (tx) => {

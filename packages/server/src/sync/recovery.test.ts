@@ -22,7 +22,7 @@ async function setup(env: TestDb, options: Options = {}, wrap = (p: IssueProvide
   const owner = await createUser(env.db, { name: 'Owner' });
   const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
   const { integration, webhookSecret } = await env.services.integrations.create(owner, project.id, {
-    provider: 'github',
+    provider: 'gitlab',
     repo: 'acme/app',
     token: 'test-token',
     ...options,
@@ -30,7 +30,7 @@ async function setup(env: TestDb, options: Options = {}, wrap = (p: IssueProvide
   const fake = fakeProvider({ pageSize: 2 });
   const sync = createSync({
     ...env,
-    providers: providerRegistry({ github: wrap(fake.provider) }),
+    providers: providerRegistry({ gitlab: wrap(fake.provider) }),
     origin: 'https://tail.example',
   });
   await env.jobs.boss.deleteAllJobs();
@@ -229,7 +229,7 @@ describe.skipIf(!testDatabaseUrl)('sync recovery', () => {
     );
 
     await s.sync.receiveWebhook({
-      provider: 'github',
+      provider: 'gitlab',
       integrationId: s.integration.id,
       request: {
         headers: new Headers({ 'x-signature': s.webhookSecret }),
@@ -270,7 +270,7 @@ describe.skipIf(!testDatabaseUrl)('sync recovery', () => {
     if (!listed) throw new Error('No remote issue.');
     s.fake.edit(remote.externalId, { title: 'GitHub title' }, new Date(Date.now() + 60_000));
 
-    const deps = { ...env, providers: providerRegistry({ github: s.fake.provider }) };
+    const deps = { ...env, providers: providerRegistry({ gitlab: s.fake.provider }) };
     const row = await loadIntegration(deps, s.integration.id);
     if (!row) throw new Error('No integration.');
     const syncing = syncEnv(deps, row);

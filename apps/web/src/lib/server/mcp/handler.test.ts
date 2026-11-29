@@ -97,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const project = await env.services.projects.getByKey(owner, 'TAIL');
     for (const repo of ['acme/a', 'acme/b']) {
       await env.services.integrations.create(owner, project.id, {
-        provider: 'github',
+        provider: 'gitlab',
         repo,
         token: 'test-token',
         pushNewIssues: true,

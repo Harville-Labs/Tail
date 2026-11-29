@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import recorded from './fixtures/github-pulls.json';
 import { createGitHubProvider } from './github.ts';
-import { type Exchange, replayFetch } from './replay.ts';
+import { type Exchange, replayFetch, stubGitHubApp } from './replay.ts';
 
 const exchanges = recorded as Exchange[];
-const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token: 'github_pat_x' };
+const connection = {
+  baseUrl: 'https://api.github.com',
+  repo: 'acme/app',
+  auth: { kind: 'installation' as const, installationId: 7 },
+};
 const listPath = '/repos/acme/app/pulls?state=all&sort=updated&direction=desc&per_page=100';
 
 const step = (path: string) => {
@@ -18,7 +22,7 @@ const listing = step(listPath);
 
 function replaying(steps: readonly Exchange[]) {
   const replay = replayFetch(steps);
-  return { ...replay, github: createGitHubProvider({ fetch: replay.fetch }) };
+  return { ...replay, github: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }) };
 }
 
 describe('GitHub pull requests against recorded responses', () => {
@@ -89,7 +93,7 @@ describe('GitHub pull requests against recorded responses', () => {
 });
 
 describe('GitHub pull request webhooks', () => {
-  const github = createGitHubProvider({ fetch });
+  const github = createGitHubProvider({ fetch, app: stubGitHubApp() });
   const delivery = (action: string) => ({
     headers: new Headers({ 'x-github-event': 'pull_request' }),
     rawBody: JSON.stringify({ action, pull_request: { number: 6 } }),

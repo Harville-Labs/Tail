@@ -41,7 +41,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 2. **One permission table.** `packages/domain/src/permissions.ts` decides every `can(role, action)`. No inline role comparisons.
 3. **Sync merges against a base.** Inbound and outbound sync go through `merge(base, local, remote)` in `packages/domain/src/sync.ts`. No echo-suppression flags, no provider-specific branches in the sync service.
 4. **Jobs are idempotent.** A job run twice converges on the same state.
-5. **Secrets are encrypted or hashed at rest.** Integration tokens, webhook secrets, chat bot tokens, and Discord webhook URLs use `TAIL_SECRET_KEY`; API tokens are better-auth API keys, stored as SHA-256 hashes.
+5. **Secrets are encrypted or hashed at rest.** GitLab tokens, webhook secrets, the GitHub App's private key and secrets, chat bot tokens, and Discord webhook URLs use `TAIL_SECRET_KEY`; API tokens are better-auth API keys, stored as SHA-256 hashes.
 6. **Migrations are generated.** Change `packages/server/src/db/schema/*.ts`, then `bun run db:generate`. Never hand-edit `packages/server/drizzle/`.
 7. **Config is read once.** `packages/server/src/config.ts` parses the environment with Zod. Nothing else reads `process.env`.
 
@@ -63,7 +63,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Add a docs page.** Write it in `docs/`, add it to `nav` in `zensical.toml`, and run `uvx zensical@0.1.4 build --strict`, which the Docs workflow runs on every pull request and fails on a broken link. Link to files outside `docs/` with a full GitHub URL. User-facing pages go under `docs/guide/`.
 
-**Add a sync provider.** Implement `IssueProvider` in `packages/server/src/providers/`, register it in the provider registry, add its webhook route, and document setup in `docs/integrations/`.
+**Add a sync provider.** Implement `IssueProvider` in `packages/server/src/providers/`, including `webhookUrl` and `ensureWebhook`, register it in the provider registry, add its webhook route, and document setup in `docs/integrations/`. GitHub authenticates through the instance's GitHub App ([ADR 0007](docs/adr/0007-github-through-a-github-app.md)); never add a token path for it.
 
 ## Conventions
 
@@ -72,7 +72,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - UI components come from `@sivir-ui/svelte`; restyle by overriding its tokens in `apps/web/src/app.css`, never by forking a component.
 - Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
 - SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
-- **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses seven GitLab endpoints, each parsed with Zod.
+- **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses ten GitLab endpoints, each parsed with Zod.
 - **Hand-rolled on purpose: the cross-site form check** (`apps/web/src/lib/server/csrf.ts`). SvelteKit's own check can't exempt a path, and one-click unsubscribe and Slack post forms from other servers ([ADR 0006](docs/adr/0006-form-origin-check-in-hooks.md)). A route that takes form posts from another server goes on its exempt list and authenticates the request itself.
 - **Hand-rolled on purpose: Slack request signatures** (`packages/server/src/chat/slack/verify.ts`). The only maintained verifier ships inside the Bolt framework, which Tail doesn't otherwise need. It is HMAC-SHA256 with `node:crypto`, a constant-time compare, and the five-minute replay window.
 - **Hand-rolled on purpose: Discord request signatures** (`packages/server/src/chat/discord/verify.ts`). It is one `node:crypto` Ed25519 `verify` over the timestamp and body, plus a five-minute replay window. Discord's `discord-interactions` package does the same check and adds a dependency for it.

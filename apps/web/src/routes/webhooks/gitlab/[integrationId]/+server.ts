@@ -1,3 +1,3 @@
-import { webhookHandler } from '#lib/server/webhooks.ts';
+import { gitlabWebhook } from '#lib/server/webhooks.ts';
 
-export const POST = webhookHandler('gitlab');
+export const POST = gitlabWebhook;

@@ -278,6 +278,26 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       return { state: 'ok' };
     },
 
+    webhookUrl: ({ origin, integrationId }) => `${origin}/webhooks/gitlab/${integrationId}`,
+
+    async ensureWebhook({ connection, signal, url, secret }) {
+      const client = api(connection, signal);
+      const { data: hooks } = await client.get('/hooks');
+      if (Array.isArray(hooks) && hooks.some((row) => parse(Hook, row).url === url)) {
+        return 'exists';
+      }
+      await client.post('/hooks', {
+        url,
+        token: secret,
+        issues_events: true,
+        note_events: true,
+        merge_requests_events: true,
+        push_events: false,
+        enable_ssl_verification: url.startsWith('https://'),
+      });
+      return 'created';
+    },
+
     issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
 
     async createIssue({ connection, signal, fields, tailId, copies }) {

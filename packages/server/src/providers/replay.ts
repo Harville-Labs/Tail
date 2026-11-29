@@ -1,3 +1,5 @@
+import type { GitHubAppClient } from './github-app.ts';
+
 export type Exchange = {
   method: string;
   path: string;
@@ -50,5 +52,35 @@ export function replayFetch(exchanges: readonly Exchange[]) {
     fetch: Object.assign(replay, { preconnect: fetch.preconnect }) as typeof fetch,
     sent,
     remaining: () => queue.length,
+  };
+}
+
+/**
+ * A GitHub App client for provider tests: a fixed installation token and app, and a webhook
+ * config the test can set, so the replayed exchanges hold only the repository calls.
+ */
+export function stubGitHubApp(
+  options: {
+    token?: string;
+    secret?: string;
+    webhook?: { url: string | null; lastStatus: number | null };
+  } = {},
+): GitHubAppClient {
+  const credentials = {
+    apiUrl: 'https://api.github.com',
+    webUrl: 'https://github.com',
+    appId: 1,
+    slug: 'tail-test',
+    privateKey: 'unused',
+    webhookSecret: options.secret ?? 'app-secret',
+  };
+  return {
+    credentials: async () => credentials,
+    installationToken: async () => options.token ?? 'ghs_installation',
+    forget: () => {},
+    cachedToken: () => options.token ?? 'ghs_installation',
+    installation: async () => null,
+    repositories: async () => [],
+    webhook: async () => options.webhook ?? { url: null, lastStatus: null },
   };
 }

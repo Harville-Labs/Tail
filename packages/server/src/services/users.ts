@@ -2,8 +2,8 @@ import { type Actor, InstanceRole, type UserId } from '@tail/domain';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { user } from '../db/schema/index.ts';
-import { requireUser, requireWriteScope, type ServiceContext } from './context.ts';
-import { ConflictError, ForbiddenError, NotFoundError, parseInput } from './errors.ts';
+import { requireAdmin, requireWriteScope, type ServiceContext } from './context.ts';
+import { ConflictError, NotFoundError, parseInput } from './errors.ts';
 
 /**
  * Makes the earliest user an instance admin when no admin exists yet. Ids are UUIDv7, so the
@@ -33,14 +33,6 @@ const columns = {
   instanceRole: user.instanceRole,
   createdAt: user.createdAt,
 };
-
-function requireAdmin(actor: Actor, what: string) {
-  const admin = requireUser(actor, what);
-  if (admin.instanceRole !== 'admin') {
-    throw new ForbiddenError(`Only an instance admin may ${what}.`);
-  }
-  return admin;
-}
 
 export function userService(ctx: ServiceContext) {
   const { db } = ctx;

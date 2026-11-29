@@ -5,11 +5,13 @@ import type { SecretBox } from '../crypto.ts';
 import type { Database } from '../db/client.ts';
 import { integrations } from '../db/schema/index.ts';
 import { type Jobs, RetryLater } from '../jobs/index.ts';
+import type { GitHubAppClient } from '../providers/github-app.ts';
 import type { RateBudget } from '../providers/metered-fetch.ts';
 import type { ProviderRegistry } from '../providers/registry.ts';
 import type { IssueProvider, ProviderConnection } from '../providers/types.ts';
 import { ProviderError } from '../providers/types.ts';
 import type { Services } from '../services/index.ts';
+import { connectionFor } from '../services/integrations.ts';
 
 export type SyncDeps = {
   db: Database;
@@ -17,11 +19,13 @@ export type SyncDeps = {
   services: Services;
   secrets: SecretBox;
   providers: ProviderRegistry;
+  /** The instance's GitHub App, whose secret signs deliveries to its webhook. */
+  githubApp?: Pick<GitHubAppClient, 'credentials'>;
   config: Pick<Config, 'mail'>;
   /** Tail's public origin, to find the provider's webhook that points at it. */
   origin?: string;
-  /** The rate-limit budget last seen for a token, from the provider's response headers. */
-  budget?: (token: string) => RateBudget | null;
+  /** The rate-limit budget last seen for a connection, from the provider's response headers. */
+  budget?: (connection: ProviderConnection) => RateBudget | null;
   now?: () => Date;
   /** How long a link may go unsynced before the poll re-reads it to catch deletions. */
   recheckLinksAfterMs?: number;
@@ -55,11 +59,7 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
     projectId: integration.projectId,
     actor: { kind: 'sync', integrationId: integration.id, projectId: integration.projectId },
     provider: deps.providers.get(integration.provider),
-    connection: {
-      baseUrl: integration.baseUrl,
-      repo: integration.repo,
-      token: deps.secrets.open(integration.tokenCiphertext),
-    },
+    connection: connectionFor(deps.secrets, integration),
     importRule: { scope: integration.importScope, since: integration.importSince },
     now: deps.now ?? (() => new Date()),
   };
@@ -79,7 +79,7 @@ export async function withIntegrationLock<T>(env: SyncEnv, work: () => Promise<T
 const RATE_LIMIT_FALLBACK_MS = 60_000;
 
 async function saveBudget(env: SyncEnv): Promise<void> {
-  const budget = env.budget?.(env.connection.token);
+  const budget = env.budget?.(env.connection);
   if (!budget) return;
   await env.db
     .update(integrations)

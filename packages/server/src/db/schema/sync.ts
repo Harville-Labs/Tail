@@ -8,6 +8,7 @@ import type {
 } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   integer,
@@ -28,6 +29,7 @@ import {
   provider,
   pullRequestState,
 } from './enums.ts';
+import { githubInstallations } from './github.ts';
 import { comments, issues } from './issues.ts';
 import { projects } from './projects.ts';
 
@@ -50,8 +52,14 @@ export const integrations = pgTable(
     provider: provider('provider').notNull(),
     baseUrl: text('base_url').notNull(),
     repo: text('repo').notNull(),
-    tokenCiphertext: text('token_ciphertext').notNull(),
-    webhookSecretCiphertext: text('webhook_secret_ciphertext').notNull(),
+    /** GitLab only: the access token. GitHub authenticates through the app installation. */
+    tokenCiphertext: text('token_ciphertext'),
+    /** GitLab only: the per-integration webhook secret. GitHub uses the app's. */
+    webhookSecretCiphertext: text('webhook_secret_ciphertext'),
+    githubInstallationId: bigint('github_installation_id', { mode: 'number' }).references(
+      () => githubInstallations.installationId,
+      { onDelete: 'set null' },
+    ),
     pushNewIssues: boolean('push_new_issues').notNull().default(false),
     status: integrationStatus('status').notNull().default('active'),
     lastError: text('last_error'),
@@ -69,6 +77,10 @@ export const integrations = pgTable(
   },
   (t) => [
     unique('integrations_project_repo_unique').on(t.projectId, t.provider, t.baseUrl, t.repo),
+    check(
+      'integrations_auth_check',
+      sql`(${t.provider} = 'gitlab' and ${t.tokenCiphertext} is not null and ${t.webhookSecretCiphertext} is not null and ${t.githubInstallationId} is null) or (${t.provider} = 'github' and ${t.tokenCiphertext} is null and ${t.webhookSecretCiphertext} is null)`,
+    ),
   ],
 );
 

@@ -16,6 +16,8 @@ import type { SecretBox } from '../crypto.ts';
 import type { Database, Executor } from '../db/client.ts';
 import { issues, memberships, projects } from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
+import type { GitHubAppClient } from '../providers/github-app.ts';
+import type { ProviderRegistry } from '../providers/registry.ts';
 import { ForbiddenError, NotFoundError } from './errors.ts';
 
 export type ServiceContext = {
@@ -25,6 +27,10 @@ export type ServiceContext = {
   auth: Auth;
   config: Config;
   blobs: BlobStore;
+  /** For provider calls services make themselves: reading a GitLab account, converting an app. */
+  fetch: typeof fetch;
+  providers: ProviderRegistry;
+  github: GitHubAppClient;
 };
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -71,6 +77,14 @@ export async function issueProjectId(db: Executor, issueId: IssueId): Promise<Pr
 export function requireUser(actor: Actor, what: string): UserActor {
   if (actor.kind !== 'user') throw new ForbiddenError(`Only a signed-in user may ${what}.`);
   return actor;
+}
+
+export function requireAdmin(actor: Actor, what: string): UserActor {
+  const admin = requireUser(actor, what);
+  if (admin.instanceRole !== 'admin') {
+    throw new ForbiddenError(`Only an instance admin may ${what}.`);
+  }
+  return admin;
 }
 
 export function requireWriteScope(actor: UserActor, what: string): void {

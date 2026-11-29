@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import recorded from './fixtures/github.json';
 import { createGitHubProvider } from './github.ts';
-import { type Exchange, replayFetch } from './replay.ts';
+import { type Exchange, replayFetch, stubGitHubApp } from './replay.ts';
 import { ProviderError } from './types.ts';
 
 const exchanges = recorded as Exchange[];
@@ -10,11 +10,15 @@ const created = exchanges[0]?.body as { number: number };
 const n = String(created.number);
 const issuePath = `/repos/acme/app/issues/${n}`;
 const tailId = '0193a0d2-0000-7000-8000-00000000000a';
-const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token: 'github_pat_x' };
+const connection = {
+  baseUrl: 'https://api.github.com',
+  repo: 'acme/app',
+  auth: { kind: 'installation' as const, installationId: 7 },
+};
 
 function replaying(steps: readonly Exchange[]) {
   const replay = replayFetch(steps);
-  return { ...replay, github: createGitHubProvider({ fetch: replay.fetch }) };
+  return { ...replay, github: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }) };
 }
 
 const step = (method: string, path: string) => {
@@ -53,7 +57,7 @@ describe('GitHub provider against recorded responses', () => {
       body: `Steps to reproduce\n\n<!-- tail:${tailId} -->`,
       labels: ['bug'],
     });
-    expect(sent[0]?.authorization).toBe('token github_pat_x');
+    expect(sent[0]?.authorization).toBe('token ghs_installation');
     expect(sent[0]?.version).toBe('2026-03-10');
   });
 
@@ -120,7 +124,7 @@ describe('GitHub provider against recorded responses', () => {
   });
 
   test('issue URLs point at github.com or the Enterprise Server host', () => {
-    const github = createGitHubProvider({ fetch });
+    const github = createGitHubProvider({ fetch, app: stubGitHubApp() });
     expect(github.issueUrlPrefix(connection)).toBe('https://github.com/acme/app/issues/');
     expect(github.issueUrlPrefix({ baseUrl: 'https://ghe.example/api/v3', repo: 'acme/app' })).toBe(
       'https://ghe.example/acme/app/issues/',
@@ -187,7 +191,7 @@ describe('GitHub provider against recorded responses', () => {
 });
 
 describe('GitHub webhooks', () => {
-  const github = createGitHubProvider({ fetch });
+  const github = createGitHubProvider({ fetch, app: stubGitHubApp() });
   const secret = 'webhook-secret';
   const signed = (event: string, payload: unknown, key = secret) => {
     const rawBody = JSON.stringify(payload);
@@ -224,5 +228,57 @@ describe('GitHub webhooks', () => {
       'ignored',
     );
     expect(github.parseWebhook({ request: signed('ping', { zen: 'hi' }) }).kind).toBe('ignored');
+  });
+});
+
+describe('GitHub as the Tail GitHub App', () => {
+  const issue = (login: string) => ({
+    number: 3,
+    html_url: 'https://github.com/acme/app/issues/3',
+    title: 'From the app',
+    body: '',
+    state: 'open',
+    labels: [],
+    user: { login, html_url: `https://github.com/${login}` },
+    updated_at: '2026-11-29T12:00:00Z',
+  });
+  const get = (login: string): Exchange => ({
+    method: 'GET',
+    path: '/repos/acme/app/issues/3',
+    requestBody: null,
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: issue(login),
+  });
+
+  test('issues the app opened carry no author; others keep theirs', async () => {
+    const replay = replayFetch([get('tail-test[bot]'), get('octocat')]);
+    const github = createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() });
+    expect((await github.getIssue({ connection, externalId: '3' }))?.author).toBeNull();
+    expect((await github.getIssue({ connection, externalId: '3' }))?.author?.name).toBe('octocat');
+  });
+
+  test('webhook health reads the app’s webhook, not the repository’s', async () => {
+    const url = 'https://tail.example/webhooks/github';
+    const status = (webhook: { url: string | null; lastStatus: number | null }) =>
+      createGitHubProvider({ fetch, app: stubGitHubApp({ webhook }) }).getWebhookStatus({
+        connection,
+        url,
+      });
+    expect(await status({ url, lastStatus: 200 })).toEqual({ state: 'ok' });
+    expect(
+      await status({ url: 'https://old.example/webhooks/github', lastStatus: 200 }),
+    ).toMatchObject({
+      state: 'problem',
+    });
+    expect(await status({ url, lastStatus: 502 })).toMatchObject({ state: 'problem' });
+  });
+
+  test('a repository whose installation was removed is refused without calling GitHub', async () => {
+    const github = createGitHubProvider({ fetch, app: stubGitHubApp() });
+    const gone = { ...connection, auth: { kind: 'installation' as const, installationId: null } };
+    await expect(github.getIssue({ connection: gone, externalId: '3' })).rejects.toMatchObject({
+      kind: 'auth',
+    });
   });
 });
