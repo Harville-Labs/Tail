@@ -2,19 +2,23 @@
 
 ## Statuses
 
-Every issue has one status. In board order:
+Every issue has one status. Each project has its own list of statuses, and each status belongs to one of seven fixed categories. Tail works from the category, so renaming a status or adding one never changes how sync, pull requests, or triage treat its issues.
 
-| Status          | Meaning                                                  |
-| --------------- | -------------------------------------------------------- |
-| **Triage**      | New and not yet looked at. Issues start here by default. |
-| **Backlog**     | Accepted, not planned yet.                               |
-| **Todo**        | Planned.                                                 |
-| **In progress** | Someone is working on it.                                |
-| **In review**   | A change is waiting for review.                          |
-| **Done**        | Finished. Closed.                                        |
-| **Canceled**    | Won't be done. Closed.                                   |
+| Category      | Meaning                                                             | New projects start with |
+| ------------- | ------------------------------------------------------------------- | ----------------------- |
+| **Triage**    | New and reported issues wait here until someone accepts them.       | **Triage**              |
+| **Backlog**   | Accepted issues nobody plans to start yet.                          | **Backlog**             |
+| **Unstarted** | Planned work, ready to pick up. Reopened issues land here.          | **Todo**                |
+| **Started**   | Work in progress.                                                   | **In progress**         |
+| **Review**    | Waiting on review. A ready pull request moves its issue here.       | **In review**           |
+| **Completed** | Finished. A merged pull request that closes an issue moves it here. | **Done**                |
+| **Canceled**  | Closed without doing it: duplicates and won't-fix.                  | **Canceled**            |
 
-GitHub and GitLab only know open and closed. When a synced issue closes there, Tail moves it to Done unless it was already closed; when it reopens, Tail moves it to Todo unless it was already open. A linked pull or merge request moves the issue to In review when it opens and to Done when it merges and closes the issue. Tail never moves an issue backwards because of a pull request.
+Statuses in Completed and Canceled are closed. The rest are open. Maintainers and owners change the list in [**Settings → Statuses**](projects.md#statuses).
+
+When Tail moves an issue on its own, it uses the category's default: the first status in that category. New issues, feedback, and issues imported from GitHub or GitLab start in the Triage default, unless you pick another status when you file one.
+
+GitHub and GitLab only know open and closed. When a synced issue closes there, Tail moves it to the Completed default unless it is already closed. When it reopens, Tail moves it to the Unstarted default unless it is already open. A linked pull or merge request that is ready for review moves the issue to the Review default, or to the Started default if the project has no Review status. When the pull request merges and closes the issue, Tail moves it to the Completed default. A pull request never moves an issue to an earlier category or out of a closed one.
 
 Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, and labels.
 
@@ -24,11 +28,11 @@ A project opens on its issue list, newest first. Filter by open or closed, statu
 
 ## The board
 
-**Board** shows one column per status. Move a card by dragging it, by focusing it and pressing ++shift+left++ or ++shift+right++, or with its **Move** menu. The move shows at once. If the server refuses it, the card goes back; if someone else changed the issue first, the board reloads and says so.
+**Board** shows one column per status, grouped under its category. Move a card by dragging it, by focusing it and pressing ++shift+left++ or ++shift+right++, or with its **Move** menu. The move shows at once. If the server refuses it, the card goes back; if someone else changed the issue first, the board reloads and says so.
 
 ## Triage
 
-**Triage** lists issues in Triage, including feedback from [website forms](feedback-forms.md). **Accept** moves an issue to Backlog and **Cancel** closes it as Canceled. Both can be undone from the message that appears.
+**Triage** lists issues in any Triage status, including feedback from [website forms](feedback-forms.md). **Accept** moves an issue to the Backlog default and **Cancel** closes it in the Canceled default. Both can be undone from the message that appears, which puts the issue back in the status it had.
 
 ## The issue page
 
@@ -51,7 +55,7 @@ When an issue is in more than one repository, each copy's description ends with 
 
 ## Live updates
 
-The list, board, triage, and issue pages update on their own when someone changes an issue or comments, whether in Tail, through the API, or by sync. Text you are typing, an open menu, and issues you loaded by scrolling are kept.
+The list, board, triage, and issue pages update on their own when someone changes an issue or comments, whether in Tail, through the API, or by sync. Every project page also updates when someone changes the project's statuses. Text you are typing, an open menu, and issues you loaded by scrolling are kept.
 
 Opening an issue page also checks its linked GitHub or GitLab issue, at most every 30 seconds, so a change made there shows even if its webhook was lost.
 
