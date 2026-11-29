@@ -20,6 +20,6 @@ let { form }: { form: ActionData } = $props();
         <Button type="submit">Send reset link</Button>
       </form>
     {/if}
-    <p class="text-foreground-muted"><a class="underline" href="/sign-in">Back to sign in</a></p>
+    <p class="text-foreground-muted"><a class="text-primary underline-offset-2 hover:underline" href="/sign-in">Back to sign in</a></p>
   </div>
 </AuthCard>

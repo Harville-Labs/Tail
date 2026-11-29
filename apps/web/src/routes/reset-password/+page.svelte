@@ -13,7 +13,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
   <div class="flex flex-col gap-4">
     {#if data.invalid}
       <FormError message="This reset link was used or has expired. Ask for a new one." />
-      <p><a class="underline" href="/forgot-password">Send a new link</a></p>
+      <p><a class="text-primary underline-offset-2 hover:underline" href="/forgot-password">Send a new link</a></p>
     {:else}
       <FormError message={form?.message} />
       <form method="POST" class="flex flex-col gap-4">
@@ -30,7 +30,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
         <Button type="submit">Change password</Button>
       </form>
       {#if form?.message}
-        <p class="text-foreground-muted"><a class="underline" href="/forgot-password">Send a new link</a></p>
+        <p class="text-foreground-muted"><a class="text-primary underline-offset-2 hover:underline" href="/forgot-password">Send a new link</a></p>
       {/if}
     {/if}
   </div>

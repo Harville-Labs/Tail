@@ -31,7 +31,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
       </form>
       {#if data.canResetPassword}
         <p class="text-foreground-muted">
-          <a class="underline" href="/forgot-password">Forgot your password?</a>
+          <a class="text-primary underline-offset-2 hover:underline" href="/forgot-password">Forgot your password?</a>
         </p>
       {/if}
       <p class="text-foreground-muted">

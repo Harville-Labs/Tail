@@ -24,7 +24,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
       </form>
     {/if}
     <p class="text-foreground-muted">
-      To choose which alerts you get instead, go to <a class="underline" href="/settings/notifications">your notification settings</a>.
+      To choose which alerts you get instead, go to <a class="text-primary underline-offset-2 hover:underline" href="/settings/notifications">your notification settings</a>.
     </p>
   </div>
 </AuthCard>

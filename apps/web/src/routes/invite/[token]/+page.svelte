@@ -26,7 +26,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
       {:else}
         <Button href={data.signUpHref}>Create an account</Button>
         <p class="text-foreground-muted">
-          Have an account? <a class="underline" href={data.signInHref}>Sign in</a> to accept.
+          Have an account? <a class="text-primary underline-offset-2 hover:underline" href={data.signInHref}>Sign in</a> to accept.
         </p>
       {/if}
     </div>
@@ -35,7 +35,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
   <AuthCard title="Invitation not found">
     <div class="flex flex-col gap-4">
       <FormError message="This invite link was used, revoked, or has expired. Ask the person who invited you for a new one." />
-      <p><a class="underline" href="/projects">Go to your projects</a></p>
+      <p><a class="text-primary underline-offset-2 hover:underline" href="/projects">Go to your projects</a></p>
     </div>
   </AuthCard>
 {/if}
