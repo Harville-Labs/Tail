@@ -19,6 +19,7 @@ bun run worker                       # job worker
 bun run db:generate                  # generate a migration after a schema change
 bun run format                       # apply formatting
 scripts/smoke-image.sh tail:dev      # start a built image's web, worker, and migrate against a throwaway Postgres
+uvx zensical serve                   # preview the docs site on http://localhost:8000
 ```
 
 DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scripts/check.sh` starts the compose database, creates `tail_test`, and sets it. To run DB tests by hand: `TEST_DATABASE_URL=postgres://tail:tail@localhost:55432/tail_test bun test`. Each test file migrates the test database and empties every table before each test, so never point it at data you want to keep. Configuration is documented in [docs/configuration.md](docs/configuration.md).
@@ -45,7 +46,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 ## How to make common changes
 
-**Add a permission.** Add the action to `Action` and the role sets in `packages/domain/src/permissions.ts`, update the table in `docs/architecture.md`, and extend `permissions.test.ts`.
+**Add a permission.** Add the action to `Action` and the role sets in `packages/domain/src/permissions.ts`, update the table in `docs/architecture.md` and the roles table in `docs/guide/projects.md`, and extend `permissions.test.ts`.
 
 **Add a REST endpoint.** Define request and response schemas in `apps/web/src/lib/server/api/schemas.ts`, write the handler in `apps/web/src/lib/server/api/resources.ts` calling a service, export it from a route under `apps/web/src/routes/api/v1/` with `endpoint(handler)`, and add it to `paths` in `api/openapi.ts` (`openapi.test.ts` fails until you do). Add a round-trip test in `resources.test.ts`. Update `docs/api.md`.
 
@@ -58,6 +59,8 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 **Record an issue event.** Call `recordActivity(tx, ctx, ...)` from `services/activity.ts` inside the change's transaction; never insert into `issue_events` directly. It queues chat notifications and email alerts. To make a new kind of event send email, teach `alertActivity` in `packages/domain/src/alerts.ts` to read it and extend `alerts.test.ts`.
 
 **Add a job.** Add its payload type and Zod schema in `packages/server/src/jobs/definitions.ts`, enqueue it with `jobs.enqueue(name, payload, { tx })` inside the transaction that made the change, and register its handler in `packages/server/src/jobs/handlers.ts`.
+
+**Add a docs page.** Write it in `docs/`, add it to `nav` in `zensical.toml`, and run `uvx zensical@0.1.4 build --strict`, which the Docs workflow runs on every pull request and fails on a broken link. Link to files outside `docs/` with a full GitHub URL. User-facing pages go under `docs/guide/`.
 
 **Add a sync provider.** Implement `IssueProvider` in `packages/server/src/providers/`, register it in the provider registry, add its webhook route, and document setup in `docs/integrations/`.
 

@@ -57,32 +57,9 @@ Without SMTP, nobody is asked to confirm, there is no password reset, and adding
 
 Password reset links work for one hour and sign the person out everywhere once used. Invite links work for 14 days. Anyone holding an invite link can use it to join, with whichever account they sign in with, so treat it like the email it came in.
 
-## Alerts
+## Alerts and digests
 
-Each person chooses a level at **Settings → Email alerts** (`/settings/notifications`):
-
-| Level                            | Emails about                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------- |
-| Off                              | nothing                                                                      |
-| Mentions and assignments         | being `@mentioned`, or assigned an issue                                     |
-| Participating (the default)      | the above, plus issues you reported, are assigned to, commented on, or Watch |
-| All activity in watched projects | the above, plus everything in projects you Watch                             |
-
-A project can override the level, and the issue page has Watch and Mute. Mute stops alerts for that issue except mentions. Alerts are sent for new issues, comments, status changes, and assignment changes; title, label, and priority edits send nothing. Issues that sync imports from GitHub or GitLab send nothing, so connecting a repository doesn't flood anyone; later comments and status changes from sync do alert.
-
-Mention someone with `@` and their name without spaces (`@AdaLovelace`) or their email (`@ada@example.com`). Only project members can be mentioned, and mentions in code spans and code blocks don't count. Mentions are read from new issues and comments, not from later edits.
-
-The rules that always hold:
-
-- Nobody gets an email about their own change.
-- Only project members with a confirmed email get alerts.
-- The email a feedback form reporter left is never in anyone's alert.
-- Every alert has a link to the preferences page and a one-click unsubscribe link, with `List-Unsubscribe` and `List-Unsubscribe-Post` headers so mail clients can show their own Unsubscribe button. Unsubscribing turns all alerts off; the person can turn them back on in settings. The link is signed with `TAIL_SECRET_KEY` and stops working if that key changes.
-- Emails have a plain-text and a simple HTML part, with no images, tracking pixels, or rewritten links.
-
-## Digests
-
-Someone who picks **Daily digest** gets one email a day at the hour they choose in their time zone, listing everything since the last digest. The worker checks every 15 minutes, so a digest goes out within 15 minutes of the hour, and one missed while the worker was down goes out when it comes back that day. No digest is sent on a day with nothing to report.
+Each person chooses how much email they get. The levels, Watch and Mute, mentions, and digests are described in [Email alerts](../guide/notifications.md).
 
 ## Delivery and retries
 
