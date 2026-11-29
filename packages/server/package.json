@@ -1,0 +1,30 @@
+{
+  "name": "@tail/server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./config": "./src/config.ts",
+    "./db": "./src/db/client.ts",
+    "./jobs": "./src/jobs/index.ts",
+    "./providers": "./src/providers/types.ts",
+    "./services": "./src/services/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun src/db/migrate.ts"
+  },
+  "dependencies": {
+    "@tail/domain": "workspace:*",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
+    "pg-boss": "^12.40.0",
+    "postgres": "^4.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
+  }
+}

@@ -1,0 +1,21 @@
+import {
+  CHAT_PROVIDERS,
+  INSTANCE_ROLES,
+  ISSUE_PRIORITIES,
+  ISSUE_STATUSES,
+  ISSUE_TYPES,
+  PROJECT_ROLES,
+  SOURCES,
+} from '@tail/domain';
+import { pgEnum } from 'drizzle-orm/pg-core';
+
+export const instanceRole = pgEnum('instance_role', INSTANCE_ROLES);
+export const projectRole = pgEnum('project_role', PROJECT_ROLES);
+export const issueStatus = pgEnum('issue_status', ISSUE_STATUSES);
+export const issuePriority = pgEnum('issue_priority', ISSUE_PRIORITIES);
+export const issueType = pgEnum('issue_type', ISSUE_TYPES);
+export const source = pgEnum('source', SOURCES);
+export const provider = pgEnum('provider', ['github', 'gitlab']);
+export const integrationStatus = pgEnum('integration_status', ['active', 'paused', 'error']);
+export const externalLinkKind = pgEnum('external_link_kind', ['issue', 'comment']);
+export const chatProvider = pgEnum('chat_provider', CHAT_PROVIDERS);

@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
+import { actorForSession, createAuth } from './auth.ts';
+import { loadConfig } from './config.ts';
+import { user } from './db/schema/index.ts';
+import { testDatabaseUrl, useTestDatabase } from './testing.ts';
+
+describe.skipIf(!testDatabaseUrl)('auth', () => {
+  const t = useTestDatabase();
+
+  test('the first user to sign up becomes instance admin and later users do not', async () => {
+    const { db } = t();
+    const auth = createAuth({ config: loadConfig({}), db });
+    const first = await auth.api.signUpEmail({
+      body: { email: 'first@example.test', password: 'correct horse', name: 'First' },
+      returnHeaders: true,
+    });
+    await auth.api.signUpEmail({
+      body: { email: 'second@example.test', password: 'correct horse', name: 'Second' },
+    });
+    const cookie = first.headers.get('set-cookie')?.split(';')[0] ?? '';
+    const session = await actorForSession(auth, db, new Headers({ cookie }));
+    expect(session?.actor).toMatchObject({ kind: 'user', instanceRole: 'admin', via: 'web' });
+
+    const signIn = await auth.api.signInEmail({
+      body: { email: 'second@example.test', password: 'correct horse' },
+      returnHeaders: true,
+    });
+    const second = await actorForSession(
+      auth,
+      db,
+      new Headers({ cookie: signIn.headers.get('set-cookie')?.split(';')[0] ?? '' }),
+    );
+    expect(second?.actor.instanceRole).toBe('user');
+    expect(second?.name).toBe('Second');
+  });
+
+  test('a sign-up cannot choose its own instance role', async () => {
+    const { db } = t();
+    const auth = createAuth({ config: loadConfig({}), db });
+    await auth.api.signUpEmail({
+      body: { email: 'a@example.test', password: 'correct horse', name: 'A' },
+    });
+    const body = { email: 'b@example.test', password: 'correct horse', name: 'B' };
+    await auth.api
+      .signUpEmail({ body: Object.assign({ instanceRole: 'admin' }, body) })
+      .catch(() => undefined);
+    const [b] = await db.select().from(user).where(eq(user.email, body.email));
+    expect(b?.instanceRole ?? 'user').toBe('user');
+  });
+});
