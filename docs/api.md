@@ -120,4 +120,4 @@ A submission becomes an issue of type `feedback` in `triage`, with the key's def
 
 **Client addresses behind a proxy.** By default the rate limit uses the address of the connection. Behind a reverse proxy, set `TAIL_TRUSTED_PROXY_HEADER` to the header your proxy writes the client address into (such as `x-forwarded-for`), or every submission looks like it comes from the proxy. Tail takes the last entry of that header, the one your proxy appended. Set it only when a proxy you run always sets that header; otherwise clients can choose their own address.
 
-**More than one replica.** Rate limits are counted in memory in each web process. With N replicas behind a load balancer, a client can submit up to N times the limit. Tail is built to run one web replica; if you run more, put a rate limit at your proxy too.
+**More than one replica.** Rate limits are counted in Postgres, so every web replica shares one budget per key and per address.

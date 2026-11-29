@@ -26,15 +26,16 @@ export function endpoint(handler: Handler): RequestHandler {
   };
 }
 
-const limits = createIntakeLimits();
+async function intakeDeps() {
+  const { services, rateLimits } = await runtime();
+  return { services, limits: createIntakeLimits(rateLimits) };
+}
 
 export const intake = {
-  POST: (async (event) => {
-    const { services } = await runtime();
-    return intakeSubmit(await apiRequest(event), { services, limits });
-  }) satisfies RequestHandler,
+  POST: (async (event) =>
+    intakeSubmit(await apiRequest(event), await intakeDeps())) satisfies RequestHandler,
   OPTIONS: (async (event) => {
-    const { services } = await runtime();
-    return respond(async () => intakePreflight(await apiRequest(event), { services, limits }));
+    const deps = await intakeDeps();
+    return respond(async () => intakePreflight(await apiRequest(event), deps));
   }) satisfies RequestHandler,
 };

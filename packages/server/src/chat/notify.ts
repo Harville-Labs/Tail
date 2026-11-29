@@ -1,8 +1,16 @@
-import { type IssueId, issuePath, renderNotification } from '@tail/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  type IssueId,
+  issuePath,
+  type NotificationChannelId,
+  renderNotification,
+} from '@tail/domain';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import type { SecretBox } from '../crypto.ts';
 import type { Database } from '../db/client.ts';
 import {
+  chatMessageClaims,
   chatMessages,
   chatWorkspaces,
   issues,
@@ -21,6 +29,19 @@ export type NotifyDeps = {
   origin: string;
 };
 
+/** Four times CHAT_CALL_TIMEOUT_MS, so a live claim never lapses mid-call. */
+const CLAIM_SECONDS = 120;
+const CLAIM_WAIT_MS = 15_000;
+const CLAIM_POLL_MS = 100;
+
+export class NotifyBusyError extends Error {
+  constructor() {
+    super(
+      'Another notify.issue run held this channel and issue for 15 seconds; the job will retry.',
+    );
+  }
+}
+
 /**
  * The `notify.issue` job (ADR 0003). Renders the issue's current state, edits each channel's
  * existing message, and posts a new one only to channels subscribed to `event`. Without an
@@ -28,6 +49,51 @@ export type NotifyDeps = {
  */
 export function createNotify(deps: NotifyDeps) {
   const { db, secrets, notifiers } = deps;
+
+  /**
+   * Runs `work` while holding the channel and issue's claim row, waiting for another run's
+   * claim to finish. A claim left by a crashed run expires after CLAIM_SECONDS.
+   */
+  async function withClaim(
+    channelId: NotificationChannelId,
+    issueId: IssueId,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const token = randomUUID();
+    const deadline = Date.now() + CLAIM_WAIT_MS;
+    for (;;) {
+      const [claimed] = await db
+        .insert(chatMessageClaims)
+        .values({
+          notificationChannelId: channelId,
+          issueId,
+          token,
+          expiresAt: sql`now() + make_interval(secs => ${CLAIM_SECONDS})`,
+        })
+        .onConflictDoUpdate({
+          target: [chatMessageClaims.notificationChannelId, chatMessageClaims.issueId],
+          set: { token, expiresAt: sql`excluded.expires_at` },
+          setWhere: lt(chatMessageClaims.expiresAt, sql`now()`),
+        })
+        .returning({ token: chatMessageClaims.token });
+      if (claimed) break;
+      if (Date.now() >= deadline) throw new NotifyBusyError();
+      await sleep(CLAIM_POLL_MS);
+    }
+    try {
+      await work();
+    } finally {
+      await db
+        .delete(chatMessageClaims)
+        .where(
+          and(
+            eq(chatMessageClaims.notificationChannelId, channelId),
+            eq(chatMessageClaims.issueId, issueId),
+            eq(chatMessageClaims.token, token),
+          ),
+        );
+    }
+  }
 
   async function render(issueId: IssueId) {
     const [view] = await loadIssueViews(db, {
@@ -71,10 +137,8 @@ export function createNotify(deps: NotifyDeps) {
             : null,
         };
         try {
-          await db.transaction(async (tx) => {
-            const lock = `notify:${channel.id}:${payload.issueId}`;
-            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
-            const [existing] = await tx
+          await withClaim(channel.id, payload.issueId, async () => {
+            const [existing] = await db
               .select()
               .from(chatMessages)
               .where(
@@ -94,7 +158,7 @@ export function createNotify(deps: NotifyDeps) {
               return;
             }
             const { externalMessageId } = await notifier.post(target, rendered.message);
-            await tx
+            await db
               .insert(chatMessages)
               .values({
                 notificationChannelId: channel.id,

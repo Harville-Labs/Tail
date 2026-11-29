@@ -9,7 +9,7 @@ import { emailDomainAllowed, instanceRoleFromClaims } from './auth-policy.ts';
 import type { AuthConfig, Config, OidcProviderConfig } from './config.ts';
 import { deriveKey } from './crypto.ts';
 import type { Database } from './db/client.ts';
-import { account, apiKeys, session, user, verification } from './db/schema/index.ts';
+import { account, apiKeys, rateLimit, session, user, verification } from './db/schema/index.ts';
 import { type RenderedEmail, renderAccountEmail } from './mail/render.ts';
 import { promoteFirstUser } from './services/users.ts';
 
@@ -141,6 +141,7 @@ export function createAuth(options: {
     telemetry: { enabled: false },
     logger: { log: logAuth },
     disabledPaths: API_KEY_ROUTES,
+    rateLimit: { enabled: true, storage: 'database' },
     onAPIError: { errorURL: `${config.origin}/sign-in` },
     plugins: [
       apiKey({
@@ -155,7 +156,7 @@ export function createAuth(options: {
     ],
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { user, session, account, verification, apikey: apiKeys },
+      schema: { user, session, account, verification, apikey: apiKeys, rateLimit },
     }),
     advanced: {
       database: { generateId: false },

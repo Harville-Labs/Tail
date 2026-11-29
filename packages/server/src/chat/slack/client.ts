@@ -1,4 +1,5 @@
 import { type FetchFunction, LogLevel, WebClient } from '@slack/web-api';
+import { CHAT_CALL_TIMEOUT_MS } from '../types.ts';
 
 /** Keep in step with deploy/slack/manifest.yaml; slack.test.ts checks it. */
 export const SLACK_BOT_SCOPES = [
@@ -30,6 +31,7 @@ export function createSlackApi(options: { apiUrl: string; fetch?: FetchFunction 
       new WebClient(token, {
         slackApiUrl: options.apiUrl,
         retryConfig: { retries: 0 },
+        timeout: CHAT_CALL_TIMEOUT_MS,
         rejectRateLimitedCalls: true,
         logLevel: LogLevel.ERROR,
         ...(options.fetch && { fetch: options.fetch }),

@@ -14,6 +14,7 @@ import { createEmail, type Email, enqueueAccountEmail } from './mail/email.ts';
 import { smtpMailer } from './mail/transport.ts';
 import { withAttachmentLinks } from './providers/attachment-links.ts';
 import { createProviders } from './providers/registry.ts';
+import { createRateLimiter, type RateLimiter } from './rate-limit.ts';
 import { createServices, type Services } from './services/index.ts';
 import { createSync, type Sync } from './sync/index.ts';
 
@@ -29,6 +30,7 @@ export type Runtime = {
   slack: SlackApi;
   signer: Signer;
   auth: Auth;
+  rateLimits: RateLimiter;
   healthy(): Promise<boolean>;
   close(): Promise<void>;
 };
@@ -84,6 +86,7 @@ export async function startRuntime(options: {
     slack,
     signer: createSigner(deriveKey(config.secretKey, 'signed-links')),
     auth,
+    rateLimits: createRateLimiter(db),
     async healthy() {
       try {
         await db.execute(sql`select 1`);

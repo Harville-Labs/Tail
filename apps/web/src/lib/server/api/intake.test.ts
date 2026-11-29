@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { connect, createRateLimiter } from '@tail/server';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import {
   createIntakeLimits,
   INTAKE_BODY_LIMIT,
+  type IntakeDeps,
   type IntakeLimits,
   intakePreflight,
   intakeSubmit,
@@ -59,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)('POST /api/v1/intake', () => {
 
   beforeEach(() => {
     now = 0;
-    limits = createIntakeLimits(() => now);
+    limits = createIntakeLimits(createRateLimiter(t().db, () => now));
   });
 
   test('creates a feedback issue in triage, with meta and the key’s labels', async () => {
@@ -160,6 +162,35 @@ describe.skipIf(!testDatabaseUrl)('POST /api/v1/intake', () => {
 
     for (let i = 0; i < 59; i += 1) expect((await from(`198.51.100.${i}`)).status).toBe(201);
     expect((await from('198.51.100.200')).status).toBe(429);
+  });
+
+  test('two web replicas share one budget per client address', async () => {
+    if (!testDatabaseUrl) return;
+    const { publicKey } = await setup(t());
+    const other = connect(testDatabaseUrl, { max: 2 });
+    try {
+      const replicas = [t().db, other.db].map((db) => ({
+        services: t().services,
+        limits: createIntakeLimits(createRateLimiter(db, () => now)),
+      }));
+      const statuses = [];
+      for (let i = 0; i < 12; i += 1) {
+        const response = await intakeSubmit(
+          apiRequest({
+            method: 'POST',
+            path: '/api/v1/intake',
+            clientAddress: '203.0.113.9',
+            headers: { 'x-tail-intake-key': publicKey },
+            body: feedback,
+          }),
+          replicas[i % 2] as IntakeDeps,
+        );
+        statuses.push(response.status);
+      }
+      expect(statuses).toEqual([...Array(10).fill(201), 429, 429]);
+    } finally {
+      await other.close();
+    }
   });
 
   test('the reporter’s email is never logged', async () => {

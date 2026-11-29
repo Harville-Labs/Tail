@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { actorForSession, createAuth } from './auth.ts';
 import { loadConfig } from './config.ts';
-import { user } from './db/schema/index.ts';
+import { connect } from './db/client.ts';
+import { rateLimit, user } from './db/schema/index.ts';
 import { testDatabaseUrl, useTestDatabase } from './testing.ts';
 
 describe.skipIf(!testDatabaseUrl)('auth', () => {
@@ -56,6 +57,37 @@ describe.skipIf(!testDatabaseUrl)('auth', () => {
         ?.ipAddressHeaders;
     expect(await headersFor({})).toBeUndefined();
     expect(await headersFor({ TAIL_TRUSTED_PROXY_HEADER: 'X-Real-IP' })).toEqual(['x-real-ip']);
+  });
+
+  test('sign-in attempts from one address share a budget across web replicas', async () => {
+    if (!testDatabaseUrl) return;
+    const other = connect(testDatabaseUrl, { max: 2 });
+    try {
+      const config = loadConfig({});
+      const replicas = [createAuth({ config, db: t().db }), createAuth({ config, db: other.db })];
+      const statuses = [];
+      for (let i = 0; i < 5; i += 1) {
+        const response = await replicas[i % 2]?.handler(
+          new Request(`${config.origin}/api/auth/sign-in/email`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              origin: config.origin,
+              'x-forwarded-for': '203.0.113.7',
+            },
+            body: JSON.stringify({ email: 'nobody@example.test', password: 'wrong password' }),
+          }),
+        );
+        statuses.push(response?.status);
+      }
+      expect(statuses).toEqual([401, 401, 401, 429, 429]);
+      const counters = await t().db.select().from(rateLimit);
+      expect(counters).toEqual([
+        expect.objectContaining({ key: expect.stringContaining('203.0.113.7'), count: 3 }),
+      ]);
+    } finally {
+      await other.close();
+    }
   });
 
   test('an allowed-domain list refuses new accounts from other domains', async () => {

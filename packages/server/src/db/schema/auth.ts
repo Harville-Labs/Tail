@@ -1,5 +1,14 @@
 import type { ApiTokenId, UserId } from '@tail/domain';
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { createdAt, id, updatedAt } from './columns.ts';
 import { instanceRole } from './enums.ts';
 
@@ -103,3 +112,11 @@ export const apiKeys = pgTable(
     index('api_keys_config_id_idx').on(t.configId),
   ],
 );
+
+/** better-auth's rate limit counters (`rateLimit.storage: 'database'`), shared by every web replica. */
+export const rateLimit = pgTable('rate_limit', {
+  id: id(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
