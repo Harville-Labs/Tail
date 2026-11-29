@@ -9,7 +9,7 @@ An open-source issue tracker you host yourself.
 - File issues from Slack and Discord, and get one notification per issue that updates as it changes
 - Runs with Docker Compose or a Helm chart; Postgres is the only dependency
 
-Tail is under active development. The documentation is at **[harville-labs.github.io/Tail](https://harville-labs.github.io/Tail/)**, with a [quick start](https://harville-labs.github.io/Tail/getting-started/), user guides, and install and integration guides. Its source is in [docs/](docs/).
+Tail is under active development. The documentation is at **[harville-labs.github.io/Tail](https://harville-labs.github.io/Tail/)**, with a [quick start](https://harville-labs.github.io/Tail/getting-started/), user guides, and install and integration guides. The site is published with each release; its source is in [docs/](docs/).
 
 ## Self-hosting
 

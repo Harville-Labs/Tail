@@ -20,6 +20,7 @@ bun run db:generate                  # generate a migration after a schema chang
 bun run format                       # apply formatting
 scripts/smoke-image.sh tail:dev      # start a built image's web, worker, and migrate against a throwaway Postgres
 uvx zensical serve                   # preview the docs site on http://localhost:8000
+gh workflow run release.yml -f version=1.2.3   # cut a release (docs/releasing.md)
 ```
 
 DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scripts/check.sh` starts the compose database, creates `tail_test`, and sets it. To run DB tests by hand: `TEST_DATABASE_URL=postgres://tail:tail@localhost:55432/tail_test bun test`. Each test file migrates the test database and empties every table before each test, so never point it at data you want to keep. Configuration is documented in [docs/configuration.md](docs/configuration.md).
@@ -66,6 +67,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 ## Conventions
 
+- Nothing builds or publishes on a push to `main`. CI runs on pull requests; the Release workflow sets the version everywhere with `scripts/set-version.sh`, tags, and publishes the image, chart, docs, and GitHub release ([docs/releasing.md](docs/releasing.md)). Never hand-edit versions.
 - Bun workspaces, TypeScript strict, Biome, `bun:test`.
 - UI components come from `@sivir-ui/svelte`; restyle by overriding its tokens in `apps/web/src/app.css`, never by forking a component.
 - Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
