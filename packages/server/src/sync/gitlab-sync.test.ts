@@ -173,7 +173,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     const env = t();
     const s = await setup(env, []);
     const { integration } = s;
-    const secret = await env.services.integrations.webhookSecret(s.owner, integration.id);
+    const secret = (await env.services.integrations.webhookSecret(s.owner, integration.id)) ?? '';
     const request = (token: string) => ({
       headers: new Headers({ 'x-gitlab-event': 'Note Hook', 'x-gitlab-token': token }),
       rawBody: JSON.stringify({

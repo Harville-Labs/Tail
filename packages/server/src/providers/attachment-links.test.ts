@@ -5,7 +5,11 @@ import { providerRegistry } from './registry.ts';
 
 const origin = 'https://tail.example.com';
 const link = '![shot](/attachments/0193a0d2-0000-7000-8000-00000000000a/shot.png)';
-const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token: 't' };
+const connection = {
+  baseUrl: 'https://api.github.com',
+  repo: 'acme/app',
+  auth: { kind: 'token' as const, token: 't' },
+};
 
 describe('attachment links across sync', () => {
   test('the provider gets absolute links and Tail reads back the relative ones it stored', async () => {

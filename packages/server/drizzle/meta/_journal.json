@@ -85,6 +85,20 @@
       "when": 1795970499386,
       "tag": "0011_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795971718350,
+      "tag": "0012_drop_github_token_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795971718667,
+      "tag": "0013_github_app",
+      "breakpoints": true
     }
   ]
 }

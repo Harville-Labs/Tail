@@ -2,21 +2,31 @@ import { describe, expect, test } from 'bun:test';
 import { and, eq } from 'drizzle-orm';
 import { externalLinks } from '../db/schema/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
+import { stubGitHubApp } from '../providers/replay.ts';
 import { ProviderError } from '../providers/types.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
+import {
+  connectGitHubRepository,
+  createUser,
+  TEST_APP_WEBHOOK_SECRET,
+  type TestDb,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '../testing.ts';
 import { fakeProvider } from './fake-provider.ts';
 import { createSync } from './index.ts';
 
 async function setup(env: TestDb) {
   const owner = await createUser(env.db, { name: 'Owner' });
   const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
-  const { integration, webhookSecret } = await env.services.integrations.create(owner, project.id, {
-    provider: 'github',
-    repo: 'acme/app',
-    token: 'test-token',
-  });
+  const { integrationId } = await connectGitHubRepository(env, project.id, 'acme/app');
+  const integration = await env.services.integrations.get(owner, integrationId);
+  const webhookSecret = TEST_APP_WEBHOOK_SECRET;
   const fake = fakeProvider();
-  const sync = createSync({ ...env, providers: providerRegistry({ github: fake.provider }) });
+  const sync = createSync({
+    ...env,
+    providers: providerRegistry({ github: fake.provider }),
+    githubApp: stubGitHubApp({ secret: webhookSecret }),
+  });
   const remote = fake.open({ title: 'Crash on save' });
   await sync.pullIssue({ integrationId: integration.id, externalId: remote.externalId });
   const [link] = await env.db
@@ -251,12 +261,14 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
   test('a pull request webhook queues a link job', async () => {
     const env = t();
     const s = await setup(env);
-    const outcome = await s.sync.receiveWebhook({
-      provider: 'github',
-      integrationId: s.integration.id,
+    const outcome = await s.sync.receiveAppWebhook({
       request: {
-        headers: new Headers({ 'x-signature': s.webhookSecret }),
-        rawBody: JSON.stringify({ pull_request: '100' }),
+        headers: new Headers({ 'x-signature': s.webhookSecret, 'x-github-event': 'pull_request' }),
+        rawBody: JSON.stringify({
+          pull_request: '100',
+          installation: { id: 7 },
+          repository: { full_name: 'acme/app' },
+        }),
       },
     });
     expect(outcome).toBe('queued');

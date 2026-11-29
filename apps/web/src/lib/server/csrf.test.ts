@@ -27,7 +27,7 @@ describe('crossSiteFormForbidden', () => {
   test('one-click unsubscribe and Slack requests may post from anywhere', () => {
     expect(post('/email/unsubscribe?token=t', form)).toBe(false);
     expect(post('/integrations/slack/interactions', form)).toBe(false);
-    expect(post('/webhooks/github/0193a0d2-0000-7000-8000-000000000001', form)).toBe(false);
+    expect(post('/webhooks/github', form)).toBe(false);
     expect(post('/email/unsubscribe-other', form)).toBe(true);
   });
 });

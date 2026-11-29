@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { integrations } from '../db/schema/index.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
+import {
+  connectGitHubRepository,
+  createUser,
+  type TestDb,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '../testing.ts';
 import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from './errors.ts';
 
 async function setup({ db, services }: TestDb) {
@@ -12,7 +18,7 @@ async function setup({ db, services }: TestDb) {
   return { owner, member, project };
 }
 
-const github = { provider: 'github' as const, repo: 'acme/app', token: 'github_pat_secret' };
+const gitlab = { provider: 'gitlab' as const, repo: 'acme/app', token: 'glpat-secret' };
 
 describe.skipIf(!testDatabaseUrl)('integrations', () => {
   const t = useTestDatabase();
@@ -23,22 +29,22 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
     const { integration, webhookSecret } = await env.services.integrations.create(
       owner,
       project.id,
-      github,
+      gitlab,
     );
     expect(integration).toMatchObject({
-      provider: 'github',
-      baseUrl: 'https://api.github.com',
+      provider: 'gitlab',
+      baseUrl: 'https://gitlab.com',
       repo: 'acme/app',
       pushNewIssues: false,
       status: 'active',
     });
-    expect(JSON.stringify(integration)).not.toContain(github.token);
+    expect(JSON.stringify(integration)).not.toContain(gitlab.token);
     const [row] = await env.db
       .select()
       .from(integrations)
       .where(eq(integrations.id, integration.id));
-    expect(row?.tokenCiphertext).not.toContain(github.token);
-    expect(env.secrets.open(row?.tokenCiphertext ?? '')).toBe(github.token);
+    expect(row?.tokenCiphertext).not.toContain(gitlab.token);
+    expect(env.secrets.open(row?.tokenCiphertext ?? '')).toBe(gitlab.token);
     expect(await env.services.integrations.webhookSecret(owner, integration.id)).toBe(
       webhookSecret,
     );
@@ -51,10 +57,10 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
   test('only maintainers and owners manage integrations', async () => {
     const env = t();
     const { owner, member, project } = await setup(env);
-    await expect(env.services.integrations.create(member, project.id, github)).rejects.toThrow(
+    await expect(env.services.integrations.create(member, project.id, gitlab)).rejects.toThrow(
       ForbiddenError,
     );
-    const { integration } = await env.services.integrations.create(owner, project.id, github);
+    const { integration } = await env.services.integrations.create(owner, project.id, gitlab);
     await expect(env.services.integrations.list(member, project.id)).rejects.toThrow(
       ForbiddenError,
     );
@@ -70,27 +76,27 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
   test('a repository is linked to a project once, and bad input is rejected', async () => {
     const env = t();
     const { owner, project } = await setup(env);
-    await env.services.integrations.create(owner, project.id, github);
-    await expect(env.services.integrations.create(owner, project.id, github)).rejects.toThrow(
+    await env.services.integrations.create(owner, project.id, gitlab);
+    await expect(env.services.integrations.create(owner, project.id, gitlab)).rejects.toThrow(
       ConflictError,
     );
     await expect(
-      env.services.integrations.create(owner, project.id, { ...github, repo: 'not a repo' }),
+      env.services.integrations.create(owner, project.id, { ...gitlab, repo: 'not a repo' }),
     ).rejects.toThrow(InvalidInputError);
     await expect(
-      env.services.integrations.create(owner, project.id, { ...github, baseUrl: 'ftp://x' }),
+      env.services.integrations.create(owner, project.id, { ...gitlab, baseUrl: 'ftp://x' }),
     ).rejects.toThrow(InvalidInputError);
     const enterprise = await env.services.integrations.create(owner, project.id, {
-      ...github,
-      baseUrl: 'https://github.example.com/api/v3/',
+      ...gitlab,
+      baseUrl: 'https://gitlab.example.com/',
     });
-    expect(enterprise.integration.baseUrl).toBe('https://github.example.com/api/v3');
+    expect(enterprise.integration.baseUrl).toBe('https://gitlab.example.com');
   });
 
   test('saving a new token clears an error and resumes sync; removing unschedules', async () => {
     const env = t();
     const { owner, project } = await setup(env);
-    const { integration } = await env.services.integrations.create(owner, project.id, github);
+    const { integration } = await env.services.integrations.create(owner, project.id, gitlab);
     const paused = await env.services.integrations.update(owner, integration.id, {
       status: 'paused',
       pushNewIssues: true,
@@ -103,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
       .where(eq(integrations.id, integration.id));
     await env.jobs.boss.deleteAllJobs();
     const resumed = await env.services.integrations.update(owner, integration.id, {
-      token: 'github_pat_new',
+      token: 'glpat-new',
     });
     expect(resumed).toMatchObject({ status: 'active', lastError: null });
     expect(await env.jobs.boss.findJobs('sync.poll')).toHaveLength(1);
@@ -116,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
   test('saving settings leaves a stopped integration stopped; Resume restarts it', async () => {
     const env = t();
     const { owner, project } = await setup(env);
-    const { integration } = await env.services.integrations.create(owner, project.id, github);
+    const { integration } = await env.services.integrations.create(owner, project.id, gitlab);
     await env.db
       .update(integrations)
       .set({ status: 'error', lastError: 'GitHub refused the token (HTTP 401).' })
@@ -139,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
     const env = t();
     const { owner, project, member } = await setup(env);
     const { integration } = await env.services.integrations.create(owner, project.id, {
-      ...github,
+      ...gitlab,
       importScope: 'since',
       importSince: new Date('2026-01-01T00:00:00Z'),
     });
@@ -169,7 +175,31 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
     const env = t();
     const { owner, project } = await setup(env);
     await expect(
-      env.services.integrations.create(owner, project.id, { ...github, importScope: 'since' }),
+      env.services.integrations.create(owner, project.id, { ...gitlab, importScope: 'since' }),
+    ).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  test('GitHub repositories cannot be connected with a token', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    await expect(
+      env.services.integrations.create(owner, project.id, {
+        ...gitlab,
+        provider: 'github' as never,
+      }),
+    ).rejects.toBeInstanceOf(InvalidInputError);
+  });
+
+  test('a GitHub App integration has no token or webhook secret to change', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const { integrationId } = await connectGitHubRepository(env, project.id, 'acme/app');
+    expect(await env.services.integrations.webhookSecret(owner, integrationId)).toBeNull();
+    expect((await env.services.integrations.get(owner, integrationId)).webhookUrl).toBe(
+      `${env.config.origin}/webhooks/github`,
+    );
+    await expect(
+      env.services.integrations.update(owner, integrationId, { token: 'ghp_nope' }),
     ).rejects.toBeInstanceOf(InvalidInputError);
   });
 });

@@ -6,6 +6,7 @@ import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
 import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
+import { githubAppService } from './github-app.ts';
 import { inboxService } from './inbox.ts';
 import { intakeKeyService } from './intake-keys.ts';
 import { integrationService } from './integrations.ts';
@@ -18,13 +19,17 @@ import { myIssueService } from './my-issues.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
 import { repositoryService } from './repositories.ts';
+import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
 import { userService } from './users.ts';
 
 export function createServices(ctx: ServiceContext) {
   const memberships = membershipService(ctx);
+  const projects = projectService(ctx);
+  const integrations = integrationService(ctx);
+  const githubApp = githubAppService(ctx);
   return {
-    projects: projectService(ctx),
+    projects,
     memberships,
     invites: inviteService(ctx, memberships),
     alertSettings: alertSettingsService(ctx),
@@ -39,7 +44,9 @@ export function createServices(ctx: ServiceContext) {
     externalLinks: externalLinkService(ctx),
     apiTokens: apiTokenService(ctx),
     intakeKeys: intakeKeyService(ctx),
-    integrations: integrationService(ctx),
+    integrations,
+    githubApp,
+    setup: setupService(ctx, { projects, integrations, githubApp }),
     repositories: repositoryService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
@@ -59,6 +66,8 @@ export type { ServiceContext } from './context.ts';
 export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';
+export * from './github-app.ts';
+export * from './github-app-model.ts';
 export * from './inbox.ts';
 export * from './intake-keys.ts';
 export * from './integrations.ts';
@@ -72,6 +81,7 @@ export * from './my-issues.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
 export * from './repositories.ts';
+export * from './setup.ts';
 export * from './sign-in-methods.ts';
 export type { NewExternalLink } from './sync-links.ts';
 export { promoteFirstUser, type UserView } from './users.ts';

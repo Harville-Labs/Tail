@@ -13,10 +13,12 @@ import { type Jobs, startJobs } from './jobs/index.ts';
 import { createEmail, type Email, enqueueAccountEmail } from './mail/email.ts';
 import { smtpMailer } from './mail/transport.ts';
 import { withAttachmentLinks } from './providers/attachment-links.ts';
+import { createGitHubAppClient } from './providers/github-app.ts';
 import { meteredFetch } from './providers/metered-fetch.ts';
 import { createProviders } from './providers/registry.ts';
+import type { ProviderConnection } from './providers/types.ts';
 import { createRateLimiter, type RateLimiter } from './rate-limit.ts';
-import { createServices, type Services } from './services/index.ts';
+import { createServices, loadGitHubAppCredentials, type Services } from './services/index.ts';
 import { createSync, type Sync } from './sync/index.ts';
 
 export type Runtime = {
@@ -59,9 +61,35 @@ export async function startRuntime(options: {
     sendAccountEmail: (to, email) => enqueueAccountEmail(jobs, secrets, to, email),
   });
   const blobs = createBlobStore(config.storage);
-  const services = createServices({ db, jobs, secrets, auth, config, blobs });
   const metered = meteredFetch({ fetch: globalThis.fetch });
-  const providers = withAttachmentLinks(createProviders({ fetch: metered.fetch }), config.origin);
+  const github = createGitHubAppClient({
+    fetch: metered.fetch,
+    load: () => loadGitHubAppCredentials(db, secrets),
+  });
+  const providers = withAttachmentLinks(
+    createProviders({ fetch: metered.fetch, githubApp: github }),
+    config.origin,
+  );
+  const services = createServices({
+    db,
+    jobs,
+    secrets,
+    auth,
+    config,
+    blobs,
+    fetch: globalThis.fetch,
+    providers,
+    github,
+  });
+  const budget = (connection: ProviderConnection) => {
+    const token =
+      connection.auth.kind === 'token'
+        ? connection.auth.token
+        : connection.auth.installationId === null
+          ? null
+          : github.cachedToken(connection.auth.installationId);
+    return token ? metered.budget(token) : null;
+  };
   const slack = createSlackApi({ apiUrl: config.slackApiUrl });
   return {
     config,
@@ -75,9 +103,10 @@ export async function startRuntime(options: {
       services,
       secrets,
       providers,
+      githubApp: github,
       config,
       origin: config.origin,
-      budget: metered.budget,
+      budget,
     }),
     notify: createNotify({
       db,

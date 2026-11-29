@@ -2,19 +2,27 @@ import { describe, expect, test } from 'bun:test';
 import recorded from './fixtures/github-recovery.json';
 import { createGitHubProvider } from './github.ts';
 import { meteredFetch } from './metered-fetch.ts';
-import { type Exchange, replayFetch } from './replay.ts';
+import { type Exchange, replayFetch, stubGitHubApp } from './replay.ts';
 import { ProviderError } from './types.ts';
 
 const exchanges = recorded as Exchange[];
-const token = 'github_pat_x';
-const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token };
+const token = 'ghs_installation';
+const connection = {
+  baseUrl: 'https://api.github.com',
+  repo: 'acme/app',
+  auth: { kind: 'installation' as const, installationId: 7 },
+};
 const since = new Date('2026-11-29T10:24:56Z');
 const listing = { connection, since, page: 1, openOnly: false };
 
 function github(steps: readonly Exchange[], now?: () => Date) {
   const replay = replayFetch(steps);
   const metered = meteredFetch({ fetch: replay.fetch, ...(now && { now }) });
-  return { ...replay, metered, github: createGitHubProvider({ fetch: metered.fetch }) };
+  return {
+    ...replay,
+    metered,
+    github: createGitHubProvider({ fetch: metered.fetch, app: stubGitHubApp({ token }) }),
+  };
 }
 
 const reply = (status: number, headers: Record<string, string>, body: unknown = []): Exchange => ({
@@ -46,19 +54,10 @@ describe('metered fetch against recorded GitHub responses', () => {
     );
   });
 
-  test('the newest issues, the repository, and its webhooks read through the same client', async () => {
-    const { github: provider, remaining } = github(exchanges.slice(2, 5));
+  test('the newest issues and the repository read through the same client', async () => {
+    const { github: provider, remaining } = github(exchanges.slice(2, 4));
     expect(Array.isArray(await provider.listRecentIssues({ connection }))).toBe(true);
     await provider.checkRepository({ connection });
-    expect(
-      await provider.getWebhookStatus({
-        connection,
-        url: 'https://tail.example/webhooks/github/x',
-      }),
-    ).toEqual({
-      state: 'problem',
-      detail: 'No webhook on GitHub points at https://tail.example/webhooks/github/x.',
-    });
     expect(remaining()).toBe(0);
   });
 
@@ -66,7 +65,9 @@ describe('metered fetch against recorded GitHub responses', () => {
     const { github: provider, metered } = github(exchanges.slice(3, 5));
     await provider.checkRepository({ connection });
     const core = metered.budget(token);
-    await provider.getWebhookStatus({ connection, url: 'https://tail.example/x' });
+    await metered.fetch('https://api.github.com/repos/acme/app/hooks', {
+      headers: { authorization: `token ${token}` },
+    });
     expect(metered.budget(token)).toEqual(core);
     expect(core?.limit).toBe(5000);
   });

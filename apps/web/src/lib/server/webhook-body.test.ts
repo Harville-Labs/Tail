@@ -6,7 +6,7 @@ const typed = (type: string) => new Headers({ 'content-type': type });
 describe('webhook body type', () => {
   test('a form-encoded GitHub delivery is refused with how to switch it to JSON', () => {
     expect(notJson('github', typed('application/x-www-form-urlencoded'))).toContain(
-      'set Content type to application/json',
+      'set Content type back to application/json',
     );
   });
 

@@ -3,7 +3,11 @@ import type { PullRequestState } from '@tail/domain';
 import { createGitLabProvider } from './gitlab.ts';
 import { type Exchange, replayFetch } from './replay.ts';
 
-const connection = { baseUrl: 'https://gitlab.com', repo: 'acme/app', token: 'glpat-x' };
+const connection = {
+  baseUrl: 'https://gitlab.com',
+  repo: 'acme/app',
+  auth: { kind: 'token' as const, token: 'glpat-x' },
+};
 const project = '/api/v4/projects/acme%2Fapp';
 
 /** The fields Tail reads from GitLab's documented merge request response. */

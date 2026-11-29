@@ -13,6 +13,7 @@ import { user } from '../../db/schema/index.ts';
 import { startJobs } from '../../jobs/index.ts';
 import { providerRegistry } from '../../providers/registry.ts';
 import { createServices } from '../../services/index.ts';
+import { providerDeps } from '../../test-providers.ts';
 import { createSync } from '../index.ts';
 import { chaosProvider } from './chaos-provider.ts';
 import { divergence } from './converged.ts';
@@ -46,7 +47,15 @@ export async function openHarness(databaseUrl: string) {
   const config = loadConfig({});
   const auth = createAuth({ config, db });
   const blobs = filesystemBlobStore(await mkdtemp(join(tmpdir(), 'tail-chaos-blobs-')));
-  const services = createServices({ db, jobs: queue.jobs, secrets, auth, config, blobs });
+  const services = createServices({
+    db,
+    jobs: queue.jobs,
+    secrets,
+    auth,
+    config,
+    blobs,
+    ...providerDeps(db, secrets),
+  });
 
   async function run(seed: number, options: ScenarioOptions = {}): Promise<ScenarioReport> {
     await emptyDatabase(db);
@@ -70,7 +79,7 @@ export async function openHarness(databaseUrl: string) {
     const importScope = random.pick(['open', 'all'] as const);
     log.push(`import scope ${importScope}`);
     const { integration, webhookSecret } = await services.integrations.create(owner, project.id, {
-      provider: 'github',
+      provider: 'gitlab',
       repo: 'acme/app',
       token: 'chaos-token',
       pushNewIssues: true,
@@ -81,7 +90,7 @@ export async function openHarness(databaseUrl: string) {
       jobs: queue.jobs,
       services,
       secrets,
-      providers: providerRegistry({ github: chaos.provider }),
+      providers: providerRegistry({ gitlab: chaos.provider }),
       config,
       recheckLinksAfterMs: 0,
     });

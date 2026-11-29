@@ -51,7 +51,7 @@ async function deliverWebhooks(world: World) {
   for (const hook of sent) {
     if (world.tailDown.value || random.chance(0.2)) continue;
     await world.sync.receiveWebhook({
-      provider: 'github',
+      provider: 'gitlab',
       integrationId: world.integrationId,
       request: {
         headers: new Headers({ 'x-signature': world.webhookSecret }),

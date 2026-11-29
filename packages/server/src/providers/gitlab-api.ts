@@ -53,13 +53,26 @@ function messageOf(body: unknown): string {
   return 'no message';
 }
 
-/** A minimal client for GitLab's v4 REST API that sends requests through an injected `fetch`. */
+function tokenOf(connection: ProviderConnection): string {
+  if (connection.auth.kind !== 'token') {
+    throw new ProviderError('auth', 'GitLab projects connect with an access token.');
+  }
+  return connection.auth.token;
+}
+
+/**
+ * A minimal client for GitLab's v4 REST API that sends requests through an injected `fetch`.
+ * Paths are relative to the project, or to `/api/v4` when `repo` is null.
+ */
 export function gitlabApi(
   fetcher: typeof fetch,
-  connection: ProviderConnection,
+  connection: Omit<ProviderConnection, 'repo'> & { repo: string | null },
   signal?: AbortSignal,
 ) {
-  const root = `${connection.baseUrl.replace(/\/+$/, '')}/api/v4/projects/${encodeURIComponent(connection.repo)}`;
+  const api = `${connection.baseUrl.replace(/\/+$/, '')}/api/v4`;
+  const root =
+    connection.repo === null ? api : `${api}/projects/${encodeURIComponent(connection.repo)}`;
+  const token = tokenOf({ ...connection, repo: connection.repo ?? '' });
 
   async function request(
     method: Method,
@@ -76,7 +89,7 @@ export function gitlabApi(
       response = await fetcher(`${root}${path}${query}`, {
         method,
         headers: {
-          authorization: `Bearer ${connection.token}`,
+          authorization: `Bearer ${token}`,
           'user-agent': 'Tail',
           ...(options.body && { 'content-type': 'application/json' }),
         },

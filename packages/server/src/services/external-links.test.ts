@@ -21,8 +21,6 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
         provider: 'github',
         baseUrl: 'https://api.github.com',
         repo: 'acme/app',
-        tokenCiphertext: 'x',
-        webhookSecretCiphertext: 'x',
       })
       .returning();
     if (!integration) throw new Error('Inserting the integration returned no row.');

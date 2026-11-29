@@ -6,7 +6,13 @@ import type { JobPayload } from '../jobs/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { fakeProvider } from '../sync/fake-provider.ts';
 import { createSync } from '../sync/index.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
+import {
+  connectGitHubRepository,
+  createUser,
+  type TestDb,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '../testing.ts';
 import { createNotify, notifyLeaseKey } from './notify.ts';
 import type { ChatNotifier } from './types.ts';
 
@@ -76,12 +82,7 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
   test('feedback from the intake form posts one message, edited in place when GitHub sync links it', async () => {
     const env = t();
     const s = await setup(env, ['issue.created_from_intake']);
-    await env.services.integrations.create(s.owner, s.project.id, {
-      provider: 'github',
-      repo: 'acme/shop',
-      token: 'test-token',
-      pushNewIssues: true,
-    });
+    await connectGitHubRepository(env, s.project.id, 'acme/shop', { pushNewIssues: true });
     const github = fakeProvider();
     const sync = createSync({ ...env, providers: providerRegistry({ github: github.provider }) });
     await env.jobs.boss.deleteAllJobs();

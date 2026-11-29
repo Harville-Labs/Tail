@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)('issues', () => {
       .insert(integrations)
       .values({
         projectId: project.id,
-        provider: 'github',
+        provider: 'gitlab',
         baseUrl: 'https://api.github.com',
         repo: 'acme/app',
         tokenCiphertext: 'x',
