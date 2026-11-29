@@ -42,6 +42,7 @@ fetch_in() {
 wait_ok() {
   i=0
   until fetch_in "$1" "$2"; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$1")" = true ] || fail "$1 exited"
     i=$((i + 1))
     [ "$i" -lt 60 ] || fail "$2 in $1 did not return 2xx within 60 seconds"
     sleep 1
@@ -74,5 +75,7 @@ echo "smoke: web rendered /sign-in"
 asset=$(docker exec "$name-web" bun -e \
   "const h = await (await fetch('http://127.0.0.1:3000/sign-in')).text(); console.log(h.match(/\/_app\/immutable\/[^\"]+\.js/)?.[0] ?? '')")
 [ -n "$asset" ] || fail "/sign-in links no /_app/immutable script"
-fetch_in "$name-web" "http://127.0.0.1:3000$asset" || fail "web did not serve $asset"
+docker exec "$name-web" bun -e "const r = await fetch('http://127.0.0.1:3000$asset');
+  process.exit(r.ok && r.headers.get('content-type')?.includes('javascript') ? 0 : 1)" \
+  || fail "web did not serve $asset as JavaScript"
 echo "smoke: web served $asset"

@@ -18,6 +18,7 @@ bun run dev                          # web app on http://localhost:5173
 bun run worker                       # job worker
 bun run db:generate                  # generate a migration after a schema change
 bun run format                       # apply formatting
+scripts/smoke-image.sh tail:dev      # start a built image's web, worker, and migrate against a throwaway Postgres
 ```
 
 DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scripts/check.sh` starts the compose database, creates `tail_test`, and sets it. To run DB tests by hand: `TEST_DATABASE_URL=postgres://tail:tail@localhost:55432/tail_test bun test`. Each test file migrates the test database and empties every table before each test, so never point it at data you want to keep. Configuration is documented in [docs/configuration.md](docs/configuration.md).
@@ -67,6 +68,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses seven GitLab endpoints, each parsed with Zod.
 - **Hand-rolled on purpose: Slack request signatures** (`packages/server/src/chat/slack/verify.ts`). The only maintained verifier ships inside the Bolt framework, which Tail doesn't otherwise need. It is HMAC-SHA256 with `node:crypto`, a constant-time compare, and the five-minute replay window.
 - Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
+- The image ships no `node_modules`: `deploy/images/Dockerfile` bundles web, worker, and migrate with `bun build`, so a new runtime dependency needs no Dockerfile change. A file read by path at runtime (like `packages/server/drizzle`) is not bundled, so copy it into the runtime stage; a dependency with a native addon can't be bundled at all. CI's `scripts/smoke-image.sh` fails in either case.
 
 ## Things not to do
 
