@@ -1,4 +1,4 @@
-import { STATUS_CATEGORIES, type StatusCategory } from '@tail/domain';
+import { CATEGORY_LABELS, STATUS_CATEGORIES, type StatusCategory } from '@tail/domain';
 
 type Status = { id: string; category: StatusCategory };
 
@@ -45,6 +45,20 @@ export function byCategory<S extends Status>(
     category,
     statuses: statuses.filter((s) => s.category === category),
   })).filter((group) => group.statuses.length > 0);
+}
+
+/**
+ * Whether a board column group needs its category heading: only when it holds two or more
+ * statuses, or one status named differently from the category, so "Triage" never sits over a
+ * lone "Triage" column.
+ */
+export function showsCategoryHeading(group: {
+  category: StatusCategory;
+  statuses: readonly { name: string }[];
+}): boolean {
+  const [only, ...rest] = group.statuses;
+  if (!only || rest.length > 0) return true;
+  return only.name.trim().toLowerCase() !== CATEGORY_LABELS[group.category].toLowerCase();
 }
 
 /**

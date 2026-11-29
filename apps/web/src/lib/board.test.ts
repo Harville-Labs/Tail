@@ -7,6 +7,7 @@ import {
   neighbourStatus,
   settleMove,
   shiftCount,
+  showsCategoryHeading,
   toColumns,
 } from './board.ts';
 
@@ -71,6 +72,23 @@ describe('board', () => {
       ['completed', ['Done']],
       ['canceled', ['Canceled']],
     ]);
+  });
+
+  test('a category heading shows only when it adds something to its columns', () => {
+    const shown = byCategory(statuses).map((g) => [g.category, showsCategoryHeading(g)]);
+    expect(shown).toEqual([
+      ['triage', false],
+      ['backlog', false],
+      ['unstarted', true],
+      ['started', true],
+      ['review', true],
+      ['completed', true],
+      ['canceled', false],
+    ]);
+    expect(showsCategoryHeading({ category: 'review', statuses: [{ name: 'review' }] })).toBe(
+      false,
+    );
+    expect(showsCategoryHeading({ category: 'started', statuses: [] })).toBe(true);
   });
 
   test('neighbour status follows board order and stops at the edges', () => {

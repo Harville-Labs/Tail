@@ -17,6 +17,7 @@ import {
   neighbourStatus,
   settleMove,
   shiftCount,
+  showsCategoryHeading,
   toColumns,
 } from '#lib/board.ts';
 import BoardCard from '#lib/components/BoardCard.svelte';
@@ -198,8 +199,6 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
 
 <svelte:head><title>Board · {data.project.name} · Tail</title></svelte:head>
 
-<ViewsControl views={data.views} activeView={data.activeView} canShare={allowed(data.project.role, 'view.manage_shared')} />
-
 <FilterBar
   filters={data.filters}
   members={data.members}
@@ -208,7 +207,11 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
   cycles={data.cycleSettings.enabled ? data.cycles : []}
   statuses={data.statuses}
   showState={false}
-/>
+>
+  {#snippet leading()}
+    <ViewsControl views={data.views} activeView={data.activeView} canShare={allowed(data.project.role, 'view.manage_shared')} />
+  {/snippet}
+</FilterBar>
 
 {#if canMove}
   <p class="mb-3 text-foreground-muted">
@@ -217,13 +220,13 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
 {/if}
 <p class="sr-only" aria-live="polite">{announcement}</p>
 
-<div class="-mx-4 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
+<div class="relative -mx-4 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
   <ol class="flex min-w-max gap-5" aria-label="Board">
     {#each groups as group (group.category)}
       <li class="flex flex-col gap-1.5" aria-labelledby="category-{group.category}">
         <h2
           id="category-{group.category}"
-          class="px-2 text-sm font-medium text-foreground-muted"
+          class="px-2 text-sm font-medium select-none {showsCategoryHeading(group) ? 'text-foreground-muted' : 'text-transparent'}"
         >
           {CATEGORY_LABELS[group.category]}
         </h2>
