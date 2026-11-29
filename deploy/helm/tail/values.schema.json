@@ -241,6 +241,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "healthPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
         "resources": {
           "$ref": "#/definitions/resources"
         }

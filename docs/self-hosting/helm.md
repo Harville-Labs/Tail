@@ -138,4 +138,4 @@ kubectl -n tail scale deployment/tail-web deployment/tail-worker --replicas=1
 
 ## Health
 
-The web app serves `GET /healthz` on port 3000 and the worker on port 8080. Each answers 200 when it can reach the database and 503 when it can't.
+The web app serves `GET /healthz` on port 3000 and the worker on `worker.healthPort` (default 8080). Each answers 200 when it can reach the database and 503 when it can't.

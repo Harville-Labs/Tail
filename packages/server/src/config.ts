@@ -76,6 +76,12 @@ const Env = z.object({
       'must end with a slash, like https://discord.com/api/v10/',
     )
     .default('https://discord.com/api/v10/'),
+  WORKER_HEALTH_PORT: z.coerce
+    .number({ message: 'must be a port number, like 8080' })
+    .int()
+    .min(1)
+    .max(65535)
+    .default(8080),
   TAIL_TRUSTED_PROXY_HEADER: z
     .string()
     .trim()
@@ -134,6 +140,7 @@ export type Config = {
   discord: DiscordConfig | null;
   discordApiUrl: string;
   trustedProxyHeader: string | null;
+  workerHealthPort: number;
   auth: AuthConfig;
   storage: StorageConfig;
   attachmentMaxBytes: number;
@@ -250,6 +257,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         : null,
     discordApiUrl: e.DISCORD_API_URL,
     trustedProxyHeader: e.TAIL_TRUSTED_PROXY_HEADER ?? null,
+    workerHealthPort: e.WORKER_HEALTH_PORT,
     auth: {
       passwordEnabled: e.AUTH_PASSWORD_ENABLED,
       allowedEmailDomains: e.AUTH_ALLOWED_EMAIL_DOMAINS,

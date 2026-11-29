@@ -117,6 +117,8 @@ web:
 # advisory lock, so any number can run.
 worker:
   replicas: 1
+  # The port the worker serves GET /healthz on, for its probes.
+  healthPort: 8080
   resources:
     requests:
       cpu: 50m
