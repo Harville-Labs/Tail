@@ -22,7 +22,9 @@ const rows = $derived(
     {#each rows as row (row.category)}
       <li data-category={row.category}>
         <span class="text-foreground">{CATEGORY_LABELS[row.category]}</span>
-        {row.tally.issues}{#if row.tally.points !== null}<span> · {formatPoints(row.tally.points)}</span>{/if}
+        {row.tally.points === null
+          ? row.tally.issues
+          : `${row.tally.issues} · ${formatPoints(row.tally.points)}`}
       </li>
     {/each}
   </ul>

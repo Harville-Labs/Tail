@@ -181,6 +181,7 @@ const count = $derived(activeFilterCount(filters));
       {#if cycles.length}
         <FilterMenu
           label="Cycle"
+          named
           options={cycleOptions}
           selected={filters.cycle === null ? [] : [String(filters.cycle)]}
           onchange={(v) =>
