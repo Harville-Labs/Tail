@@ -8,6 +8,7 @@ import {
   NOTIFIED_ISSUE_FIELDS,
   type NotificationEvent,
   type ProjectId,
+  type SystemActor,
 } from '@tail/domain';
 import type { Transaction } from '../db/client.ts';
 import { issueEvents } from '../db/schema/index.ts';
@@ -18,7 +19,7 @@ import { notifyChat } from './notifications.ts';
 export type IssueActivity = {
   projectId: ProjectId;
   issueId: IssueId;
-  actor: Actor;
+  actor: Actor | SystemActor;
   kind: IssueEventKind;
   payload: Record<string, unknown>;
 };

@@ -1,6 +1,7 @@
 import type {
   ActorRef,
   CommentId,
+  CycleId,
   ExternalAuthor,
   IssueEventId,
   IssueEventKind,
@@ -30,6 +31,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { createdAt, id, updatedAt } from './columns.ts';
+import { cycles } from './cycles.ts';
 import { issuePriority, issueType, source } from './enums.ts';
 import { milestones } from './milestones.ts';
 import { projects } from './projects.ts';
@@ -62,6 +64,9 @@ export const issues = pgTable(
       .references(() => milestones.id, { onDelete: 'set null' }),
     dueDate: date('due_date', { mode: 'string' }),
     estimate: integer('estimate'),
+    cycleId: uuid('cycle_id')
+      .$type<CycleId>()
+      .references(() => cycles.id, { onDelete: 'set null' }),
     reporterId: uuid('reporter_id')
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),
@@ -81,6 +86,7 @@ export const issues = pgTable(
     index('issues_project_status_idx').on(t.projectId, t.statusId),
     index('issues_assignee_idx').on(t.assigneeId),
     index('issues_milestone_idx').on(t.milestoneId),
+    index('issues_cycle_idx').on(t.cycleId),
     check('issues_estimate_check', sql`${t.estimate} >= 0`),
     index('issues_parent_idx').on(t.parentId),
     foreignKey({

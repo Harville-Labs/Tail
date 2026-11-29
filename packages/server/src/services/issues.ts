@@ -14,7 +14,6 @@ import {
   type PullRequestState,
   parseIssueKey,
   type StatusId,
-  type StatusRef,
   syncStateOf,
   TemplateId,
   UserId,
@@ -25,7 +24,8 @@ import type { Executor } from '../db/client.ts';
 import { intakeKeys, issueLabels, issues, memberships, projects } from '../db/schema/index.ts';
 import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
-import { authorize, issueProjectId, type ServiceContext } from './context.ts';
+import { authorize, instanceToday, issueProjectId, type ServiceContext } from './context.ts';
+import { resolveCycle } from './cycles.ts';
 import {
   ConflictError,
   ForbiddenError,
@@ -33,15 +33,15 @@ import {
   NotFoundError,
   parseInput,
 } from './errors.ts';
+import { diff, SYNCED_CHANGES } from './issue-diff.ts';
 import { ListIssuesInput, listConditions } from './issue-filters.ts';
-import { milestoneChange, planningFields, resolveMilestone } from './issue-planning.ts';
+import { planningFields, resolveMilestone } from './issue-planning.ts';
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
 import { announceChange } from './live.ts';
-import type { MilestoneRef } from './milestones.ts';
 import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
-import { findStatus, loadStatuses, loadWorkflow, StatusInput, statusRef } from './statuses.ts';
+import { findStatus, loadStatuses, loadWorkflow, StatusInput } from './statuses.ts';
 import {
   assertCanLink,
   isSynced,
@@ -141,6 +141,9 @@ export function issueService(ctx: ServiceContext) {
           'You may not set status, priority, assignee, labels, milestone, due date, or estimate.',
         );
       }
+      if (given.cycle !== undefined && !allows(access, 'issue.edit')) {
+        throw new ForbiddenError('You may not put issues in a cycle.');
+      }
       if (given.reporterEmail !== undefined && actor.kind !== 'intake') {
         throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
       }
@@ -169,6 +172,7 @@ export function issueService(ctx: ServiceContext) {
       const assigneeId = data.assigneeId ?? null;
       await assertAssignable(db, projectId, assigneeId);
       const milestone = await resolveMilestone(db, projectId, data.milestone);
+      const cycle = await resolveCycle(db, projectId, data.cycle, instanceToday(ctx));
       const source = await sourceFor(db, actor);
       const targets =
         actor.kind === 'sync' ? [] : await chooseRepositories(db, projectId, data.repositories);
@@ -195,6 +199,7 @@ export function issueService(ctx: ServiceContext) {
             milestoneId: milestone?.id ?? null,
             dueDate: data.dueDate ?? null,
             estimate: data.estimate ?? null,
+            cycleId: cycle?.id ?? null,
             reporterId: actor.kind === 'user' ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
             externalAuthor: data.externalAuthor ?? null,
@@ -230,7 +235,8 @@ export function issueService(ctx: ServiceContext) {
       input: z.input<typeof ListIssuesInput> = {},
     ): Promise<IssuePage> {
       const { access } = await authorize(db, actor, projectId, 'issue.read');
-      const f = parseInput(ListIssuesInput, input);
+      const parsed = parseInput(ListIssuesInput, input);
+      const f = { ...parsed, today: parsed.today ?? instanceToday(ctx) };
       const conditions = listConditions(db, projectId, f, await loadStatuses(db, projectId));
       const byDue = f.sort === 'due';
       if (f.cursor && !byDue) conditions.push(lt(issues.number, f.cursor));
@@ -261,7 +267,8 @@ export function issueService(ctx: ServiceContext) {
       input: z.input<typeof ListIssuesInput> = {},
     ): Promise<Record<StatusId, number>> {
       await authorize(db, actor, projectId, 'issue.read');
-      const f = parseInput(ListIssuesInput, input);
+      const parsed = parseInput(ListIssuesInput, input);
+      const f = { ...parsed, today: parsed.today ?? instanceToday(ctx) };
       const statuses = await loadStatuses(db, projectId);
       const rows = await db
         .select({ statusId: issues.statusId, count: count() })
@@ -319,7 +326,18 @@ export function issueService(ctx: ServiceContext) {
       ) {
         throw new ForbiddenError('You may only edit the title and body of issues you reported.');
       }
-      const { version, title, body, labelIds, milestone: milestoneRef, ...triage } = data;
+      const {
+        version,
+        title,
+        body,
+        labelIds,
+        milestone: milestoneRef,
+        cycle: cycleRef,
+        ...triage
+      } = data;
+      if (cycleRef !== undefined && !allows(access, 'issue.edit')) {
+        throw new ForbiddenError('You may not move issues between cycles.');
+      }
       if (
         (labelIds !== undefined ||
           milestoneRef !== undefined ||
@@ -335,7 +353,13 @@ export function issueService(ctx: ServiceContext) {
           ? current.status
           : findStatus(await loadStatuses(db, projectId), triage.status);
       const milestone = await resolveMilestone(db, projectId, milestoneRef);
-      const changes = diff(current, { title, body, ...triage, status, milestone });
+      const cycle =
+        cycleRef === undefined ||
+        cycleRef === current.cycle?.id ||
+        cycleRef === current.cycle?.number
+          ? undefined
+          : await resolveCycle(db, projectId, cycleRef, instanceToday(ctx));
+      const changes = diff(current, { title, body, ...triage, status, milestone, cycle });
       await db.transaction(async (tx) => {
         let labelsChanged = false;
         if (labelIds !== undefined) {
@@ -369,6 +393,7 @@ export function issueService(ctx: ServiceContext) {
             ...(body !== undefined && { body }),
             ...triage,
             ...(milestone !== undefined && { milestoneId: milestone?.id ?? null }),
+            ...(cycle !== undefined && { cycleId: cycle?.id ?? null }),
             statusId: status.id,
             closedAt,
             version: sql`${issues.version} + 1`,
@@ -433,54 +458,6 @@ export function issueService(ctx: ServiceContext) {
 
 function staleVersion(): ConflictError {
   return new ConflictError('This issue changed since you loaded it. Reload it and try again.');
-}
-
-type Change = { from: unknown; to: unknown } | { edited: true };
-
-/** Changes to these fields are pushed to linked provider issues. */
-const SYNCED_CHANGES = ['title', 'body', 'milestone', 'dueDate', 'estimate'] as const;
-
-function diff(
-  current: IssueView,
-  next: {
-    title?: string | undefined;
-    body?: string | undefined;
-    type?: IssueView['type'] | undefined;
-    status: StatusRef;
-    priority?: IssueView['priority'] | undefined;
-    assigneeId?: UserId | null | undefined;
-    milestone?: MilestoneRef | null | undefined;
-    dueDate?: string | null | undefined;
-    estimate?: number | null | undefined;
-  },
-): Record<string, Change> {
-  const changes: Record<string, Change> = {};
-  if (next.title !== undefined && next.title !== current.title) {
-    changes.title = { from: current.title, to: next.title };
-  }
-  if (next.body !== undefined && next.body !== current.body) {
-    changes.body = { edited: true };
-  }
-  if (next.status.id !== current.status.id) {
-    changes.status = { from: statusRef(current.status), to: statusRef(next.status) };
-  }
-  if (next.milestone !== undefined && next.milestone?.id !== current.milestone?.id) {
-    changes.milestone = {
-      from: milestoneChange(current.milestone),
-      to: milestoneChange(next.milestone),
-    };
-  }
-  for (const field of ['type', 'priority', 'dueDate', 'estimate'] as const) {
-    const value = next[field];
-    if (value !== undefined && value !== current[field]) {
-      changes[field] = { from: current[field], to: value };
-    }
-  }
-  const assignee = current.assignee?.id ?? null;
-  if (next.assigneeId !== undefined && next.assigneeId !== assignee) {
-    changes.assigneeId = { from: assignee, to: next.assigneeId };
-  }
-  return changes;
 }
 
 export type IssueService = ReturnType<typeof issueService>;

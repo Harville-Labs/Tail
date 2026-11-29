@@ -7,6 +7,7 @@ import {
   type ProjectId,
   projectAccess,
   type UserActor,
+  utcToday,
 } from '@tail/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Auth } from '../auth.ts';
@@ -31,7 +32,14 @@ export type ServiceContext = {
   fetch: typeof fetch;
   providers: ProviderRegistry;
   github: GitHubAppClient;
+  /** The clock cycles read; the real one unless a test or a job run sets it. */
+  now?: () => Date;
 };
+
+/** The instance's calendar date in UTC, which decides the current cycle. */
+export function instanceToday(ctx: Pick<ServiceContext, 'now'>): string {
+  return utcToday(ctx.now?.() ?? new Date());
+}
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -105,6 +113,7 @@ const DESCRIPTIONS: Record<Action, string> = {
   'status.manage': 'manage statuses in this project',
   'milestone.manage': 'manage milestones in this project',
   'template.manage': 'manage issue templates in this project',
+  'cycle.manage': 'manage cycles in this project',
   'intake.manage': 'manage intake keys in this project',
   'integration.manage': 'manage integrations in this project',
   'notification.manage': 'manage chat notifications in this project',

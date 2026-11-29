@@ -96,14 +96,33 @@ describe('inboxSummary', () => {
 
   test('a status change names the statuses as they were called at the time', () => {
     const status = { from: statusRef('Todo'), to: { ...statusRef('Done'), name: 'Shipped' } };
-    const change = { kind: 'issue.changed' as const, status, assignee: null };
+    const change = { kind: 'issue.changed' as const, status, assignee: null, cycle: null };
     expect(inboxSummary({ ...change, milestone: null, dueDate: null }, ME, nameOf)).toBe(
       'changed the status from Todo to Shipped',
     );
   });
 
+  test('cycle changes say which cycle the issue left and joined', () => {
+    const change = {
+      kind: 'issue.changed' as const,
+      status: null,
+      assignee: null,
+      milestone: null,
+      dueDate: null,
+    };
+    expect(inboxSummary({ ...change, cycle: { from: null, to: 'Cycle 4' } }, ME, nameOf)).toBe(
+      'added it to Cycle 4',
+    );
+    expect(inboxSummary({ ...change, cycle: { from: 'Cycle 3', to: 'Cycle 4' } }, ME, nameOf)).toBe(
+      'moved it from Cycle 3 to Cycle 4',
+    );
+    expect(inboxSummary({ ...change, cycle: { from: 'Cycle 4', to: null } }, ME, nameOf)).toBe(
+      'removed it from Cycle 4',
+    );
+  });
+
   test('milestone and due date changes say where the issue went and when it is due', () => {
-    const change = { kind: 'issue.changed' as const, status: null, assignee: null };
+    const change = { kind: 'issue.changed' as const, status: null, assignee: null, cycle: null };
     expect(
       inboxSummary({ ...change, milestone: { from: null, to: 'v1.0' }, dueDate: null }, ME, nameOf),
     ).toBe('added it to milestone v1.0');

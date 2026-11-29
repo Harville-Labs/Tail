@@ -19,6 +19,7 @@ export type JobPayloads = {
   'attachments.cleanup': Record<string, never>;
   'issue-event.fan-out': { eventId: IssueEventId };
   'inbox.cleanup': Record<string, never>;
+  'cycles.tick': Record<string, never>;
   'email.deliver': { alertId: EmailAlertId };
   'email.digest-tick': Record<string, never>;
   'email.digest': { userId: UserId; date: string };
@@ -41,6 +42,7 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'attachments.cleanup': z.strictObject({}),
   'issue-event.fan-out': z.object({ eventId: IssueEventId }),
   'inbox.cleanup': z.strictObject({}),
+  'cycles.tick': z.strictObject({}),
   'email.deliver': z.object({ alertId: EmailAlertId }),
   'email.digest-tick': z.strictObject({}),
   'email.digest': z.object({ userId: UserId, date: z.iso.date() }),

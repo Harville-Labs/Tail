@@ -45,6 +45,8 @@ export async function registerHandlers(runtime: Runtime): Promise<void> {
     await runtime.services.inbox.cleanup();
   });
   await jobs.schedule('inbox.cleanup', '41 3 * * *', {}, { key: 'inbox' });
+  await jobs.work('cycles.tick', () => runtime.services.cycles.tick());
+  await jobs.schedule('cycles.tick', '7 0 * * *', {}, { key: 'cycles' });
   if (email) {
     await jobs.work('email.deliver', (payload) => email.deliver(payload));
     await jobs.work('email.digest-tick', () => email.digestTick());
