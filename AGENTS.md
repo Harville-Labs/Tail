@@ -55,6 +55,8 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Use a service from a route.** `const actor = requireSession(locals, url)` and `const { services } = await runtime()` from `#lib/server/`. Wrap loads in `orHttpError(...)` and return `failAction(caught, values)` from form actions.
 
+**Record an issue event.** Call `recordActivity(tx, ctx, ...)` from `services/activity.ts` inside the change's transaction; never insert into `issue_events` directly. It queues chat notifications and email alerts. To make a new kind of event send email, teach `alertActivity` in `packages/domain/src/alerts.ts` to read it and extend `alerts.test.ts`.
+
 **Add a job.** Add its payload type and Zod schema in `packages/server/src/jobs/definitions.ts`, enqueue it with `jobs.enqueue(name, payload, { tx })` inside the transaction that made the change, and register its handler in `packages/server/src/jobs/handlers.ts`.
 
 **Add a sync provider.** Implement `IssueProvider` in `packages/server/src/providers/`, register it in the provider registry, add its webhook route, and document setup in `docs/integrations/`.
@@ -66,6 +68,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
 - SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
 - **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses seven GitLab endpoints, each parsed with Zod.
+- **Hand-rolled on purpose: the cross-site form check** (`apps/web/src/lib/server/csrf.ts`). SvelteKit's own check can't exempt a path, and one-click unsubscribe and Slack post forms from other servers ([ADR 0006](docs/adr/0006-form-origin-check-in-hooks.md)). A route that takes form posts from another server goes on its exempt list and authenticates the request itself.
 - **Hand-rolled on purpose: Slack request signatures** (`packages/server/src/chat/slack/verify.ts`). The only maintained verifier ships inside the Bolt framework, which Tail doesn't otherwise need. It is HMAC-SHA256 with `node:crypto`, a constant-time compare, and the five-minute replay window.
 - **Hand-rolled on purpose: Discord request signatures** (`packages/server/src/chat/discord/verify.ts`). It is one `node:crypto` Ed25519 `verify` over the timestamp and body, plus a five-minute replay window. Discord's `discord-interactions` package does the same check and adds a dependency for it.
 - Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
@@ -76,3 +79,4 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - Don't add telemetry, analytics, or any call home.
 - Don't sync assignees or user identities between systems.
 - Don't log issue bodies, comment bodies, tokens, or reporter emails at `info` or above.
+- Don't put the intake reporter's email in an email, and don't add tracking pixels or rewritten links to email.

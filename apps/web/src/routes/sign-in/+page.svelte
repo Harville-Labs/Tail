@@ -2,6 +2,7 @@
 import { Button, Input } from '@sivir-ui/svelte';
 import AuthCard from '#lib/components/AuthCard.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import Notice from '#lib/components/Notice.svelte';
 import SsoButtons from '#lib/components/SsoButtons.svelte';
 import { actionKeepingNext } from '#lib/form-action.ts';
 import { page } from '$app/state';
@@ -14,6 +15,9 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
 
 <AuthCard title="Sign in">
   <div class="flex flex-col gap-4">
+    {#if data.passwordReset && !form}
+      <Notice message="Your password was changed. Sign in with your new password." />
+    {/if}
     <FormError message={form?.message ?? data.ssoError} />
     <SsoButtons providers={data.methods.providers} />
     {#if data.methods.passwordEnabled}
@@ -25,6 +29,11 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
         <Input label="Password" name="password" type="password" autocomplete="current-password" required />
         <Button type="submit">Sign in</Button>
       </form>
+      {#if data.canResetPassword}
+        <p class="text-foreground-muted">
+          <a class="text-primary underline-offset-2 hover:underline" href="/forgot-password">Forgot your password?</a>
+        </p>
+      {/if}
       <p class="text-foreground-muted">
         No account? <a class="text-primary underline-offset-2 hover:underline" href="/sign-up{page.url.search}">Create one</a>
       </p>

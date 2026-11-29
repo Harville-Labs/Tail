@@ -1,3 +1,4 @@
+import { alertSettingsService } from './alert-settings.ts';
 import { apiTokenService } from './api-tokens.ts';
 import { attachmentService } from './attachments.ts';
 import { chatService } from './chat.ts';
@@ -7,6 +8,7 @@ import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
 import { intakeKeyService } from './intake-keys.ts';
 import { integrationService } from './integrations.ts';
+import { inviteService } from './invites.ts';
 import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
 import { membershipService } from './memberships.ts';
@@ -16,9 +18,12 @@ import { signInMethodService } from './sign-in-methods.ts';
 import { userService } from './users.ts';
 
 export function createServices(ctx: ServiceContext) {
+  const memberships = membershipService(ctx);
   return {
     projects: projectService(ctx),
-    memberships: membershipService(ctx),
+    memberships,
+    invites: inviteService(ctx, memberships),
+    alertSettings: alertSettingsService(ctx),
     issues: issueService(ctx),
     comments: commentService(ctx),
     attachments: attachmentService(ctx),
@@ -37,6 +42,7 @@ export function createServices(ctx: ServiceContext) {
 
 export type Services = ReturnType<typeof createServices>;
 
+export * from './alert-settings.ts';
 export * from './api-tokens.ts';
 export * from './attachments.ts';
 export * from './chat.ts';
@@ -47,6 +53,7 @@ export * from './events.ts';
 export * from './external-links.ts';
 export * from './intake-keys.ts';
 export * from './integrations.ts';
+export * from './invites.ts';
 export type { IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
 export * from './labels.ts';

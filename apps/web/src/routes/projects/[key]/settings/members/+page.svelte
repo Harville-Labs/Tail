@@ -7,6 +7,7 @@ import ConfirmAction from '#lib/components/ConfirmAction.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import FormSelect from '#lib/components/FormSelect.svelte';
 import SettingsSection from '#lib/components/SettingsSection.svelte';
+import { formatDate } from '#lib/issues.ts';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '#lib/roles.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
@@ -16,6 +17,13 @@ const manage = $derived(allowed(data.project.role, 'member.manage'));
 const roleOptions = PROJECT_ROLES.map((value) => ({ value, label: ROLE_LABELS[value] }));
 let role = $state('member');
 let adding = $state(false);
+const outcome = $derived(
+  form && 'invited' in form
+    ? `Invite sent to ${form.invited}.`
+    : form && 'added' in form
+      ? `Added ${form.added}.`
+      : '',
+);
 </script>
 
 <svelte:head><title>Members · {data.project.name} · Tail</title></svelte:head>
@@ -52,8 +60,37 @@ let adding = $state(false);
   </ul>
 </SettingsSection>
 
+{#if manage && data.invites.length > 0}
+  <SettingsSection title="Pending invites" description="People who were emailed an invite and haven't accepted it yet.">
+    <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+      {#each data.invites as invite (invite.id)}
+        <li class="flex flex-wrap items-center gap-3 px-4 py-2.5" data-invite={invite.email}>
+          <div class="flex min-w-0 flex-1 basis-48 flex-col">
+            <span class="truncate font-medium">{invite.email}</span>
+            <span class="text-foreground-muted">{ROLE_LABELS[invite.role]} · {invite.expiresAt.getTime() < Date.now() ? 'expired' : 'expires'} {formatDate(invite.expiresAt)}</span>
+          </div>
+          <ConfirmAction
+            action="?/revokeInvite"
+            trigger="Revoke"
+            title="Revoke the invite for {invite.email}?"
+            description="The link in their email stops working. You can invite them again later."
+            confirm="Revoke invite"
+          >
+            {#snippet fields()}<input type="hidden" name="inviteId" value={invite.id} />{/snippet}
+          </ConfirmAction>
+        </li>
+      {/each}
+    </ul>
+  </SettingsSection>
+{/if}
+
 {#if manage}
-  <SettingsSection title="Add a member" description="They need a Tail account on this instance first.">
+  <SettingsSection
+    title="Add a member"
+    description={data.mailEnabled
+      ? "If they don't have a Tail account yet, Tail emails them an invite link."
+      : 'They need a Tail account on this instance first.'}
+  >
     <form
       method="POST"
       action="?/add"
@@ -73,7 +110,7 @@ let adding = $state(false);
       </div>
       <div class="flex items-center gap-3">
         <Button type="submit" loading={adding}>Add member</Button>
-        <span aria-live="polite" class="text-foreground-muted">{form && 'added' in form ? `Added ${form.added}.` : ''}</span>
+        <span aria-live="polite" class="text-foreground-muted">{outcome}</span>
       </div>
     </form>
   </SettingsSection>

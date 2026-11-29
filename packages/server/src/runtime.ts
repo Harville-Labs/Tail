@@ -10,6 +10,8 @@ import type { Config } from './config.ts';
 import { createSecretBox, createSigner, deriveKey, type SecretBox, type Signer } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
 import { type Jobs, startJobs } from './jobs/index.ts';
+import { createEmail, type Email, enqueueAccountEmail } from './mail/email.ts';
+import { smtpMailer } from './mail/transport.ts';
 import { withAttachmentLinks } from './providers/attachment-links.ts';
 import { createProviders } from './providers/registry.ts';
 import { createServices, type Services } from './services/index.ts';
@@ -23,6 +25,7 @@ export type Runtime = {
   secrets: SecretBox;
   sync: Sync;
   notify: Notify;
+  email: Email | null;
   slack: SlackApi;
   signer: Signer;
   auth: Auth;
@@ -46,7 +49,12 @@ export async function startRuntime(options: {
   });
   const db = handle.db;
   const secrets = createSecretBox(config.secretKey);
-  const auth = createAuth({ config, db, plugins: options.authPlugins ?? [] });
+  const auth = createAuth({
+    config,
+    db,
+    plugins: options.authPlugins ?? [],
+    sendAccountEmail: (to, email) => enqueueAccountEmail(jobs, secrets, to, email),
+  });
   const blobs = createBlobStore(config.storage);
   const services = createServices({ db, jobs, secrets, auth, config, blobs });
   const providers = withAttachmentLinks(
@@ -70,6 +78,9 @@ export async function startRuntime(options: {
       },
       origin: config.origin,
     }),
+    email: config.mail
+      ? createEmail({ db, jobs, secrets, mailer: smtpMailer(config.mail), config })
+      : null,
     slack,
     signer: createSigner(deriveKey(config.secretKey, 'signed-links')),
     auth,

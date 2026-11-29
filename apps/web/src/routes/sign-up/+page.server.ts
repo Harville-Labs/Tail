@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { authAction, safeNext, ssoAction } from '#lib/server/auth-form.ts';
+import { authAction, authFailure, safeNext, ssoAction } from '#lib/server/auth-form.ts';
 import { formText } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,10 +16,19 @@ export const actions: Actions = {
     const name = formText(form, 'name').trim();
     const email = formText(form, 'email').trim();
     const password = formText(form, 'password');
-    const { auth } = await runtime();
-    return authAction(url, { email, name }, () =>
-      auth.api.signUpEmail({ body: { name, email, password }, headers: request.headers }),
-    );
+    const { auth, config } = await runtime();
+    const signUp = () =>
+      auth.api.signUpEmail({
+        body: { name, email, password, callbackURL: safeNext(url) },
+        headers: request.headers,
+      });
+    if (!config.mail) return authAction(url, { email, name }, signUp);
+    try {
+      await signUp();
+    } catch (caught) {
+      return authFailure(caught, { email, name });
+    }
+    return { checkEmail: email };
   },
   sso: ({ request, url }) => ssoAction(request, url),
 };

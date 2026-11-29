@@ -6,5 +6,5 @@ import type { LayoutData } from './$types';
 let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </script>
 
-<ProjectNav project={data.project} />
+<ProjectNav project={data.project} watching={data.watching} />
 {@render children()}

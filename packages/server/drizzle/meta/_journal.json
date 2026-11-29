@@ -36,6 +36,13 @@
       "when": 1795951209003,
       "tag": "0004_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795952246681,
+      "tag": "0005_email",
+      "breakpoints": true
     }
   ]
 }

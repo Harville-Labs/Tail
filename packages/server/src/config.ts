@@ -82,6 +82,13 @@ const Env = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9-]+$/, 'must be a header name, like x-forwarded-for')
     .optional(),
+  SMTP_URL: z.url({ protocol: /^smtps?$/, error: 'must be an smtp:// or smtps:// URL' }).optional(),
+  SMTP_HOST: z.string().trim().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  SMTP_SECURE: flag.optional(),
+  MAIL_FROM: z.string().trim().min(3).optional(),
   AUTH_PASSWORD_ENABLED: flag.default(true),
   AUTH_ALLOWED_EMAIL_DOMAINS: list(domain).default([]),
   STORAGE_DRIVER: z
@@ -130,6 +137,20 @@ export type Config = {
   auth: AuthConfig;
   storage: StorageConfig;
   attachmentMaxBytes: number;
+  mail: MailConfig | null;
+};
+
+/** SMTP settings, as nodemailer takes them. Email is off when this is null. */
+export type MailConfig = {
+  transport:
+    | { url: string }
+    | {
+        host: string;
+        port: number;
+        secure: boolean;
+        auth: { user: string; pass: string } | null;
+      };
+  from: string;
 };
 
 export type S3Config = {
@@ -184,6 +205,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       'Discord needs DISCORD_APPLICATION_ID and DISCORD_PUBLIC_KEY together. Set both, or neither to turn Discord off.',
     );
   }
+  const mail = loadMail(e);
   const production = e.NODE_ENV === 'production';
   const oidc = loadOidcProviders(env, e.OIDC_PROVIDERS, production);
   if (!e.AUTH_PASSWORD_ENABLED && oidc.length === 0) {
@@ -235,6 +257,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     },
     storage,
     attachmentMaxBytes: e.ATTACHMENT_MAX_BYTES,
+    mail,
   };
 }
 
@@ -283,6 +306,46 @@ function loadStorage(e: z.output<typeof Env>, production: boolean): StorageConfi
         ? { accessKeyId: e.S3_ACCESS_KEY_ID, secretAccessKey: e.S3_SECRET_ACCESS_KEY }
         : null,
     forcePathStyle: e.S3_FORCE_PATH_STYLE,
+  };
+}
+
+function loadMail(e: z.infer<typeof Env>): MailConfig | null {
+  const parts = [e.SMTP_HOST, e.SMTP_PORT, e.SMTP_USER, e.SMTP_PASSWORD, e.SMTP_SECURE];
+  if (e.SMTP_URL && parts.some((part) => part !== undefined)) {
+    throw new ConfigError(
+      'Set SMTP_URL or SMTP_HOST with SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_SECURE, not both. See docs/self-hosting/email.md.',
+    );
+  }
+  if (!e.SMTP_HOST && parts.some((part) => part !== undefined)) {
+    throw new ConfigError('SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_SECURE need SMTP_HOST.');
+  }
+  if (Boolean(e.SMTP_USER) !== Boolean(e.SMTP_PASSWORD)) {
+    throw new ConfigError('SMTP_USER and SMTP_PASSWORD go together. Set both, or neither.');
+  }
+  const from = e.MAIL_FROM;
+  const configured = Boolean(e.SMTP_URL || e.SMTP_HOST);
+  if (configured && !from) {
+    throw new ConfigError(
+      'MAIL_FROM must be set when SMTP is configured, like `Tail <tail@example.com>`.',
+    );
+  }
+  if (!configured && from) {
+    throw new ConfigError(
+      'MAIL_FROM is set but no SMTP server is. Set SMTP_URL or SMTP_HOST, or remove MAIL_FROM.',
+    );
+  }
+  if (!from) return null;
+  if (e.SMTP_URL) return { transport: { url: e.SMTP_URL }, from };
+  if (!e.SMTP_HOST) return null;
+  const secure = e.SMTP_SECURE ?? e.SMTP_PORT === 465;
+  return {
+    transport: {
+      host: e.SMTP_HOST,
+      port: e.SMTP_PORT ?? (secure ? 465 : 587),
+      secure,
+      auth: e.SMTP_USER && e.SMTP_PASSWORD ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : null,
+    },
+    from,
   };
 }
 

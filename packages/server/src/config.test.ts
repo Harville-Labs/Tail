@@ -53,6 +53,46 @@ describe('loadConfig', () => {
     );
   });
 
+  test('email is off by default and turns on with an SMTP URL or host plus MAIL_FROM', () => {
+    expect(loadConfig({}).mail).toBeNull();
+    expect(
+      loadConfig({ SMTP_URL: 'smtp://mailpit:1025', MAIL_FROM: 'Tail <tail@example.com>' }).mail,
+    ).toEqual({ transport: { url: 'smtp://mailpit:1025' }, from: 'Tail <tail@example.com>' });
+    expect(
+      loadConfig({
+        SMTP_HOST: 'smtp.example.com',
+        SMTP_PORT: '465',
+        SMTP_USER: 'tail',
+        SMTP_PASSWORD: 'secret',
+        MAIL_FROM: 'tail@example.com',
+      }).mail,
+    ).toEqual({
+      transport: {
+        host: 'smtp.example.com',
+        port: 465,
+        secure: true,
+        auth: { user: 'tail', pass: 'secret' },
+      },
+      from: 'tail@example.com',
+    });
+    expect(
+      loadConfig({ SMTP_HOST: 'smtp.example.com', MAIL_FROM: 'a@b.co' }).mail?.transport,
+    ).toEqual({ host: 'smtp.example.com', port: 587, secure: false, auth: null });
+  });
+
+  test('incomplete or conflicting SMTP settings are refused with the variable to fix', () => {
+    expect(() => loadConfig({ SMTP_URL: 'smtp://x:25' })).toThrow('MAIL_FROM must be set');
+    expect(() => loadConfig({ MAIL_FROM: 'a@b.co' })).toThrow('no SMTP server');
+    expect(() =>
+      loadConfig({ SMTP_URL: 'smtp://x:25', SMTP_HOST: 'x', MAIL_FROM: 'a@b.co' }),
+    ).toThrow('not both');
+    expect(() => loadConfig({ SMTP_PORT: '25', MAIL_FROM: 'a@b.co' })).toThrow('need SMTP_HOST');
+    expect(() => loadConfig({ SMTP_HOST: 'x', SMTP_USER: 'u', MAIL_FROM: 'a@b.co' })).toThrow(
+      'go together',
+    );
+    expect(() => loadConfig({ SMTP_URL: 'http://x', MAIL_FROM: 'a@b.co' })).toThrow('smtp://');
+  });
+
   test('the trusted proxy header is off unless named, and must be a header name', () => {
     expect(loadConfig({}).trustedProxyHeader).toBeNull();
     expect(loadConfig({ TAIL_TRUSTED_PROXY_HEADER: 'X-Forwarded-For' }).trustedProxyHeader).toBe(

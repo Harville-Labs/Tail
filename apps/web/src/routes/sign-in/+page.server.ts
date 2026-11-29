@@ -6,8 +6,13 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (locals.session) redirect(303, safeNext(url));
-  const { services } = await runtime();
-  return { methods: services.signInMethods.options(), ssoError: ssoErrorMessage(url) };
+  const { config, services } = await runtime();
+  return {
+    methods: services.signInMethods.options(),
+    ssoError: ssoErrorMessage(url),
+    canResetPassword: config.mail !== null,
+    passwordReset: url.searchParams.get('reset') === 'done',
+  };
 };
 
 export const actions: Actions = {
@@ -17,7 +22,10 @@ export const actions: Actions = {
     const password = formText(form, 'password');
     const { auth } = await runtime();
     return authAction(url, { email }, () =>
-      auth.api.signInEmail({ body: { email, password }, headers: request.headers }),
+      auth.api.signInEmail({
+        body: { email, password, callbackURL: safeNext(url) },
+        headers: request.headers,
+      }),
     );
   },
   sso: ({ request, url }) => ssoAction(request, url),

@@ -1,4 +1,5 @@
 export * from './actor.ts';
+export * from './alerts.ts';
 export * from './attachment.ts';
 export * from './chat.ts';
 export * from './ids.ts';

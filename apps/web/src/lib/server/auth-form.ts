@@ -8,19 +8,23 @@ export function safeNext(url: URL): string {
   return next.startsWith('/') && !next.startsWith('//') ? next : '/projects';
 }
 
+type AuthValues = { email: string; name?: string };
+
+/** Turns a better-auth error into a form failure; anything else is rethrown. */
+export function authFailure(caught: unknown, values: AuthValues) {
+  if (!(caught instanceof APIError)) throw caught;
+  if (caught.body?.code === 'EMAIL_NOT_VERIFIED') {
+    return fail(403, { message: 'Confirm your email first. We sent you a new link.', values });
+  }
+  return fail(caught.statusCode === 401 ? 401 : 400, { message: caught.message, values });
+}
+
 /** Runs a better-auth call from a form action and redirects on success. */
-export async function authAction(
-  url: URL,
-  values: { email: string; name?: string },
-  call: () => Promise<unknown>,
-) {
+export async function authAction(url: URL, values: AuthValues, call: () => Promise<unknown>) {
   try {
     await call();
   } catch (caught) {
-    if (caught instanceof APIError) {
-      return fail(caught.statusCode === 401 ? 401 : 400, { message: caught.message, values });
-    }
-    throw caught;
+    return authFailure(caught, values);
   }
   redirect(303, safeNext(url));
 }

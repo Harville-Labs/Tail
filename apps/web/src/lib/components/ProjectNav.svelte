@@ -2,10 +2,15 @@
 import type { ProjectRole } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { page } from '$app/state';
+import AutoSubmitSwitch from './AutoSubmitSwitch.svelte';
 import ProjectAvatar from './ProjectAvatar.svelte';
 import TabNav from './TabNav.svelte';
 
-let { project }: { project: { key: string; name: string; role: ProjectRole | null } } = $props();
+let {
+  project,
+  watching,
+}: { project: { key: string; name: string; role: ProjectRole | null }; watching: boolean } =
+  $props();
 
 const base = $derived(`/projects/${project.key}`);
 const path = $derived(page.url.pathname);
@@ -20,9 +25,14 @@ const tabs = $derived([
 </script>
 
 <div class="mb-6 flex flex-col gap-3">
-  <p class="flex min-w-0 items-center gap-2">
-    <ProjectAvatar name={project.name} />
-    <span class="truncate font-medium">{project.name}</span>
-  </p>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <p class="flex min-w-0 flex-1 items-center gap-2">
+      <ProjectAvatar name={project.name} />
+      <span class="truncate font-medium">{project.name}</span>
+    </p>
+    <AutoSubmitSwitch action="{base}/watch" name="watching" label="Watch project" checked={watching} showLabel>
+      {#snippet fields()}<input type="hidden" name="back" value={path} />{/snippet}
+    </AutoSubmitSwitch>
+  </div>
   <TabNav label="Project" {tabs} />
 </div>

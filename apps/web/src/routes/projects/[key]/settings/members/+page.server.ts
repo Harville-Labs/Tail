@@ -1,8 +1,19 @@
 import { fail } from '@sveltejs/kit';
-import { ProjectRole, UserId } from '@tail/domain';
-import { failAction, formText, requireSession } from '#lib/server/guards.ts';
+import { ProjectInviteId, ProjectRole, UserId } from '@tail/domain';
+import { allowed } from '#lib/access.ts';
+import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
-import type { Actions } from './$types';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, parent, url }) => {
+  const actor = requireSession(locals, url);
+  const { project } = await parent();
+  const { config, services } = await runtime();
+  const invites = allowed(project.role, 'member.manage')
+    ? await orHttpError(services.invites.list(actor, project.id))
+    : [];
+  return { invites, mailEnabled: config.mail !== null };
+};
 
 async function project(locals: App.Locals, url: URL, key: string) {
   const actor = requireSession(locals, url);
@@ -18,14 +29,25 @@ export const actions: Actions = {
     if (!role.success) return fail(400, { message: 'Choose a role from the list.', values });
     try {
       const ctx = await project(locals, url, params.key);
-      await ctx.services.memberships.add(ctx.actor, ctx.project.id, {
+      const result = await ctx.services.invites.addOrInvite(ctx.actor, ctx.project.id, {
         email: values.email,
         role: role.data,
       });
+      return result.kind === 'invited' ? { invited: result.invite.email } : { added: values.email };
     } catch (caught) {
       return failAction(caught, values);
     }
-    return { added: values.email };
+  },
+  revokeInvite: async ({ locals, params, request, url }) => {
+    const inviteId = ProjectInviteId.safeParse(formText(await request.formData(), 'inviteId'));
+    if (!inviteId.success) return fail(400, { message: 'Choose an invite to revoke.', values: {} });
+    try {
+      const ctx = await project(locals, url, params.key);
+      await ctx.services.invites.revoke(ctx.actor, ctx.project.id, inviteId.data);
+    } catch (caught) {
+      return failAction(caught, {});
+    }
+    return { revoked: true };
   },
   role: async ({ locals, params, request, url }) => {
     const form = await request.formData();

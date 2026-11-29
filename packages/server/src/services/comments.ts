@@ -1,14 +1,8 @@
-import {
-  type Actor,
-  actorRef,
-  type CommentId,
-  type IssueId,
-  type Source,
-  type UserId,
-} from '@tail/domain';
+import type { Actor, CommentId, IssueId, Source, UserId } from '@tail/domain';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { comments, issueEvents, user } from '../db/schema/index.ts';
+import { comments, user } from '../db/schema/index.ts';
+import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import { InvalidInputError, parseInput } from './errors.ts';
@@ -75,9 +69,10 @@ export function commentService(ctx: ServiceContext) {
           })
           .returning();
         if (!inserted) throw new Error('Inserting the comment returned no row.');
-        await tx.insert(issueEvents).values({
+        await recordActivity(tx, ctx, {
+          projectId,
           issueId,
-          actor: actorRef(actor),
+          actor,
           kind: 'comment.created',
           payload: { commentId: inserted.id },
         });
