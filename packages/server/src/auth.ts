@@ -25,7 +25,12 @@ export function createAuth(options: {
       provider: 'pg',
       schema: { user, session, account, verification },
     }),
-    advanced: { database: { generateId: false } },
+    advanced: {
+      database: { generateId: false },
+      ...(config.trustedProxyHeader && {
+        ipAddress: { ipAddressHeaders: [config.trustedProxyHeader] },
+      }),
+    },
     emailAndPassword: { enabled: true, minPasswordLength: 10 },
     user: {
       additionalFields: {
