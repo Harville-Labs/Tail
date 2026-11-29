@@ -1,0 +1,192 @@
+import { describe, expect, test } from 'bun:test';
+import { createHmac } from 'node:crypto';
+import recorded from './fixtures/github.json';
+import { createGitHubProvider } from './github.ts';
+import { type Exchange, replayFetch } from './replay.ts';
+import { ProviderError } from './types.ts';
+
+const exchanges = recorded as Exchange[];
+const created = exchanges[0]?.body as { number: number };
+const n = String(created.number);
+const issuePath = `/repos/acme/app/issues/${n}`;
+const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token: 'github_pat_x' };
+
+function replaying(steps: readonly Exchange[]) {
+  const replay = replayFetch(steps);
+  return { ...replay, github: createGitHubProvider({ fetch: replay.fetch }) };
+}
+
+const step = (method: string, path: string) => {
+  const found = exchanges.find((e) => e.method === method && e.path === path);
+  if (!found) throw new Error(`No recorded ${method} ${path}`);
+  return found;
+};
+
+describe('GitHub provider against recorded responses', () => {
+  test('creating an issue sends its fields with the token and maps the reply', async () => {
+    const { github, sent } = replaying([step('POST', '/repos/acme/app/issues')]);
+    const issue = await github.createIssue({
+      connection,
+      fields: {
+        title: 'Recorded issue',
+        body: 'Steps to reproduce',
+        state: 'open',
+        labels: ['bug'],
+      },
+    });
+    expect(issue).toMatchObject({
+      externalId: n,
+      number: created.number,
+      url: `https://github.com/acme/app/issues/${n}`,
+      fields: {
+        title: 'Recorded issue',
+        body: 'Steps to reproduce',
+        state: 'open',
+        labels: ['bug'],
+      },
+    });
+    expect(sent[0]?.body).toEqual({
+      title: 'Recorded issue',
+      body: 'Steps to reproduce',
+      labels: ['bug'],
+    });
+    expect(sent[0]?.authorization).toBe('token github_pat_x');
+    expect(sent[0]?.version).toBe('2026-03-10');
+  });
+
+  test('creating a closed issue closes it after creating it', async () => {
+    const { github, sent } = replaying([
+      step('POST', '/repos/acme/app/issues'),
+      step('PATCH', issuePath),
+    ]);
+    const issue = await github.createIssue({
+      connection,
+      fields: {
+        title: 'Recorded issue',
+        body: 'Steps to reproduce',
+        state: 'closed',
+        labels: ['bug'],
+      },
+    });
+    expect(sent.map((r) => r.method)).toEqual(['POST', 'PATCH']);
+    expect(issue.fields.state).toBe('closed');
+  });
+
+  test('an update sends only the patched fields, and new label names come back', async () => {
+    const { github, sent } = replaying([step('PATCH', issuePath)]);
+    const issue = await github.updateIssue({
+      connection,
+      externalId: n,
+      patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
+    });
+    expect(sent[0]?.body).toEqual({
+      title: 'Recorded issue, edited',
+      state: 'closed',
+      labels: ['bug', 'ui'],
+    });
+    expect(issue.fields).toEqual({
+      title: 'Recorded issue, edited',
+      body: 'Steps to reproduce',
+      state: 'closed',
+      labels: ['bug', 'ui'],
+    });
+  });
+
+  test('reads an issue, its comments, and the repository listing', async () => {
+    const { github, remaining } = replaying([
+      step('GET', issuePath),
+      step('GET', `${issuePath}/comments?per_page=100`),
+      step('GET', '/repos/acme/app/issues?state=all&sort=updated&direction=asc&per_page=100'),
+    ]);
+    const issue = await github.getIssue({ connection, externalId: n });
+    expect(issue?.fields.title).toBe('Recorded issue, edited');
+    const comments = await github.listComments({ connection, issueExternalId: n });
+    expect(comments.map((c) => [c.issueExternalId, c.author, c.body])).toEqual([
+      [n, 'acme', 'Me too'],
+    ]);
+    const listed = [];
+    for await (const item of github.listIssuesUpdatedSince({ connection, since: null })) {
+      listed.push(item.externalId);
+    }
+    expect(listed).toContain(n);
+    expect(listed).toHaveLength(new Set(listed).size);
+    expect(remaining()).toBe(0);
+  });
+
+  test('a missing issue reads as null and a refused token as an auth error', async () => {
+    const { github } = replaying([
+      step('GET', '/repos/acme/app/issues/999999'),
+      exchanges.find((e) => e.status === 401) as Exchange,
+    ]);
+    expect(await github.getIssue({ connection, externalId: '999999' })).toBeNull();
+    const refused = github.getIssue({ connection, externalId: '1' });
+    await expect(refused).rejects.toBeInstanceOf(ProviderError);
+    await expect(refused).rejects.toMatchObject({ kind: 'auth' });
+  });
+
+  test('an exhausted rate limit is reported with when to retry', async () => {
+    const reset = Math.floor(Date.UTC(2026, 10, 29, 12) / 1000);
+    const { github } = replaying([
+      {
+        method: 'GET',
+        path: '/repos/acme/app/issues/1',
+        requestBody: null,
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) },
+        body: { message: 'API rate limit exceeded' },
+      },
+    ]);
+    const error = await github.getIssue({ connection, externalId: '1' }).catch((e) => e);
+    expect(error).toMatchObject({ kind: 'rate_limited', retryAfter: new Date(reset * 1000) });
+  });
+
+  test('GitHub Enterprise requests go to the configured base URL', async () => {
+    const recordedGet = step('GET', issuePath);
+    const { github, sent } = replaying([{ ...recordedGet, path: `/api/v3${issuePath}` }]);
+    const enterprise = { ...connection, baseUrl: 'https://ghe.example.com/api/v3/' };
+    const issue = await github.getIssue({ connection: enterprise, externalId: n });
+    expect(issue?.number).toBe(created.number);
+    expect(sent[0]?.version).toBe('2022-11-28');
+  });
+});
+
+describe('GitHub webhooks', () => {
+  const github = createGitHubProvider({ fetch });
+  const secret = 'webhook-secret';
+  const signed = (event: string, payload: unknown, key = secret) => {
+    const rawBody = JSON.stringify(payload);
+    const signature = `sha256=${createHmac('sha256', key).update(rawBody).digest('hex')}`;
+    return {
+      headers: new Headers({ 'x-github-event': event, 'x-hub-signature-256': signature }),
+      rawBody,
+    };
+  };
+
+  test('only a body signed with the integration’s secret verifies', () => {
+    const request = signed('issues', { issue: { number: 1 } });
+    expect(github.verifyWebhook({ request, secret })).toBe(true);
+    expect(github.verifyWebhook({ request, secret: 'other' })).toBe(false);
+    expect(
+      github.verifyWebhook({ request: { ...request, rawBody: `${request.rawBody} ` }, secret }),
+    ).toBe(false);
+    const unsigned = { headers: new Headers(), rawBody: request.rawBody };
+    expect(github.verifyWebhook({ request: unsigned, secret })).toBe(false);
+  });
+
+  test('issue and comment events name the issue; pull requests and pings are ignored', () => {
+    expect(github.parseWebhook({ request: signed('issues', { issue: { number: 4 } }) })).toEqual({
+      kind: 'issue',
+      externalId: '4',
+    });
+    expect(
+      github.parseWebhook({
+        request: signed('issue_comment', { issue: { number: 4 }, comment: { id: 77 } }),
+      }),
+    ).toEqual({ kind: 'comment', issueExternalId: '4', externalId: '77' });
+    const prComment = { issue: { number: 5, pull_request: {} }, comment: { id: 1 } };
+    expect(github.parseWebhook({ request: signed('issue_comment', prComment) }).kind).toBe(
+      'ignored',
+    );
+    expect(github.parseWebhook({ request: signed('ping', { zen: 'hi' }) }).kind).toBe('ignored');
+  });
+});

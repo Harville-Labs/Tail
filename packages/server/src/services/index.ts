@@ -4,6 +4,7 @@ import type { ServiceContext } from './context.ts';
 import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
 import { intakeKeyService } from './intake-keys.ts';
+import { integrationService } from './integrations.ts';
 import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
 import { membershipService } from './memberships.ts';
@@ -20,6 +21,7 @@ export function createServices(ctx: ServiceContext) {
     externalLinks: externalLinkService(ctx),
     apiTokens: apiTokenService(ctx),
     intakeKeys: intakeKeyService(ctx),
+    integrations: integrationService(ctx),
   };
 }
 
@@ -32,9 +34,11 @@ export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';
 export * from './intake-keys.ts';
+export * from './integrations.ts';
 export type { IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
 export * from './labels.ts';
 export * from './memberships.ts';
 export * from './projects.ts';
+export type { NewExternalLink } from './sync-links.ts';
 export { promoteFirstUser } from './users.ts';
