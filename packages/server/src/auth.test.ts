@@ -57,4 +57,22 @@ describe.skipIf(!testDatabaseUrl)('auth', () => {
     expect(await headersFor({})).toBeUndefined();
     expect(await headersFor({ TAIL_TRUSTED_PROXY_HEADER: 'X-Real-IP' })).toEqual(['x-real-ip']);
   });
+
+  test('an allowed-domain list refuses new accounts from other domains', async () => {
+    const { db } = t();
+    const auth = createAuth({
+      config: loadConfig({ AUTH_ALLOWED_EMAIL_DOMAINS: 'example.test' }),
+      db,
+    });
+    await auth.api.signUpEmail({
+      body: { email: 'in@example.test', password: 'correct horse', name: 'In' },
+    });
+    await expect(
+      auth.api.signUpEmail({
+        body: { email: 'out@elsewhere.test', password: 'correct horse', name: 'Out' },
+      }),
+    ).rejects.toThrow('approved email domains');
+    const emails = (await db.select({ email: user.email }).from(user)).map((row) => row.email);
+    expect(emails).toEqual(['in@example.test']);
+  });
 });

@@ -37,7 +37,8 @@ export async function startRuntime(options: {
   });
   const db = handle.db;
   const secrets = createSecretBox(config.secretKey);
-  const services = createServices({ db, jobs, secrets });
+  const auth = createAuth({ config, db, plugins: options.authPlugins ?? [] });
+  const services = createServices({ db, jobs, secrets, auth, config });
   const providers = createProviders({ fetch: globalThis.fetch });
   return {
     config,
@@ -46,7 +47,7 @@ export async function startRuntime(options: {
     services,
     secrets,
     sync: createSync({ db, jobs, services, secrets, providers }),
-    auth: createAuth({ config, db, plugins: options.authPlugins ?? [] }),
+    auth,
     async healthy() {
       try {
         await db.execute(sql`select 1`);

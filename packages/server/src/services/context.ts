@@ -9,6 +9,8 @@ import {
   type UserActor,
 } from '@tail/domain';
 import { and, eq } from 'drizzle-orm';
+import type { Auth } from '../auth.ts';
+import type { Config } from '../config.ts';
 import type { SecretBox } from '../crypto.ts';
 import type { Database, Executor } from '../db/client.ts';
 import { issues, memberships, projects } from '../db/schema/index.ts';
@@ -19,6 +21,8 @@ export type ServiceContext = {
   db: Database;
   jobs: Pick<Jobs, 'enqueue' | 'schedule' | 'unschedule'>;
   secrets: SecretBox;
+  auth: Auth;
+  config: Config;
 };
 
 export type ProjectRow = typeof projects.$inferSelect;

@@ -58,4 +58,88 @@ describe('loadConfig', () => {
       'must be a header name',
     );
   });
+
+  test('password sign-in is on and no OIDC provider is configured by default', () => {
+    expect(loadConfig({}).auth).toEqual({
+      passwordEnabled: true,
+      allowedEmailDomains: [],
+      oidc: [],
+    });
+  });
+
+  test('OIDC providers are read from OIDC_PROVIDERS and their prefixed variables', () => {
+    const config = loadConfig({
+      OIDC_PROVIDERS: 'keycloak, google',
+      OIDC_KEYCLOAK_NAME: 'Company SSO',
+      OIDC_KEYCLOAK_ISSUER: 'https://sso.example.com/realms/tail/',
+      OIDC_KEYCLOAK_CLIENT_ID: 'tail',
+      OIDC_KEYCLOAK_CLIENT_SECRET: 'kc-secret',
+      OIDC_KEYCLOAK_ADMIN_VALUES: 'tail-admins,ops',
+      OIDC_GOOGLE_ISSUER: 'https://accounts.google.com',
+      OIDC_GOOGLE_CLIENT_ID: 'g',
+      OIDC_GOOGLE_CLIENT_SECRET: 'g-secret',
+      OIDC_GOOGLE_SCOPES: 'openid email',
+      OIDC_GOOGLE_TRUST_EMAIL: 'true',
+      AUTH_PASSWORD_ENABLED: 'false',
+      AUTH_ALLOWED_EMAIL_DOMAINS: 'Example.com, example.org',
+    });
+    expect(config.auth.passwordEnabled).toBe(false);
+    expect(config.auth.allowedEmailDomains).toEqual(['example.com', 'example.org']);
+    expect(config.auth.oidc).toEqual([
+      {
+        id: 'keycloak',
+        name: 'Company SSO',
+        issuer: 'https://sso.example.com/realms/tail',
+        clientId: 'tail',
+        clientSecret: 'kc-secret',
+        scopes: ['openid', 'email', 'profile'],
+        trustEmail: false,
+        admin: { claim: 'groups', values: ['tail-admins', 'ops'] },
+      },
+      {
+        id: 'google',
+        name: 'google',
+        issuer: 'https://accounts.google.com',
+        clientId: 'g',
+        clientSecret: 'g-secret',
+        scopes: ['openid', 'email'],
+        trustEmail: true,
+        admin: null,
+      },
+    ]);
+  });
+
+  test('OIDC settings that cannot work are refused with the variable to fix', () => {
+    expect(() => loadConfig({ AUTH_PASSWORD_ENABLED: 'false' })).toThrow('OIDC_PROVIDERS');
+    expect(() => loadConfig({ AUTH_PASSWORD_ENABLED: 'no' })).toThrow('`true` or `false`');
+    expect(() => loadConfig({ OIDC_PROVIDERS: 'Key-Cloak' })).toThrow('lowercase letters');
+    expect(() => loadConfig({ OIDC_PROVIDERS: 'kc' })).toThrow('OIDC_KC_ISSUER');
+    expect(() =>
+      loadConfig({
+        OIDC_PROVIDERS: 'kc',
+        OIDC_KC_ISSUER: 'https://sso.example.com',
+        OIDC_KC_CLIENT_ID: 'tail',
+        OIDC_KC_CLIENT_SECRET: 's',
+        OIDC_KC_ISUER: 'typo',
+      }),
+    ).toThrow('OIDC_KC_ISUER');
+    expect(() => loadConfig({ OIDC_OKTA_CLIENT_ID: 'x' })).toThrow(
+      'OIDC_OKTA_CLIENT_ID is set, but its provider is not listed in OIDC_PROVIDERS',
+    );
+    expect(() => loadConfig({ AUTH_ALLOWED_EMAIL_DOMAINS: '@example.com' })).toThrow(
+      'bare domains',
+    );
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgres://u:p@db/tail',
+        ORIGIN: 'https://tail.example.com',
+        TAIL_SECRET_KEY: key,
+        OIDC_PROVIDERS: 'kc',
+        OIDC_KC_ISSUER: 'http://sso.example.com',
+        OIDC_KC_CLIENT_ID: 'tail',
+        OIDC_KC_CLIENT_SECRET: 's',
+      }),
+    ).toThrow('OIDC_KC_ISSUER must be an https:// URL in production');
+  });
 });
