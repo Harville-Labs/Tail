@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import {
+  Attachment,
+  AttachmentList,
   Comment,
   CommentList,
   CreateCommentBody,
@@ -19,6 +21,7 @@ import {
   Project,
   ProjectList,
   UpdateIssueBody,
+  UploadQuery,
 } from './schemas.ts';
 
 const ERRORS = {
@@ -27,7 +30,7 @@ const ERRORS = {
   '403': 'Your role or the token’s scopes do not allow this.',
   '404': 'Not found, or you have no access to the project.',
   '409': 'The issue changed since you read it, or the project is archived.',
-  '413': 'The body is too large.',
+  '413': 'The body is too large, or the file is over ATTACHMENT_MAX_BYTES.',
   '415': 'The body is not application/json.',
   '422': 'The input is invalid; `error.issues` says which fields.',
   '429': 'Too many requests; wait for `Retry-After` seconds.',
@@ -96,6 +99,23 @@ export const paths = {
       responses: { ...ok(Issue, 'Created', '201'), ...errors(...WRITE) },
     },
   },
+  '/api/v1/projects/{key}/attachments': {
+    post: {
+      operationId: 'uploadAttachment',
+      summary: 'Upload a file to attach',
+      description:
+        'Send the raw file as the body. The type is decided from its bytes: PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, MOV, PDF, ZIP, SVG, or UTF-8 .txt, .log, .json, .csv. The upload is attached once an issue body or comment you save links to its `url`; one nothing links to within 24 hours is deleted. Needs a role that may create issues or comment.',
+      requestParams: { path: KeyParam, query: UploadQuery },
+      requestBody: {
+        required: true,
+        content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+      },
+      responses: {
+        ...ok(Attachment, 'Uploaded', '201'),
+        ...errors(...WRITE.filter((s) => s !== '415')),
+      },
+    },
+  },
   '/api/v1/projects/{key}/labels': {
     get: {
       operationId: 'listLabels',
@@ -146,6 +166,14 @@ export const paths = {
       requestParams: { path: IssueKeyParam },
       requestBody: body(CreateCommentBody),
       responses: { ...ok(Comment, 'Created', '201'), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/issues/{key}/attachments': {
+    get: {
+      operationId: 'listAttachments',
+      summary: 'List the files attached to an issue and its comments',
+      requestParams: { path: IssueKeyParam },
+      responses: { ...ok(AttachmentList), ...errors(...READ) },
     },
   },
   '/api/v1/intake': {

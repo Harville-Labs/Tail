@@ -1,14 +1,30 @@
 <script lang="ts">
 import { Button, Markdown, Textarea } from '@sivir-ui/svelte';
+import type { ComponentProps } from 'svelte';
+import AttachmentDropzone from './AttachmentDropzone.svelte';
+import AttachmentList from './AttachmentList.svelte';
 import IssueForm from './IssueForm.svelte';
 
-let { body, version, editable }: { body: string; version: number; editable: boolean } = $props();
+let {
+  body,
+  version,
+  editable,
+  projectKey,
+  attachments,
+}: {
+  body: string;
+  version: number;
+  editable: boolean;
+  projectKey: string;
+  attachments: ComponentProps<typeof AttachmentList>['attachments'];
+} = $props();
 
 let editing = $state(false);
 </script>
 
 {#if editing}
   <IssueForm {version} class="flex flex-col gap-3" onsaved={() => (editing = false)}>
+    <AttachmentDropzone {projectKey}>
     <Textarea
       name="body"
       label="Description"
@@ -20,6 +36,7 @@ let editing = $state(false);
         if (e.key === 'Escape') editing = false;
       }}
     />
+    </AttachmentDropzone>
     <div class="flex gap-2">
       <Button type="submit" size="sm">Save description</Button>
       <Button type="button" size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
@@ -32,6 +49,7 @@ let editing = $state(false);
     {:else}
       <p class="text-foreground-muted">No description.</p>
     {/if}
+    <AttachmentList {attachments} />
     {#if editable}
       <div class="mt-3">
         <Button size="sm" variant="ghost" onclick={() => (editing = true)}>

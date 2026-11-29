@@ -1,6 +1,8 @@
 <script lang="ts">
 import { Markdown } from '@sivir-ui/svelte';
+import type { ComponentProps } from 'svelte';
 import type { ActivityEntry } from '#lib/activity.ts';
+import AttachmentList from '#lib/components/AttachmentList.svelte';
 import { formatDate, formatRelative } from '#lib/issues.ts';
 
 type Comment = {
@@ -12,7 +14,15 @@ type Comment = {
   createdAt: Date;
 };
 
-let { comments, activity }: { comments: Comment[]; activity: ActivityEntry[] } = $props();
+type Attached = ComponentProps<typeof AttachmentList>['attachments'][number] & {
+  commentId: string | null;
+};
+
+let {
+  comments,
+  activity,
+  attachments,
+}: { comments: Comment[]; activity: ActivityEntry[]; attachments: Attached[] } = $props();
 
 type Item =
   | { kind: 'comment'; at: Date; comment: Comment }
@@ -38,6 +48,7 @@ const now = new Date();
           <time datetime={c.createdAt.toISOString()} title={formatDate(c.createdAt)}>{formatRelative(c.createdAt, now)}</time>
         </p>
         <Markdown content={c.body} />
+        <AttachmentList attachments={attachments.filter((a) => a.commentId === c.id)} />
       </li>
     {:else}
       <li class="px-4 text-foreground-muted">

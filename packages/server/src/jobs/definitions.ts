@@ -7,6 +7,7 @@ export type JobPayloads = {
   'sync.link-pull-request': { integrationId: IntegrationId; externalId: string };
   'sync.poll': { integrationId: IntegrationId };
   'notify.issue': { issueId: IssueId; event?: NotificationEvent | undefined };
+  'attachments.cleanup': Record<string, never>;
 };
 
 export type JobName = keyof JobPayloads;
@@ -21,6 +22,7 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   }),
   'sync.poll': z.object({ integrationId: IntegrationId }),
   'notify.issue': z.object({ issueId: IssueId, event: NotificationEvent.optional() }),
+  'attachments.cleanup': z.strictObject({}),
 };
 
 export function isJobName(name: string): name is JobName {

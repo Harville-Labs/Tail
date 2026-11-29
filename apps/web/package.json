@@ -17,6 +17,8 @@
     "@tail/server": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "better-auth": "^1.7.29",
+    "content-disposition": "^3.1.0",
+    "range-parser": "^2.0.0",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7",
     "zod-openapi": "^6.0.3"

@@ -83,6 +83,8 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       create_issue: [false, false],
       update_issue: [false, true],
       add_comment: [false, false],
+      list_attachments: [true, undefined],
+      add_attachment: [false, false],
     });
   });
 
@@ -122,6 +124,36 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(read.structuredContent).toMatchObject({
       issue: { comments: [{ author: 'Owner', body: 'On it.', source: 'mcp' }], source: 'mcp' },
     });
+  });
+
+  test('a base64 upload attaches once a comment links its Markdown', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    await client.callTool({ name: 'create_issue', arguments: { project: 'TAIL', title: 'Logs' } });
+    const uploaded = await client.callTool({
+      name: 'add_attachment',
+      arguments: {
+        project: 'TAIL',
+        filename: 'crash.log',
+        contentBase64: Buffer.from('panic: nil map\n').toString('base64'),
+      },
+    });
+    expect(uploaded.isError).toBeFalsy();
+    const { markdown } = uploaded.structuredContent as { markdown: string };
+    expect(markdown).toMatch(/^\[crash\.log\]\(\/attachments\/[0-9a-f-]+\/crash\.log\)$/);
+    await client.callTool({ name: 'add_comment', arguments: { key: 'TAIL-1', body: markdown } });
+    const listed = await client.callTool({
+      name: 'list_attachments',
+      arguments: { key: 'TAIL-1' },
+    });
+    expect(text(listed)).toStartWith('crash.log (file, 15 bytes): /attachments/');
+    const refused = await client.callTool({
+      name: 'add_attachment',
+      arguments: { project: 'TAIL', filename: 'x.exe', contentBase64: 'TVqQAAMAAAAEAAAA' },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('This file is none of those.');
   });
 
   test('a stale version explains the conflict and names the current version', async () => {
@@ -182,6 +214,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'get_issue',
+      'list_attachments',
       'list_labels',
       'list_projects',
       'search_issues',

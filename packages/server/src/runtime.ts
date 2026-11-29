@@ -1,6 +1,7 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
+import { createBlobStore } from './blobs/index.ts';
 import { discordNotifier } from './chat/discord/notifier.ts';
 import { createNotify, type Notify } from './chat/notify.ts';
 import { createSlackApi, type SlackApi } from './chat/slack/client.ts';
@@ -45,7 +46,8 @@ export async function startRuntime(options: {
   const db = handle.db;
   const secrets = createSecretBox(config.secretKey);
   const auth = createAuth({ config, db, plugins: options.authPlugins ?? [] });
-  const services = createServices({ db, jobs, secrets, auth, config });
+  const blobs = createBlobStore(config.storage);
+  const services = createServices({ db, jobs, secrets, auth, config, blobs });
   const providers = createProviders({ fetch: globalThis.fetch });
   const slack = createSlackApi({ apiUrl: config.slackApiUrl });
   return {

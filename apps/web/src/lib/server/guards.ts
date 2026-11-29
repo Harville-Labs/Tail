@@ -9,7 +9,13 @@ export function requireSession(locals: App.Locals, url: URL): UserActor {
   return locals.session.actor;
 }
 
-const STATUS = { not_found: 404, forbidden: 403, conflict: 409, invalid: 400 } as const;
+const STATUS = {
+  not_found: 404,
+  forbidden: 403,
+  conflict: 409,
+  invalid: 400,
+  payload_too_large: 413,
+} as const;
 
 /** Turns a service error into the matching HTTP error page; anything else is rethrown. */
 export function asHttpError(caught: unknown): never {

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Button, Input, Textarea } from '@sivir-ui/svelte';
+import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import type { ActionData, PageData } from './$types';
 
@@ -12,6 +13,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
 <form method="POST" class="flex max-w-2xl flex-col gap-4">
   <FormError message={form?.message} />
   <Input label="Title" name="title" required maxlength={256} value={form?.values.title ?? ''} />
+  <AttachmentDropzone projectKey={data.project.key}>
   <Textarea
     label="Description"
     name="body"
@@ -20,5 +22,6 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
     description="Markdown is supported."
     value={form?.values.body ?? ''}
   />
+  </AttachmentDropzone>
   <div><Button type="submit">Create issue</Button></div>
 </form>

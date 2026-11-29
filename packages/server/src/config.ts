@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const DEV_SECRET_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -48,6 +50,7 @@ const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: postgresUrl.optional(),
   TEST_DATABASE_URL: postgresUrl.optional(),
+  TEST_S3_ENDPOINT: z.url().optional(),
   ORIGIN: z.url().optional(),
   TAIL_SECRET_KEY: secretKey.optional(),
   SLACK_SIGNING_SECRET: z.string().min(1).optional(),
@@ -81,6 +84,27 @@ const Env = z.object({
     .optional(),
   AUTH_PASSWORD_ENABLED: flag.default(true),
   AUTH_ALLOWED_EMAIL_DOMAINS: list(domain).default([]),
+  STORAGE_DRIVER: z
+    .enum(['filesystem', 's3'], { message: 'must be `filesystem` or `s3`' })
+    .default('filesystem'),
+  STORAGE_PATH: z
+    .string()
+    .refine((value) => isAbsolute(value), {
+      message: 'must be an absolute path, like /data/attachments',
+    })
+    .optional(),
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().min(1).default('us-east-1'),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  S3_FORCE_PATH_STYLE: flag.default(false),
+  ATTACHMENT_MAX_BYTES: z.coerce
+    .number({ message: 'must be a number of bytes, like 26214400 for 25 MiB' })
+    .int()
+    .min(1024)
+    .max(1024 ** 3)
+    .default(25 * 1024 * 1024),
   OIDC_PROVIDERS: list(
     z
       .string()
@@ -95,6 +119,7 @@ export type Config = {
   production: boolean;
   databaseUrl: string;
   testDatabaseUrl: string | undefined;
+  testS3Endpoint: string | undefined;
   origin: string;
   secretKey: Buffer;
   slack: SlackConfig | null;
@@ -103,7 +128,19 @@ export type Config = {
   discordApiUrl: string;
   trustedProxyHeader: string | null;
   auth: AuthConfig;
+  storage: StorageConfig;
+  attachmentMaxBytes: number;
 };
+
+export type S3Config = {
+  endpoint: string | null;
+  region: string;
+  bucket: string;
+  credentials: { accessKeyId: string; secretAccessKey: string } | null;
+  forcePathStyle: boolean;
+};
+
+export type StorageConfig = { driver: 'filesystem'; path: string } | ({ driver: 's3' } & S3Config);
 
 export type AuthConfig = {
   passwordEnabled: boolean;
@@ -164,10 +201,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       );
     }
   }
+  const storage = loadStorage(e, production);
   return {
     production,
     databaseUrl: e.DATABASE_URL ?? 'postgres://tail:tail@localhost:55432/tail',
     testDatabaseUrl: e.TEST_DATABASE_URL,
+    testS3Endpoint: e.TEST_S3_ENDPOINT,
     origin: e.ORIGIN ?? 'http://localhost:5173',
     secretKey: e.TAIL_SECRET_KEY ?? Buffer.from(DEV_SECRET_KEY, 'base64'),
     slack:
@@ -194,6 +233,56 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       allowedEmailDomains: e.AUTH_ALLOWED_EMAIL_DOMAINS,
       oidc,
     },
+    storage,
+    attachmentMaxBytes: e.ATTACHMENT_MAX_BYTES,
+  };
+}
+
+const DEV_STORAGE_PATH = fileURLToPath(new URL('../../../.data/attachments', import.meta.url));
+
+const S3_SETTINGS = [
+  'S3_ENDPOINT',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+] as const;
+
+function loadStorage(e: z.output<typeof Env>, production: boolean): StorageConfig {
+  const s3Names = S3_SETTINGS.filter((name) => e[name] !== undefined);
+  if (e.STORAGE_DRIVER === 'filesystem') {
+    if (s3Names.length > 0) {
+      throw new ConfigError(
+        `${s3Names.join(', ')} is set, but STORAGE_DRIVER is filesystem. Set STORAGE_DRIVER=s3 to store attachments in a bucket, or remove the S3 settings.`,
+      );
+    }
+    return {
+      driver: 'filesystem',
+      path: e.STORAGE_PATH ?? (production ? '/data/attachments' : DEV_STORAGE_PATH),
+    };
+  }
+  if (e.STORAGE_PATH !== undefined) {
+    throw new ConfigError(
+      'STORAGE_PATH is only used by STORAGE_DRIVER=filesystem. Remove it, or switch the driver.',
+    );
+  }
+  if (!e.S3_BUCKET) {
+    throw new ConfigError('STORAGE_DRIVER=s3 needs S3_BUCKET. See docs/self-hosting/storage.md.');
+  }
+  if (Boolean(e.S3_ACCESS_KEY_ID) !== Boolean(e.S3_SECRET_ACCESS_KEY)) {
+    throw new ConfigError(
+      'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY go together. Set both, or neither to use the AWS default credential chain.',
+    );
+  }
+  return {
+    driver: 's3',
+    endpoint: e.S3_ENDPOINT ?? null,
+    region: e.S3_REGION,
+    bucket: e.S3_BUCKET,
+    credentials:
+      e.S3_ACCESS_KEY_ID && e.S3_SECRET_ACCESS_KEY
+        ? { accessKeyId: e.S3_ACCESS_KEY_ID, secretAccessKey: e.S3_SECRET_ACCESS_KEY }
+        : null,
+    forcePathStyle: e.S3_FORCE_PATH_STYLE,
   };
 }
 

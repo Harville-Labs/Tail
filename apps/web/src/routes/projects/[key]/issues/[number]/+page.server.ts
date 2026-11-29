@@ -15,12 +15,13 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const issue = await orHttpError(
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
-  const [comments, events, links] = await Promise.all([
+  const [comments, events, links, attachments] = await Promise.all([
     orHttpError(services.comments.list(actor, issue.id)),
     orHttpError(services.events.list(actor, issue.id)),
     orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
+    orHttpError(services.attachments.list(actor, issue.id)),
   ]);
-  return { issue, comments, events, links };
+  return { issue, comments, events, links, attachments };
 };
 
 export const actions: Actions = {

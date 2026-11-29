@@ -2,6 +2,7 @@
 import { Badge, Button, Textarea } from '@sivir-ui/svelte';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
+import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
@@ -73,11 +74,17 @@ let commenting = $state(false);
       <TitleEditor title={issue.title} issueKey={issue.key} version={issue.version} editable={canEditText} />
     </header>
 
-    <BodyEditor body={issue.body} version={issue.version} editable={canEditText} />
+    <BodyEditor
+      body={issue.body}
+      version={issue.version}
+      editable={canEditText}
+      projectKey={data.project.key}
+      attachments={data.attachments.filter((a) => a.commentId === null)}
+    />
 
     <section aria-labelledby="activity" class="flex flex-col gap-4 border-t border-border pt-6">
       <h2 id="activity" class="font-medium">Activity</h2>
-      <Timeline comments={data.comments} {activity} />
+      <Timeline comments={data.comments} {activity} attachments={data.attachments} />
       {#if canComment}
         <form
           method="POST"
@@ -92,7 +99,9 @@ let commenting = $state(false);
           }}
         >
           <FormError message={form?.message} />
-          <Textarea label="Add a comment" name="body" rows={4} autoresize required description="Markdown is supported." />
+          <AttachmentDropzone projectKey={data.project.key}>
+            <Textarea label="Add a comment" name="body" rows={4} autoresize required description="Markdown is supported." />
+          </AttachmentDropzone>
           <div><Button type="submit" loading={commenting}>Comment</Button></div>
         </form>
       {/if}

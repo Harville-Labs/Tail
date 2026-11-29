@@ -146,4 +146,36 @@ describe('loadConfig', () => {
       }),
     ).toThrow('OIDC_KC_ISSUER must be an https:// URL in production');
   });
+
+  test('attachments default to the filesystem driver with a 25 MiB cap', () => {
+    const config = loadConfig({});
+    expect(config.storage.driver).toBe('filesystem');
+    expect(config.attachmentMaxBytes).toBe(25 * 1024 * 1024);
+    expect(loadConfig({ ATTACHMENT_MAX_BYTES: '1048576' }).attachmentMaxBytes).toBe(1048576);
+    expect(() => loadConfig({ STORAGE_PATH: 'data' })).toThrow('must be an absolute path');
+  });
+
+  test('the s3 driver needs a bucket and both keys or neither', () => {
+    expect(() => loadConfig({ STORAGE_DRIVER: 's3' })).toThrow('needs S3_BUCKET');
+    expect(() =>
+      loadConfig({ STORAGE_DRIVER: 's3', S3_BUCKET: 'tail', S3_ACCESS_KEY_ID: 'k' }),
+    ).toThrow('go together');
+    expect(() => loadConfig({ S3_BUCKET: 'tail' })).toThrow('Set STORAGE_DRIVER=s3');
+    const config = loadConfig({
+      STORAGE_DRIVER: 's3',
+      S3_ENDPOINT: 'http://garage:3900',
+      S3_BUCKET: 'tail',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_ACCESS_KEY: 's',
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+    expect(config.storage).toEqual({
+      driver: 's3',
+      endpoint: 'http://garage:3900',
+      region: 'us-east-1',
+      bucket: 'tail',
+      credentials: { accessKeyId: 'k', secretAccessKey: 's' },
+      forcePathStyle: true,
+    });
+  });
 });
