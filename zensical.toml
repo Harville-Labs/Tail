@@ -1,0 +1,101 @@
+[project]
+site_name = "Tail"
+site_description = "An open-source issue tracker you host yourself, with two-way GitHub and GitLab sync."
+site_url = "https://harville-labs.github.io/Tail/"
+repo_url = "https://github.com/Harville-Labs/Tail"
+repo_name = "Harville-Labs/Tail"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+copyright = "Tail is AGPL-3.0 licensed."
+
+nav = [
+  { "Home" = "index.md" },
+  { "Quick start" = "getting-started.md" },
+  { "Use Tail" = [
+    "guide/projects.md",
+    "guide/issues.md",
+    "guide/feedback-forms.md",
+    "guide/notifications.md",
+  ] },
+  { "Install and run" = [
+    "self-hosting/compose.md",
+    "self-hosting/helm.md",
+    "configuration.md",
+    "self-hosting/sso.md",
+    "self-hosting/email.md",
+    "self-hosting/storage.md",
+    "self-hosting/high-availability.md",
+  ] },
+  { "Integrations" = [
+    "integrations/github.md",
+    "integrations/gitlab.md",
+    "integrations/recovery.md",
+    "integrations/slack.md",
+    "integrations/discord.md",
+  ] },
+  { "API and MCP" = [
+    "api.md",
+    "mcp.md",
+  ] },
+  { "Contributing" = [
+    "contributing.md",
+    "architecture.md",
+    { "Decisions" = [
+      "adr/0001-stack-and-layout.md",
+      "adr/0002-sync-by-three-way-merge.md",
+      "adr/0003-chat-notifications-render-from-state.md",
+      "adr/0004-oidc-sign-in-and-api-keys-on-better-auth.md",
+      "adr/0005-attachment-blob-storage.md",
+      "adr/0006-form-origin-check-in-hooks.md",
+    ] },
+  ] },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "blue"
+accent = "blue"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "blue"
+accent = "blue"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true

@@ -14,16 +14,16 @@ Discord  ┘                                  ├─► GitHub / GitLab / Slack 
 
 ## Layout
 
-| Path               | Owns                                                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/domain`  | Pure types and rules: roles and permissions, issue status, the sync three-way merge. No I/O, no dependencies beyond Zod.                 |
-| `packages/server`  | Config, Drizzle schema and migrations, the service layer, auth, crypto, provider clients (GitHub, GitLab), job definitions.              |
-| `apps/web`         | SvelteKit UI ([web-ui.md](web-ui.md)), `/api/v1` REST, `/mcp`, `/webhooks/*`. Thin: parse the request, build an `Actor`, call a service. |
-| `apps/worker`      | Starts pg-boss and runs the job handlers from `packages/server`.                                                                         |
-| `compose.yaml`     | Postgres for development and DB tests. The self-hosting stack lives under `deploy/`.                                                     |
-| `deploy/compose`   | `compose.yaml` for single-host self-hosting.                                                                                             |
-| `deploy/helm/tail` | The Helm chart.                                                                                                                          |
-| `deploy/images`    | The Dockerfile.                                                                                                                          |
+| Path               | Owns                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`  | Pure types and rules: roles and permissions, issue status, the sync three-way merge. No I/O, no dependencies beyond Zod.    |
+| `packages/server`  | Config, Drizzle schema and migrations, the service layer, auth, crypto, provider clients (GitHub, GitLab), job definitions. |
+| `apps/web`         | SvelteKit UI, `/api/v1` REST, `/mcp`, `/webhooks/*`. Thin: parse the request, build an `Actor`, call a service.             |
+| `apps/worker`      | Starts pg-boss and runs the job handlers from `packages/server`.                                                            |
+| `compose.yaml`     | Postgres for development and DB tests. The self-hosting stack lives under `deploy/`.                                        |
+| `deploy/compose`   | `compose.yaml` for single-host self-hosting.                                                                                |
+| `deploy/helm/tail` | The Helm chart.                                                                                                             |
+| `deploy/images`    | The Dockerfile.                                                                                                             |
 
 ## The service layer is the only way in
 
@@ -45,6 +45,12 @@ type Actor =
 The service loads the actor's role in the project and asks `allows(projectAccess(actor, projectId, membership), action)` from `packages/domain`, which applies `can(role, action)`, the token's scopes, and the intake and sync rules. An instance admin acts as `owner` in every project. A user with no access gets the same not-found error as for a missing project. The UI, REST, MCP, intake, sync, and chat all call the same services, so a permission rule lives in one place.
 
 `createServices({ db, jobs, secrets, auth, config })` in `packages/server/src/services/index.ts` returns the services as `services.projects`, `services.issues`, and so on. `startRuntime()` in `packages/server/src/runtime.ts` builds them, with the database pool, the job queue, and auth, for both processes. Services throw `ServiceError` subclasses with a `code` of `not_found`, `forbidden`, `conflict`, or `invalid`, which routes map to 404, 403, 409, and 400.
+
+## Web app
+
+Routes live in `apps/web/src/routes` and arrange components from `apps/web/src/lib/components`. Filtering, board moves, activity text, shortcuts, and form parsing are pure functions in `apps/web/src/lib/*.ts` with tests beside them. Components come from `@sivir-ui/svelte` and are restyled only through tokens in `apps/web/src/app.css`. What each page does for the people using it is in [Working with issues](guide/issues.md) and [Projects and roles](guide/projects.md).
+
+Issue bodies and comments render with Sivir's `Markdown` component, which parses with `marked` and builds Svelte elements from the tokens, never `innerHTML`. Links keep only `http`, `https`, and `mailto` URLs, and images load only from Tail's own origin. The theme choice is kept in local storage, and a small script in `app.html` applies it before the first paint.
 
 ## Data model
 

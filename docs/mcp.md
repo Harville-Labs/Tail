@@ -12,7 +12,7 @@ Authorization: Bearer tail_pat_...
 
 A request without a token, or with an unknown, expired, or revoked one, gets `401` with a `WWW-Authenticate: Bearer` header. Tail doesn't offer OAuth for MCP; configure the header in your client as shown below.
 
-The tools act as you. You see the projects you belong to, and each project role allows what the [permission table](architecture.md#roles) says. A viewer can read but gets an error from `create_issue`, `update_issue`, and `add_comment`. A read-only token lists only the read tools.
+The tools act as you. You see the projects you belong to, and your project role decides what you can do ([roles](guide/projects.md#roles)). A viewer can read but gets an error from `create_issue`, `update_issue`, and `add_comment`. A read-only token lists only the read tools.
 
 ## Tools
 
