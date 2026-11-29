@@ -73,6 +73,9 @@ function linkLabel(link: NotificationLink): string {
   return `${PROVIDER_LABELS[link.provider]}${kind ? ` ${kind}` : ''} ${ref}${state}`;
 }
 
+/** The issue fields `renderNotification` shows; a change to one must edit the posted message. */
+export const NOTIFIED_ISSUE_FIELDS = ['title', 'status', 'type'] as const;
+
 /** Renders the one message a channel shows for an issue, from the issue's current state. */
 export function renderNotification(input: NotificationInput): NotificationMessage {
   const { issue, project } = input;

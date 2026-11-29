@@ -5,6 +5,7 @@ import {
   type IssueEventId,
   type IssueEventKind,
   type IssueId,
+  NOTIFIED_ISSUE_FIELDS,
   type NotificationEvent,
   type ProjectId,
 } from '@tail/domain';
@@ -22,13 +23,22 @@ export type IssueActivity = {
   payload: Record<string, unknown>;
 };
 
-function chatEvent(activity: IssueActivity): NotificationEvent | null {
+/**
+ * What the chat pipeline does for an event: post or edit for `event`, edit only for a change to
+ * a field the message shows, or nothing.
+ */
+function chatNotice(activity: IssueActivity): { event?: NotificationEvent } | null {
   if (activity.kind === 'issue.created') {
-    return activity.payload.source === 'intake' ? 'issue.created_from_intake' : 'issue.created';
+    return {
+      event: activity.payload.source === 'intake' ? 'issue.created_from_intake' : 'issue.created',
+    };
   }
   const { changes } = activity.payload;
-  const statusChanged = typeof changes === 'object' && changes !== null && 'status' in changes;
-  return activity.kind === 'issue.updated' && statusChanged ? 'issue.status_changed' : null;
+  if (activity.kind !== 'issue.updated' || typeof changes !== 'object' || changes === null) {
+    return null;
+  }
+  if ('status' in changes) return { event: 'issue.status_changed' };
+  return NOTIFIED_ISSUE_FIELDS.some((field) => field in changes) ? {} : null;
 }
 
 /**
@@ -46,8 +56,8 @@ export async function recordActivity(
     .values({ issueId: activity.issueId, actor, kind: activity.kind, payload: activity.payload })
     .returning({ id: issueEvents.id });
   if (!row) throw new Error('Inserting the issue event returned no row.');
-  const chat = chatEvent(activity);
-  if (chat) await notifyChat(tx, ctx.jobs, activity.projectId, activity.issueId, chat);
+  const chat = chatNotice(activity);
+  if (chat) await notifyChat(tx, ctx.jobs, activity.projectId, activity.issueId, chat.event);
   const alerts = alertActivity({ kind: activity.kind, actor, payload: activity.payload }, null);
   if (ctx.config.mail && alerts) {
     await ctx.jobs.enqueue('email.issue-event', { eventId: row.id }, { tx });

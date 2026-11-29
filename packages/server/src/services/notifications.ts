@@ -50,16 +50,19 @@ export type NotificationChannelView = {
   createdAt: Date;
 };
 
-/** Queues `notify.issue` in the caller's transaction when the project has any chat channel. */
+/**
+ * Queues `notify.issue` in the caller's transaction when the project has any chat channel.
+ * Without an event the job only edits messages already posted.
+ */
 export async function notifyChat(
   tx: Transaction,
   jobs: Pick<Jobs, 'enqueue'>,
   projectId: ProjectId,
   issueId: IssueId,
-  event: NotificationEvent,
+  event?: NotificationEvent,
 ): Promise<void> {
   if (await hasChannels(tx, projectId)) {
-    await jobs.enqueue('notify.issue', { issueId, event }, { tx });
+    await jobs.enqueue('notify.issue', { issueId, ...(event && { event }) }, { tx });
   }
 }
 
