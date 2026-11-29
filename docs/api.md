@@ -27,6 +27,7 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `GET /api/v1/projects/{key}/cycles`                    | The project's cycles with their progress and, once ended, their stats (below).                                        |
 | `GET /api/v1/projects/{key}/cycle-settings`            | Whether the project runs cycles, and how (below).                                                                     |
 | `PATCH /api/v1/projects/{key}/cycle-settings`          | Turn cycles on or off, or change them. Maintainers and owners.                                                        |
+| `GET /api/v1/projects/{key}/reports/{report}`          | A report's series, with units and a plain summary (below).                                                            |
 | `GET /api/v1/projects/{key}/templates`                 | The project's issue templates, in order (below). `?archived=true` adds archived ones.                                 |
 | `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
 | `POST /api/v1/projects/{key}/issues/bulk`              | Change the same fields on many issues (below).                                                                        |
@@ -135,6 +136,45 @@ A project runs [cycles](guide/cycles.md) once a maintainer turns them on. `GET /
 `days` lists the cycle's scope and completed counts for each day the daily job ran in it, oldest first: `{ "date": "2026-12-08", "scope": { "issues": 9, "points": 21 }, "completed": { "issues": 2, "points": 5 } }`. The end day holds the counts at the moment the cycle ended. `stats` is `null` until the cycle ends. Then it holds `scopeAtStart`, `added`, `completed`, and `carriedOver`, each `{ "issues": 3, "points": 8 }`, with `points` `null` when no issue has an estimate. When a cycle ends, its open issues move to the next cycle.
 
 An issue has `cycle` (`{ "id", "number", "name", "startDate", "endDate" }` or `null`). When you create or update an issue, send `cycle` as `"current"`, a cycle number, or a cycle id, and `null` to take the issue out. Only the current cycle and upcoming ones take issues; any other cycle, or a project with cycles off, answers `422` with a message that lists the open cycles. Cycles are not synced to GitHub or GitLab.
+
+### Reports
+
+`GET /api/v1/projects/{key}/reports/{report}` returns the numbers behind a [report](guide/reports.md). `{report}` is `burndown`, `milestone`, `throughput`, `cycle-time`, `flow`, or `intake`; any other name is `404`. Reading a report needs only read access, so a read-only token can.
+
+The query takes the same fields as the Reports page. Each report reads the ones that apply to it:
+
+| Field                       | Reports                              | Means                                                                                                                       |
+| --------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `from`, `to`                | throughput, cycle-time, flow, intake | UTC dates like `2026-11-02`. `to` defaults to today and `from` to the Monday 11 weeks before `to`'s week. At most 366 days. |
+| `label`, `type`, `assignee` | all but burndown                     | A label name, an issue type, and a user id or `none`. They match each issue as it is now.                                   |
+| `cycle`                     | burndown                             | `current`, a cycle number, or a cycle id. Defaults to the running cycle, or the latest that started.                        |
+| `milestone`                 | milestone                            | A milestone id or title. Defaults to the open milestone due soonest.                                                        |
+| `unit`                      | burndown, milestone                  | `issues` (the default) or `points`, the sum of estimates.                                                                   |
+
+Burndown comes from the cycle's daily counts, so it refuses `label`, `type`, and `assignee` with `422`. A project with cycles off, or with no milestones, answers `422` with a message that says so.
+
+Every report has `report`, `project`, `title`, `filters` (the ones applied), `summary` (one plain paragraph), and `units`, which names the unit of each numeric series field: `{ "remaining": "issues", "ideal": "issues" }`, or `days` for durations. Then:
+
+- `burndown`: `cycle` (`number`, `name`, `startDate`, `endDate`, `state`, `daysLeft`), `stats` (as on the cycle), `medianCycleTimeDays`, `pointsAvailable`, and `days`: `{ "date", "scope", "completed", "remaining", "ideal" }` for every day of the cycle, `null` on days the daily job didn't record.
+- `milestone`: `milestone` (`id`, `title`, `dueDate`, `state`, `createdOn`), `pointsAvailable`, and `days`: `{ "date", "scope", "done" }`, where `done` counts closed issues. Days after today are `null`.
+- `throughput`: `range` and `weeks`: `{ "week", "total", "bug", "feature", "task", "feedback" }`, where `week` is the Monday that starts it.
+- `cycle-time`: `range`, `lead`, and `cycle`, each `{ "count", "median", "p85", "histogram", "weeks" }` in days. `histogram` lists `{ "bucket", "min", "max", "count" }`; `weeks` lists `{ "week", "count", "median", "p85" }`.
+- `flow`: `range` and `days`: `{ "date", "triage", "backlog", "unstarted", "started", "review", "completed", "canceled" }`, issues per status category at the end of the day.
+- `intake`: `range`, `waitingNow`, `medianWaitDays`, and `weeks`: `{ "week", "received", "triaged", "medianWaitDays" }`.
+
+```sh
+curl -H "Authorization: Bearer tail_pat_..." \
+  "https://tail.example.com/api/v1/projects/TAIL/reports/burndown?cycle=12"
+```
+
+```json
+{
+  "report": "burndown",
+  "summary": "Cycle 12 finished 14 of 18 issues (78%); 4 carried over; median cycle time 2.5 days.",
+  "units": { "scope": "issues", "completed": "issues", "remaining": "issues", "ideal": "issues" },
+  "days": [{ "date": "2026-11-02", "scope": 16, "completed": 0, "remaining": 16, "ideal": 16 }]
+}
+```
 
 ### Linked issues and pull requests
 

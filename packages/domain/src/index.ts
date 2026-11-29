@@ -16,6 +16,7 @@ export * from './notification.ts';
 export * from './permissions.ts';
 export * from './planning.ts';
 export * from './pull-request.ts';
+export * from './reports/index.ts';
 export * from './roles.ts';
 export * from './setup.ts';
 export * from './status.ts';

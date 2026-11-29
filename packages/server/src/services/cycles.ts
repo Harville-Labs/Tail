@@ -169,7 +169,7 @@ async function progressByCycle(
   );
 }
 
-async function daysByCycle(
+export async function daysByCycle(
   db: Executor,
   ids: readonly CycleId[],
 ): Promise<Map<CycleId, CycleDay[]>> {

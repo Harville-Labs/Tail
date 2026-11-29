@@ -26,6 +26,15 @@
   --color-overlay: rgb(15 23 42 / 0.24);
   --color-violet: #6d4fc2;
   --color-teal: #0b7380;
+  /* Chart series in a fixed order, checked for color-blind separation against the card color. */
+  --color-chart-1: #0c62d8;
+  --color-chart-2: #eb6834;
+  --color-chart-3: #1baf7a;
+  --color-chart-4: #eda100;
+  --color-chart-5: #e87ba4;
+  --color-chart-6: #008300;
+  --color-chart-7: #6250d6;
+  --color-chart-8: #e34948;
 }
 .dark {
   --color-background: #0f131a;
@@ -49,6 +58,14 @@
   --color-overlay: rgb(0 0 0 / 0.6);
   --color-violet: #a993f5;
   --color-teal: #3fc1cc;
+  --color-chart-1: #3987e5;
+  --color-chart-2: #d95926;
+  --color-chart-3: #199e70;
+  --color-chart-4: #c98500;
+  --color-chart-5: #d55181;
+  --color-chart-6: #0ca30c;
+  --color-chart-7: #9085e9;
+  --color-chart-8: #e66767;
 }
 
 @layer base {
@@ -56,6 +73,13 @@
     --color-priority-urgent: var(--color-error);
     --color-priority-high: var(--color-warning);
     --color-drop-target: var(--color-accent-tint);
+  }
+
+  /* LayerChart reads these for axes, gridlines, and tooltips. */
+  .report-chart {
+    --color-surface-content: var(--color-foreground);
+    --color-surface-100: var(--color-panel);
+    --color-surface-300: var(--color-panel);
   }
 
   html {

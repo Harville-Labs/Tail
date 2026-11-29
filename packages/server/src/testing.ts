@@ -136,6 +136,7 @@ export async function createUser(
 
 export { type DiscordCall, type FakeDiscord, fakeDiscord } from './chat/discord/fake-discord.ts';
 export { type FakeSlack, fakeSlack, type SlackCall } from './chat/slack/fake-slack.ts';
+export { seedReportHistory } from './report-history.ts';
 
 export const TEST_APP_WEBHOOK_SECRET = 'app-webhook-secret';
 

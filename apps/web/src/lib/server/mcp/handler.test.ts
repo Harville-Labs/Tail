@@ -72,6 +72,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       add_attachment: [false, false],
       list_notifications: [true, undefined],
       my_issues: [true, undefined],
+      get_report: [true, undefined],
     });
   });
 
@@ -394,6 +395,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'apply_view',
       'get_issue',
+      'get_report',
       'list_attachments',
       'list_cycles',
       'list_labels',

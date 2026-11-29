@@ -11,6 +11,7 @@ import {
 } from './cycle-schemas.ts';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
+import { reportPaths } from './openapi-reports.ts';
 import { viewPaths } from './openapi-views.ts';
 import {
   AddRelationBody,
@@ -141,6 +142,7 @@ export const paths = {
     },
   },
   ...viewPaths,
+  ...reportPaths,
 
   '/api/v1/projects/{key}/milestones': {
     get: {
@@ -380,7 +382,7 @@ export function openApiDocument(origin: string) {
       title: 'Tail API',
       version: '1',
       description:
-        'Issues, bulk edits, saved views, comments, labels, milestones, cycles, templates, members, and your inbox. See docs/api.md.',
+        'Issues, bulk edits, saved views, comments, labels, milestones, cycles, reports, templates, members, and your inbox. See docs/api.md.',
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],
