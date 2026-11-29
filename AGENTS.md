@@ -4,7 +4,7 @@ Guide for AI coding agents and the humans reviewing their work in this repositor
 
 ## What this repo is
 
-Tail, an open-source issue tracker you host yourself with Docker Compose or Helm. It syncs issues both ways with GitHub and GitLab, has project roles, a REST API, a public intake endpoint for feedback forms, and an MCP server. The design is in [docs/architecture.md](docs/architecture.md).
+Tail, an open-source issue tracker you host yourself with Docker Compose or Helm. It syncs issues both ways with GitHub and GitLab, files and announces issues in Slack and Discord, has project roles, a REST API, a public intake endpoint for feedback forms, and an MCP server. The design is in [docs/architecture.md](docs/architecture.md).
 
 ## Commands
 
@@ -12,24 +12,25 @@ Tail, an open-source issue tracker you host yourself with Docker Compose or Helm
 bun install                          # install dependencies
 scripts/check.sh                     # everything CI runs; must pass before every commit
 bun test packages/domain             # one package's tests
-docker compose up -d db              # Postgres for development and DB tests
+docker compose up -d db              # Postgres 18 on localhost:55432 (TAIL_DB_PORT overrides)
 bun run db:migrate                   # apply migrations
 bun run dev                          # web app on http://localhost:5173
-bun run worker                       # sync worker
+bun run worker                       # job worker
+bun run db:generate                  # generate a migration after a schema change
 bun run format                       # apply formatting
 ```
 
-DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scripts/check.sh` starts the compose database and sets it.
+DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scripts/check.sh` starts the compose database, creates `tail_test`, and sets it. To run DB tests by hand: `TEST_DATABASE_URL=postgres://tail:tail@localhost:55432/tail_test bun test`. Each test file migrates the test database and empties every table before each test, so never point it at data you want to keep. Configuration is documented in [docs/configuration.md](docs/configuration.md).
 
 ## Layout
 
-| Path | Owns | Must not |
-|---|---|---|
-| `packages/domain` | Types, permissions, issue status rules, the sync merge | Do I/O or import anything but Zod |
-| `packages/server` | Config, schema, migrations, services, auth, providers, jobs | Import SvelteKit |
-| `apps/web` | UI, `/api/v1`, `/mcp`, `/webhooks` | Query the database or check permissions outside a service |
-| `apps/worker` | Running jobs | Contain job logic |
-| `deploy/` | Dockerfile, compose, Helm chart | Hold secrets |
+| Path              | Owns                                                        | Must not                                                  |
+| ----------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| `packages/domain` | Types, permissions, issue status rules, the sync merge      | Do I/O or import anything but Zod                         |
+| `packages/server` | Config, schema, migrations, services, auth, providers, jobs | Import SvelteKit                                          |
+| `apps/web`        | UI, `/api/v1`, `/mcp`, `/webhooks`                          | Query the database or check permissions outside a service |
+| `apps/worker`     | Running jobs                                                | Contain job logic                                         |
+| `deploy/`         | Dockerfile, compose, Helm chart                             | Hold secrets                                              |
 
 ## Invariants
 
@@ -37,7 +38,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 2. **One permission table.** `packages/domain/src/permissions.ts` decides every `can(role, action)`. No inline role comparisons.
 3. **Sync merges against a base.** Inbound and outbound sync go through `merge(base, local, remote)` in `packages/domain/src/sync.ts`. No echo-suppression flags, no provider-specific branches in the sync service.
 4. **Jobs are idempotent.** A job run twice converges on the same state.
-5. **Secrets are encrypted or hashed at rest.** Integration tokens and webhook secrets use `TAIL_SECRET_KEY`; API tokens are stored as SHA-256 hashes.
+5. **Secrets are encrypted or hashed at rest.** Integration tokens, webhook secrets, chat bot tokens, and Discord webhook URLs use `TAIL_SECRET_KEY`; API tokens are stored as SHA-256 hashes.
 6. **Migrations are generated.** Change `packages/server/src/db/schema/*.ts`, then `bun run db:generate`. Never hand-edit `packages/server/drizzle/`.
 7. **Config is read once.** `packages/server/src/config.ts` parses the environment with Zod. Nothing else reads `process.env`.
 
@@ -49,13 +50,21 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Add an MCP tool.** Add it in `apps/web/src/lib/server/mcp/tools.ts` with a Zod input schema, calling a service.
 
+**Add a service.** Write `fooService(ctx: ServiceContext)` in `packages/server/src/services/foo.ts` returning functions that take an `Actor` first, call `authorize(db, actor, projectId, action)` from `context.ts`, parse input with `parseInput(Schema, input)`, and throw `ServiceError` subclasses. Register it in `createServices` in `services/index.ts` and test it against Postgres with `useTestDatabase()` from `src/testing.ts`.
+
+**Use a service from a route.** `const actor = requireSession(locals, url)` and `const { services } = await runtime()` from `#lib/server/`. Wrap loads in `orHttpError(...)` and return `failAction(caught, values)` from form actions.
+
+**Add a job.** Add its payload type and Zod schema in `packages/server/src/jobs/definitions.ts`, enqueue it with `jobs.enqueue(name, payload, { tx })` inside the transaction that made the change, and register its handler in `packages/server/src/jobs/handlers.ts`.
+
 **Add a sync provider.** Implement `IssueProvider` in `packages/server/src/providers/`, register it in the provider registry, add its webhook route, and document setup in `docs/integrations/`.
 
 ## Conventions
 
 - Bun workspaces, TypeScript strict, Biome, `bun:test`.
 - UI components come from `@sivir-ui/svelte`; restyle by overriding its tokens in `apps/web/src/app.css`, never by forking a component.
-- Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions and OAuth sign-in.
+- Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions and OAuth sign-in, with its telemetry off.
+- SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
+- Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
 
 ## Things not to do
 
