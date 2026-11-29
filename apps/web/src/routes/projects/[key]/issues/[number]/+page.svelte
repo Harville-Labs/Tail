@@ -85,7 +85,7 @@ let commenting = $state(false);
     </section>
   </article>
 
-  <aside class="flex flex-col gap-1 lg:sticky lg:top-6 lg:self-start" aria-label="Details">
+  <aside class="order-first flex flex-col gap-1 border-b border-border pb-4 lg:order-none lg:sticky lg:top-6 lg:self-start lg:border-0 lg:pb-0" aria-label="Details">
     <FieldSelect label="Status" name="status" value={issue.status} options={STATUS_OPTIONS} version={issue.version} disabled={!canTriage}>
       {#snippet display()}<StatusIcon status={issue.status} label />{/snippet}
     </FieldSelect>

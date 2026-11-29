@@ -13,16 +13,16 @@ Discord  ┘                                  └─► GitHub / GitLab / Slack 
 
 ## Layout
 
-| Path               | Owns                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `packages/domain`  | Pure types and rules: roles and permissions, issue status, the sync three-way merge. No I/O, no dependencies beyond Zod.    |
-| `packages/server`  | Config, Drizzle schema and migrations, the service layer, auth, crypto, provider clients (GitHub, GitLab), job definitions. |
-| `apps/web`         | SvelteKit UI, `/api/v1` REST, `/mcp`, `/webhooks/*`. Thin: parse the request, build an `Actor`, call a service.             |
-| `apps/worker`      | Starts pg-boss and runs the job handlers from `packages/server`.                                                            |
-| `compose.yaml`     | Postgres for development and DB tests. The self-hosting stack lives under `deploy/`.                                        |
-| `deploy/compose`   | `compose.yaml` for single-host self-hosting.                                                                                |
-| `deploy/helm/tail` | The Helm chart.                                                                                                             |
-| `deploy/images`    | The Dockerfile.                                                                                                             |
+| Path               | Owns                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/domain`  | Pure types and rules: roles and permissions, issue status, the sync three-way merge. No I/O, no dependencies beyond Zod.                 |
+| `packages/server`  | Config, Drizzle schema and migrations, the service layer, auth, crypto, provider clients (GitHub, GitLab), job definitions.              |
+| `apps/web`         | SvelteKit UI ([web-ui.md](web-ui.md)), `/api/v1` REST, `/mcp`, `/webhooks/*`. Thin: parse the request, build an `Actor`, call a service. |
+| `apps/worker`      | Starts pg-boss and runs the job handlers from `packages/server`.                                                                         |
+| `compose.yaml`     | Postgres for development and DB tests. The self-hosting stack lives under `deploy/`.                                                     |
+| `deploy/compose`   | `compose.yaml` for single-host self-hosting.                                                                                             |
+| `deploy/helm/tail` | The Helm chart.                                                                                                                          |
+| `deploy/images`    | The Dockerfile.                                                                                                                          |
 
 ## The service layer is the only way in
 
@@ -79,7 +79,7 @@ better-auth handles every way in ([ADR 0004](adr/0004-oidc-sign-in-and-api-keys-
 
 ## Roles
 
-Instance roles: `admin` (manages users and every project) and `user`.
+Instance roles: `admin` (manages users and every project) and `user`. `services.users` lists users and changes instance roles for admins only; the last admin cannot be demoted.
 
 Project roles, from most to least access: `owner`, `maintainer`, `member`, `reporter`, `viewer`. The permission table is one `Record<ProjectRole, ReadonlySet<Action>>` in `packages/domain/src/permissions.ts`.
 

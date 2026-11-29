@@ -3,6 +3,7 @@ import { Select } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { enhance } from '$app/forms';
+import { invalidateAll } from '$app/navigation';
 
 let {
   action,
@@ -30,8 +31,8 @@ let current = $derived(value);
   bind:this={form}
   use:enhance={() =>
     async ({ result, update }) => {
-      toastFailure(result, "Couldn't save the change");
-      await update({ reset: false });
+      if (toastFailure(result, "Couldn't save the change")) await invalidateAll();
+      else await update({ reset: false });
     }}
 >
   {@render fields?.()}
@@ -45,7 +46,7 @@ let current = $derived(value);
     }}
   >
     <Select.Trigger aria-label={label} size="sm">
-      <Select.Value />
+      <span class="min-w-0 truncate">{options.find((o) => o.value === current)?.label ?? ''}</span>
     </Select.Trigger>
     <Select.Content>
       {#each options as option (option.value)}

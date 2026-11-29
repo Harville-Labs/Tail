@@ -29,12 +29,12 @@ let {
       if (result.type === 'failure') {
         const message = String(result.data?.message ?? 'The change was not saved.');
         toast.error("Couldn't save the change", {
-          description: message,
-          ...(result.status === 409 && {
-            actions: [{ label: 'Reload', callback: () => void invalidateAll() }],
-          }),
+          description:
+            result.status === 409
+              ? "Someone changed this issue since you loaded it. The page now shows the latest version."
+              : message,
         });
-        await update({ reset: false });
+        await invalidateAll();
         return;
       }
       await update({ reset: false });

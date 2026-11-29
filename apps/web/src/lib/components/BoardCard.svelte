@@ -48,7 +48,7 @@ let {
     ? 'cursor-grab active:cursor-grabbing'
     : ''} {dragging ? 'opacity-40' : ''} {busy ? 'opacity-70' : ''}"
 >
-  <div class="mb-1.5 flex items-center gap-2 text-xs text-foreground-muted">
+  <div class="mb-1.5 flex items-center gap-2 pr-7 text-xs text-foreground-muted">
     <PriorityIcon priority={issue.priority} />
     <span class="font-mono">{issue.key}</span>
     {#if issue.assignee}

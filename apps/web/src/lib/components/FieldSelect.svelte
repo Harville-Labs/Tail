@@ -41,7 +41,7 @@ let current = $derived(value);
         }}
       >
         <Select.Trigger aria-label={label} variant="ghost" class="w-full justify-start">
-          {#if display}{@render display()}{:else}<Select.Value />{/if}
+          {#if display}{@render display()}{:else}{options.find((o) => o.value === current)?.label}{/if}
         </Select.Trigger>
         <Select.Content>
           {#each options as option (option.value)}

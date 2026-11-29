@@ -6,7 +6,7 @@
 @layer base {
   :root {
     --color-status-triage: var(--color-warning);
-    --color-status-backlog: var(--color-border-strong);
+    --color-status-backlog: var(--color-foreground-muted);
     --color-status-todo: var(--color-foreground-muted);
     --color-status-in_progress: var(--color-primary);
     --color-status-in_review: var(--color-info);

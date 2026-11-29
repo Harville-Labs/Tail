@@ -3,6 +3,7 @@ import { AlertDialog } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { enhance } from '$app/forms';
+import { invalidateAll } from '$app/navigation';
 
 let {
   action,
@@ -30,8 +31,8 @@ const id = $props.id();
   hidden
   use:enhance={() =>
     async ({ result, update }) => {
-      toastFailure(result);
-      await update();
+      if (toastFailure(result)) await invalidateAll();
+      else await update();
     }}
 >
   {@render fields()}

@@ -3,7 +3,7 @@ export function intakeSnippet(origin: string, publicKey: string): string {
   const endpoint = `${origin.replace(/\/$/, '')}/api/v1/intake`;
   return `<form id="tail-feedback">
   <input name="title" placeholder="What went wrong?" required maxlength="256">
-  <textarea name="body" placeholder="Details"></textarea>
+  <textarea name="body" placeholder="Details" required></textarea>
   <input name="email" type="email" placeholder="Email (optional)">
   <button type="submit">Send feedback</button>
 </form>
