@@ -46,6 +46,7 @@ const gitlab = createGitLabProvider({ fetch: recording });
 const connection = { baseUrl: 'https://gitlab.com', repo, token };
 const created = await gitlab.createIssue({
   connection,
+  tailId: crypto.randomUUID(),
   fields: { title: 'Recorded issue', body: 'Steps to reproduce', state: 'open', labels: ['bug'] },
 });
 await gitlab.updateIssue({
@@ -56,6 +57,7 @@ await gitlab.updateIssue({
 await gitlab.getIssue({ connection, externalId: created.externalId });
 const comment = await gitlab.createComment({
   connection,
+  tailId: crypto.randomUUID(),
   issueExternalId: created.externalId,
   body: 'Me too',
 });
@@ -68,10 +70,10 @@ await gitlab.updateComment({
 await gitlab.listComments({ connection, issueExternalId: created.externalId });
 await gitlab.createIssue({
   connection,
+  tailId: crypto.randomUUID(),
   fields: { title: 'Recorded closed issue', body: '', state: 'closed', labels: [] },
 });
-for await (const _ of gitlab.listIssuesUpdatedSince({ connection, since: null })) {
-}
+await gitlab.listIssuePage({ connection, since: null, page: 1, openOnly: false });
 await gitlab.getIssue({ connection, externalId: '999999' });
 await gitlab
   .getIssue({ connection: { ...connection, token: 'glpat-revoked' }, externalId: '1' })

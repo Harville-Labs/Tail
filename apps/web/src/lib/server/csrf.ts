@@ -3,9 +3,10 @@ const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
  * Paths that take form posts from other servers and prove them another way: the one-click
- * unsubscribe link carries a signed token, and Slack requests carry a signature.
+ * unsubscribe link carries a signed token, and Slack requests and provider webhooks carry a
+ * signature. Webhooks then refuse form-encoded bodies with a message that says to send JSON.
  */
-const EXEMPT = ['/email/unsubscribe', '/integrations/slack/'];
+const EXEMPT = ['/email/unsubscribe', '/integrations/slack/', '/webhooks/'];
 
 /**
  * SvelteKit's own origin check, with exempt paths. SvelteKit cannot exempt a path, and RFC 8058

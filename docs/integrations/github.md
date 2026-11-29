@@ -12,7 +12,8 @@ Create a [fine-grained personal access token](https://github.com/settings/person
   - **Issues**: Read and write. Covers issues, comments, and labels.
   - **Pull requests**: Read-only. Lets Tail link pull requests to issues. Without it, issues still sync and the integration shows that pull requests can't be read.
   - **Metadata**: Read-only. GitHub adds this one for you.
-- Nothing else. Tail does not create the webhook for you, so it needs no webhook permission.
+- **Webhooks**: Read-only, optional. Lets Tail see whether GitHub turned the webhook off or its deliveries are failing, and say so on the settings page. Without it, Tail still notices missed webhooks from what the poll finds.
+- Nothing else. Tail does not create the webhook for you.
 
 Pick an expiry you will remember. When the token expires, the integration stops and shows the error on its settings page until you save a new token.
 
@@ -25,16 +26,17 @@ Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/
 - **Repository**: `owner/name`.
 - **Fine-grained personal access token**: the token from step 1. Tail encrypts it with `TAIL_SECRET_KEY` before storing it.
 - **API URL**: leave empty for github.com. For GitHub Enterprise Server, use `https://<your-host>/api/v3`.
-- **Create issues made in Tail on GitHub too**: when on, every issue created in Tail is also opened on GitHub. Issues opened on GitHub are always imported.
+- **Import**: which GitHub issues come into Tail. **Open issues only** (the default), **Issues updated since a date**, or **All issues, open and closed**. Issues that are already linked always sync, so an imported issue that is later closed stays in step.
+- **Create issues made in Tail on GitHub too**: when on, every issue created in Tail is also opened on GitHub. Each one carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
 
-Tail checks the repository right away and then every 5 minutes. The first check imports every issue in the repository, open and closed, with its comments. Pull requests are not imported as issues; they are linked to the issues they refer to (see Pull request links).
+Tail checks the repository right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments. Pull requests are not imported as issues; they are linked to the issues they refer to (see Pull request links).
 
 ## 3. Add the webhook on GitHub
 
 Webhooks make changes on GitHub reach Tail within seconds instead of at the next 5-minute check. In the repository, open **Settings → Webhooks → Add webhook**:
 
 - **Payload URL**: the webhook URL shown on Tail's integration settings, `https://<tail>/webhooks/github/<integration id>`. GitHub must be able to reach it.
-- **Content type**: `application/json`.
+- **Content type**: `application/json`. Tail refuses `application/x-www-form-urlencoded` deliveries with `415` and a message saying to switch.
 - **Secret**: the webhook secret shown on Tail's integration settings.
 - **Which events**: Let me select individual events, then **Issues**, **Issue comments**, and **Pull requests**.
 
@@ -46,9 +48,11 @@ GitHub's "ping" delivery gets a `200` with `"outcome": "ignored"`. A delivery wi
 - **Labels** are matched by name. A label that exists on one side only is created on the other.
 - **Edits on both sides** to different fields keep both edits. When both sides change the same field, the later edit wins, and the issue's activity shows a `sync.conflict` event with both values (the body's text is not copied into the event).
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
-- **Lost edit window**: GitHub has no conditional update, so an edit made on GitHub in the second between Tail reading an issue and writing it can be overwritten without a conflict event. Tail writes only the fields that changed in Tail, so only a same-field edit is at risk.
+- **Edits a second apart**: GitHub has no conditional update. Tail re-reads an issue before and after writing it and merges again if it changed, recording a `sync.conflict` event. Only a same-field edit that lands in the round trip between that re-read and the write can be overwritten without one.
 - **Attachments** can't be uploaded through the GitHub API, so synced bodies and comments link to the file in Tail. Readers on GitHub need a Tail account that can see the issue to open it.
-- **Pausing** stops all sync. Resuming checks the repository and pushes issues that changed in Tail while paused.
+- **Pausing** stops all sync. Unpausing checks the repository and pushes issues that changed in Tail while paused.
+- **Resync now** runs the check at once; **Full resync** re-reads every issue in the import scope. What happens during outages, and how long until both sides agree again, is in [recovery.md](recovery.md).
+- **Deleted or transferred issues** are unlinked, with a line in the Tail issue's activity. The Tail issue stays.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 
 ## Pull request links
@@ -73,8 +77,11 @@ Each move shows in the issue's activity as the integration's, naming the pull re
 
 The integration's settings show its status and last error.
 
-- **Stopped, "GitHub refused the token"**: the token expired, was revoked, or lacks Issues read and write on this repository. Save a new token; saving restarts sync.
+- **Stopped, "GitHub refused the token"**: the token expired, was revoked, or lacks Issues read and write on this repository. Save a new token, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
 - **"GitHub refused to show pull requests"**: the token lacks Pull requests read access. Issues keep syncing; add the permission to link pull requests.
 - **Webhook deliveries fail with 401**: the secret on GitHub does not match the one on Tail's settings page.
 - **Webhook deliveries fail with 404**: the URL's integration id is wrong, or the integration was removed.
-- **Rate limited or GitHub unavailable**: the job is retried; the error clears after the next successful check.
+- **Rate limited**: the job waits until the limit resets, and the error says when sync continues. The settings page shows the requests left. Tail keeps the last tenth of the budget in reserve, and polls use conditional requests, so an idle integration costs almost nothing.
+- **GitHub unavailable**: jobs retry with backoff for about 16 minutes, then the next check catches up.
+- **Stopped, "GitHub has no repository …"**: it was deleted, renamed, or moved, or the token lost access. Links are kept. Fix it or save a new token, then press **Resume**.
+- **Webhooks are not arriving**: the settings page says why and lists the fix steps. Tail polls every minute until a delivery arrives.

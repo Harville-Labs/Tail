@@ -112,4 +112,64 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
     expect(await env.services.integrations.list(owner, project.id)).toEqual([]);
     expect(await env.jobs.boss.getSchedule('sync.poll', integration.id)).toBeNull();
   });
+
+  test('saving settings leaves a stopped integration stopped; Resume restarts it', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const { integration } = await env.services.integrations.create(owner, project.id, github);
+    await env.db
+      .update(integrations)
+      .set({ status: 'error', lastError: 'GitHub refused the token (HTTP 401).' })
+      .where(eq(integrations.id, integration.id));
+    await env.jobs.boss.deleteAllJobs();
+
+    const saved = await env.services.integrations.update(owner, integration.id, {
+      status: 'active',
+      pushNewIssues: true,
+    });
+    expect(saved).toMatchObject({ status: 'error', pushNewIssues: true });
+    expect(await env.jobs.boss.findJobs('sync.poll')).toEqual([]);
+
+    const resumed = await env.services.integrations.resume(owner, integration.id);
+    expect(resumed).toMatchObject({ status: 'active', lastError: null });
+    expect(await env.jobs.boss.findJobs('sync.poll')).toHaveLength(1);
+  });
+
+  test('a full resync restarts the walk from the import scope; a plain one keeps the cursor', async () => {
+    const env = t();
+    const { owner, project, member } = await setup(env);
+    const { integration } = await env.services.integrations.create(owner, project.id, {
+      ...github,
+      importScope: 'since',
+      importSince: new Date('2026-01-01T00:00:00Z'),
+    });
+    const resting = { since: '2026-11-01T00:00:00.000Z', page: 1, openOnly: false };
+    await env.db
+      .update(integrations)
+      .set({ pollCursor: resting })
+      .where(eq(integrations.id, integration.id));
+    const cursor = async () =>
+      (await env.db.select().from(integrations).where(eq(integrations.id, integration.id)))[0]
+        ?.pollCursor;
+
+    await env.services.integrations.resync(owner, integration.id, { full: false });
+    expect(await cursor()).toEqual(resting);
+    await env.services.integrations.resync(owner, integration.id, { full: true });
+    expect(await cursor()).toEqual({
+      since: '2026-01-01T00:00:00.000Z',
+      page: 1,
+      openOnly: false,
+    });
+    await expect(
+      env.services.integrations.resync(member, integration.id, { full: true }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  test('importing since a date needs the date', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    await expect(
+      env.services.integrations.create(owner, project.id, { ...github, importScope: 'since' }),
+    ).rejects.toBeInstanceOf(InvalidInputError);
+  });
 });

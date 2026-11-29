@@ -19,6 +19,7 @@ export function replayFetch(exchanges: readonly Exchange[]) {
     body: unknown;
     authorization: string | null;
     version: string | null;
+    ifNoneMatch: string | null;
   }[] = [];
   const replay = async (input: string | URL | Request, init?: RequestInit) => {
     const request =
@@ -38,6 +39,7 @@ export function replayFetch(exchanges: readonly Exchange[]) {
       body: text ? JSON.parse(text) : null,
       authorization: request.headers.get('authorization'),
       version: request.headers.get('x-github-api-version'),
+      ifNoneMatch: request.headers.get('if-none-match'),
     });
     return new Response(next.body === null ? null : JSON.stringify(next.body), {
       status: next.status,

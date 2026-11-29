@@ -18,14 +18,16 @@ function linkFor(env: SyncEnv, comment: ExternalComment): NewExternalLink {
 }
 
 /**
- * Copies comments that exist on one side only to the other. Comments are append-only in Tail,
- * so an edit to an already synced comment is not carried across.
+ * Copies comments that exist on one side only to the other, and returns how many came into
+ * Tail. A provider comment carrying the marker of an unlinked Tail comment is that comment,
+ * created before a crash kept the link from being saved, so it is linked rather than copied.
+ * Comments are append-only in Tail, so an edit to an already synced comment is not carried.
  */
 export async function syncComments(
   env: SyncEnv,
   issueId: IssueId,
   issueExternalId: string,
-): Promise<void> {
+): Promise<number> {
   const remote = await env.provider.listComments({ connection: env.connection, issueExternalId });
   const local = await env.services.comments.list(env.actor, issueId);
   const ids = local.map((comment) => comment.id);
@@ -44,15 +46,26 @@ export async function syncComments(
           );
   const remoteLinked = new Set(links.map((link) => link.externalId));
   const localLinked = new Set<CommentId | null>(links.map((link) => link.commentId));
+  const localIds = new Set<string>(ids);
 
+  let imported = 0;
   for (const comment of remote) {
-    if (remoteLinked.has(comment.externalId) || comment.body.trim() === '') continue;
+    if (remoteLinked.has(comment.externalId)) continue;
+    const own =
+      comment.tailId && localIds.has(comment.tailId) ? (comment.tailId as CommentId) : null;
+    if (own && !localLinked.has(own)) {
+      await env.db.transaction((tx) => linkComment(tx, own, linkFor(env, comment)));
+      localLinked.add(own);
+      continue;
+    }
+    if (comment.body.trim() === '') continue;
     await env.services.comments.create(
       env.actor,
       issueId,
       { body: comment.body, externalAuthor: comment.author },
       { link: linkFor(env, comment) },
     );
+    imported += 1;
   }
   for (const comment of local) {
     if (localLinked.has(comment.id)) continue;
@@ -60,7 +73,9 @@ export async function syncComments(
       connection: env.connection,
       issueExternalId,
       body: comment.body,
+      tailId: comment.id,
     });
     await env.db.transaction((tx) => linkComment(tx, comment.id, linkFor(env, created)));
   }
+  return imported;
 }

@@ -32,6 +32,7 @@ const github = createGitHubProvider({ fetch: recording });
 const connection = { baseUrl: 'https://api.github.com', repo, token };
 const created = await github.createIssue({
   connection,
+  tailId: crypto.randomUUID(),
   fields: { title: 'Recorded issue', body: 'Steps to reproduce', state: 'open', labels: ['bug'] },
 });
 await github.updateIssue({
@@ -40,11 +41,15 @@ await github.updateIssue({
   patch: { title: 'Recorded issue, edited', state: 'closed', labels: ['bug', 'ui'] },
 });
 await github.getIssue({ connection, externalId: created.externalId });
-await github.createComment({ connection, issueExternalId: created.externalId, body: 'Me too' });
+await github.createComment({
+  connection,
+  issueExternalId: created.externalId,
+  body: 'Me too',
+  tailId: crypto.randomUUID(),
+});
 await github.listComments({ connection, issueExternalId: created.externalId });
 await Bun.sleep(15_000);
-for await (const _ of github.listIssuesUpdatedSince({ connection, since: null })) {
-}
+await github.listIssuePage({ connection, since: null, page: 1, openOnly: false });
 await github.getIssue({ connection, externalId: '999999' });
 await github
   .getIssue({ connection: { ...connection, token: 'github_pat_revoked' }, externalId: '1' })

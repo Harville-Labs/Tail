@@ -3,7 +3,8 @@ import {
   type ClosingSyntax,
   normalizeLabels,
   type PullRequestState,
-  type SyncedFields,
+  readMarker,
+  withMarker,
 } from '@tail/domain';
 import { z } from 'zod';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
@@ -12,6 +13,7 @@ import {
   type ExternalComment,
   type ExternalIssue,
   type ExternalPullRequest,
+  type IssuePage,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
@@ -29,7 +31,6 @@ const Issue = z.object({
   updated_at: z.string(),
   pull_request: z.unknown().optional(),
 });
-type Issue = z.infer<typeof Issue>;
 
 const PullRequest = z.object({
   number: z.number().int(),
@@ -93,35 +94,40 @@ const Comment = z.object({
 
 function toIssue(data: unknown): ExternalIssue {
   const issue = parse(Issue, data);
+  const { body, tailId } = readMarker(issue.body ?? '');
+  const names = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
   return {
     externalId: String(issue.number),
     number: issue.number,
     url: issue.html_url,
-    fields: fieldsOf(issue),
+    fields: { title: issue.title, body, state: issue.state, labels: normalizeLabels(names) },
     updatedAt: new Date(issue.updated_at),
+    tailId,
   };
 }
 
-function fieldsOf(issue: Issue): SyncedFields {
-  const names = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
-  return {
-    title: issue.title,
-    body: issue.body ?? '',
-    state: issue.state,
-    labels: normalizeLabels(names),
-  };
-}
+const Hook = z.object({
+  active: z.boolean(),
+  config: z.object({ url: z.string().optional() }),
+  last_response: z.object({ code: z.number().nullish(), message: z.string().nullish() }).nullish(),
+});
+
+const PAGE_SIZE = 100;
+const UNREADABLE = new Set<string>(['auth', 'forbidden', 'not_found']);
+const RECENT_ISSUES = 50;
 
 function toComment(data: unknown): ExternalComment {
   const comment = parse(Comment, data);
+  const { body, tailId } = readMarker(comment.body ?? '');
   return {
     externalId: String(comment.id),
     issueExternalId: comment.issue_url.slice(comment.issue_url.lastIndexOf('/') + 1),
     author: comment.user?.login ?? 'ghost',
-    body: comment.body ?? '',
+    body,
     url: comment.html_url,
     createdAt: new Date(comment.created_at),
     updatedAt: new Date(comment.updated_at),
+    tailId,
   };
 }
 
@@ -234,42 +240,100 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         const { data } = await call(() =>
           octokit.rest.issues.get({ owner, repo, issue_number: Number(externalId) }),
         );
-        return parse(Issue, data).pull_request === undefined ? toIssue(data) : null;
+        const issue = parse(Issue, data);
+        const moved = !issue.html_url
+          .toLowerCase()
+          .includes(`/${owner}/${repo}/issues/`.toLowerCase());
+        return issue.pull_request === undefined && !moved ? toIssue(data) : null;
       } catch (error) {
         if (error instanceof ProviderError && error.kind === 'not_found') return null;
         throw error;
       }
     },
 
-    async *listIssuesUpdatedSince({ connection, signal, since }) {
+    async listIssuePage({ connection, signal, since, page, openOnly }): Promise<IssuePage> {
       const { octokit, owner, repo } = client(connection, signal);
-      const pages = octokit.paginate.iterator(octokit.rest.issues.listForRepo, {
-        owner,
-        repo,
-        state: 'all',
-        sort: 'updated',
-        direction: 'asc',
-        per_page: 100,
-        ...(since && { since: since.toISOString() }),
-      });
-      const iterator = pages[Symbol.asyncIterator]();
-      while (true) {
-        const page = await call(() => iterator.next());
-        if (page.done) return;
-        for (const data of page.value.data) {
-          if (parse(Issue, data).pull_request === undefined) yield toIssue(data);
-        }
+      const { data } = await call(() =>
+        octokit.rest.issues.listForRepo({
+          owner,
+          repo,
+          state: openOnly ? 'open' : 'all',
+          sort: 'updated',
+          direction: 'asc',
+          per_page: PAGE_SIZE,
+          ...(since && { since: since.toISOString() }),
+          ...(page > 1 && { page }),
+        }),
+      );
+      const rows = data.map((row) => parse(Issue, row));
+      const last = rows.at(-1);
+      return {
+        issues: data.filter((_, i) => rows[i]?.pull_request === undefined).map(toIssue),
+        lastUpdatedAt: last ? new Date(last.updated_at) : null,
+        full: rows.length === PAGE_SIZE,
+      };
+    },
+
+    async listRecentIssues({ connection, signal }) {
+      const { octokit, owner, repo } = client(connection, signal);
+      const { data } = await call(() =>
+        octokit.rest.issues.listForRepo({
+          owner,
+          repo,
+          state: 'all',
+          sort: 'created',
+          direction: 'desc',
+          per_page: RECENT_ISSUES,
+        }),
+      );
+      return data.filter((row) => parse(Issue, row).pull_request === undefined).map(toIssue);
+    },
+
+    async checkRepository({ connection, signal }) {
+      const { octokit, owner, repo } = client(connection, signal);
+      try {
+        await call(() => octokit.rest.repos.get({ owner, repo }));
+      } catch (error) {
+        if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+        throw new ProviderError(
+          'repository_not_found',
+          `GitHub has no repository ${connection.repo} that this token can see. It was deleted, renamed, or the token lost access. Fix that or save a new token, then resume sync.`,
+          { cause: error },
+        );
       }
     },
 
-    async createIssue({ connection, signal, fields }) {
+    async getWebhookStatus({ connection, signal, url }) {
+      const { octokit, owner, repo } = client(connection, signal);
+      let hooks: unknown[];
+      try {
+        ({ data: hooks } = await call(() => octokit.rest.repos.listWebhooks({ owner, repo })));
+      } catch (error) {
+        if (error instanceof ProviderError && UNREADABLE.has(error.kind))
+          return { state: 'unknown' };
+        throw error;
+      }
+      const hook = hooks.map((row) => parse(Hook, row)).find((h) => h.config.url === url);
+      if (!hook) return { state: 'problem', detail: `No webhook on GitHub points at ${url}.` };
+      if (!hook.active) return { state: 'problem', detail: 'The webhook is turned off on GitHub.' };
+      const code = hook.last_response?.code;
+      if (code && (code < 200 || code >= 300)) {
+        return {
+          state: 'problem',
+          detail: `GitHub's last delivery to Tail failed with HTTP ${code}${hook.last_response?.message ? ` (${hook.last_response.message})` : ''}.`,
+        };
+      }
+      return { state: 'ok' };
+    },
+
+    async createIssue({ connection, signal, fields, tailId }) {
       const { octokit, owner, repo } = client(connection, signal);
       const { data } = await call(() =>
         octokit.rest.issues.create({
           owner,
           repo,
           title: fields.title,
-          body: fields.body,
+          body: withMarker(fields.body, tailId),
           labels: fields.labels,
         }),
       );
@@ -346,14 +410,14 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return rows.map(toComment);
     },
 
-    async createComment({ connection, signal, issueExternalId, body }) {
+    async createComment({ connection, signal, issueExternalId, body, tailId }) {
       const { octokit, owner, repo } = client(connection, signal);
       const { data } = await call(() =>
         octokit.rest.issues.createComment({
           owner,
           repo,
           issue_number: Number(issueExternalId),
-          body,
+          body: withMarker(body, tailId),
         }),
       );
       return toComment(data);

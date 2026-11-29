@@ -25,8 +25,12 @@ export function withAttachmentLinks(registry: ProviderRegistry, origin: string):
       const issue = await p.getIssue(input);
       return issue && issueIn(issue);
     },
-    async *listIssuesUpdatedSince(input) {
-      for await (const issue of p.listIssuesUpdatedSince(input)) yield issueIn(issue);
+    async listIssuePage(input) {
+      const page = await p.listIssuePage(input);
+      return { ...page, issues: page.issues.map(issueIn) };
+    },
+    async listRecentIssues(input) {
+      return (await p.listRecentIssues(input)).map(issueIn);
     },
     async createIssue(input) {
       return issueIn(

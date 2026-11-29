@@ -1,22 +1,26 @@
 import {
-  actorRef,
-  type IssueId,
+  IssueId,
   merge,
   type SyncConflict,
   SyncedFields,
   type SyncSide,
+  shouldImport,
   statusForSyncState,
   toSyncState,
 } from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import { externalLinks, issueEvents } from '../db/schema/index.ts';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { comments, externalLinks, issueEvents, issues } from '../db/schema/index.ts';
 import type { ExternalIssue } from '../providers/types.ts';
+import { recordActivity } from '../services/activity.ts';
 import type { IssueView, NewExternalLink } from '../services/index.ts';
 import { linkIssue } from '../services/sync-links.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
 
 type LinkRow = typeof externalLinks.$inferSelect;
+
+/** How many times one sync re-merges when the provider changed under it. */
+const MAX_REMERGES = 2;
 
 function localSide(issue: IssueView): SyncSide {
   return {
@@ -74,31 +78,101 @@ async function applyLocal(env: SyncEnv, issue: IssueView, patch: Partial<SyncedF
 
 async function recordConflicts(env: SyncEnv, issueId: IssueId, conflicts: SyncConflict[]) {
   if (conflicts.length === 0) return;
-  await env.db.insert(issueEvents).values(
-    conflicts.map((conflict) => ({
-      issueId,
-      actor: actorRef(env.actor),
-      kind: 'sync.conflict' as const,
-      payload:
-        conflict.field === 'body'
-          ? { field: conflict.field, winner: conflict.winner }
-          : { ...conflict },
-    })),
-  );
+  await env.db.transaction(async (tx) => {
+    for (const conflict of conflicts) {
+      await recordActivity(tx, env, {
+        projectId: env.projectId,
+        issueId,
+        actor: env.actor,
+        kind: 'sync.conflict',
+        payload:
+          conflict.field === 'body'
+            ? { field: conflict.field, winner: conflict.winner }
+            : { ...conflict },
+      });
+    }
+  });
 }
 
 const isEmpty = (patch: object) => Object.keys(patch).length === 0;
 
-/** Merges a linked pair against its base and writes each side only what it is missing. */
-async function reconcile(env: SyncEnv, link: LinkRow, remote: ExternalIssue): Promise<void> {
+const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
+  a.updatedAt.getTime() === b.updatedAt.getTime() &&
+  JSON.stringify(a.fields) === JSON.stringify(b.fields);
+
+const reread = (env: SyncEnv, externalId: string) =>
+  env.provider.getIssue({ connection: env.connection, externalId });
+
+/**
+ * Removes the link to an issue the provider no longer has (deleted, transferred, or made
+ * private) and says so on the Tail issue. The repository is checked first: when it is the
+ * repository that is gone, this throws and sync stops instead of unlinking everything.
+ */
+async function unlinkGone(env: SyncEnv, link: LinkRow): Promise<void> {
+  await env.provider.checkRepository({ connection: env.connection });
+  const issueId = link.issueId;
+  if (!issueId) return;
+  await env.db.transaction(async (tx) => {
+    const issueComments = tx
+      .select({ id: comments.id })
+      .from(comments)
+      .where(eq(comments.issueId, issueId));
+    await tx
+      .delete(externalLinks)
+      .where(
+        and(
+          eq(externalLinks.integrationId, env.integration.id),
+          eq(externalLinks.kind, 'comment'),
+          inArray(externalLinks.commentId, issueComments),
+        ),
+      );
+    await tx.delete(externalLinks).where(eq(externalLinks.id, link.id));
+    await recordActivity(tx, env, {
+      projectId: env.projectId,
+      issueId,
+      actor: env.actor,
+      kind: 'sync.unlinked',
+      payload: {
+        integrationId: env.integration.id,
+        externalUrl: link.externalUrl,
+        externalNumber: link.externalNumber,
+      },
+    });
+  });
+}
+
+/**
+ * Merges a linked pair against its base and writes each side only what it is missing. Before
+ * writing a remote copy that may be stale, and again after writing, it re-reads the provider;
+ * if someone changed the issue there in between, it merges again from the newer copy, so the
+ * clash is resolved and recorded instead of overwritten. Returns whether Tail changed.
+ */
+async function reconcile(
+  env: SyncEnv,
+  link: LinkRow,
+  remote: ExternalIssue,
+  options: { fresh: boolean; remerges?: number },
+): Promise<boolean> {
   if (!link.issueId) throw new Error(`External link ${link.id} has no issue.`);
+  const remerges = options.remerges ?? 0;
   const issue = await env.services.issues.get(env.actor, link.issueId);
   const result = merge(SyncedFields.parse(link.baseSnapshot), localSide(issue), {
     fields: remote.fields,
     updatedAt: remote.updatedAt,
   });
+  const writes = !isEmpty(result.toRemote);
+  if (writes && !options.fresh) {
+    const current = await reread(env, remote.externalId);
+    if (!current) {
+      await unlinkGone(env, link);
+      return true;
+    }
+    if (!sameRemote(current, remote)) {
+      return reconcile(env, link, current, { fresh: true, remerges });
+    }
+  }
   let latest = remote;
-  if (!isEmpty(result.toRemote)) {
+  if (writes) {
     latest = await env.provider.updateIssue({
       connection: env.connection,
       externalId: remote.externalId,
@@ -115,13 +189,52 @@ async function reconcile(env: SyncEnv, link: LinkRow, remote: ExternalIssue): Pr
       externalUpdatedAt: latest.updatedAt,
     })
     .where(eq(externalLinks.id, link.id));
-  await syncComments(env, issue.id, remote.externalId);
+  const imported = await syncComments(env, issue.id, remote.externalId);
+  const changed = !isEmpty(result.toLocal) || imported > 0;
+  if (!writes || remerges >= MAX_REMERGES) return changed;
+  const after = await reread(env, remote.externalId);
+  if (!after || sameRemote(after, latest)) return changed;
+  const updated = await findLink(env, { externalId: remote.externalId });
+  if (!updated) return changed;
+  const again = await reconcile(env, updated, after, { fresh: true, remerges: remerges + 1 });
+  return again || changed;
 }
 
-/** Pulls one external issue: merges it into its linked Tail issue, or imports it. */
-export async function syncRemoteIssue(env: SyncEnv, remote: ExternalIssue): Promise<void> {
+/** The Tail issue a marked provider issue was created from, when it is not linked yet. */
+async function markedIssue(env: SyncEnv, remote: ExternalIssue): Promise<IssueId | null> {
+  const id = IssueId.safeParse(remote.tailId);
+  if (!id.success) return null;
+  const [row] = await env.db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(and(eq(issues.id, id.data), eq(issues.projectId, env.projectId)));
+  if (!row || (await findLink(env, { issueId: row.id }))) return null;
+  return row.id;
+}
+
+/** Links an existing pair, then merges it, so Tail edits made since the create are pushed. */
+async function adopt(env: SyncEnv, issueId: IssueId, remote: ExternalIssue): Promise<boolean> {
+  await env.db.transaction((tx) => linkIssue(tx, env.jobs, issueId, linkFor(env, remote)));
+  const link = await findLink(env, { issueId });
+  if (!link) throw new Error(`Linking issue ${issueId} left no link.`);
+  return reconcile(env, link, remote, { fresh: true });
+}
+
+/**
+ * Pulls one external issue: merges it into its linked Tail issue, links it to the Tail issue
+ * its marker names, or imports it when the import scope covers it. Returns whether Tail changed.
+ */
+export async function syncRemoteIssue(
+  env: SyncEnv,
+  remote: ExternalIssue,
+  options: { fresh: boolean } = { fresh: true },
+): Promise<boolean> {
   const link = await findLink(env, { externalId: remote.externalId });
-  if (link) return reconcile(env, link, remote);
+  if (link) return reconcile(env, link, remote, options);
+  const marked = await markedIssue(env, remote);
+  if (marked) return adopt(env, marked, remote);
+  const scope = { state: remote.fields.state, updatedAt: remote.updatedAt };
+  if (!shouldImport(env.importRule, scope)) return false;
   const issue = await env.services.issues.create(
     env.actor,
     env.projectId,
@@ -134,25 +247,61 @@ export async function syncRemoteIssue(env: SyncEnv, remote: ExternalIssue): Prom
     { link: linkFor(env, remote) },
   );
   await syncComments(env, issue.id, remote.externalId);
+  return true;
 }
 
-/** Pushes one Tail issue: merges it with its linked external issue, or creates one. */
+/** Pulls the issue a webhook named; unlinks it when the provider no longer has it. */
+export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise<void> {
+  const remote = await reread(env, externalId);
+  if (remote) {
+    await syncRemoteIssue(env, remote);
+    return;
+  }
+  const link = await findLink(env, { externalId });
+  if (link) await unlinkGone(env, link);
+}
+
+async function wasUnlinked(env: SyncEnv, issueId: IssueId): Promise<boolean> {
+  const [row] = await env.db
+    .select({ id: issueEvents.id })
+    .from(issueEvents)
+    .where(
+      and(
+        eq(issueEvents.issueId, issueId),
+        eq(issueEvents.kind, 'sync.unlinked'),
+        sql`${issueEvents.payload}->>'integrationId' = ${env.integration.id}`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Pushes one Tail issue: merges it with its linked external issue, or creates one. Before
+ * creating, it looks for an issue carrying this issue's marker, which a create that succeeded
+ * just before a crash left behind, and links that one instead.
+ */
 export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<void> {
   const link = await findLink(env, { issueId });
   if (link) {
-    const remote = await env.provider.getIssue({
-      connection: env.connection,
-      externalId: link.externalId,
-    });
-    if (remote) await reconcile(env, link, remote);
+    const remote = await reread(env, link.externalId);
+    if (remote) await reconcile(env, link, remote, { fresh: true });
+    else await unlinkGone(env, link);
     return;
   }
-  if (!env.integration.pushNewIssues) return;
+  if (!env.integration.pushNewIssues || (await wasUnlinked(env, issueId))) return;
+  const recent = await env.provider.listRecentIssues({ connection: env.connection });
+  const existing = recent.find((remote) => remote.tailId === issueId);
+  if (existing) {
+    const taken = await findLink(env, { externalId: existing.externalId });
+    if (!taken) await adopt(env, issueId, existing);
+    return;
+  }
   const issue = await env.services.issues.get(env.actor, issueId);
   const remote = await env.provider.createIssue({
     connection: env.connection,
     fields: localSide(issue).fields,
+    tailId: issueId,
   });
-  await env.db.transaction((tx) => linkIssue(tx, env.jobs, issueId, linkFor(env, remote)));
-  await syncComments(env, issueId, remote.externalId);
+  await adopt(env, issueId, remote);
 }

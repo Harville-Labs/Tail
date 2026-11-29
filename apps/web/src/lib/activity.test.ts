@@ -85,4 +85,11 @@ describe('activity', () => {
       'GitHub acme/app changed status from In review to Done because #12 was merged',
     ]);
   });
+
+  test('an unlinked issue says its provider copy is gone', () => {
+    const [entry] = describeEvents([event('sync.unlinked', { externalNumber: 12 })], names);
+    expect(entry?.text).toBe(
+      'unlinked this issue: its copy #12 was deleted, moved, or made private on the provider',
+    );
+  });
 });

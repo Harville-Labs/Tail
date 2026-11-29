@@ -19,7 +19,24 @@ export type ExternalIssue = {
   url: string;
   fields: SyncedFields;
   updatedAt: Date;
+  /** The Tail issue this was created from, read from its hidden marker. */
+  tailId: string | null;
 };
+
+/** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
+export type IssuePage = {
+  issues: ExternalIssue[];
+  /** The update time of the last item on the page, pull requests included. */
+  lastUpdatedAt: Date | null;
+  /** Whether the provider returned a whole page, so another may follow. */
+  full: boolean;
+};
+
+/** What the provider says about the webhook pointing at Tail, when the token may read it. */
+export type WebhookStatus =
+  | { state: 'ok' }
+  | { state: 'problem'; detail: string }
+  | { state: 'unknown' };
 
 export type ExternalComment = {
   externalId: string;
@@ -29,6 +46,8 @@ export type ExternalComment = {
   url: string;
   createdAt: Date;
   updatedAt: Date;
+  /** The Tail comment this was created from, read from its hidden marker. */
+  tailId: string | null;
 };
 
 /** A GitHub pull request or GitLab merge request, with the text references are read from. */
@@ -53,9 +72,13 @@ export type WebhookEvent =
   | { kind: 'pull_request'; externalId: string }
   | { kind: 'ignored'; reason: string };
 
-/** `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read this. */
+/**
+ * `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read this.
+ * `repository_not_found`: the repository is gone or out of the token's reach, so sync stops.
+ */
 export type ProviderErrorKind =
   | 'auth'
+  | 'repository_not_found'
   | 'forbidden'
   | 'not_found'
   | 'rate_limited'
@@ -89,8 +112,17 @@ export interface IssueProvider {
   verifyWebhook(input: { request: WebhookRequest; secret: string }): boolean;
   parseWebhook(input: { request: WebhookRequest }): WebhookEvent;
   getIssue(input: Call & { externalId: string }): Promise<ExternalIssue | null>;
-  listIssuesUpdatedSince(input: Call & { since: Date | null }): AsyncIterable<ExternalIssue>;
-  createIssue(input: Call & { fields: SyncedFields }): Promise<ExternalIssue>;
+  /** Issues updated at or after `since`, oldest first; `openOnly` skips closed ones. */
+  listIssuePage(
+    input: Call & { since: Date | null; page: number; openOnly: boolean },
+  ): Promise<IssuePage>;
+  /** The most recently created issues, newest first: one page, for finding a marker. */
+  listRecentIssues(input: Call): Promise<ExternalIssue[]>;
+  /** Throws `repository_not_found` when the repository is gone or the token cannot see it. */
+  checkRepository(input: Call): Promise<void>;
+  getWebhookStatus(input: Call & { url: string }): Promise<WebhookStatus>;
+  /** Creates the issue with a hidden marker naming `tailId`. */
+  createIssue(input: Call & { fields: SyncedFields; tailId: string }): Promise<ExternalIssue>;
   updateIssue(
     input: Call & { externalId: string; patch: Partial<SyncedFields> },
   ): Promise<ExternalIssue>;
@@ -98,7 +130,10 @@ export interface IssueProvider {
   /** Pull requests updated at or after `since`, most recently updated first. */
   listPullRequestsUpdatedSince(input: Call & { since: Date }): AsyncIterable<ExternalPullRequest>;
   listComments(input: Call & { issueExternalId: string }): Promise<ExternalComment[]>;
-  createComment(input: Call & { issueExternalId: string; body: string }): Promise<ExternalComment>;
+  /** Creates the comment with a hidden marker naming `tailId`. */
+  createComment(
+    input: Call & { issueExternalId: string; body: string; tailId: string },
+  ): Promise<ExternalComment>;
   updateComment(
     input: Call & { issueExternalId: string; externalId: string; body: string },
   ): Promise<ExternalComment>;

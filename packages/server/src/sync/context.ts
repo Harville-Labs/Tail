@@ -1,9 +1,11 @@
-import type { IntegrationId, ProjectId, SyncActor } from '@tail/domain';
+import type { ImportRule, IntegrationId, ProjectId, SyncActor } from '@tail/domain';
 import { eq, sql } from 'drizzle-orm';
+import type { Config } from '../config.ts';
 import type { SecretBox } from '../crypto.ts';
 import type { Database } from '../db/client.ts';
 import { integrations } from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
+import { type Jobs, RetryLater } from '../jobs/index.ts';
+import type { RateBudget } from '../providers/metered-fetch.ts';
 import type { ProviderRegistry } from '../providers/registry.ts';
 import type { IssueProvider, ProviderConnection } from '../providers/types.ts';
 import { ProviderError } from '../providers/types.ts';
@@ -11,10 +13,18 @@ import type { Services } from '../services/index.ts';
 
 export type SyncDeps = {
   db: Database;
-  jobs: Pick<Jobs, 'enqueue' | 'unschedule'>;
+  jobs: Pick<Jobs, 'enqueue' | 'unschedule' | 'schedule'>;
   services: Services;
   secrets: SecretBox;
   providers: ProviderRegistry;
+  config: Pick<Config, 'mail'>;
+  /** Tail's public origin, to find the provider's webhook that points at it. */
+  origin?: string;
+  /** The rate-limit budget last seen for a token, from the provider's response headers. */
+  budget?: (token: string) => RateBudget | null;
+  now?: () => Date;
+  /** How long a link may go unsynced before the poll re-reads it to catch deletions. */
+  recheckLinksAfterMs?: number;
 };
 
 export type IntegrationRow = typeof integrations.$inferSelect;
@@ -26,6 +36,8 @@ export type SyncEnv = SyncDeps & {
   actor: SyncActor;
   provider: IssueProvider;
   connection: ProviderConnection;
+  importRule: ImportRule;
+  now: () => Date;
 };
 
 export async function loadIntegration(
@@ -48,6 +60,8 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
       repo: integration.repo,
       token: deps.secrets.open(integration.tokenCiphertext),
     },
+    importRule: { scope: integration.importScope, since: integration.importSince },
+    now: deps.now ?? (() => new Date()),
   };
 }
 
@@ -62,20 +76,65 @@ export async function withIntegrationLock<T>(env: SyncEnv, work: () => Promise<T
   });
 }
 
+const RATE_LIMIT_FALLBACK_MS = 60_000;
+
+async function saveBudget(env: SyncEnv): Promise<void> {
+  const budget = env.budget?.(env.connection.token);
+  if (!budget) return;
+  await env.db
+    .update(integrations)
+    .set({
+      rateLimit: {
+        limit: budget.limit,
+        remaining: budget.remaining,
+        resetAt: budget.resetAt.toISOString(),
+        observedAt: budget.observedAt.toISOString(),
+      },
+    })
+    .where(eq(integrations.id, env.integration.id));
+}
+
 /**
- * Records a failure on the integration. A refused token stops sync until someone saves a new
- * one; other failures are rethrown so the job queue retries them.
+ * Records a failure on the integration. A refused token or a missing repository stops sync
+ * until someone fixes it; a rate limit queues the job again for when the provider allows; other
+ * failures are rethrown so the job queue retries them with backoff. Either way the token's
+ * rate-limit budget is saved for the integrations page.
  */
 export async function recordingErrors(env: SyncEnv, work: () => Promise<void>): Promise<void> {
   try {
     await work();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const stops = error instanceof ProviderError && error.kind === 'auth';
+    const kind = error instanceof ProviderError ? error.kind : null;
+    const stops = kind === 'auth' || kind === 'repository_not_found';
+    const at =
+      kind === 'rate_limited'
+        ? ((error as ProviderError).retryAfter ??
+          new Date(env.now().getTime() + RATE_LIMIT_FALLBACK_MS))
+        : null;
     await env.db
       .update(integrations)
-      .set({ lastError: message, ...(stops && { status: 'error' as const }) })
+      .set({
+        lastError: at ? `${message} Sync continues at ${at.toISOString()}.` : message,
+        ...(stops && { status: 'error' as const }),
+      })
       .where(eq(integrations.id, env.integration.id));
+    if (at) throw new RetryLater(at, message);
     if (!stops) throw error;
+  } finally {
+    await saveBudget(env);
   }
+}
+
+/**
+ * Runs the poll while holding a second lock on the integration, so two polls never walk the
+ * same cursor. Returns without running when another poll holds it.
+ */
+export async function withPollLock(env: SyncEnv, work: () => Promise<void>): Promise<void> {
+  await env.db.transaction(async (tx) => {
+    const [row] = await tx.execute<{ locked: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${env.integration.id}, 1)) as locked`,
+    );
+    if (row?.locked) await work();
+  });
 }

@@ -3,12 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { InstanceRole, UserActor, UserId } from '@tail/domain';
-import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
 import { type BlobStore, filesystemBlobStore } from './blobs/index.ts';
 import { type Config, getConfig, loadConfig } from './config.ts';
 import { createSecretBox, type SecretBox } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
+import { emptyDatabase } from './db/empty.ts';
 import { migrateDatabase } from './db/migrate.ts';
 import { user } from './db/schema/index.ts';
 import { type Jobs, startJobs } from './jobs/index.ts';
@@ -68,14 +68,7 @@ export function useTestDatabase(
   });
   beforeEach(async () => {
     if (!env) return;
-    await env.db.execute(sql`
-      do $$ declare t text;
-      begin
-        select string_agg(format('%I', tablename), ', ') into t
-        from pg_tables where schemaname = 'public';
-        execute 'truncate ' || t || ' cascade';
-      end $$
-    `);
+    await emptyDatabase(env.db);
     await env.jobs.boss.deleteAllJobs();
   });
   afterAll(async () => {

@@ -16,6 +16,7 @@ describe('attachment links across sync', () => {
     const created = await github.createIssue({
       connection,
       fields: { title: 'Bug', body: `See ${link}`, state: 'open', labels: [] },
+      tailId: '0193a0d2-0000-7000-8000-00000000000b',
     });
     expect(fake.issues.get(created.externalId)?.fields.body).toBe(
       `See ![shot](${origin}/attachments/0193a0d2-0000-7000-8000-00000000000a/shot.png)`,
@@ -28,6 +29,7 @@ describe('attachment links across sync', () => {
       connection,
       issueExternalId: created.externalId,
       body: link,
+      tailId: '0193a0d2-0000-7000-8000-00000000000c',
     });
     expect(comment.body).toBe(link);
     const [listed] = await github.listComments({ connection, issueExternalId: created.externalId });

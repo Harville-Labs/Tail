@@ -35,7 +35,9 @@ function errorFor(
       `GitLab refused the token (HTTP ${status}). Check that it has not expired, has the api scope, and has at least the Planner role on the project.`,
     );
   }
-  if (status === 404) return new ProviderError('not_found', 'GitLab returned HTTP 404.');
+  if (status === 404 || status === 410) {
+    return new ProviderError('not_found', `GitLab returned HTTP ${status}.`);
+  }
   if (status === 400 || status === 409 || status === 422) {
     return new ProviderError('invalid', `GitLab rejected the request: ${message}`);
   }

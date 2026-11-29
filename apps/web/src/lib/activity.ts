@@ -100,6 +100,18 @@ export function describeEvents(events: readonly EventInput[], names: Names): Act
         return [{ id: event.id, actor, text: 'commented', at }];
       case 'sync.conflict':
         return [{ id: event.id, actor, text: 'resolved a sync conflict', at }];
+      case 'sync.unlinked': {
+        const number = event.payload.externalNumber;
+        const which = typeof number === 'number' ? ` #${number}` : '';
+        return [
+          {
+            id: event.id,
+            actor,
+            text: `unlinked this issue: its copy${which} was deleted, moved, or made private on the provider`,
+            at,
+          },
+        ];
+      }
       case 'issue.updated': {
         const changes = (event.payload.changes ?? {}) as Record<string, Change>;
         const reason = because(event.payload);
