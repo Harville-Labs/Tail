@@ -10,6 +10,7 @@ import { labelService } from './labels.ts';
 import { membershipService } from './memberships.ts';
 import { projectService } from './projects.ts';
 import { signInMethodService } from './sign-in-methods.ts';
+import { userService } from './users.ts';
 
 export function createServices(ctx: ServiceContext) {
   return {
@@ -24,6 +25,7 @@ export function createServices(ctx: ServiceContext) {
     intakeKeys: intakeKeyService(ctx),
     integrations: integrationService(ctx),
     signInMethods: signInMethodService(ctx),
+    users: userService(ctx),
   };
 }
 
@@ -44,4 +46,4 @@ export * from './memberships.ts';
 export * from './projects.ts';
 export * from './sign-in-methods.ts';
 export type { NewExternalLink } from './sync-links.ts';
-export { promoteFirstUser } from './users.ts';
+export { promoteFirstUser, type UserView } from './users.ts';

@@ -1,28 +1,27 @@
 <script lang="ts">
 import '../app.css';
-import { Button } from '@sivir-ui/svelte';
+import { Toaster } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
+import AppShell from '#lib/components/AppShell.svelte';
 import type { LayoutData } from './$types';
 
 let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </script>
 
-<a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:p-2">Skip to content</a>
-<header class="border-b border-border bg-card">
-  <nav class="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3" aria-label="Main">
-    <a href={data.user ? '/projects' : '/'} class="font-semibold">Tail</a>
-    {#if data.user}
-      <a href="/projects" class="text-foreground-muted hover:text-foreground">Projects</a>
-      <span class="ml-auto text-foreground-muted">{data.user.name}</span>
-      <form method="POST" action="/sign-out">
-        <Button type="submit" variant="ghost" size="sm">Sign out</Button>
-      </form>
-    {:else}
-      <span class="ml-auto"></span>
-      <a href="/sign-in" class="text-foreground-muted hover:text-foreground">Sign in</a>
-    {/if}
-  </nav>
-</header>
-<main id="main" class="mx-auto max-w-5xl px-4 py-8">
-  {@render children()}
-</main>
+<a
+  href="#main"
+  class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-2"
+>
+  Skip to content
+</a>
+{#if data.user}
+  <AppShell user={data.user} projects={data.projects}>
+    {@render children()}
+  </AppShell>
+{:else}
+  <main id="main" class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-10">
+    <p class="mb-6 text-center text-header font-semibold">Tail</p>
+    {@render children()}
+  </main>
+{/if}
+<Toaster />

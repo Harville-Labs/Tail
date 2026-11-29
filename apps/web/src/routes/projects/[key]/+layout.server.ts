@@ -5,5 +5,10 @@ import type { LayoutServerLoad } from './$types';
 export const load: LayoutServerLoad = async ({ locals, params, url }) => {
   const actor = requireSession(locals, url);
   const { services } = await runtime();
-  return { project: await orHttpError(services.projects.getByKey(actor, params.key)) };
+  const project = await orHttpError(services.projects.getByKey(actor, params.key));
+  const [labels, members] = await Promise.all([
+    orHttpError(services.labels.list(actor, project.id)),
+    orHttpError(services.memberships.list(actor, project.id)),
+  ]);
+  return { project, labels, members };
 };

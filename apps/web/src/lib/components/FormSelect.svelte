@@ -18,7 +18,7 @@ let {
   <Label>{label}</Label>
   <Select.Root bind:value>
     <Select.Trigger aria-label={label}>
-      <Select.Value placeholder={options.find((o) => o.value === value)?.label ?? ''} />
+      <span class="min-w-0 truncate">{options.find((o) => o.value === value)?.label ?? ''}</span>
     </Select.Trigger>
     <Select.Content>
       {#each options as option (option.value)}

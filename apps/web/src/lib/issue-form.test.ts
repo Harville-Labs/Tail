@@ -1,0 +1,75 @@
+import { describe, expect, test } from 'bun:test';
+import { parseIssueUpdate } from './issue-form.ts';
+
+const LABEL = '0190f5a0-0000-7000-8000-0000000000c1';
+const USER = '0190f5a0-0000-7000-8000-0000000000a1';
+
+function form(entries: [string, string][]): FormData {
+  const data = new FormData();
+  for (const [k, v] of entries) data.append(k, v);
+  return data;
+}
+
+describe('issue edit form', () => {
+  test('only fields present in the form are updated', () => {
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '3'],
+          ['status', 'done'],
+        ]),
+      ),
+    ).toEqual({
+      ok: true,
+      update: { version: 3, status: 'done' },
+    });
+  });
+
+  test('an empty assignee unassigns and an empty label set clears labels', () => {
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '1'],
+          ['assigneeId', ''],
+          ['labels', '1'],
+        ]),
+      ),
+    ).toEqual({ ok: true, update: { version: 1, assigneeId: null, labelIds: [] } });
+    const parsed = parseIssueUpdate(
+      form([
+        ['version', '1'],
+        ['assigneeId', USER],
+        ['labels', '1'],
+        ['labelIds', LABEL],
+      ]),
+    );
+    expect<unknown>(parsed.ok && parsed.update).toEqual({
+      version: 1,
+      assigneeId: USER,
+      labelIds: [LABEL],
+    });
+  });
+
+  test('bad values and a missing version are rejected with a message', () => {
+    expect(parseIssueUpdate(form([['status', 'done']])).ok).toBe(false);
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '1'],
+          ['priority', 'huge'],
+        ]),
+      ),
+    ).toEqual({
+      ok: false,
+      message: 'Choose a priority from the list.',
+    });
+    expect(
+      parseIssueUpdate(
+        form([
+          ['version', '1'],
+          ['assigneeId', 'bob'],
+        ]),
+      ).ok,
+    ).toBe(false);
+  });
+});

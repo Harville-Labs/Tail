@@ -1,91 +1,138 @@
 <script lang="ts">
-import { Button, Card, Markdown, Textarea } from '@sivir-ui/svelte';
-import { ISSUE_STATUSES } from '@tail/domain';
+import { Button, Textarea } from '@sivir-ui/svelte';
+import { allowed } from '#lib/access.ts';
+import { describeEvents } from '#lib/activity.ts';
+import BodyEditor from '#lib/components/BodyEditor.svelte';
+import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
-import FormSelect from '#lib/components/FormSelect.svelte';
-import StatusBadge from '#lib/components/StatusBadge.svelte';
-import { formatDate, PRIORITY_LABELS, STATUS_LABELS } from '#lib/issues.ts';
+import LabelPicker from '#lib/components/LabelPicker.svelte';
+import PriorityIcon from '#lib/components/PriorityIcon.svelte';
+import ProviderIcon from '#lib/components/ProviderIcon.svelte';
+import StatusIcon from '#lib/components/StatusIcon.svelte';
+import Timeline from '#lib/components/Timeline.svelte';
+import TitleEditor from '#lib/components/TitleEditor.svelte';
+import {
+  formatDate,
+  PRIORITY_OPTIONS,
+  STATUS_OPTIONS,
+  TYPE_LABELS,
+  TYPE_OPTIONS,
+} from '#lib/issues.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 const issue = $derived(data.issue);
-const canTriage = $derived(data.project.role !== 'reporter' && data.project.role !== 'viewer');
-const canComment = $derived(data.project.role !== 'viewer');
-const statusOptions = ISSUE_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] }));
-let status = $derived<string>(data.issue.status);
+const role = $derived(data.project.role);
+const canTriage = $derived(allowed(role, 'issue.triage'));
+const canEditText = $derived(
+  allowed(role, 'issue.edit') ||
+    (allowed(role, 'issue.edit_own') && issue.reporter?.id === data.user?.id),
+);
+const canComment = $derived(allowed(role, 'comment.create'));
+const names = $derived({ users: new Map(data.members.map((m) => [m.userId, m.name])) });
+const activity = $derived(
+  describeEvents(
+    data.events.filter((e) => e.kind !== 'comment.created'),
+    names,
+  ),
+);
+const assigneeOptions = $derived([
+  { value: '', label: 'Nobody' },
+  ...data.members.map((m) => ({ value: m.userId, label: m.name })),
+]);
+let commenting = $state(false);
 </script>
 
 <svelte:head><title>{issue.key} {issue.title} · Tail</title></svelte:head>
 
-<p class="mb-2"><a class="text-foreground-muted underline" href="/projects/{data.project.key}">{data.project.name}</a></p>
-<div class="mb-6 flex flex-wrap items-start gap-3">
-  <h1 class="min-w-0 flex-1 text-2xl font-semibold tracking-tight">
-    <span class="font-mono text-foreground-muted">{issue.key}</span>
-    {issue.title}
-  </h1>
-  <StatusBadge status={issue.status} />
-</div>
+<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+  <article class="flex min-w-0 flex-col gap-6">
+    <header class="flex flex-col gap-2">
+      <p class="flex flex-wrap items-center gap-x-2 text-foreground-muted">
+        <span class="font-mono text-xs">{issue.key}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {issue.reporter?.name ?? issue.reporterEmail ?? 'Feedback form'} opened this on {formatDate(issue.createdAt)}
+        </span>
+      </p>
+      <TitleEditor title={issue.title} issueKey={issue.key} version={issue.version} editable={canEditText} />
+    </header>
 
-<FormError message={form?.message} />
+    <BodyEditor body={issue.body} version={issue.version} editable={canEditText} />
 
-<div class="grid gap-6 md:grid-cols-[1fr_16rem]">
-  <div class="flex flex-col gap-6">
-    <Card.Root>
-      <Card.Header>
-        <Card.Description>
-          {issue.reporter?.name ?? issue.reporterEmail ?? 'Someone'} opened this on {formatDate(issue.createdAt)}
-        </Card.Description>
-      </Card.Header>
-      <Card.Content>
-        {#if issue.body}
-          <Markdown content={issue.body} />
-        {:else}
-          <p class="text-foreground-muted">No description.</p>
-        {/if}
-      </Card.Content>
-    </Card.Root>
-
-    <section aria-labelledby="comments" class="flex flex-col gap-3">
-      <h2 id="comments" class="font-semibold">Comments</h2>
-      {#each data.comments as comment (comment.id)}
-        <Card.Root>
-          <Card.Header>
-            <Card.Description>
-              {comment.author?.name ?? comment.externalAuthor ?? 'Someone'} · {formatDate(comment.createdAt)}
-            </Card.Description>
-          </Card.Header>
-          <Card.Content><Markdown content={comment.body} /></Card.Content>
-        </Card.Root>
-      {:else}
-        <p class="text-foreground-muted">No comments yet.</p>
-      {/each}
+    <section aria-labelledby="activity" class="flex flex-col gap-4 border-t border-border pt-6">
+      <h2 id="activity" class="font-medium">Activity</h2>
+      <Timeline comments={data.comments} {activity} />
       {#if canComment}
-        <form method="POST" action="?/comment" use:enhance class="flex flex-col gap-3">
-          <Textarea label="Add a comment" name="body" rows={4} required />
-          <div><Button type="submit">Comment</Button></div>
+        <form
+          method="POST"
+          action="?/comment"
+          class="flex flex-col gap-3"
+          use:enhance={() => {
+            commenting = true;
+            return async ({ update }) => {
+              commenting = false;
+              await update();
+            };
+          }}
+        >
+          <FormError message={form?.message} />
+          <Textarea label="Add a comment" name="body" rows={4} autoresize required description="Markdown is supported." />
+          <div><Button type="submit" loading={commenting}>Comment</Button></div>
         </form>
       {/if}
     </section>
-  </div>
+  </article>
 
-  <aside class="flex flex-col gap-4" aria-label="Details">
-    {#if canTriage}
-      <form method="POST" action="?/status" use:enhance class="flex flex-col gap-3">
-        <FormSelect label="Status" name="status" options={statusOptions} bind:value={status} />
-        <input type="hidden" name="version" value={issue.version} />
-        <Button type="submit" variant="secondary" size="sm">Update status</Button>
-      </form>
+  <aside class="order-first flex flex-col gap-1 border-b border-border pb-4 lg:order-none lg:sticky lg:top-6 lg:self-start lg:border-0 lg:pb-0" aria-label="Details">
+    <FieldSelect label="Status" name="status" value={issue.status} options={STATUS_OPTIONS} version={issue.version} disabled={!canTriage}>
+      {#snippet display()}<StatusIcon status={issue.status} label />{/snippet}
+    </FieldSelect>
+    <FieldSelect label="Priority" name="priority" value={issue.priority} options={PRIORITY_OPTIONS} version={issue.version} disabled={!canTriage}>
+      {#snippet display()}<PriorityIcon priority={issue.priority} label />{/snippet}
+    </FieldSelect>
+    <FieldSelect label="Type" name="type" value={issue.type} options={TYPE_OPTIONS} version={issue.version} disabled={!canTriage}>
+      {#snippet display()}{TYPE_LABELS[issue.type]}{/snippet}
+    </FieldSelect>
+    <FieldSelect
+      label="Assignee"
+      name="assigneeId"
+      value={issue.assignee?.id ?? ''}
+      options={assigneeOptions}
+      version={issue.version}
+      disabled={!canTriage}
+    >
+      {#snippet display()}
+        <span class={issue.assignee ? '' : 'text-foreground-muted'}>{issue.assignee?.name ?? 'Nobody'}</span>
+      {/snippet}
+    </FieldSelect>
+    <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
+    {#if issue.reporterEmail}
+      <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">
+        <span class="text-foreground-muted">Reporter</span>
+        <a class="truncate underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
+      </div>
     {/if}
-    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-      <dt class="text-foreground-muted">Priority</dt>
-      <dd>{PRIORITY_LABELS[issue.priority]}</dd>
-      <dt class="text-foreground-muted">Type</dt>
-      <dd class="capitalize">{issue.type}</dd>
-      <dt class="text-foreground-muted">Assignee</dt>
-      <dd>{issue.assignee?.name ?? 'Nobody'}</dd>
-      <dt class="text-foreground-muted">Labels</dt>
-      <dd>{issue.labels.map((l) => l.name).join(', ') || 'None'}</dd>
-    </dl>
+    {#if data.links.length}
+      <div class="mt-3 flex flex-col gap-2 border-t border-border pt-4">
+        <h2 class="text-foreground-muted">Synced with</h2>
+        <ul class="flex flex-col gap-1.5">
+          {#each data.links as link (link.externalUrl)}
+            <li>
+              <a
+                href={link.externalUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+                class="flex items-center gap-2 rounded-md py-1 hover:text-foreground-muted"
+              >
+                <ProviderIcon provider={link.provider} />
+                <span class="truncate">{link.repo}{link.externalNumber !== null ? `#${link.externalNumber}` : ''}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
   </aside>
 </div>
