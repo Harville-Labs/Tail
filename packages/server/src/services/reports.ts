@@ -11,6 +11,7 @@ import {
   dayOf,
   daysLeft,
   durations,
+  EMPTY_FILTERS,
   historyOf,
   type IssueHistory,
   type IssueType,
@@ -27,6 +28,7 @@ import {
   resolveRange,
   type StatusCategory,
   throughput,
+  toListInput,
   type Unit,
   type UserId,
 } from '@tail/domain';
@@ -111,15 +113,16 @@ function filtersOf(params: ReportParams): ReportFilters {
   };
 }
 
+/** The filters as list conditions, mapped the way the issue list maps its own filters. */
 function filterConditions(db: Executor, projectId: ProjectId, filters: ReportFilters): SQL[] {
-  const conditions = listConditions(db, projectId, {
-    ...(filters.label !== null && { label: filters.label }),
-    ...(filters.type !== null && { type: [filters.type] }),
-    ...(filters.assignee !== null && {
-      assigneeId: filters.assignee === 'none' ? null : filters.assignee,
-    }),
+  const input = toListInput({
+    ...EMPTY_FILTERS,
+    state: 'all',
+    type: filters.type ? [filters.type] : [],
+    label: filters.label,
+    assignee: filters.assignee,
   });
-  return conditions.filter((c): c is SQL => c !== undefined);
+  return listConditions(db, projectId, input).filter((c): c is SQL => c !== undefined);
 }
 
 /** The cycle a burndown shows: the one named, else the current one, else the latest started. */
