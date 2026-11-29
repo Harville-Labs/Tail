@@ -1,7 +1,13 @@
-import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import type { S3Config } from '../config.ts';
-import { assertKey, type BlobStore } from './types.ts';
+import { assertKey, type BlobEntry, type BlobStore } from './types.ts';
 
 /** Stores objects in any S3-compatible bucket. Uploads of unknown length go up in multipart chunks. */
 export function s3BlobStore(config: S3Config): BlobStore {
@@ -60,6 +66,17 @@ export function s3BlobStore(config: S3Config): BlobStore {
     async delete(key) {
       assertKey(key);
       await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+    },
+
+    async list({ after, limit }) {
+      const page = await client.send(
+        new ListObjectsV2Command({ Bucket, MaxKeys: limit, ...(after && { StartAfter: after }) }),
+      );
+      const entries: BlobEntry[] = [];
+      for (const { Key, LastModified } of page.Contents ?? []) {
+        if (Key && LastModified) entries.push({ key: Key, modifiedAt: LastModified });
+      }
+      return entries;
     },
   };
 }

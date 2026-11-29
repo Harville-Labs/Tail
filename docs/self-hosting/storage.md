@@ -15,7 +15,7 @@ PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, MOV, PDF, ZIP, SVG, and UTF-8 text files 
 
 Each file can be at most `ATTACHMENT_MAX_BYTES` (default 25 MiB). The limit is checked while the upload streams, so an oversized file never fills the disk.
 
-An upload becomes an attachment once the issue or comment that links to it is saved. Uploads nothing links to within 24 hours are deleted by the worker, which also deletes the files of deleted issues. Keep the worker running.
+An upload becomes an attachment once the issue or comment that links to it is saved. Uploads nothing links to within 24 hours are deleted by the worker, which also deletes the files of deleted issues. Each hourly run also checks up to 2,000 stored files, from a random starting point, and deletes any over a day old with no attachment behind it, such as a file left when Tail stopped between storing an upload and recording it. Keep the worker running, and don't keep other files in the attachment directory or bucket.
 
 ## Filesystem
 
@@ -31,7 +31,7 @@ The claim is kept when you uninstall the chart. To use a claim you made, set `st
 
 ## S3-compatible bucket
 
-Create a private bucket and a key that can read, write, and delete objects in it. Then set:
+Create a private bucket and a key that can list, read, write, and delete objects in it. Then set:
 
 | Variable                                   | Example                      | Notes                                                                     |
 | ------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------- |
@@ -68,7 +68,7 @@ To raise the limit, set `ATTACHMENT_MAX_BYTES` (Helm: `storage.maxBytes`). The i
 
 ## Back up
 
-Back up the attachment volume or bucket together with the database. A database restored without its files shows broken attachment links; files restored without their rows are never served and are not cleaned up.
+Back up the attachment volume or bucket together with the database. A database restored without its files shows broken attachment links; files restored without their rows are never served, and the worker deletes them once they are a day old.
 
 ```sh
 docker run --rm -v tail_attachments:/data -v "$PWD":/backup alpine \

@@ -13,18 +13,26 @@ export type MailMessage = {
 
 export type Mailer = { send(message: MailMessage): Promise<void> };
 
+/** Bounds each wait on the SMTP server, so a hung server can't outlive a delivery's lease. */
+export const SMTP_TIMEOUTS = {
+  connectionTimeout: 30_000,
+  greetingTimeout: 30_000,
+  socketTimeout: 60_000,
+};
+
 /** Sends through the configured SMTP server. Plain and HTML parts; no tracking of any kind. */
 export function smtpMailer(config: MailConfig): Mailer {
-  const transport = nodemailer.createTransport(
-    'url' in config.transport
-      ? config.transport.url
+  const transport = nodemailer.createTransport({
+    ...SMTP_TIMEOUTS,
+    ...('url' in config.transport
+      ? { url: config.transport.url }
       : {
           host: config.transport.host,
           port: config.transport.port,
           secure: config.transport.secure,
           ...(config.transport.auth && { auth: config.transport.auth }),
-        },
-  );
+        }),
+  });
   return {
     async send(message) {
       await transport.sendMail({

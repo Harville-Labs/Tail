@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { NotificationEvent, NotificationMessage } from '@tail/domain';
 import { sql } from 'drizzle-orm';
-import { chatMessageClaims, chatMessages, notificationChannels } from '../db/schema/index.ts';
+import { chatMessages, leases, notificationChannels } from '../db/schema/index.ts';
 import type { JobPayload } from '../jobs/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { fakeProvider } from '../sync/fake-provider.ts';
 import { createSync } from '../sync/index.ts';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
-import { createNotify } from './notify.ts';
+import { createNotify, notifyLeaseKey } from './notify.ts';
 import type { ChatNotifier } from './types.ts';
 
 function recordingNotifier() {
@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     expect(s.fake.calls.map((c) => c.kind)).toEqual(['post', 'update']);
     expect(openTransactions).toEqual([0, 0]);
     expect(await env.db.select().from(chatMessages)).toHaveLength(1);
-    expect(await env.db.select().from(chatMessageClaims)).toEqual([]);
+    expect(await env.db.select().from(leases)).toEqual([]);
   });
 
   test('a claim left by a crashed run expires and the next run posts', async () => {
@@ -173,9 +173,8 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Crash' });
     const [channel] = await env.db.select().from(notificationChannels);
     if (!channel) throw new Error('setup added no channel');
-    await env.db.insert(chatMessageClaims).values({
-      notificationChannelId: channel.id,
-      issueId: issue.id,
+    await env.db.insert(leases).values({
+      key: notifyLeaseKey(channel.id, issue.id),
       token: crypto.randomUUID(),
       expiresAt: new Date(Date.now() - 1000),
     });
@@ -201,6 +200,50 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
     const other = await env.services.issues.create(s.intake, s.project.id, { title: 'Feedback' });
     await runNotifyJobs(env, s.notify);
     expect(s.fake.calls.filter((c) => c.message.key === other.key)).toEqual([]);
+  });
+
+  test('editing the title or type edits the posted message and never posts a new one', async () => {
+    const env = t();
+    const s = await setup(env, ['issue.created']);
+    const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Slow page' });
+    await runNotifyJobs(env, s.notify);
+    const retitled = await env.services.issues.update(s.owner, issue.id, {
+      version: issue.version,
+      title: 'Slow search page',
+    });
+    expect(await runNotifyJobs(env, s.notify)).toEqual([{ issueId: issue.id }]);
+    await env.services.issues.update(s.owner, issue.id, {
+      version: retitled.version,
+      type: 'bug',
+    });
+    expect(await runNotifyJobs(env, s.notify)).toEqual([{ issueId: issue.id }]);
+    expect(s.fake.calls.map((c) => [c.kind, c.id, c.message.title])).toEqual([
+      ['post', 'm1', 'Slow page'],
+      ['update', 'm1', 'Slow search page'],
+      ['update', 'm1', 'Slow search page'],
+    ]);
+    expect(s.fake.calls[2]?.message.fields[1]).toEqual({ label: 'Type', value: 'Bug' });
+
+    const other = await env.services.issues.create(s.intake, s.project.id, { title: 'Feedback' });
+    await runNotifyJobs(env, s.notify);
+    await env.services.issues.update(s.owner, other.id, {
+      version: other.version,
+      title: 'Feedback, retitled',
+    });
+    await runNotifyJobs(env, s.notify);
+    expect(s.fake.calls).toHaveLength(3);
+  });
+
+  test('a body-only edit queues no chat job, since the message does not show the body', async () => {
+    const env = t();
+    const s = await setup(env, ['issue.created']);
+    const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Typo' });
+    await runNotifyJobs(env, s.notify);
+    await env.services.issues.update(s.owner, issue.id, {
+      version: issue.version,
+      body: 'Now with steps to reproduce.',
+    });
+    expect(await runNotifyJobs(env, s.notify)).toEqual([]);
   });
 
   test('a message deleted in chat is posted again and the stored ID replaced', async () => {

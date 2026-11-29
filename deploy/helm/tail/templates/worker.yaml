@@ -39,10 +39,12 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:
             {{- include "tail.env" . | nindent 12 }}
+            - name: WORKER_HEALTH_PORT
+              value: {{ .Values.worker.healthPort | quote }}
           {{- with include "tail.envFrom" . }}{{ . | trim | nindent 10 }}{{- end }}
           ports:
             - name: health
-              containerPort: 8080
+              containerPort: {{ .Values.worker.healthPort }}
           startupProbe:
             httpGet:
               path: /healthz

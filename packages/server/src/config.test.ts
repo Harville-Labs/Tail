@@ -103,6 +103,12 @@ describe('loadConfig', () => {
     );
   });
 
+  test('the worker health port defaults to 8080 and must be a port number', () => {
+    expect(loadConfig({}).workerHealthPort).toBe(8080);
+    expect(loadConfig({ WORKER_HEALTH_PORT: '9090' }).workerHealthPort).toBe(9090);
+    expect(() => loadConfig({ WORKER_HEALTH_PORT: '70000' })).toThrow('WORKER_HEALTH_PORT');
+  });
+
   test('password sign-in is on and no OIDC provider is configured by default', () => {
     expect(loadConfig({}).auth).toEqual({
       passwordEnabled: true,

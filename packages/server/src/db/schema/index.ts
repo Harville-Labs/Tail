@@ -5,6 +5,7 @@ export * from './chat.ts';
 export * from './email.ts';
 export * from './enums.ts';
 export * from './issues.ts';
+export * from './leases.ts';
 export * from './projects.ts';
 export * from './rate-limits.ts';
 export * from './sync.ts';

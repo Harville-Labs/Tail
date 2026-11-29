@@ -1,4 +1,4 @@
-export { type Auth, actorForSession, createAuth } from './auth.ts';
+export { type Auth, actorForSession, CLIENT_ADDRESS_HEADER, createAuth } from './auth.ts';
 export type { BlobStore, ByteRange } from './blobs/index.ts';
 export {
   DISCORD_COMMAND_NAME,

@@ -2,12 +2,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { getConfig, registerHandlers, schemaReady, startRuntime } from '@tail/server';
 import { serveHealth } from './health.ts';
 
+const config = getConfig();
 const runtime = await startRuntime({
-  config: getConfig(),
+  config,
   role: 'worker',
   onError: (error) => console.error('worker: job queue error:', error.message),
 });
-const health = serveHealth({ port: 8080, healthy: () => runtime.healthy() });
+const health = serveHealth({ port: config.workerHealthPort, healthy: () => runtime.healthy() });
 // On a fresh Helm install with the bundled Postgres, the migration Job runs only once this pod
 // is ready, so the worker reports healthy and waits for the schema instead of crashing.
 if (!(await schemaReady(runtime.db))) {
