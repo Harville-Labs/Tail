@@ -62,7 +62,9 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     expect(link.baseSnapshot).toEqual(remote.fields);
     const comments = await env.services.comments.list(s.owner, issue.id);
     expect(comments.map((c) => [c.body, c.externalAuthor])).toEqual([['Me too', 'octocat']]);
-    expect(await jobsNamed(env, 'notify.issue')).toEqual([{ issueId: issue.id }]);
+    expect(await jobsNamed(env, 'notify.issue')).toEqual([
+      { issueId: issue.id, event: 'issue.synced' },
+    ]);
     expect(s.fake.writes).toEqual([]);
   });
 

@@ -97,3 +97,5 @@ export async function createUser(
     email,
   };
 }
+
+export { type FakeSlack, fakeSlack, type SlackCall } from './chat/slack/fake-slack.ts';

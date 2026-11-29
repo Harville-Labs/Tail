@@ -5,17 +5,11 @@ import {
   type IssuePriority,
   type IssueStatus,
   type IssueType,
+  STATUS_LABELS,
+  TYPE_LABELS,
 } from '@tail/domain';
 
-export const STATUS_LABELS: Record<IssueStatus, string> = {
-  triage: 'Triage',
-  backlog: 'Backlog',
-  todo: 'Todo',
-  in_progress: 'In progress',
-  in_review: 'In review',
-  done: 'Done',
-  canceled: 'Canceled',
-};
+export { STATUS_LABELS, TYPE_LABELS } from '@tail/domain';
 
 export const PRIORITY_LABELS: Record<IssuePriority, string> = {
   none: 'No priority',
@@ -23,13 +17,6 @@ export const PRIORITY_LABELS: Record<IssuePriority, string> = {
   medium: 'Medium',
   high: 'High',
   urgent: 'Urgent',
-};
-
-export const TYPE_LABELS: Record<IssueType, string> = {
-  bug: 'Bug',
-  feature: 'Feature',
-  task: 'Task',
-  feedback: 'Feedback',
 };
 
 export type Option<V extends string = string> = { value: V; label: string };

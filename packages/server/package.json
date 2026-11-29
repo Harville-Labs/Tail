@@ -20,6 +20,7 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.29",
     "@octokit/rest": "^22.0.1",
+    "@slack/web-api": "^8.5.0",
     "@tail/domain": "workspace:*",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",

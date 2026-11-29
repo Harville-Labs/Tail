@@ -27,7 +27,7 @@ export async function linkIssue(
   link: NewExternalLink,
 ): Promise<void> {
   await tx.insert(externalLinks).values({ kind: 'issue', issueId, ...link });
-  await jobs.enqueue('notify.issue', { issueId }, { tx });
+  await jobs.enqueue('notify.issue', { issueId, event: 'issue.synced' }, { tx });
 }
 
 export async function linkComment(

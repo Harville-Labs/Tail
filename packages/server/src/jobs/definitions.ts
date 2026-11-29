@@ -1,11 +1,11 @@
-import { IntegrationId, IssueId } from '@tail/domain';
+import { IntegrationId, IssueId, NotificationEvent } from '@tail/domain';
 import { z } from 'zod';
 
 export type JobPayloads = {
   'sync.pull-issue': { integrationId: IntegrationId; externalId: string };
   'sync.push-issue': { issueId: IssueId };
   'sync.poll': { integrationId: IntegrationId };
-  'notify.issue': { issueId: IssueId };
+  'notify.issue': { issueId: IssueId; event?: NotificationEvent | undefined };
 };
 
 export type JobName = keyof JobPayloads;
@@ -15,7 +15,7 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'sync.pull-issue': z.object({ integrationId: IntegrationId, externalId: z.string().min(1) }),
   'sync.push-issue': z.object({ issueId: IssueId }),
   'sync.poll': z.object({ integrationId: IntegrationId }),
-  'notify.issue': z.object({ issueId: IssueId }),
+  'notify.issue': z.object({ issueId: IssueId, event: NotificationEvent.optional() }),
 };
 
 export function isJobName(name: string): name is JobName {

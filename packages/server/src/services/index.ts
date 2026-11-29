@@ -1,4 +1,5 @@
 import { apiTokenService } from './api-tokens.ts';
+import { chatService } from './chat.ts';
 import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
 import { eventService } from './events.ts';
@@ -8,6 +9,7 @@ import { integrationService } from './integrations.ts';
 import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
 import { membershipService } from './memberships.ts';
+import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
 import { signInMethodService } from './sign-in-methods.ts';
 import { userService } from './users.ts';
@@ -26,12 +28,15 @@ export function createServices(ctx: ServiceContext) {
     integrations: integrationService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
+    chat: chatService(ctx),
+    notificationChannels: notificationChannelService(ctx),
   };
 }
 
 export type Services = ReturnType<typeof createServices>;
 
 export * from './api-tokens.ts';
+export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
 export * from './errors.ts';
@@ -43,6 +48,7 @@ export type { IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
 export * from './labels.ts';
 export * from './memberships.ts';
+export * from './notifications.ts';
 export * from './projects.ts';
 export * from './sign-in-methods.ts';
 export type { NewExternalLink } from './sync-links.ts';

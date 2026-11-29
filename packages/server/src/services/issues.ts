@@ -40,6 +40,7 @@ import {
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
+import { notifyChat } from './notifications.ts';
 import { assertCanLink, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
@@ -202,6 +203,8 @@ export function issueService(ctx: ServiceContext) {
           kind: 'issue.created',
           payload: { source },
         });
+        const event = source === 'intake' ? 'issue.created_from_intake' : 'issue.created';
+        await notifyChat(tx, jobs, projectId, row.id, event);
         if (options.link) await linkIssue(tx, jobs, row.id, options.link);
         if (actor.kind !== 'sync' && (await pushesNewIssues(tx, projectId))) {
           await jobs.enqueue('sync.push-issue', { issueId: row.id }, { tx });
@@ -350,6 +353,7 @@ export function issueService(ctx: ServiceContext) {
           changes.body !== undefined ||
           labelsChanged ||
           toSyncState(status) !== toSyncState(current.status);
+        if (changes.status) await notifyChat(tx, jobs, projectId, issueId, 'issue.status_changed');
         if (syncedChanged && (await isLinked(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });
         }

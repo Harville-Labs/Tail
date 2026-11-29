@@ -38,6 +38,8 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
     expect(await env.services.externalLinks.listForIssue(owner, issue.id)).toEqual([
       {
         provider: 'github',
+        kind: 'issue',
+        state: null,
         repo: 'acme/app',
         externalNumber: 7,
         externalUrl: 'https://github.com/acme/app/issues/7',
