@@ -31,6 +31,14 @@ const message = renderNotification({
       externalNumber: 9,
       externalUrl: 'https://github.com/acme/shop/issues/9',
     },
+    {
+      provider: 'github',
+      kind: 'pull_request',
+      state: 'merged',
+      repo: 'acme/shop',
+      externalNumber: 12,
+      externalUrl: 'https://github.com/acme/shop/pull/12',
+    },
   ],
 });
 
@@ -61,7 +69,7 @@ describe('Discord webhook URLs', () => {
 });
 
 describe('Discord embeds', () => {
-  test('disable every mention and escape markdown in user text, linking Tail and GitHub', () => {
+  test('disable every mention and escape markdown in user text, linking Tail, the GitHub issue, and the pull request', () => {
     const body = notificationEmbed(message);
     expect(body.allowed_mentions).toEqual({ parse: [] });
     expect(body).not.toHaveProperty('content');
@@ -76,7 +84,8 @@ describe('Discord embeds', () => {
     });
     expect(embed?.fields.at(-1)).toEqual({
       name: 'Linked',
-      value: '[GitHub acme/shop#9](https://github.com/acme/shop/issues/9)',
+      value:
+        '[GitHub acme/shop#9](https://github.com/acme/shop/issues/9)\n[GitHub pull request acme/shop#12 \\(merged\\)](https://github.com/acme/shop/pull/12)',
       inline: false,
     });
   });
