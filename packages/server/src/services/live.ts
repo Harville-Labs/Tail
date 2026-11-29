@@ -43,7 +43,7 @@ export async function announceInbox(tx: Transaction, userIds: Iterable<UserId>):
   }
 }
 
-/** Announces a change to a project's statuses, which refreshes its list, board, and triage pages. */
+/** Announces a change to a project's statuses, which refreshes every page of the project. */
 export async function announceProjectChange(tx: Transaction, projectId: ProjectId): Promise<void> {
   await tx.execute(
     sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', ${projectId}::uuid, 'issueId', null)::text)`,
