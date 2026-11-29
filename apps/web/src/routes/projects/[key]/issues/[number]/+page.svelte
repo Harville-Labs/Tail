@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Button, Textarea } from '@sivir-ui/svelte';
+import { Badge, Button, Textarea } from '@sivir-ui/svelte';
 import { allowed } from '#lib/access.ts';
 import { describeEvents } from '#lib/activity.ts';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
@@ -37,6 +37,20 @@ const activity = $derived(
     names,
   ),
 );
+const synced = $derived(data.links.filter((link) => link.kind === 'issue'));
+const pullRequests = $derived(data.links.filter((link) => link.kind !== 'issue'));
+const pullRequestHeading = $derived(
+  pullRequests.every((link) => link.kind === 'merge_request') ? 'Merge requests' : 'Pull requests',
+);
+type PullRequestBadge = { label: string; variant: 'success' | 'secondary' | 'info' | 'error' };
+const PR_STATES: Record<string, PullRequestBadge> = {
+  open: { label: 'Open', variant: 'success' },
+  draft: { label: 'Draft', variant: 'secondary' },
+  merged: { label: 'Merged', variant: 'info' },
+  closed: { label: 'Closed', variant: 'error' },
+};
+const prBadge = (state: string | null): PullRequestBadge =>
+  PR_STATES[state ?? ''] ?? { label: state ?? 'Unknown', variant: 'secondary' };
 const assigneeOptions = $derived([
   { value: '', label: 'Nobody' },
   ...data.members.map((m) => ({ value: m.userId, label: m.name })),
@@ -114,11 +128,11 @@ let commenting = $state(false);
         <a class="truncate text-primary underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
       </div>
     {/if}
-    {#if data.links.length}
+    {#if synced.length}
       <div class="mt-3 flex flex-col gap-2 border-t border-border pt-4">
         <h2 class="text-foreground-muted">Synced with</h2>
         <ul class="flex flex-col gap-1.5">
-          {#each data.links as link (link.externalUrl)}
+          {#each synced as link (link.externalUrl)}
             <li>
               <a
                 href={link.externalUrl}
@@ -128,6 +142,32 @@ let commenting = $state(false);
               >
                 <ProviderIcon provider={link.provider} />
                 <span class="truncate">{link.repo}{link.externalNumber !== null ? `#${link.externalNumber}` : ''}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
+    {#if pullRequests.length}
+      <div class="mt-3 flex flex-col gap-2 border-t border-border pt-4">
+        <h2 class="text-foreground-muted">{pullRequestHeading}</h2>
+        <ul class="flex flex-col gap-1.5">
+          {#each pullRequests as link (link.externalUrl)}
+            {@const badge = prBadge(link.state)}
+            <li>
+              <a
+                href={link.externalUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+                class="flex items-start gap-2 rounded-md py-1 hover:text-foreground-muted"
+                title={link.closesIssue ? 'Closes this issue when merged' : undefined}
+              >
+                <ProviderIcon provider={link.provider} class="mt-0.5 size-4 shrink-0" />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate">{link.title}</span>
+                  <span class="truncate text-foreground-muted">{link.repo}#{link.externalNumber}{link.closesIssue ? ' · closes' : ''}</span>
+                </span>
+                <Badge variant={badge.variant}>{badge.label}</Badge>
               </a>
             </li>
           {/each}

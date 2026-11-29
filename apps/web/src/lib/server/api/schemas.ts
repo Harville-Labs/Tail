@@ -8,6 +8,7 @@ import {
   ProjectId,
   ProjectKey,
   ProjectRole,
+  PullRequestState,
   Source,
   SyncState,
   UserId,
@@ -83,6 +84,29 @@ export const Issue = z
     labels: z.array(Label),
   })
   .meta({ id: 'Issue' });
+
+export const ExternalLink = z
+  .object({
+    provider: z.enum(['github', 'gitlab']),
+    kind: z.enum(['issue', 'pull_request', 'merge_request']),
+    state: PullRequestState.nullable().meta({ description: 'Set on pull and merge requests.' }),
+    repo: z.string(),
+    externalNumber: z.number().int().nullable(),
+    externalUrl: z.string(),
+    title: z.string().nullable().meta({ description: 'Set on pull and merge requests.' }),
+    closesIssue: z.boolean().nullable().meta({
+      description: 'Whether the pull or merge request closes this issue when merged.',
+    }),
+  })
+  .meta({
+    id: 'ExternalLink',
+    description:
+      'A GitHub or GitLab issue this issue syncs with, or a pull or merge request linked to it.',
+  });
+
+export const IssueDetail = Issue.extend({ links: z.array(ExternalLink) }).meta({
+  id: 'IssueDetail',
+});
 
 export const Comment = z
   .object({

@@ -5,6 +5,7 @@ import {
   ISSUE_STATUSES,
   ISSUE_TYPES,
   PROJECT_ROLES,
+  PULL_REQUEST_STATES,
   SOURCES,
 } from '@tail/domain';
 import { pgEnum } from 'drizzle-orm/pg-core';
@@ -17,5 +18,6 @@ export const issueType = pgEnum('issue_type', ISSUE_TYPES);
 export const source = pgEnum('source', SOURCES);
 export const provider = pgEnum('provider', ['github', 'gitlab']);
 export const integrationStatus = pgEnum('integration_status', ['active', 'paused', 'error']);
-export const externalLinkKind = pgEnum('external_link_kind', ['issue', 'comment']);
+export const externalLinkKind = pgEnum('external_link_kind', ['issue', 'comment', 'pull_request']);
+export const pullRequestState = pgEnum('pull_request_state', PULL_REQUEST_STATES);
 export const chatProvider = pgEnum('chat_provider', CHAT_PROVIDERS);

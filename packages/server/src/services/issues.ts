@@ -10,6 +10,7 @@ import {
   LabelId,
   type ProjectAccess,
   type ProjectId,
+  type PullRequestState,
   parseIssueKey,
   SyncState,
   toSyncState,
@@ -19,7 +20,6 @@ import { and, eq, ilike, inArray, isNotNull, isNull, lt, or, type SQL, sql } fro
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import {
-  externalLinks,
   intakeKeys,
   integrations,
   issueEvents,
@@ -41,7 +41,7 @@ import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
 import { notifyChat } from './notifications.ts';
-import { assertCanLink, linkIssue, type NewExternalLink } from './sync-links.ts';
+import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
@@ -81,6 +81,11 @@ export const ListIssuesInput = z.object({
   cursor: z.number().int().positive().optional(),
 });
 
+/** Why sync changed an issue, recorded on its `issue.updated` event. */
+export type UpdateReason = {
+  pullRequest: { number: number; url: string; state: PullRequestState };
+};
+
 export type IssuePage = { issues: IssueView[]; nextCursor: number | null };
 
 const showEmail = (access: ProjectAccess) => allows(access, 'issue.triage');
@@ -92,15 +97,6 @@ async function assertAssignable(db: Executor, projectId: ProjectId, userId: User
     .from(memberships)
     .where(and(eq(memberships.projectId, projectId), eq(memberships.userId, userId)));
   if (!row) throw new InvalidInputError('The assignee must be a member of this project.');
-}
-
-async function isLinked(db: Executor, issueId: IssueId): Promise<boolean> {
-  const [row] = await db
-    .select({ id: externalLinks.id })
-    .from(externalLinks)
-    .where(eq(externalLinks.issueId, issueId))
-    .limit(1);
-  return row !== undefined;
 }
 
 async function pushesNewIssues(db: Executor, projectId: ProjectId): Promise<boolean> {
@@ -279,7 +275,11 @@ export function issueService(ctx: ServiceContext) {
       actor: Actor,
       issueId: IssueId,
       input: z.input<typeof UpdateIssueInput>,
+      options: { reason?: UpdateReason } = {},
     ): Promise<IssueView> {
+      if (options.reason && actor.kind !== 'sync') {
+        throw new ForbiddenError('Only sync may give a pull request as the reason for an update.');
+      }
       const projectId = await issueProjectId(db, issueId);
       const { access } = await authorize(db, actor, projectId, 'issue.read');
       const data = parseInput(UpdateIssueInput, input);
@@ -346,7 +346,7 @@ export function issueService(ctx: ServiceContext) {
           issueId,
           actor: actorRef(actor),
           kind: 'issue.updated',
-          payload: { changes },
+          payload: { changes, ...(options.reason && { reason: options.reason }) },
         });
         const syncedChanged =
           changes.title !== undefined ||
@@ -354,7 +354,7 @@ export function issueService(ctx: ServiceContext) {
           labelsChanged ||
           toSyncState(status) !== toSyncState(current.status);
         if (changes.status) await notifyChat(tx, jobs, projectId, issueId, 'issue.status_changed');
-        if (syncedChanged && (await isLinked(tx, issueId))) {
+        if (syncedChanged && (await isSynced(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });
         }
       });

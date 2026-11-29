@@ -14,7 +14,12 @@ function retryAt(headers: Headers): Date | undefined {
   return reset && Number.isFinite(Number(reset)) ? new Date(Number(reset) * 1000) : undefined;
 }
 
-function errorFor(status: number, headers: Headers, message: string): ProviderError {
+function errorFor(
+  status: number,
+  headers: Headers,
+  message: string,
+  forbidden?: string,
+): ProviderError {
   if (status === 429) {
     const at = retryAt(headers);
     return new ProviderError(
@@ -23,6 +28,7 @@ function errorFor(status: number, headers: Headers, message: string): ProviderEr
       at && { retryAfter: at },
     );
   }
+  if (status === 403 && forbidden) return new ProviderError('forbidden', forbidden);
   if (status === 401 || status === 403) {
     return new ProviderError(
       'auth',
@@ -56,7 +62,11 @@ export function gitlabApi(
   async function request(
     method: Method,
     path: string,
-    options: { query?: Record<string, string>; body?: Record<string, unknown> } = {},
+    options: {
+      query?: Record<string, string>;
+      body?: Record<string, unknown>;
+      forbidden?: string;
+    } = {},
   ): Promise<GitLabResponse> {
     const query = options.query ? `?${new URLSearchParams(options.query)}` : '';
     let response: Response;
@@ -81,22 +91,29 @@ export function gitlabApi(
     } catch {
       data = text;
     }
-    if (!response.ok) throw errorFor(response.status, response.headers, messageOf(data));
+    if (!response.ok) {
+      throw errorFor(response.status, response.headers, messageOf(data), options.forbidden);
+    }
     return { data, nextPage: response.headers.get('x-next-page') || null };
   }
 
   return {
-    get: (path: string, query?: Record<string, string>) =>
-      request('GET', path, query ? { query } : {}),
+    get: (path: string, options: { query?: Record<string, string>; forbidden?: string } = {}) =>
+      request('GET', path, options),
     post: (path: string, body: Record<string, unknown>) => request('POST', path, { body }),
     put: (path: string, body: Record<string, unknown>) => request('PUT', path, { body }),
 
     /** Every item of a paginated listing, one page at a time. */
-    async *pages(path: string, query: Record<string, string>): AsyncGenerator<unknown[]> {
+    async *pages(
+      path: string,
+      query: Record<string, string>,
+      forbidden?: string,
+    ): AsyncGenerator<unknown[]> {
       let page: string | null = '1';
       while (page) {
         const { data, nextPage } = await request('GET', path, {
           query: { ...query, per_page: '100', page },
+          ...(forbidden && { forbidden }),
         });
         if (!Array.isArray(data)) {
           throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');

@@ -6,7 +6,7 @@ Tail never copies anything private out of GitLab. It skips confidential issues, 
 
 ## 1. Create a token
 
-Tail needs a token with the **`api`** scope and at least the **Planner** role on the project. Planner is the smallest role that can edit other people's issues, close and reopen them, and change their labels. Reporter and higher roles work too. `read_api` is not enough, since Tail writes issues and comments.
+Tail needs a token with the **`api`** scope and at least the **Planner** role on the project. Planner is the smallest role that can edit other people's issues, close and reopen them, and change their labels. Reporter and higher roles work too. `read_api` is not enough, since Tail writes issues and comments. To link merge requests, the role must also be able to read them; if it can't, issues keep syncing and the integration says why.
 
 Use a **project access token** where you can:
 
@@ -38,7 +38,7 @@ Webhooks make changes on GitLab reach Tail within seconds instead of at the next
 
 - **URL**: the webhook URL shown on Tail's integration settings, `https://<tail>/webhooks/gitlab/<integration id>`. GitLab must be able to reach it. A self-managed GitLab blocks webhooks to private addresses unless an administrator allows local network requests.
 - **Secret token**: the webhook secret shown on Tail's integration settings. GitLab sends it in the `X-Gitlab-Token` header. Leave the signing token empty; Tail checks the secret token.
-- **Trigger**: **Work item events** (called **Issues events** on older GitLab versions) and **Comments**. Leave the confidential events off; Tail ignores them.
+- **Trigger**: **Work item events** (called **Issues events** on older GitLab versions), **Comments**, and **Merge request events**. Leave the confidential events off; Tail ignores them.
 - **Enable SSL verification**: on.
 
 Tail answers a delivery it queued with `202`, and one it ignores (a merge request comment, a confidential issue, a system note) with `200`. A wrong secret token gets `401` and an unknown integration id gets `404`. GitLab disables a webhook for a while after four failed deliveries in a row, and for good after forty, so fix a `401` or `404` soon and then re-enable the webhook with **Test**.
@@ -54,12 +54,31 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 - **Pausing** stops all sync. Resuming checks the project and pushes issues that changed in Tail while paused.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 
+## Merge request links
+
+A merge request is linked to a Tail issue when it refers to it:
+
+- Its description uses a closing keyword on a synced issue of the same project: `close`, `closes`, `closed`, `closing`, `fix`, `fixes`, `fixed`, `fixing`, `resolve`, `resolves`, `resolved`, `resolving`, `implement`, `implements`, `implemented`, or `implementing`, lowercase or with a capital first letter, with an optional colon, followed by `#12`, `group/project#12`, or the issue's URL. One keyword can take a list: `Closes #1, #2 and issue #3`. The keyword closes the issue when the merge request merges, as GitLab does.
+- A Tail key of this project, such as `TAIL-12`, appears in its title or description, or in any case in its source branch (`fix/tail-12-crash`). A key after a closing keyword (`Fixes TAIL-12`) closes the issue too.
+
+The issue page, `GET /api/v1/issues/{key}`, and the MCP `get_issue` tool show each linked merge request with its title, its state (`open`, `draft`, `merged`, or `closed`), and whether it closes the issue. Closing keywords in commit messages are not read. A merge request that stops referring to an issue is unlinked.
+
+When a link is new or its state changes, Tail moves the issue's status:
+
+- A merge request that is ready for review (not a draft) moves an open issue that is before `in_review` to `in_review`.
+- A merged merge request that closes the issue moves it to `done`. GitLab also closes its own issue, and that sync lands on `done` too, in either order.
+- A draft, a merge request closed without merging, or a merged one that does not close the issue changes no status.
+- An issue is never moved backwards or out of `done` or `canceled`, and a status you set by hand stays until the merge request changes again.
+
+Each move shows in the issue's activity as the integration's, naming the merge request. Tail checks merge requests updated in the last 14 days when the integration starts, then those updated since each 5-minute check.
+
 ## Troubleshooting
 
 The integration's settings show its status and last error.
 
 - **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token; saving restarts sync.
 - **"GitLab returned HTTP 404"** on every check: the project path is wrong, or the token's bot or account is not a member of the project.
+- **"GitLab refused to show merge requests"**: merge requests are turned off on the project, or the token's role can't read them. Issues keep syncing.
 - **Webhook deliveries fail with 401**: the secret token on GitLab does not match the webhook secret on Tail's settings page.
 - **Webhook deliveries fail with 404**: the URL's integration id is wrong, or the integration was removed.
 - **Rate limited or GitLab unavailable**: the job is retried; the error clears after the next successful check.

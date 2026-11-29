@@ -1,4 +1,4 @@
-import type { SyncedFields } from '@tail/domain';
+import type { ClosingSyntax, PullRequestState, SyncedFields } from '@tail/domain';
 
 export type ProviderKind = 'github' | 'gitlab';
 
@@ -31,14 +31,36 @@ export type ExternalComment = {
   updatedAt: Date;
 };
 
+/** A GitHub pull request or GitLab merge request, with the text references are read from. */
+export type ExternalPullRequest = {
+  externalId: string;
+  number: number;
+  url: string;
+  title: string;
+  body: string;
+  sourceBranch: string;
+  state: PullRequestState;
+  /** The web URL of an issue in the same repository, without its number. */
+  issueUrlPrefix: string;
+  updatedAt: Date;
+};
+
 export type WebhookRequest = { headers: Headers; rawBody: string };
 
 export type WebhookEvent =
   | { kind: 'issue'; externalId: string }
   | { kind: 'comment'; issueExternalId: string; externalId: string }
+  | { kind: 'pull_request'; externalId: string }
   | { kind: 'ignored'; reason: string };
 
-export type ProviderErrorKind = 'auth' | 'not_found' | 'rate_limited' | 'invalid' | 'unavailable';
+/** `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read this. */
+export type ProviderErrorKind =
+  | 'auth'
+  | 'forbidden'
+  | 'not_found'
+  | 'rate_limited'
+  | 'invalid'
+  | 'unavailable';
 
 export class ProviderError extends Error {
   override name = 'ProviderError';
@@ -62,6 +84,8 @@ type Call = { connection: ProviderConnection; signal?: AbortSignal };
  */
 export interface IssueProvider {
   readonly kind: ProviderKind;
+  /** The keywords this provider closes issues with (GitHub's and GitLab's documented lists). */
+  readonly closingSyntax: ClosingSyntax;
   verifyWebhook(input: { request: WebhookRequest; secret: string }): boolean;
   parseWebhook(input: { request: WebhookRequest }): WebhookEvent;
   getIssue(input: Call & { externalId: string }): Promise<ExternalIssue | null>;
@@ -70,6 +94,9 @@ export interface IssueProvider {
   updateIssue(
     input: Call & { externalId: string; patch: Partial<SyncedFields> },
   ): Promise<ExternalIssue>;
+  getPullRequest(input: Call & { externalId: string }): Promise<ExternalPullRequest | null>;
+  /** Pull requests updated at or after `since`, most recently updated first. */
+  listPullRequestsUpdatedSince(input: Call & { since: Date }): AsyncIterable<ExternalPullRequest>;
   listComments(input: Call & { issueExternalId: string }): Promise<ExternalComment[]>;
   createComment(input: Call & { issueExternalId: string; body: string }): Promise<ExternalComment>;
   updateComment(

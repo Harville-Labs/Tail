@@ -1,0 +1,131 @@
+import { findIssueReferences, type IssueId, statusFromPullRequest } from '@tail/domain';
+import { and, eq, inArray } from 'drizzle-orm';
+import { externalLinks, issues, projects } from '../db/schema/index.ts';
+import type { ExternalPullRequest } from '../providers/types.ts';
+import {
+  type PullRequestLinkFields,
+  savePullRequestLink,
+  unlinkPullRequest,
+} from '../services/sync-links.ts';
+import type { SyncEnv } from './context.ts';
+
+async function projectKey(env: SyncEnv): Promise<string> {
+  const [row] = await env.db
+    .select({ key: projects.key })
+    .from(projects)
+    .where(eq(projects.id, env.projectId));
+  if (!row) throw new Error(`Project ${env.projectId} is gone.`);
+  return row.key;
+}
+
+/** The Tail issues a pull request refers to, and whether it closes each. */
+async function targets(env: SyncEnv, pr: ExternalPullRequest): Promise<Map<IssueId, boolean>> {
+  const refs = findIssueReferences(
+    pr,
+    {
+      repo: env.connection.repo,
+      issueUrlPrefix: pr.issueUrlPrefix,
+      projectKey: await projectKey(env),
+    },
+    env.provider.closingSyntax,
+  );
+  const found = new Map<IssueId, boolean>();
+  const add = (issueId: IssueId | null, closes: boolean) => {
+    if (issueId) found.set(issueId, closes || (found.get(issueId) ?? false));
+  };
+  const external = new Map(refs.external.map((r) => [r.number, r.closes]));
+  if (external.size > 0) {
+    const rows = await env.db
+      .select({ issueId: externalLinks.issueId, number: externalLinks.externalNumber })
+      .from(externalLinks)
+      .where(
+        and(
+          eq(externalLinks.integrationId, env.integration.id),
+          eq(externalLinks.kind, 'issue'),
+          inArray(externalLinks.externalNumber, [...external.keys()]),
+        ),
+      );
+    for (const row of rows) add(row.issueId, row.number !== null && !!external.get(row.number));
+  }
+  const tail = new Map(refs.tail.map((r) => [r.number, r.closes]));
+  if (tail.size > 0) {
+    const rows = await env.db
+      .select({ id: issues.id, number: issues.number })
+      .from(issues)
+      .where(and(eq(issues.projectId, env.projectId), inArray(issues.number, [...tail.keys()])));
+    for (const row of rows) add(row.id, !!tail.get(row.number));
+  }
+  return found;
+}
+
+async function existingLinks(env: SyncEnv, pr: ExternalPullRequest) {
+  const rows = await env.db
+    .select()
+    .from(externalLinks)
+    .where(
+      and(
+        eq(externalLinks.integrationId, env.integration.id),
+        eq(externalLinks.kind, 'pull_request'),
+        eq(externalLinks.externalId, pr.externalId),
+      ),
+    );
+  const byIssue = new Map<IssueId, PullRequestLinkFields>();
+  for (const row of rows) {
+    if (!row.issueId || !row.pullRequestState || row.closesIssue === null) continue;
+    byIssue.set(row.issueId, {
+      integrationId: row.integrationId,
+      externalId: row.externalId,
+      externalNumber: row.externalNumber ?? pr.number,
+      externalUrl: row.externalUrl,
+      title: row.title ?? '',
+      pullRequestState: row.pullRequestState,
+      closesIssue: row.closesIssue,
+      externalUpdatedAt: row.externalUpdatedAt ?? pr.updatedAt,
+    });
+  }
+  return byIssue;
+}
+
+/**
+ * Links a pull request to the issues it refers to and moves their status by the domain rule.
+ * The status moves first, so a retry after a failed link write still sees the old link and moves
+ * the issue; once the link is saved, replaying the same pull request changes nothing.
+ */
+export async function syncPullRequest(env: SyncEnv, pr: ExternalPullRequest): Promise<void> {
+  const wanted = await targets(env, pr);
+  const previous = await existingLinks(env, pr);
+  for (const [issueId, closesIssue] of wanted) {
+    const link: PullRequestLinkFields = {
+      integrationId: env.integration.id,
+      externalId: pr.externalId,
+      externalNumber: pr.number,
+      externalUrl: pr.url,
+      title: pr.title,
+      pullRequestState: pr.state,
+      closesIssue,
+      externalUpdatedAt: pr.updatedAt,
+    };
+    const before = previous.get(issueId) ?? null;
+    const issue = await env.services.issues.get(env.actor, issueId);
+    const status = statusFromPullRequest(
+      issue.status,
+      before && { state: before.pullRequestState, closes: before.closesIssue },
+      { state: pr.state, closes: closesIssue },
+    );
+    if (status) {
+      await env.services.issues.update(
+        env.actor,
+        issueId,
+        { version: issue.version, status },
+        { reason: { pullRequest: { number: pr.number, url: pr.url, state: pr.state } } },
+      );
+    }
+    await env.db.transaction((tx) => savePullRequestLink(tx, env.jobs, issueId, link, before));
+  }
+  const stale = [...previous.keys()].filter((issueId) => !wanted.has(issueId));
+  if (stale.length > 0) {
+    await env.db.transaction((tx) =>
+      unlinkPullRequest(tx, env.jobs, env.integration.id, pr.externalId, stale),
+    );
+  }
+}

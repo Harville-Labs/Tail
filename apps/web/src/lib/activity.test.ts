@@ -67,4 +67,22 @@ describe('activity', () => {
       'A former member changed labels from none to bug, ui',
     ]);
   });
+
+  test('a status sync moved for a pull request names it', () => {
+    const entries = describeEvents(
+      [
+        {
+          ...event('issue.updated', {
+            changes: { status: { from: 'in_review', to: 'done' } },
+            reason: { pullRequest: { number: 12, url: 'https://x.test/pull/12', state: 'merged' } },
+          }),
+          actor: { kind: 'sync', integrationId: 'i' as never },
+        },
+      ],
+      { ...names, integrations: new Map([['i', 'GitHub acme/app']]) },
+    );
+    expect(entries.map((e) => `${e.actor} ${e.text}`)).toEqual([
+      'GitHub acme/app changed status from In review to Done because #12 was merged',
+    ]);
+  });
 });

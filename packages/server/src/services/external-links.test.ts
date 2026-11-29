@@ -6,7 +6,7 @@ import { NotFoundError } from './errors.ts';
 describe.skipIf(!testDatabaseUrl)('external links', () => {
   const t = useTestDatabase();
 
-  test('lists the provider issues an issue is synced with, to readers only', async () => {
+  test('lists the provider issues and pull requests linked to an issue, to readers only', async () => {
     const env = t();
     const owner = await createUser(env.db);
     const stranger = await createUser(env.db);
@@ -34,6 +34,17 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
       externalNumber: 7,
       externalUrl: 'https://github.com/acme/app/issues/7',
     });
+    await env.db.insert(externalLinks).values({
+      integrationId: integration.id,
+      kind: 'pull_request',
+      issueId: issue.id,
+      externalId: '12',
+      externalNumber: 12,
+      externalUrl: 'https://github.com/acme/app/pull/12',
+      title: 'Fix the crash',
+      pullRequestState: 'merged',
+      closesIssue: true,
+    });
 
     expect(await env.services.externalLinks.listForIssue(owner, issue.id)).toEqual([
       {
@@ -43,6 +54,18 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
         repo: 'acme/app',
         externalNumber: 7,
         externalUrl: 'https://github.com/acme/app/issues/7',
+        title: null,
+        closesIssue: null,
+      },
+      {
+        provider: 'github',
+        kind: 'pull_request',
+        state: 'merged',
+        repo: 'acme/app',
+        externalNumber: 12,
+        externalUrl: 'https://github.com/acme/app/pull/12',
+        title: 'Fix the crash',
+        closesIssue: true,
       },
     ]);
     await expect(env.services.externalLinks.listForIssue(stranger, issue.id)).rejects.toThrow(

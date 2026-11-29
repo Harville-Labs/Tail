@@ -18,6 +18,7 @@ import {
   CommentList,
   ErrorBody,
   Issue,
+  IssueDetail,
   IssuePage,
   LabelList,
   MemberList,
@@ -83,9 +84,10 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
 
     const fetched = await documented(
       await call(getIssue, { token, params: { key: 'tail-1' } }),
-      Issue,
+      IssueDetail,
     );
     expect(fetched.title).toBe('Crash on save');
+    expect(fetched.links).toEqual([]);
 
     const patched = await call(updateIssue, {
       method: 'PATCH',

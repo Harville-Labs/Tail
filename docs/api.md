@@ -22,7 +22,7 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `POST /api/v1/projects/{key}/issues` | Create an issue.                                                  |
 | `GET /api/v1/projects/{key}/labels`  | The project's labels.                                             |
 | `GET /api/v1/projects/{key}/members` | Members and their roles.                                          |
-| `GET /api/v1/issues/{key}`           | One issue, by key such as `TAIL-12`.                              |
+| `GET /api/v1/issues/{key}`           | One issue, by key such as `TAIL-12`, with its `links` (below).    |
 | `PATCH /api/v1/issues/{key}`         | Update an issue. Send the `version` you read.                     |
 | `DELETE /api/v1/issues/{key}`        | Delete an issue. Owners only.                                     |
 | `GET /api/v1/issues/{key}/comments`  | Comments, oldest first.                                           |
@@ -49,6 +49,10 @@ Request bodies are `application/json`, at most 256 KiB. Keys are case-insensitiv
 | `cursor`   | The `nextCursor` from the previous page.                        |
 
 The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page.
+
+### Linked issues and pull requests
+
+`GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. See [integrations/github.md](integrations/github.md#pull-request-links).
 
 ### Concurrent edits
 

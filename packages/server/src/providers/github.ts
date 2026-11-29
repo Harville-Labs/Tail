@@ -1,11 +1,17 @@
 import { Octokit } from '@octokit/rest';
-import { normalizeLabels, type SyncedFields } from '@tail/domain';
+import {
+  type ClosingSyntax,
+  normalizeLabels,
+  type PullRequestState,
+  type SyncedFields,
+} from '@tail/domain';
 import { z } from 'zod';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
 import {
   DEFAULT_BASE_URLS,
   type ExternalComment,
   type ExternalIssue,
+  type ExternalPullRequest,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
@@ -24,6 +30,56 @@ const Issue = z.object({
   pull_request: z.unknown().optional(),
 });
 type Issue = z.infer<typeof Issue>;
+
+const PullRequest = z.object({
+  number: z.number().int(),
+  html_url: z.string(),
+  title: z.string(),
+  body: z.string().nullish(),
+  state: z.enum(['open', 'closed']),
+  draft: z.boolean().optional(),
+  merged_at: z.string().nullish(),
+  head: z.object({ ref: z.string() }),
+  updated_at: z.string(),
+});
+
+/** https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue */
+const CLOSING_SYNTAX: ClosingSyntax = {
+  keywords: [
+    'close',
+    'closes',
+    'closed',
+    'fix',
+    'fixes',
+    'fixed',
+    'resolve',
+    'resolves',
+    'resolved',
+  ],
+  case: 'any',
+  lists: false,
+};
+
+function pullRequestState(pr: z.infer<typeof PullRequest>): PullRequestState {
+  if (pr.merged_at) return 'merged';
+  if (pr.state === 'closed') return 'closed';
+  return pr.draft ? 'draft' : 'open';
+}
+
+function toPullRequest(data: unknown): ExternalPullRequest {
+  const pr = parse(PullRequest, data);
+  return {
+    externalId: String(pr.number),
+    number: pr.number,
+    url: pr.html_url,
+    title: pr.title,
+    body: pr.body ?? '',
+    sourceBranch: pr.head.ref,
+    state: pullRequestState(pr),
+    issueUrlPrefix: pr.html_url.replace(/\/pull\/\d+$/, '/issues/'),
+    updatedAt: new Date(pr.updated_at),
+  };
+}
 
 const Comment = z.object({
   id: z.number().int(),
@@ -89,7 +145,7 @@ function header(headers: unknown, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function toProviderError(error: unknown): unknown {
+function toProviderError(error: unknown, forbidden?: string): unknown {
   if (error instanceof ProviderError) return error;
   if (!(error instanceof Error) || !('status' in error) || typeof error.status !== 'number') {
     return new ProviderError('unavailable', 'GitHub could not be reached.', { cause: error });
@@ -110,6 +166,9 @@ function toProviderError(error: unknown): unknown {
       ...(at && { retryAfter: at }),
     });
   }
+  if (status === 403 && forbidden) {
+    return new ProviderError('forbidden', forbidden, { cause: error });
+  }
   if (status === 401 || status === 403) {
     return new ProviderError(
       'auth',
@@ -128,13 +187,16 @@ function toProviderError(error: unknown): unknown {
   return new ProviderError('unavailable', `GitHub returned HTTP ${status}.`, { cause: error });
 }
 
-async function call<T>(work: () => Promise<T>): Promise<T> {
+async function call<T>(work: () => Promise<T>, forbidden?: string): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    throw toProviderError(error);
+    throw toProviderError(error, forbidden);
   }
 }
+
+const PULL_REQUESTS_FORBIDDEN =
+  'GitHub refused to show pull requests (HTTP 403). Give the token Pull requests read access to link them.';
 
 /** GitHub Enterprise Server only serves the older REST version. */
 const GITHUB_API_VERSION = '2026-03-10';
@@ -162,6 +224,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
 
   return {
     kind: 'github',
+    closingSyntax: CLOSING_SYNTAX,
     verifyWebhook: ({ request, secret }) => verifyGitHubSignature(request, secret),
     parseWebhook: ({ request }) => parseGitHubWebhook(request),
 
@@ -232,6 +295,42 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         }),
       );
       return toIssue(data);
+    },
+
+    async getPullRequest({ connection, signal, externalId }) {
+      const { octokit, owner, repo } = client(connection, signal);
+      try {
+        const { data } = await call(
+          () => octokit.rest.pulls.get({ owner, repo, pull_number: Number(externalId) }),
+          PULL_REQUESTS_FORBIDDEN,
+        );
+        return toPullRequest(data);
+      } catch (error) {
+        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        throw error;
+      }
+    },
+
+    async *listPullRequestsUpdatedSince({ connection, signal, since }) {
+      const { octokit, owner, repo } = client(connection, signal);
+      const pages = octokit.paginate.iterator(octokit.rest.pulls.list, {
+        owner,
+        repo,
+        state: 'all',
+        sort: 'updated',
+        direction: 'desc',
+        per_page: 100,
+      });
+      const iterator = pages[Symbol.asyncIterator]();
+      while (true) {
+        const page = await call(() => iterator.next(), PULL_REQUESTS_FORBIDDEN);
+        if (page.done) return;
+        for (const data of page.value.data) {
+          const pr = toPullRequest(data);
+          if (pr.updatedAt < since) return;
+          yield pr;
+        }
+      }
     },
 
     async listComments({ connection, signal, issueExternalId }) {
