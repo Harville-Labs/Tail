@@ -3,6 +3,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { IssuePriority, IssueStatus, IssueType } from '@tail/domain';
 import { ConflictError, ServiceError } from '@tail/server';
 import { z } from 'zod';
+import { registerAttachmentTools } from './attachment-tools.ts';
 import {
   commentOutput,
   issueOutput,
@@ -245,4 +246,5 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   registerReadTools(server, ctx);
   if (ctx.actor.scopes.includes('write')) registerWriteTools(server, ctx);
+  registerAttachmentTools(server, ctx, respond, { read: READ, add: ADD });
 }

@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Services } from '@tail/server';
 import { bearerToken } from '../bearer.ts';
+import { base64Length } from './attachment-tools.ts';
 import { registerTools } from './tools.ts';
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -45,7 +46,7 @@ export async function handleMcpRequest(request: Request, services: Services): Pr
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
-    maxRequestBodySize: MAX_BODY_BYTES,
+    maxRequestBodySize: MAX_BODY_BYTES + base64Length(services.attachments.maxBytes),
   });
   await server.connect(transport);
   try {

@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { InstanceRole, UserActor, UserId } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
+import { type BlobStore, filesystemBlobStore } from './blobs/index.ts';
 import { getConfig, loadConfig } from './config.ts';
 import { createSecretBox, type SecretBox } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
@@ -24,6 +28,7 @@ export type TestDb = {
   secrets: SecretBox;
   services: Services;
   auth: Auth;
+  blobs: BlobStore;
 };
 
 /** Migrates the test database once per file and empties every table before each test. */
@@ -38,16 +43,20 @@ export function useTestDatabase(): () => TestDb {
     const secrets = createSecretBox(Buffer.alloc(32, 9));
     const config = loadConfig({});
     const auth = createAuth({ config, db: handle.db });
+    const root = await mkdtemp(join(tmpdir(), 'tail-test-blobs-'));
+    const blobs = filesystemBlobStore(root);
     env = {
       db: handle.db,
       jobs,
       secrets,
       auth,
-      services: createServices({ db: handle.db, jobs, secrets, auth, config }),
+      blobs,
+      services: createServices({ db: handle.db, jobs, secrets, auth, config, blobs }),
     };
     close = async () => {
       await jobs.stop();
       await handle.close();
+      await rm(root, { recursive: true, force: true });
     };
   });
   beforeEach(async () => {

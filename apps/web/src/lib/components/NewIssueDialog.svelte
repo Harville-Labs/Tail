@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Button, Input, Modal, Textarea } from '@sivir-ui/svelte';
 import { enhance } from '$app/forms';
+import AttachmentDropzone from './AttachmentDropzone.svelte';
 import FormError from './FormError.svelte';
 import FormSelect from './FormSelect.svelte';
 
@@ -60,7 +61,9 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
           <FormSelect label="Project" name="project" {options} bind:value={key} />
         {/if}
         <Input label="Title" name="title" required maxlength={256} autocomplete="off" autofocus />
-        <Textarea label="Description" name="body" rows={6} description="Markdown is supported." />
+        <AttachmentDropzone projectKey={key}>
+          <Textarea label="Description" name="body" rows={6} description="Markdown is supported." />
+        </AttachmentDropzone>
       </Modal.Body>
       <Modal.Footer class="justify-end">
         <Button type="button" variant="ghost" onclick={() => (open = false)}>Cancel</Button>

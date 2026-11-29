@@ -1,4 +1,5 @@
 import { apiTokenService } from './api-tokens.ts';
+import { attachmentService } from './attachments.ts';
 import { chatService } from './chat.ts';
 import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
@@ -20,6 +21,7 @@ export function createServices(ctx: ServiceContext) {
     memberships: membershipService(ctx),
     issues: issueService(ctx),
     comments: commentService(ctx),
+    attachments: attachmentService(ctx),
     labels: labelService(ctx),
     events: eventService(ctx),
     externalLinks: externalLinkService(ctx),
@@ -36,6 +38,7 @@ export function createServices(ctx: ServiceContext) {
 export type Services = ReturnType<typeof createServices>;
 
 export * from './api-tokens.ts';
+export * from './attachments.ts';
 export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';

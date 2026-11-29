@@ -29,6 +29,7 @@ import {
   memberships,
   projects,
 } from '../db/schema/index.ts';
+import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import {
   ConflictError,
@@ -199,6 +200,7 @@ export function issueService(ctx: ServiceContext) {
           kind: 'issue.created',
           payload: { source },
         });
+        await claimAttachments(tx, actor, projectId, { issueId: row.id }, data.body);
         const event = source === 'intake' ? 'issue.created_from_intake' : 'issue.created';
         await notifyChat(tx, jobs, projectId, row.id, event);
         if (options.link) await linkIssue(tx, jobs, row.id, options.link);
@@ -342,6 +344,9 @@ export function issueService(ctx: ServiceContext) {
           .where(and(eq(issues.id, issueId), eq(issues.version, version)))
           .returning({ id: issues.id });
         if (updated.length === 0) throw staleVersion();
+        if (changes.body !== undefined && body !== undefined) {
+          await claimAttachments(tx, actor, projectId, { issueId }, body);
+        }
         await tx.insert(issueEvents).values({
           issueId,
           actor: actorRef(actor),
@@ -363,7 +368,10 @@ export function issueService(ctx: ServiceContext) {
 
     async remove(actor: Actor, issueId: IssueId): Promise<void> {
       await authorize(db, actor, await issueProjectId(db, issueId), 'issue.delete');
-      await db.delete(issues).where(eq(issues.id, issueId));
+      await db.transaction(async (tx) => {
+        await tx.delete(issues).where(eq(issues.id, issueId));
+        await jobs.enqueue('attachments.cleanup', {}, { tx });
+      });
     },
   };
 }

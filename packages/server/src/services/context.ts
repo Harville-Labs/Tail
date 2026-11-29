@@ -10,6 +10,7 @@ import {
 } from '@tail/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Auth } from '../auth.ts';
+import type { BlobStore } from '../blobs/index.ts';
 import type { Config } from '../config.ts';
 import type { SecretBox } from '../crypto.ts';
 import type { Database, Executor } from '../db/client.ts';
@@ -23,6 +24,7 @@ export type ServiceContext = {
   secrets: SecretBox;
   auth: Auth;
   config: Config;
+  blobs: BlobStore;
 };
 
 export type ProjectRow = typeof projects.$inferSelect;

@@ -47,6 +47,7 @@ GitHub's "ping" delivery gets a `200` with `"outcome": "ignored"`. A delivery wi
 - **Edits on both sides** to different fields keep both edits. When both sides change the same field, the later edit wins, and the issue's activity shows a `sync.conflict` event with both values (the body's text is not copied into the event).
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
 - **Lost edit window**: GitHub has no conditional update, so an edit made on GitHub in the second between Tail reading an issue and writing it can be overwritten without a conflict event. Tail writes only the fields that changed in Tail, so only a same-field edit is at risk.
+- **Attachments** can't be uploaded through the GitHub API, so synced bodies and comments link to the file in Tail. Readers on GitHub need a Tail account that can see the issue to open it.
 - **Pausing** stops all sync. Resuming checks the repository and pushes issues that changed in Tail while paused.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 

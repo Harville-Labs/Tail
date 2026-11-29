@@ -31,6 +31,8 @@ Shortcuts are off while you type in a field or a menu is open.
 
 Issue bodies and comments render with Sivir's `Markdown` component. It parses with `marked` and builds Svelte elements from the tokens, never `innerHTML`, so raw HTML in an issue shows as text. Links keep only `http`, `https`, and `mailto` URLs, and images load only from Tail's own origin.
 
+The description and comment editors take attachments by paste, drag and drop, or the **Attach files** button. Each file uploads at once and its Markdown goes in at the cursor: an image embeds, anything else links. Videos play under the text they belong to, and other files are listed as downloads.
+
 ## Theme
 
 The user menu offers System, Light, and Dark. The choice is kept in the browser's local storage, and a small script in `app.html` applies it before the first paint.

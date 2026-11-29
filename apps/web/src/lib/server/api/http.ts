@@ -29,6 +29,7 @@ const SERVICE_STATUS: Record<ServiceErrorCode, number> = {
   forbidden: 403,
   conflict: 409,
   invalid: 422,
+  payload_too_large: 413,
 };
 
 function errorBody(code: ApiErrorCode, message: string, issues?: readonly ErrorIssue[]) {

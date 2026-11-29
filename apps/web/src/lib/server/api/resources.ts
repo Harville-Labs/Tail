@@ -1,5 +1,6 @@
 import type { UserActor } from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
+import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
 import { ApiError, readJson } from './http.ts';
 import {
@@ -129,4 +130,19 @@ export const listLabels: Handler = async (req, deps) => {
 export const listMembers: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
   return Response.json({ members: await deps.services.memberships.list(actor, p.id) });
+};
+
+export const uploadAttachment: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const created = await deps.services.attachments.upload(
+    actor,
+    p.id,
+    uploadFrom(req.request, req.url),
+  );
+  return Response.json(created, { status: 201 });
+};
+
+export const listAttachments: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  return Response.json({ attachments: await deps.services.attachments.list(actor, current.id) });
 };

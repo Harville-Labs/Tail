@@ -30,3 +30,5 @@ export const ChatMessageId = z.uuid().brand('ChatMessageId');
 export type ChatMessageId = z.infer<typeof ChatMessageId>;
 export const ChatUserLinkId = z.uuid().brand('ChatUserLinkId');
 export type ChatUserLinkId = z.infer<typeof ChatUserLinkId>;
+export const AttachmentId = z.uuid().brand('AttachmentId');
+export type AttachmentId = z.infer<typeof AttachmentId>;

@@ -1,6 +1,11 @@
 import type { z } from 'zod';
 
-export type ServiceErrorCode = 'not_found' | 'forbidden' | 'conflict' | 'invalid';
+export type ServiceErrorCode =
+  | 'not_found'
+  | 'forbidden'
+  | 'conflict'
+  | 'invalid'
+  | 'payload_too_large';
 
 export class ServiceError extends Error {
   override name = 'ServiceError';
@@ -41,6 +46,13 @@ export class InvalidInputError extends ServiceError {
     readonly issues: readonly { path: string; message: string }[] = [],
   ) {
     super('invalid', message);
+  }
+}
+
+export class PayloadTooLargeError extends ServiceError {
+  override name = 'PayloadTooLargeError';
+  constructor(message: string) {
+    super('payload_too_large', message);
   }
 }
 

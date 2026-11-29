@@ -51,6 +51,7 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
 - **Confidential issues** are not imported. An issue made confidential after it synced stops syncing; the Tail copy stays as it was.
 - **Lost edit window**: GitLab has no conditional update, so an edit made on GitLab in the second between Tail reading an issue and writing it can be overwritten without a conflict event. Tail writes only the fields that changed in Tail, so only a same-field edit is at risk.
+- **Attachments** can't be uploaded through the GitLab API, so synced bodies and comments link to the file in Tail. Readers on GitLab need a Tail account that can see the issue to open it.
 - **Pausing** stops all sync. Resuming checks the project and pushes issues that changed in Tail while paused.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 

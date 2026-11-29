@@ -9,6 +9,7 @@ import {
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { comments, issueEvents, user } from '../db/schema/index.ts';
+import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import { InvalidInputError, parseInput } from './errors.ts';
 import { sourceFor } from './issue-source.ts';
@@ -54,7 +55,8 @@ export function commentService(ctx: ServiceContext) {
       input: z.input<typeof CreateCommentInput>,
       options: { link?: NewExternalLink } = {},
     ): Promise<CommentView> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'comment.create');
+      const projectId = await issueProjectId(db, issueId);
+      await authorize(db, actor, projectId, 'comment.create');
       assertCanLink(actor, options.link);
       const data = parseInput(CreateCommentInput, input);
       if (data.externalAuthor !== undefined && actor.kind !== 'sync') {
@@ -79,6 +81,13 @@ export function commentService(ctx: ServiceContext) {
           kind: 'comment.created',
           payload: { commentId: inserted.id },
         });
+        await claimAttachments(
+          tx,
+          actor,
+          projectId,
+          { issueId, commentId: inserted.id },
+          data.body,
+        );
         if (options.link) await linkComment(tx, inserted.id, options.link);
         if (actor.kind !== 'sync' && (await isSynced(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });

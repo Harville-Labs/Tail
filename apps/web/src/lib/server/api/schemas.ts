@@ -121,6 +121,27 @@ export const Comment = z
   })
   .meta({ id: 'Comment' });
 
+export const Attachment = z
+  .object({
+    id: z.uuid(),
+    issueId: IssueId.nullable().meta({
+      description: 'Null until a saved body or comment links to it.',
+    }),
+    commentId: CommentId.nullable(),
+    filename: z.string(),
+    contentType: z.string().meta({ description: 'Decided from the file’s bytes, not its name.' }),
+    kind: z.enum(['image', 'video', 'file']),
+    sizeBytes: z.number().int(),
+    url: z.string().meta({
+      description:
+        'Path on this server. Fetch it with the same token; images and video serve inline, other files as downloads.',
+      example: '/attachments/0193a0d2-0000-7000-8000-00000000000a/screenshot.png',
+    }),
+    markdown: z.string().meta({ description: 'Paste into a body or comment to attach the file.' }),
+    createdAt: Timestamp,
+  })
+  .meta({ id: 'Attachment' });
+
 export const Member = z
   .object({ userId: UserId, name: z.string(), email: z.string(), role: ProjectRole })
   .meta({ id: 'Member' });
@@ -135,6 +156,7 @@ export const IssuePage = z.object({
 export const CommentList = z.object({ comments: z.array(Comment) });
 export const LabelList = z.object({ labels: z.array(Label) });
 export const MemberList = z.object({ members: z.array(Member) });
+export const AttachmentList = z.object({ attachments: z.array(Attachment) });
 
 export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true }).meta({
   id: 'CreateIssue',
@@ -149,6 +171,9 @@ export const CreateCommentBody = CreateCommentInput.omit({ externalAuthor: true 
 });
 
 export const KeyParam = z.object({ key: z.string().meta({ example: 'TAIL' }) });
+export const UploadQuery = z.object({
+  filename: z.string().min(1).max(200).meta({ example: 'screenshot.png' }),
+});
 export const IssueKeyParam = z.object({ key: z.string().meta({ example: 'TAIL-12' }) });
 
 function list<T extends z.ZodType<unknown, string>>(item: T) {
