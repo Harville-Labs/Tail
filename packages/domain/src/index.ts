@@ -4,5 +4,6 @@ export * from './ids.ts';
 export * from './issue.ts';
 export * from './notification.ts';
 export * from './permissions.ts';
+export * from './pull-request.ts';
 export * from './roles.ts';
 export * from './sync.ts';
