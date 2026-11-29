@@ -103,6 +103,14 @@ describe.skipIf(!testDatabaseUrl)('an agent plans a release over MCP', () => {
       cycle: 'current',
     });
     expect(text(moved)).toStartWith('Updated 2 issues');
+    const burndown = await call(client, 'get_report', {
+      project: 'REL',
+      report: 'burndown',
+      cycle: 'current',
+    });
+    expect(text(burndown)).toMatch(
+      /^Cycle burndown for REL\n\nCycle 1 has \d+ days? left: 0 of 3 issues \(0%\) completed; 3 remain/,
+    );
     const subIssues = await call(client, 'search_issues', { project: 'REL', hasParent: true });
     expect(text(subIssues).match(new RegExp(`\\[${started.name},`, 'g'))).toHaveLength(2);
 
