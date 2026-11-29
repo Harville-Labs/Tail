@@ -33,13 +33,13 @@ describe.skipIf(!testDatabaseUrl)('REST API v1 saved views and bulk edit', () =>
       method: 'POST',
       token,
       params,
-      body: { name: 'Urgent', page: 'board', query: 'priority=urgent&cycle=next', shared: true },
+      body: { name: 'Urgent', page: 'board', query: 'priority=urgent&sprint=next', shared: true },
     });
     expect(created.status).toBe(201);
     const view = await documented(created, SavedView);
     expect([view.page, view.query, view.shared, view.canManage]).toEqual([
       'board',
-      'priority=urgent&cycle=next',
+      'priority=urgent&sprint=next',
       true,
       true,
     ]);

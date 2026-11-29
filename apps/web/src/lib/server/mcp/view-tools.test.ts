@@ -14,13 +14,13 @@ describe.skipIf(!testDatabaseUrl)('MCP saved views and bulk edit', () => {
     const view = await env.services.views.create(owner, project.id, {
       name: 'Urgent',
       page: 'list',
-      query: 'priority=urgent&cycle=next',
+      query: 'priority=urgent&sprint=next',
       shared: true,
     });
     const client = await connect(env, await tokenFor(env, owner, ['read']));
     const listed = await client.callTool({ name: 'list_views', arguments: { project: 'TAIL' } });
     expect(text(listed)).toBe(
-      `Urgent (list, shared by Owner) id ${view.id}: priority=urgent&cycle=next`,
+      `Urgent (list, shared by Owner) id ${view.id}: priority=urgent&sprint=next`,
     );
     const applied = await client.callTool({ name: 'apply_view', arguments: { view: view.id } });
     expect(text(applied)).toContain('TAIL-1');

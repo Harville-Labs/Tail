@@ -3,9 +3,9 @@ import { canonicalQuery, viewModified, viewQuery, viewSearch } from './views.ts'
 
 describe('viewQuery', () => {
   test('keeps parameters the filters do not own, and drops the active-view marker', () => {
-    expect(viewQuery('?priority=high&cycle=next&view=abc')).toEqual({
+    expect(viewQuery('?priority=high&sprint=next&view=abc')).toEqual({
       ok: true,
-      query: 'priority=high&cycle=next',
+      query: 'priority=high&sprint=next',
     });
   });
 
@@ -17,7 +17,7 @@ describe('viewQuery', () => {
   });
 
   test('refuses a query longer than a view may hold', () => {
-    const result = viewQuery(`q=x&cycle=${'a'.repeat(2100)}`);
+    const result = viewQuery(`q=x&sprint=${'a'.repeat(2100)}`);
     expect(result.ok).toBe(false);
   });
 });
@@ -30,12 +30,12 @@ describe('viewModified', () => {
         '?type=bug&priority=high&priority=urgent&view=x',
       ),
     ).toBe(false);
-    expect(viewModified('cycle=next&q=x', 'q=x&cycle=next')).toBe(false);
+    expect(viewModified('sprint=next&q=x', 'q=x&sprint=next')).toBe(false);
   });
 
   test('a changed filter, or a changed unknown parameter, is a modification', () => {
     expect(viewModified('priority=high', 'priority=urgent')).toBe(true);
-    expect(viewModified('cycle=next', 'cycle=later')).toBe(true);
+    expect(viewModified('sprint=next', 'sprint=later')).toBe(true);
   });
 
   test('canonical form puts known filters first, then other parameters sorted', () => {

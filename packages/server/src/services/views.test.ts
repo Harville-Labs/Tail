@@ -73,9 +73,9 @@ describe.skipIf(!testDatabaseUrl)('saved views', () => {
     const view = await env.services.views.create(bea, shop.id, {
       name: 'Later',
       page: 'list',
-      query: '?cycle=next&priority=high&view=old',
+      query: '?sprint=next&priority=high&view=old',
     });
-    expect(view.query).toBe('cycle=next&priority=high');
+    expect(view.query).toBe('sprint=next&priority=high');
   });
 
   test('names are unique per page among the views a person sees', async () => {

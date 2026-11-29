@@ -10,6 +10,8 @@ import {
   UpdateCycleSettingsBody,
 } from './cycle-schemas.ts';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
+import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
+import { viewPaths } from './openapi-views.ts';
 import {
   AddRelationBody,
   IssueDetail,
@@ -26,7 +28,6 @@ import {
   CreateCommentBody,
   CreateIssueBody,
   CreateMilestoneBody,
-  ErrorBody,
   Issue,
   IssueKeyParam,
   IssuePage,
@@ -57,62 +58,6 @@ import {
   UpdateMilestoneBody,
   UploadQuery,
 } from './schemas.ts';
-import {
-  BulkActionIdParam,
-  BulkResult,
-  BulkUpdateBody,
-  CreateMyViewBody,
-  CreateProjectViewBody,
-  ProjectViewsQuery,
-  SavedView,
-  SavedViewList,
-  UpdateViewBody,
-  ViewIdParam,
-} from './view-schemas.ts';
-
-const ERRORS = {
-  '400': 'The body is not valid JSON.',
-  '401': 'The token is missing, unknown, expired, or revoked.',
-  '403': 'Your role or the token’s scopes do not allow this.',
-  '404': 'Not found, or you have no access to the project.',
-  '409':
-    'The issue changed since you read it, the project is archived, or a milestone with that title exists.',
-  '413': 'The body is too large, or the file is over ATTACHMENT_MAX_BYTES.',
-  '415': 'The body is not application/json.',
-  '422': 'The input is invalid; `error.issues` says which fields.',
-  '429': 'Too many requests; wait for `Retry-After` seconds.',
-} as const;
-
-type ErrorStatus = keyof typeof ERRORS;
-
-function errors(...statuses: ErrorStatus[]) {
-  return Object.fromEntries(
-    statuses.map((status) => [
-      status,
-      { description: ERRORS[status], content: { 'application/json': { schema: ErrorBody } } },
-    ]),
-  );
-}
-
-function ok(schema: z.ZodType, description = 'OK', status = '200') {
-  return { [status]: { description, content: { 'application/json': { schema } } } };
-}
-
-function body(schema: z.ZodType) {
-  return { required: true, content: { 'application/json': { schema } } };
-}
-
-const READ = ['401', '403', '404'] as const satisfies ErrorStatus[];
-const WRITE = [
-  '400',
-  '401',
-  '403',
-  '404',
-  '409',
-  '413',
-  '415',
-  '422',
-] as const satisfies ErrorStatus[];
 
 export const paths = {
   '/api/v1/projects': {
@@ -195,79 +140,8 @@ export const paths = {
       responses: { ...ok(Template), ...errors(...READ) },
     },
   },
-  '/api/v1/projects/{key}/views': {
-    get: {
-      operationId: 'listProjectViews',
-      summary: 'List the saved views you see on a project’s list or board',
-      description: 'Your personal views and the project’s shared ones, in order.',
-      requestParams: { path: KeyParam, query: ProjectViewsQuery },
-      responses: { ...ok(SavedViewList), ...errors(...READ, '422') },
-    },
-    post: {
-      operationId: 'createProjectView',
-      summary: 'Save a view',
-      description:
-        'A personal view needs read access; a shared one needs a role with `view.manage_shared` (owner, maintainer, member).',
-      requestParams: { path: KeyParam },
-      requestBody: body(CreateProjectViewBody),
-      responses: { ...ok(SavedView, 'Created', '201'), ...errors(...WRITE) },
-    },
-  },
-  '/api/v1/me/views': {
-    get: {
-      operationId: 'listMyIssuesViews',
-      summary: 'List your saved My issues views',
-      responses: { ...ok(SavedViewList), ...errors('401') },
-    },
-    post: {
-      operationId: 'createMyIssuesView',
-      summary: 'Save a My issues view',
-      requestBody: body(CreateMyViewBody),
-      responses: { ...ok(SavedView, 'Created', '201'), ...errors(...WRITE) },
-    },
-  },
-  '/api/v1/views/{id}': {
-    get: {
-      operationId: 'getView',
-      summary: 'Get a saved view',
-      requestParams: { path: ViewIdParam },
-      responses: { ...ok(SavedView), ...errors(...READ, '422') },
-    },
-    patch: {
-      operationId: 'updateView',
-      summary: 'Rename a view, replace its filters, or share or unshare it',
-      requestParams: { path: ViewIdParam },
-      requestBody: body(UpdateViewBody),
-      responses: { ...ok(SavedView), ...errors(...WRITE) },
-    },
-    delete: {
-      operationId: 'deleteView',
-      summary: 'Delete a saved view',
-      requestParams: { path: ViewIdParam },
-      responses: { '204': { description: 'Deleted' }, ...errors(...READ, '422') },
-    },
-  },
-  '/api/v1/projects/{key}/issues/bulk': {
-    post: {
-      operationId: 'bulkUpdateIssues',
-      summary: 'Change the same fields on many issues at once',
-      description:
-        'One transaction. Each issue gets the same permission checks as a single edit; issues you may not change are skipped and reported in `results`. Inbox and email recipients get one summary for the whole action.',
-      requestParams: { path: KeyParam },
-      requestBody: body(BulkUpdateBody),
-      responses: { ...ok(BulkResult), ...errors(...WRITE) },
-    },
-  },
-  '/api/v1/bulk-actions/{id}/undo': {
-    post: {
-      operationId: 'undoBulkAction',
-      summary: 'Undo a bulk edit you made in the last minute',
-      description:
-        'Reverts exactly the fields it changed on exactly the issues it changed. A field someone changed since is left alone. Works once.',
-      requestParams: { path: BulkActionIdParam },
-      responses: { ...ok(BulkResult), ...errors(...WRITE) },
-    },
-  },
+  ...viewPaths,
+
   '/api/v1/projects/{key}/milestones': {
     get: {
       operationId: 'listMilestones',
