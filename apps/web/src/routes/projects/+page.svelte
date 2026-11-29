@@ -2,6 +2,7 @@
 import { Button } from '@sivir-ui/svelte';
 import EmptyState from '#lib/components/EmptyState.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
+import ProjectAvatar from '#lib/components/ProjectAvatar.svelte';
 import { ROLE_LABELS } from '#lib/roles.ts';
 import type { PageData } from './$types';
 
@@ -33,9 +34,10 @@ let { data }: { data: PageData } = $props();
           href="/projects/{project.key}"
           class="flex h-full flex-col gap-1 rounded-[var(--radius-lg)] bg-card p-4 shadow-[inset_0_0_0_var(--border-size)_var(--color-border)] transition-[box-shadow,transform] duration-[var(--motion-duration-hover)] hover:shadow-[var(--elevation-float),inset_0_0_0_var(--border-size)_var(--color-border)] active:scale-[0.98]"
         >
-          <span class="flex items-baseline justify-between gap-2">
-            <span class="truncate font-medium">{project.name}</span>
-            <span class="font-mono text-xs text-foreground-muted">{project.key}</span>
+          <span class="flex items-center gap-2">
+            <ProjectAvatar name={project.name} />
+            <span class="min-w-0 flex-1 truncate font-medium">{project.name}</span>
+            <span class="text-foreground-muted">{project.key}</span>
           </span>
           {#if project.description}
             <span class="line-clamp-2 text-foreground-muted">{project.description}</span>

@@ -50,7 +50,7 @@ let commenting = $state(false);
   <article class="flex min-w-0 flex-col gap-6">
     <header class="flex flex-col gap-2">
       <p class="flex flex-wrap items-center gap-x-2 text-foreground-muted">
-        <span class="font-mono text-xs">{issue.key}</span>
+        <span>{issue.key}</span>
         <span aria-hidden="true">·</span>
         <span>
           {issue.reporter?.name ?? issue.reporterEmail ?? 'Feedback form'} opened this on {formatDate(issue.createdAt)}
@@ -111,7 +111,7 @@ let commenting = $state(false);
     {#if issue.reporterEmail}
       <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">
         <span class="text-foreground-muted">Reporter</span>
-        <a class="truncate underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
+        <a class="truncate text-primary underline-offset-2 hover:underline" href="mailto:{issue.reporterEmail}">{issue.reporterEmail}</a>
       </div>
     {/if}
     {#if data.links.length}

@@ -50,7 +50,7 @@ let {
 >
   <div class="mb-1.5 flex items-center gap-2 pr-7 text-xs text-foreground-muted">
     <PriorityIcon priority={issue.priority} />
-    <span class="font-mono">{issue.key}</span>
+    <span>{issue.key}</span>
     {#if issue.assignee}
       <span class="ml-auto truncate" title="Assigned to {issue.assignee.name}">{issue.assignee.name}</span>
     {/if}

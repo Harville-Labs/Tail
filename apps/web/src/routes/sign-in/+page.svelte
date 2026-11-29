@@ -26,7 +26,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
         <Button type="submit">Sign in</Button>
       </form>
       <p class="text-foreground-muted">
-        No account? <a class="underline" href="/sign-up{page.url.search}">Create one</a>
+        No account? <a class="text-primary underline-offset-2 hover:underline" href="/sign-up{page.url.search}">Create one</a>
       </p>
     {/if}
   </div>

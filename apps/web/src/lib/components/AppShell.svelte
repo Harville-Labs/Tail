@@ -10,6 +10,7 @@ import { matchShortcut, type ShortcutAction } from '#lib/shortcuts.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import NewIssueDialog from './NewIssueDialog.svelte';
+import ProjectAvatar from './ProjectAvatar.svelte';
 import ShortcutsDialog from './ShortcutsDialog.svelte';
 import UserMenu from './UserMenu.svelte';
 
@@ -24,6 +25,9 @@ let {
   projects: Project[];
   children: Snippet;
 } = $props();
+
+const ACTIVE_ITEM =
+  'data-[active]:bg-accent-tint data-[active]:text-primary data-[active]:[&>svg]:text-primary';
 
 let helpOpen = $state(false);
 let newIssueOpen = $state(false);
@@ -120,14 +124,15 @@ function onkeydown(event: KeyboardEvent) {
                   href="/projects/{project.key}"
                   active={project.key === currentKey}
                   aria-current={project.key === currentKey ? 'page' : undefined}
+                  class={ACTIVE_ITEM}
                 >
-                  <span class="w-9 shrink-0 font-mono text-xs text-foreground-muted">{project.key}</span>
+                  <ProjectAvatar name={project.name} />
                   <Sidebar.ItemLabel>{project.name}</Sidebar.ItemLabel>
                 </Sidebar.ItemButton>
               </Sidebar.Item>
             {/each}
             <Sidebar.Item>
-              <Sidebar.ItemButton href="/projects" active={path === '/projects'}>
+              <Sidebar.ItemButton href="/projects" active={path === '/projects'} class={ACTIVE_ITEM}>
                 <FolderKanban size={16} aria-hidden="true" />
                 <Sidebar.ItemLabel>All projects</Sidebar.ItemLabel>
               </Sidebar.ItemButton>

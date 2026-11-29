@@ -2,6 +2,7 @@
 import type { ProjectRole } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { page } from '$app/state';
+import ProjectAvatar from './ProjectAvatar.svelte';
 import TabNav from './TabNav.svelte';
 
 let { project }: { project: { key: string; name: string; role: ProjectRole | null } } = $props();
@@ -19,8 +20,8 @@ const tabs = $derived([
 </script>
 
 <div class="mb-6 flex flex-col gap-3">
-  <p class="flex items-baseline gap-2">
-    <span class="font-mono text-xs text-foreground-muted">{project.key}</span>
+  <p class="flex min-w-0 items-center gap-2">
+    <ProjectAvatar name={project.name} />
     <span class="truncate font-medium">{project.name}</span>
   </p>
   <TabNav label="Project" {tabs} />

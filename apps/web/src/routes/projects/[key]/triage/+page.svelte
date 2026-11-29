@@ -65,7 +65,7 @@ async function decide(id: string, version: number, decision: 'accept' | 'cancel'
               {issue.title}
             </a>
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground-muted">
-              <span class="font-mono text-xs">{issue.key}</span>
+              <span>{issue.key}</span>
               <span>{TYPE_LABELS[issue.type]}</span>
               <span>{issue.reporter?.name ?? issue.reporterEmail ?? 'Anonymous feedback'}</span>
               <span>{formatDate(issue.createdAt)}</span>
