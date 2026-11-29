@@ -28,7 +28,9 @@ const issues = $derived(
   extra
     ? appendPage(
         data.issues,
-        extra.issues.filter((issue) => issue.number < (data.cursor ?? 0)),
+        data.filters.sort === 'due'
+          ? extra.issues
+          : extra.issues.filter((issue) => issue.number < (data.cursor ?? 0)),
       )
     : data.issues,
 );
@@ -65,7 +67,13 @@ async function more() {
 
 <svelte:head><title>Issues · {data.project.name} · Tail</title></svelte:head>
 
-<FilterBar filters={data.filters} members={data.members} labels={data.labels} statuses={data.statuses} />
+<FilterBar
+  filters={data.filters}
+  members={data.members}
+  labels={data.labels}
+  milestones={data.milestones}
+  statuses={data.statuses}
+/>
 
 <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
   {#if issues.length === 0}

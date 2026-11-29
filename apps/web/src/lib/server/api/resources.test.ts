@@ -5,20 +5,25 @@ import {
   addIssueRepository,
   createComment,
   createIssue,
+  createMilestone,
   deleteIssue,
+  deleteMilestone,
   getIssue,
+  getMilestone,
   getProject,
   listComments,
   listIssueRepositories,
   listIssues,
   listLabels,
   listMembers,
+  listMilestones,
   listMyIssues,
   listNotifications,
   listProjects,
   listStatuses,
   markNotificationsRead,
   updateIssue,
+  updateMilestone,
 } from './resources.ts';
 import {
   Comment,
@@ -31,6 +36,8 @@ import {
   LabelList,
   MarkedRead,
   MemberList,
+  Milestone,
+  MilestoneList,
   MyIssuePage,
   NotificationPage,
   Project,
@@ -191,6 +198,85 @@ describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
     expect(second.nextCursor).toBeNull();
 
     expect((await page('?status=nope')).status).toBe(422);
+  });
+
+  test('a milestone round-trips, and issues take it by title with a due date and estimate', async () => {
+    const { token } = await setup(t());
+    const created = await call(createMilestone, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: 'v1.0', dueDate: '2026-12-01' },
+    });
+    expect(created.status).toBe(201);
+    const v1 = await documented(created, Milestone);
+    expect(created.headers.get('location')).toBe(`/api/v1/milestones/${v1.id}`);
+    const twice = await call(createMilestone, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: 'v1.0' },
+    });
+    expect(twice.status).toBe(409);
+
+    const post = (title: string, extra: Record<string, unknown>) =>
+      call(createIssue, { method: 'POST', token, params: tail, body: { title, ...extra } });
+    const late = await documented(
+      await post('Late', { milestone: 'v1.0', dueDate: '2026-11-20', estimate: 3 }),
+      Issue,
+    );
+    expect([late.milestone?.title, late.milestone?.id, late.dueDate, late.estimate]).toEqual([
+      'v1.0',
+      v1.id,
+      '2026-11-20',
+      3,
+    ]);
+    await post('Soon', { dueDate: '2026-11-30' });
+    await post('Undated', {});
+
+    const page = (query: string) =>
+      call(listIssues, { token, params: tail, path: `/api/v1/projects/TAIL/issues${query}` });
+    const titles = async (query: string) =>
+      (await documented(await page(query), IssuePage)).issues.map((i) => i.title);
+    expect(await titles('?milestone=v1.0')).toEqual(['Late']);
+    expect(await titles('?milestone=none')).toEqual(['Undated', 'Soon']);
+    expect(await titles('?due=overdue&today=2026-11-29')).toEqual(['Late']);
+    expect(await titles('?due=soon&today=2026-11-29')).toEqual(['Soon']);
+    expect(await titles('?sort=due')).toEqual(['Late', 'Soon', 'Undated']);
+    const first = await documented(await page('?sort=due&limit=2'), IssuePage);
+    expect(await titles(`?sort=due&limit=2&cursor=${first.nextCursor}`)).toEqual(['Undated']);
+    expect((await page('?due=later')).status).toBe(422);
+
+    const one = { token, params: { id: v1.id } };
+    const fetched = await documented(await call(getMilestone, one), Milestone);
+    expect(fetched.progress).toEqual({ total: 1, closed: 0, points: { total: 3, closed: 0 } });
+    const closed = await call(updateMilestone, {
+      ...one,
+      method: 'PATCH',
+      body: { state: 'closed' },
+    });
+    expect((await documented(closed, Milestone)).state).toBe('closed');
+    const list = await documented(
+      await call(listMilestones, { token, params: tail }),
+      MilestoneList,
+    );
+    expect(list.milestones.map((m) => `${m.title}:${m.state}`)).toEqual(['v1.0:closed']);
+
+    const cleared = await call(updateIssue, {
+      method: 'PATCH',
+      token,
+      params: { key: late.key },
+      body: { version: late.version, dueDate: null, estimate: null },
+    });
+    expect((await documented(cleared, Issue)).dueDate).toBeNull();
+    expect((await call(deleteMilestone, { ...one, method: 'DELETE' })).status).toBe(204);
+    expect((await call(getMilestone, one)).status).toBe(404);
+    const after = await documented(
+      await call(getIssue, { token, params: { key: late.key } }),
+      IssueDetail,
+    );
+    expect(after.milestone).toBeNull();
+    expect((await call(getMilestone, { token, params: { id: 'nope' } })).status).toBe(404);
   });
 
   test('comments, labels, and members are listed per issue or project', async () => {

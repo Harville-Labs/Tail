@@ -84,6 +84,7 @@ async function more() {
   labels={data.labels}
   showStatus={false}
   showAssignee={false}
+  showPlanning={false}
 />
 
 <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">

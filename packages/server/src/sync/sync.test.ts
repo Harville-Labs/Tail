@@ -164,7 +164,11 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
       title: 'GitHub title',
       body: 'Tail body',
       state: 'open',
+      closeReason: null,
       labels: ['from-github'],
+      milestone: null,
+      dueDate: null,
+      estimate: null,
     });
     expect(after.link.baseSnapshot).toEqual(s.fake.issues.get(remote.externalId)?.fields);
     const events = await env.services.events.list(s.owner, issue.id);

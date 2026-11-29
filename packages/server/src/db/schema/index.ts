@@ -8,6 +8,7 @@ export * from './github.ts';
 export * from './inbox.ts';
 export * from './issues.ts';
 export * from './leases.ts';
+export * from './milestones.ts';
 export * from './projects.ts';
 export * from './rate-limits.ts';
 export * from './statuses.ts';

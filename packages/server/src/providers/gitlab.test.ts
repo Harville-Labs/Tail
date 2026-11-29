@@ -40,9 +40,14 @@ describe('GitLab provider against recorded responses', () => {
         body: 'Steps to reproduce',
         state: 'open',
         labels: ['bug'],
+        closeReason: null,
+        milestone: null,
+        dueDate: null,
+        estimate: null,
       },
       tailId,
       copies: [],
+      milestoneId: null,
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -73,9 +78,19 @@ describe('GitLab provider against recorded responses', () => {
     ]);
     const issue = await gitlab.createIssue({
       connection,
-      fields: { title: 'Recorded closed issue', body: '', state: 'closed', labels: [] },
+      fields: {
+        title: 'Recorded closed issue',
+        body: '',
+        state: 'closed',
+        labels: [],
+        closeReason: null,
+        milestone: null,
+        dueDate: null,
+        estimate: null,
+      },
       tailId,
       copies: [],
+      milestoneId: null,
     });
     expect(sent.map((r) => [r.method, r.body])).toEqual([
       [
@@ -104,6 +119,8 @@ describe('GitLab provider against recorded responses', () => {
       title: 'Recorded issue, edited',
       body: 'Steps to reproduce',
       state: 'closed',
+      milestone: null,
+      dueDate: null,
       labels: ['bug', 'ui'],
     });
   });
@@ -114,8 +131,17 @@ describe('GitLab provider against recorded responses', () => {
     const put = step('PUT', issuePath);
     const withFooter = { ...put, body: { ...(put.body as object), description: `Steps${footer}` } };
     const { gitlab, sent } = replaying([step('POST', `${project}/issues`), withFooter]);
-    const fields = { title: 'Recorded issue', body: 'Steps', state: 'open' as const, labels: [] };
-    await gitlab.createIssue({ connection, fields, tailId, copies });
+    const fields = {
+      title: 'Recorded issue',
+      body: 'Steps',
+      state: 'open' as const,
+      labels: [],
+      closeReason: null,
+      milestone: null,
+      dueDate: null,
+      estimate: null,
+    };
+    await gitlab.createIssue({ connection, fields, tailId, copies, milestoneId: null });
     const updated = await gitlab.updateIssue({
       connection,
       externalId: n,

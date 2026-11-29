@@ -1,39 +1,33 @@
 import {
   type ClosingSyntax,
-  normalizeLabels,
   type PullRequestState,
-  readDescription,
   readMarker,
-  type SyncedFields,
   withMarker,
   writeDescription,
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
+import {
+  Issue,
+  iidPath,
+  issueBody,
+  milestoneBody,
+  milestonePath,
+  parse,
+  toIssue,
+  toMilestone,
+  writeIssue,
+} from './gitlab-records.ts';
 import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
 import {
   type ExternalComment,
-  type ExternalIssue,
+  type ExternalMilestone,
   type ExternalPullRequest,
-  externalAuthor,
   type IssuePage,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
 } from './types.ts';
-
-const Issue = z.object({
-  iid: z.number().int(),
-  web_url: z.string(),
-  title: z.string(),
-  description: z.string().nullish(),
-  state: z.enum(['opened', 'closed']),
-  labels: z.array(z.string()),
-  confidential: z.boolean().optional(),
-  author: z.object({ username: z.string(), web_url: z.string() }).nullish(),
-  updated_at: z.string(),
-});
-type Issue = z.infer<typeof Issue>;
 
 const MergeRequest = z.object({
   iid: z.number().int(),
@@ -95,31 +89,6 @@ const Note = z.object({
 });
 type Note = z.infer<typeof Note>;
 
-function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
-  const result = schema.safeParse(data);
-  if (result.success) return result.data;
-  throw new ProviderError('invalid', `GitLab returned an unexpected response: ${result.error}`);
-}
-
-function toIssue(issue: Issue): ExternalIssue {
-  const { body, tailId, copies } = readDescription(issue.description ?? '');
-  return {
-    externalId: String(issue.iid),
-    number: issue.iid,
-    url: issue.web_url,
-    fields: {
-      title: issue.title,
-      body,
-      state: issue.state === 'opened' ? 'open' : 'closed',
-      labels: normalizeLabels(issue.labels),
-    },
-    updatedAt: new Date(issue.updated_at),
-    tailId,
-    copies,
-    author: externalAuthor(issue.author?.username, issue.author?.web_url),
-  };
-}
-
 const Hook = z.object({
   url: z.string(),
   alert_status: z.string().nullish(),
@@ -150,22 +119,6 @@ function toComment(
     updatedAt: new Date(note.updated_at),
   };
 }
-
-function issueBody(patch: Partial<SyncedFields>): Record<string, unknown> {
-  return {
-    ...(patch.title !== undefined && { title: patch.title }),
-    ...(patch.body !== undefined && { description: patch.body }),
-    ...(patch.state !== undefined && { state_event: patch.state === 'open' ? 'reopen' : 'close' }),
-    ...(patch.labels !== undefined && { labels: patch.labels.join(',') }),
-  };
-}
-
-const iidPath = (externalId: string) => {
-  if (!/^\d+$/.test(externalId)) {
-    throw new ProviderError('invalid', `"${externalId}" is not a GitLab issue number.`);
-  }
-  return `/issues/${externalId}`;
-};
 
 export type GitLabProviderOptions = { fetch: typeof fetch };
 
@@ -300,14 +253,22 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
 
-    async createIssue({ connection, signal, fields, tailId, copies }) {
+    async createIssue({ connection, signal, fields, tailId, copies, milestoneId }) {
       const client = api(connection, signal);
-      const { state, ...open } = fields;
-      const { data } = await client.post(
-        '/issues',
-        issueBody({ ...open, body: writeDescription(open.body, { copies, tailId }) }),
+      const { state, closeReason: _reason, milestone, dueDate, estimate, ...open } = fields;
+      const created = await writeIssue(
+        (body) => client.post('/issues', body),
+        issueBody(
+          {
+            ...open,
+            body: writeDescription(open.body, { copies, tailId }),
+            ...(milestone !== null && { milestone }),
+            ...(dueDate !== null && { dueDate }),
+            ...(estimate !== null && { estimate }),
+          },
+          milestoneId,
+        ),
       );
-      const created = toIssue(parse(Issue, data));
       if (state === 'open') return created;
       const { data: closed } = await client.put(iidPath(created.externalId), {
         state_event: 'close',
@@ -315,13 +276,45 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       return toIssue(parse(Issue, closed));
     },
 
-    async updateIssue({ connection, signal, externalId, patch, copies }) {
-      const body =
-        patch.body === undefined
-          ? patch
-          : { ...patch, body: writeDescription(patch.body, { copies }) };
-      const { data } = await api(connection, signal).put(iidPath(externalId), issueBody(body));
-      return toIssue(parse(Issue, data));
+    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId }) {
+      const client = api(connection, signal);
+      const { closeReason: _reason, ...carried } = patch;
+      const fields =
+        carried.body === undefined
+          ? carried
+          : { ...carried, body: writeDescription(carried.body, { copies }) };
+      return writeIssue(
+        (body) => client.put(iidPath(externalId), body),
+        issueBody(fields, milestoneId),
+      );
+    },
+
+    async listMilestones({ connection, signal }) {
+      const milestones: ExternalMilestone[] = [];
+      for await (const page of api(connection, signal).pages('/milestones', {})) {
+        for (const data of page) milestones.push(toMilestone(data));
+      }
+      return milestones;
+    },
+
+    async createMilestone({ connection, signal, fields }) {
+      const client = api(connection, signal);
+      const { state, ...open } = fields;
+      const { data } = await client.post('/milestones', milestoneBody(open));
+      const created = toMilestone(data);
+      if (state === 'open') return created;
+      const { data: closed } = await client.put(milestonePath(created.externalId), {
+        state_event: 'close',
+      });
+      return toMilestone(closed);
+    },
+
+    async updateMilestone({ connection, signal, externalId, patch }) {
+      const { data } = await api(connection, signal).put(
+        milestonePath(externalId),
+        milestoneBody(patch),
+      );
+      return toMilestone(data);
     },
 
     async getPullRequest({ connection, signal, externalId }) {

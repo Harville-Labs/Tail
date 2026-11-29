@@ -1,4 +1,5 @@
 import {
+  closeReasonOf,
   IssueId,
   merge,
   type SyncConflict,
@@ -16,8 +17,10 @@ import type { ExternalIssue } from '../providers/types.ts';
 import { recordActivity } from '../services/activity.ts';
 import type { IssueView, NewExternalLink } from '../services/index.ts';
 import { issueLinkCount, linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
+import { carriedFields, creatableFields, rememberUnsupported } from './carried.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
+import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
 
 type LinkRow = typeof externalLinks.$inferSelect;
 
@@ -30,7 +33,11 @@ function localSide(issue: IssueView): SyncSide {
       title: issue.title,
       body: issue.body,
       state: syncStateOf(issue.status),
+      closeReason: closeReasonOf(issue.status),
       labels: issue.labels.map((label) => label.name),
+      milestone: issue.milestone?.title ?? null,
+      dueDate: issue.dueDate,
+      estimate: issue.estimate,
     },
     updatedAt: issue.updatedAt,
   };
@@ -88,17 +95,41 @@ async function workflow(env: SyncEnv) {
   return toWorkflow(await env.services.statuses.list(env.actor, env.projectId));
 }
 
-async function applyLocal(env: SyncEnv, issue: IssueView, patch: Partial<SyncedFields>) {
-  const state = patch.state;
-  const status =
-    state === undefined ? undefined : statusForSyncState(await workflow(env), state, issue.status);
+async function applyLocal(
+  env: SyncEnv,
+  issue: IssueView,
+  remote: ExternalIssue,
+  patch: Partial<SyncedFields>,
+) {
+  const closing = patch.state !== undefined || patch.closeReason !== undefined;
+  const status = closing
+    ? statusForSyncState(
+        await workflow(env),
+        patch.state ?? syncStateOf(issue.status),
+        issue.status,
+        patch.closeReason ?? null,
+      )
+    : undefined;
+  const milestone =
+    patch.milestone === undefined || patch.milestone === null
+      ? patch.milestone
+      : await localMilestoneFor(env, remote.milestoneId, patch.milestone);
   await env.services.issues.update(env.actor, issue.id, {
     version: issue.version,
     ...(patch.title !== undefined && { title: patch.title }),
     ...(patch.body !== undefined && { body: patch.body }),
     ...(status && { status: status.id }),
     ...(patch.labels !== undefined && { labelIds: await labelIds(env, patch.labels) }),
+    ...(milestone !== undefined && { milestone }),
+    ...(patch.dueDate !== undefined && { dueDate: patch.dueDate }),
+    ...(patch.estimate !== undefined && { estimate: patch.estimate }),
   });
+}
+
+/** The provider's id for the milestone a patch sets, linking or creating its copy. */
+async function milestoneIdFor(env: SyncEnv, patch: Partial<SyncedFields>) {
+  if (patch.milestone === undefined) return undefined;
+  return patch.milestone === null ? null : remoteMilestoneFor(env, patch.milestone);
 }
 
 async function recordConflicts(env: SyncEnv, issueId: IssueId, conflicts: SyncConflict[]) {
@@ -187,11 +218,13 @@ async function reconcile(
   if (!link.issueId) throw new Error(`External link ${link.id} has no issue.`);
   if (link.externalUpdatedAt && remote.updatedAt < link.externalUpdatedAt) return false;
   const remerges = options.remerges ?? 0;
+  const base = SyncedFields.parse(link.baseSnapshot);
+  const fields = carriedFields(env, remote.fields);
+  if (fields.milestone !== null && fields.milestone !== base.milestone) {
+    await localMilestoneFor(env, remote.milestoneId, fields.milestone);
+  }
   const issue = await env.services.issues.get(env.actor, link.issueId);
-  const result = merge(SyncedFields.parse(link.baseSnapshot), localSide(issue), {
-    fields: remote.fields,
-    updatedAt: remote.updatedAt,
-  });
+  const result = merge(base, localSide(issue), { fields, updatedAt: remote.updatedAt });
   const copies = await copiesOf(env, issue.id);
   const toRemote =
     result.toRemote.body === undefined && !sameCopies(remote.copies, copies)
@@ -210,14 +243,17 @@ async function reconcile(
   }
   let latest = remote;
   if (writes) {
+    const milestoneId = await milestoneIdFor(env, toRemote);
     latest = await env.provider.updateIssue({
       connection: env.connection,
       externalId: remote.externalId,
       patch: toRemote,
       copies,
+      ...(milestoneId !== undefined && { milestoneId }),
     });
+    await rememberUnsupported(env, toRemote, latest.fields);
   }
-  if (!isEmpty(result.toLocal)) await applyLocal(env, issue, result.toLocal);
+  if (!isEmpty(result.toLocal)) await applyLocal(env, issue, remote, result.toLocal);
   if (remote.author && !issue.externalAuthor && issue.source === env.integration.provider) {
     await env.services.issues.attributeExternal(env.actor, issue.id, remote.author);
   }
@@ -277,14 +313,25 @@ export async function syncRemoteIssue(
   const scope = { state: remote.fields.state, updatedAt: remote.updatedAt };
   if (!shouldImport(env.importRule, scope)) return false;
   const statuses = await workflow(env);
+  const fields = carriedFields(env, remote.fields);
   const issue = await env.services.issues.create(
     env.actor,
     env.projectId,
     {
-      title: remote.fields.title,
-      body: remote.fields.body,
-      status: statusForSyncState(statuses, remote.fields.state, statuses.defaults.triage).id,
-      labelIds: await labelIds(env, remote.fields.labels),
+      title: fields.title,
+      body: fields.body,
+      status: statusForSyncState(
+        statuses,
+        fields.state,
+        statuses.defaults.triage,
+        fields.closeReason ?? null,
+      ).id,
+      labelIds: await labelIds(env, fields.labels),
+      ...(fields.milestone !== null && {
+        milestone: await localMilestoneFor(env, remote.milestoneId, fields.milestone),
+      }),
+      ...(fields.dueDate != null && { dueDate: fields.dueDate }),
+      ...(fields.estimate != null && { estimate: fields.estimate }),
       ...(remote.author && { externalAuthor: remote.author }),
     },
     { link: linkFor(env, remote) },
@@ -345,11 +392,14 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     return;
   }
   const issue = await env.services.issues.get(env.actor, issueId);
+  const fields = creatableFields(env, localSide(issue).fields);
   const remote = await env.provider.createIssue({
     connection: env.connection,
-    fields: localSide(issue).fields,
+    fields,
     tailId: issueId,
     copies: await copiesOf(env, issueId),
+    milestoneId: fields.milestone === null ? null : await remoteMilestoneFor(env, fields.milestone),
   });
+  await rememberUnsupported(env, fields, remote.fields);
   await adopt(env, issueId, remote);
 }

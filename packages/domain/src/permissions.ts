@@ -13,6 +13,7 @@ export const ACTIONS = [
   'issue.triage',
   'label.manage',
   'status.manage',
+  'milestone.manage',
   'intake.manage',
   'integration.manage',
   'notification.manage',
@@ -39,6 +40,7 @@ const MAINTAINER: readonly Action[] = [
   ...MEMBER,
   'label.manage',
   'status.manage',
+  'milestone.manage',
   'intake.manage',
   'integration.manage',
   'notification.manage',
@@ -63,6 +65,7 @@ export const SYNC_ACTIONS: ReadonlySet<Action> = new Set([
   'comment.read',
   'comment.create',
   'label.manage',
+  'milestone.manage',
 ]);
 
 export function can(role: ProjectRole, action: Action): boolean {

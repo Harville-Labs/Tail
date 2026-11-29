@@ -96,8 +96,34 @@ describe('inboxSummary', () => {
 
   test('a status change names the statuses as they were called at the time', () => {
     const status = { from: statusRef('Todo'), to: { ...statusRef('Done'), name: 'Shipped' } };
-    expect(inboxSummary({ kind: 'issue.changed', status, assignee: null }, ME, nameOf)).toBe(
+    const change = { kind: 'issue.changed' as const, status, assignee: null };
+    expect(inboxSummary({ ...change, milestone: null, dueDate: null }, ME, nameOf)).toBe(
       'changed the status from Todo to Shipped',
     );
+  });
+
+  test('milestone and due date changes say where the issue went and when it is due', () => {
+    const change = { kind: 'issue.changed' as const, status: null, assignee: null };
+    expect(
+      inboxSummary({ ...change, milestone: { from: null, to: 'v1.0' }, dueDate: null }, ME, nameOf),
+    ).toBe('added it to milestone v1.0');
+    expect(
+      inboxSummary(
+        {
+          ...change,
+          milestone: { from: 'v1.0', to: null },
+          dueDate: { from: null, to: '2026-12-01' },
+        },
+        ME,
+        nameOf,
+      ),
+    ).toBe('removed it from milestone v1.0 and set the due date to Dec 1, 2026');
+    expect(
+      inboxSummary(
+        { ...change, milestone: null, dueDate: { from: '2026-12-01', to: null } },
+        ME,
+        nameOf,
+      ),
+    ).toBe('removed the due date');
   });
 });

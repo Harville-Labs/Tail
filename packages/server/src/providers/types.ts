@@ -1,7 +1,9 @@
 import {
   type ClosingSyntax,
   ExternalAuthor,
+  type MilestoneFields,
   type PullRequestState,
+  type RemoteFields,
   type SyncedFields,
 } from '@tail/domain';
 
@@ -30,11 +32,22 @@ export type ProviderConnection = {
 /** What `ensureWebhook` did: added one, found one, or nothing because the provider routes them itself. */
 export type WebhookSetup = 'created' | 'exists' | 'managed';
 
+/** How the provider says a closed issue closed. GitHub only; GitLab has no close reason. */
+export type ProviderCloseReason = 'completed' | 'not_planned' | 'duplicate';
+
 export type ExternalIssue = {
   externalId: string;
   number: number;
   url: string;
-  fields: SyncedFields;
+  /** The synced fields, leaving out any the provider doesn't carry. */
+  fields: RemoteFields;
+  /** The provider's id of the issue's milestone, to find its copy. */
+  milestoneId: string | null;
+  /**
+   * The provider's own close reason, including ones Tail's `closeReason` folds: a GitHub issue
+   * closed as a duplicate reads as `not_planned` in `fields`.
+   */
+  stateReason: ProviderCloseReason | null;
   updatedAt: Date;
   /** The Tail issue this was created from, read from its hidden marker. */
   tailId: string | null;
@@ -52,6 +65,14 @@ export function externalAuthor(name: string | undefined, url: string | undefined
     ? withUrl.data
     : (ExternalAuthor.safeParse({ name, url: null }).data ?? null);
 }
+
+/** A repository's milestone. */
+export type ExternalMilestone = {
+  externalId: string;
+  url: string;
+  fields: MilestoneFields;
+  updatedAt: Date;
+};
 
 /** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
 export type IssuePage = {
@@ -162,12 +183,33 @@ export interface IssueProvider {
    * footer and marker are Tail's: reads strip them from the body.
    */
   createIssue(
-    input: Call & { fields: SyncedFields; tailId: string; copies: readonly string[] },
+    input: Call & {
+      fields: SyncedFields;
+      tailId: string;
+      copies: readonly string[];
+      /** The provider's id of `fields.milestone`, found or created by the sync service. */
+      milestoneId: string | null;
+    },
   ): Promise<ExternalIssue>;
-  /** Writes the patched fields; a patched body is written with a footer listing `copies`. */
+  /**
+   * Writes the patched fields; a patched body is written with a footer listing `copies`. A field
+   * the provider doesn't carry is not written. When the patch has a milestone, `milestoneId` is
+   * the provider's id for it.
+   */
   updateIssue(
-    input: Call & { externalId: string; patch: Partial<SyncedFields>; copies: readonly string[] },
+    input: Call & {
+      externalId: string;
+      patch: Partial<SyncedFields>;
+      copies: readonly string[];
+      milestoneId?: string | null;
+    },
   ): Promise<ExternalIssue>;
+  /** Every milestone of the repository, open and closed. */
+  listMilestones(input: Call): Promise<ExternalMilestone[]>;
+  createMilestone(input: Call & { fields: MilestoneFields }): Promise<ExternalMilestone>;
+  updateMilestone(
+    input: Call & { externalId: string; patch: Partial<MilestoneFields> },
+  ): Promise<ExternalMilestone>;
   getPullRequest(input: Call & { externalId: string }): Promise<ExternalPullRequest | null>;
   /** Pull requests updated at or after `since`, most recently updated first. */
   listPullRequestsUpdatedSince(input: Call & { since: Date }): AsyncIterable<ExternalPullRequest>;

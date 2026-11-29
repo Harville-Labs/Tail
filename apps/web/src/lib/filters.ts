@@ -6,6 +6,9 @@ import {
   type IssueType as Type,
   UserId,
 } from '@tail/domain';
+import type { Services } from '@tail/server';
+
+export type DueFilter = NonNullable<NonNullable<Parameters<Services['issues']['list']>[2]>['due']>;
 
 type Schema<T> = { safeParse(value: unknown): { success: boolean; data?: T } };
 
@@ -15,6 +18,20 @@ export type AssigneeFilter = 'none' | string | null;
 export const ISSUE_STATES = ['open', 'closed', 'all'] as const;
 export type IssueState = (typeof ISSUE_STATES)[number];
 
+export const DUE_LABELS: Record<DueFilter, string> = {
+  overdue: 'Overdue',
+  soon: 'Due soon',
+  set: 'Has a due date',
+  none: 'No due date',
+};
+const DUE_FILTERS = Object.keys(DUE_LABELS) as DueFilter[];
+
+export const SORTS = ['number', 'due'] as const;
+export type IssueSort = (typeof SORTS)[number];
+
+/** `none` means issues with no milestone; any other string is a milestone title. */
+export type MilestoneFilter = 'none' | string | null;
+
 export type IssueFilters = {
   state: IssueState;
   /** Status ids. */
@@ -23,7 +40,10 @@ export type IssueFilters = {
   type: Type[];
   assignee: AssigneeFilter;
   label: string | null;
+  milestone: MilestoneFilter;
+  due: DueFilter | null;
   q: string;
+  sort: IssueSort;
 };
 
 export const EMPTY_FILTERS: IssueFilters = {
@@ -33,7 +53,10 @@ export const EMPTY_FILTERS: IssueFilters = {
   type: [],
   assignee: null,
   label: null,
+  milestone: null,
+  due: null,
   q: '',
+  sort: 'number',
 };
 
 function many<T extends string>(params: URLSearchParams, name: string, schema: Schema<T>): T[] {
@@ -57,7 +80,10 @@ export function parseFilters(params: URLSearchParams): IssueFilters {
     type: many(params, 'type', IssueType),
     assignee: assignee(params.get('assignee')),
     label: params.get('label')?.trim() || null,
+    milestone: params.get('milestone')?.trim().slice(0, 255) || null,
+    due: DUE_FILTERS.find((d) => d === params.get('due')) ?? null,
     q: params.get('q')?.trim().slice(0, 200) ?? '',
+    sort: SORTS.find((s) => s === params.get('sort')) ?? 'number',
   };
 }
 
@@ -69,7 +95,10 @@ export function filtersToSearch(filters: IssueFilters): string {
   if (filters.type.length) params.set('type', filters.type.join(','));
   if (filters.assignee) params.set('assignee', filters.assignee);
   if (filters.label) params.set('label', filters.label);
+  if (filters.milestone) params.set('milestone', filters.milestone);
+  if (filters.due) params.set('due', filters.due);
   if (filters.q) params.set('q', filters.q);
+  if (filters.sort !== 'number') params.set('sort', filters.sort);
   const text = params.toString();
   return text ? `?${text}` : '';
 }
@@ -81,6 +110,8 @@ export function activeFilterCount(filters: IssueFilters): number {
     filters.type.length +
     (filters.assignee ? 1 : 0) +
     (filters.label ? 1 : 0) +
+    (filters.milestone ? 1 : 0) +
+    (filters.due ? 1 : 0) +
     (filters.q ? 1 : 0)
   );
 }
@@ -96,7 +127,10 @@ export type ListInput = {
   type?: Type[];
   assigneeId?: UserId | null;
   label?: string;
+  milestone?: string | null;
+  due?: DueFilter;
   q?: string;
+  sort?: 'due';
 };
 
 /** The service's list input for these filters. */
@@ -110,6 +144,9 @@ export function toListInput(filters: IssueFilters): ListInput {
     input.assigneeId = filters.assignee === 'none' ? null : UserId.parse(filters.assignee);
   }
   if (filters.label) input.label = filters.label;
+  if (filters.milestone) input.milestone = filters.milestone === 'none' ? null : filters.milestone;
+  if (filters.due) input.due = filters.due;
   if (filters.q) input.q = filters.q;
+  if (filters.sort === 'due') input.sort = 'due';
   return input;
 }

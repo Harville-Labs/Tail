@@ -1,8 +1,10 @@
 import {
+  closeReasonOf,
   type ImportRule,
   type IntegrationId,
   normalizeLabels,
   type ProjectId,
+  type RemoteFields,
   type SyncedFields,
   shouldImport,
   syncStateOf,
@@ -14,8 +16,17 @@ import { externalLinks, issueEvents, issues } from '../../db/schema/index.ts';
 import type { Services } from '../../services/index.ts';
 import type { FakeProvider } from '../fake-provider.ts';
 
-const show = (f: SyncedFields) =>
-  JSON.stringify([f.title, f.body, f.state, normalizeLabels(f.labels)]);
+const show = (f: RemoteFields) =>
+  JSON.stringify([
+    f.title,
+    f.body,
+    f.state,
+    f.closeReason,
+    normalizeLabels(f.labels),
+    f.milestone,
+    f.dueDate,
+    f.estimate,
+  ]);
 
 /**
  * Every way Tail and the provider still disagree, as readable lines; empty when converged.
@@ -104,7 +115,11 @@ export async function divergence(input: {
       title: view.title,
       body: view.body,
       state: syncStateOf(view.status),
+      closeReason: closeReasonOf(view.status),
       labels: normalizeLabels(view.labels.map((label) => label.name)),
+      milestone: view.milestone?.title ?? null,
+      dueDate: view.dueDate,
+      estimate: view.estimate,
     };
     const theirs = remote.fields;
     if (show(local) !== show(theirs)) {

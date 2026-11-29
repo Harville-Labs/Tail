@@ -1,11 +1,15 @@
 import {
   CommentId,
+  DueDate,
+  Estimate,
   InboxReason,
   IntegrationId,
   IssueId,
   IssuePriority,
   IssueType,
   LabelId,
+  MilestoneId,
+  MilestoneState,
   MyIssueView,
   NotificationId,
   ProjectId,
@@ -21,10 +25,13 @@ import {
 import {
   CreateCommentInput,
   CreateIssueInput,
+  CreateMilestoneInput,
   MarkInboxReadInput,
+  MilestoneInput,
   RepositoryRef,
   RepositoryRefs,
   UpdateIssueInput,
+  UpdateMilestoneInput,
 } from '@tail/server';
 import { z } from 'zod';
 import 'zod-openapi';
@@ -91,6 +98,40 @@ export const Status = z
   })
   .meta({ id: 'Status', description: 'One of a project’s workflow statuses.' });
 
+const DueDateField = DueDate.meta({ description: 'A calendar date.', example: '2026-12-01' });
+
+const MilestoneRef = z
+  .object({
+    id: MilestoneId,
+    title: z.string().meta({ example: 'v1.0' }),
+    state: MilestoneState,
+    dueDate: DueDateField.nullable(),
+  })
+  .meta({ id: 'MilestoneRef' });
+
+export const Milestone = z
+  .object({
+    id: MilestoneId,
+    projectId: ProjectId,
+    title: z.string().meta({ example: 'v1.0' }),
+    description: z.string().meta({ description: 'Markdown.' }),
+    dueDate: DueDateField.nullable(),
+    state: MilestoneState,
+    createdAt: Timestamp,
+    updatedAt: Timestamp,
+    progress: z
+      .object({
+        total: z.number().int().meta({ description: 'Issues in the milestone.' }),
+        closed: z.number().int().meta({ description: 'Those in a closed status.' }),
+        points: z
+          .object({ total: z.number().int(), closed: z.number().int() })
+          .nullable()
+          .meta({ description: 'Estimate totals; null when no issue has an estimate.' }),
+      })
+      .meta({ description: 'Issues and estimate points closed, out of the total.' }),
+  })
+  .meta({ id: 'Milestone' });
+
 export const Issue = z
   .object({
     id: IssueId,
@@ -117,6 +158,9 @@ export const Issue = z
     updatedAt: Timestamp,
     closedAt: Timestamp.nullable(),
     labels: z.array(Label),
+    milestone: MilestoneRef.nullable(),
+    dueDate: DueDateField.nullable(),
+    estimate: Estimate.nullable().meta({ description: 'Points.' }),
   })
   .meta({ id: 'Issue' });
 
@@ -212,7 +256,8 @@ export const ProjectList = z.object({ projects: z.array(Project) });
 export const IssuePage = z.object({
   issues: z.array(Issue),
   nextCursor: z.number().int().nullable().meta({
-    description: 'Pass as `cursor` to get the next page; null on the last page.',
+    description:
+      'Pass as `cursor` to get the next page; null on the last page. With `sort=due` it is an offset.',
   }),
 });
 export const MyIssuePage = z.object({
@@ -228,6 +273,9 @@ export const StatusList = z.object({
 });
 export const MemberList = z.object({ members: z.array(Member) });
 export const AttachmentList = z.object({ attachments: z.array(Attachment) });
+export const MilestoneList = z.object({
+  milestones: z.array(Milestone).meta({ description: 'Open first, then by due date and title.' }),
+});
 
 export const Notification = z
   .object({
@@ -266,8 +314,13 @@ export const MarkedRead = z.object({
   updated: z.number().int().meta({ description: 'How many unread entries are now read.' }),
 });
 
+const MilestoneField = MilestoneInput.nullable()
+  .optional()
+  .meta({ description: 'A milestone title or id; null removes it.', example: 'v1.0' });
+
 export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
   .extend({
+    milestone: MilestoneField,
     repositories: RepositoryRefs.optional().meta({
       description:
         'The connected repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps it in Tail only. Omit it to use the repositories selected by default.',
@@ -275,11 +328,17 @@ export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
   })
   .meta({
     id: 'CreateIssue',
-    description: 'Status, priority, assignee, and labels need the triage permission.',
+    description:
+      'Status, priority, assignee, labels, milestone, due date, and estimate need the triage permission.',
   });
-export const UpdateIssueBody = UpdateIssueInput.meta({
+export const UpdateIssueBody = UpdateIssueInput.extend({ milestone: MilestoneField }).meta({
   id: 'UpdateIssue',
   description: 'Send the `version` you read. A stale version answers 409 and changes nothing.',
+});
+export const CreateMilestoneBody = CreateMilestoneInput.meta({ id: 'CreateMilestone' });
+export const UpdateMilestoneBody = UpdateMilestoneInput.meta({
+  id: 'UpdateMilestone',
+  description: 'Send only the fields to change. A `dueDate` of null removes it.',
 });
 export const CreateCommentBody = CreateCommentInput.omit({ externalAuthor: true }).meta({
   id: 'CreateComment',
@@ -290,6 +349,10 @@ export const UploadQuery = z.object({
   filename: z.string().min(1).max(200).meta({ example: 'screenshot.png' }),
 });
 export const IssueKeyParam = z.object({ key: z.string().meta({ example: 'TAIL-12' }) });
+export const MilestoneIdParam = z.object({ id: MilestoneId });
+export const ListMilestonesQuery = z.object({
+  state: MilestoneState.optional().meta({ description: '`open` or `closed`; both when omitted.' }),
+});
 
 function list<T extends z.ZodType<unknown, string>>(item: T) {
   return z
@@ -321,6 +384,21 @@ export const ListIssuesQuery = z.object({
     .meta({ description: 'A user id, or `none` for unassigned issues.' }),
   label: z.string().trim().min(1).optional().meta({ description: 'A label name.' }),
   q: z.string().trim().min(1).max(200).optional().meta({ description: 'Text in title or body.' }),
+  milestone: MilestoneInput.optional()
+    .transform((value) => (value === 'none' ? null : value))
+    .meta({ description: 'A milestone title or id, or `none` for issues without a milestone.' }),
+  due: z.enum(['overdue', 'soon', 'set', 'none']).optional().meta({
+    description:
+      '`overdue`: open and past the due date. `soon`: open and due today or in the next three days. `set` and `none`: has a due date or not.',
+  }),
+  today: DueDate.optional().meta({
+    description: 'Your calendar date, for `overdue` and `soon`. Defaults to today in UTC.',
+    example: '2026-11-29',
+  }),
+  sort: z.enum(['number', 'due']).optional().meta({
+    description:
+      '`number` (the default) is newest first; `due` is soonest due date first, undated last.',
+  }),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.coerce.number().int().positive().optional(),
 });

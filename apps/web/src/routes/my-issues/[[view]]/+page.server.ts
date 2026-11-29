@@ -13,9 +13,19 @@ function viewFrom(param: string | undefined): MyIssueView {
   return view.data;
 }
 
-/** The filters My issues offers: everything but status and assignee, which vary by project. */
+/**
+ * The filters My issues offers: everything but status, assignee, and milestone, which vary by
+ * project, and the due date filter and sort.
+ */
 function filtersFrom(params: URLSearchParams): IssueFilters {
-  return { ...parseFilters(params), status: [], assignee: null };
+  return {
+    ...parseFilters(params),
+    status: [],
+    assignee: null,
+    milestone: null,
+    due: null,
+    sort: 'number',
+  };
 }
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {

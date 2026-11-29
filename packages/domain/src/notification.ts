@@ -1,4 +1,5 @@
 import { type IssueType, type Source, TYPE_LABELS } from './issue.ts';
+import { formatDueDate } from './planning.ts';
 import type { StatusRef } from './status.ts';
 
 export type NotificationIssue = {
@@ -7,6 +8,8 @@ export type NotificationIssue = {
   status: StatusRef;
   type: IssueType;
   source: Source;
+  milestone: { title: string } | null;
+  dueDate: string | null;
 };
 
 /** A linked external record: an issue, or a pull or merge request, with its state if it has one. */
@@ -69,7 +72,7 @@ function linkLabel(link: NotificationLink): string {
 }
 
 /** The issue fields `renderNotification` shows; a change to one must edit the posted message. */
-export const NOTIFIED_ISSUE_FIELDS = ['title', 'status', 'type'] as const;
+export const NOTIFIED_ISSUE_FIELDS = ['title', 'status', 'type', 'milestone', 'dueDate'] as const;
 
 /** Renders the one message a channel shows for an issue, from the issue's current state. */
 export function renderNotification(input: NotificationInput): NotificationMessage {
@@ -85,6 +88,8 @@ export function renderNotification(input: NotificationInput): NotificationMessag
       { label: 'Status', value: issue.status.name },
       { label: 'Type', value: TYPE_LABELS[issue.type] },
       { label: 'Reported', value: SOURCE_LABELS[issue.source] },
+      ...(issue.milestone ? [{ label: 'Milestone', value: issue.milestone.title }] : []),
+      ...(issue.dueDate ? [{ label: 'Due', value: formatDueDate(issue.dueDate) }] : []),
     ],
     links: input.links.map((link) => ({ label: linkLabel(link), url: link.externalUrl })),
     fallback: `${heading}: ${issue.key} ${issue.title}`,

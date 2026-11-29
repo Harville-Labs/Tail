@@ -15,6 +15,8 @@ const message = renderNotification({
     status: statusRef('Triage'),
     type: 'feedback',
     source: 'intake',
+    milestone: null,
+    dueDate: null,
   },
   project: { key: 'SHOP', name: 'Shop' },
   issueUrl: 'https://tail.example/projects/SHOP/issues/3',

@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { IssuePriority, StatusCategory } from '@tail/domain';
 import { formatDate } from '#lib/issues.ts';
+import IssuePlanning from './IssuePlanning.svelte';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
 import StatusIcon from './StatusIcon.svelte';
@@ -8,6 +9,7 @@ import StatusIcon from './StatusIcon.svelte';
 let {
   issue,
   href,
+  showMilestone = true,
 }: {
   issue: {
     key: string;
@@ -17,8 +19,12 @@ let {
     assignee: { name: string } | null;
     labels: { id: string; name: string; color: string }[];
     createdAt: Date;
+    milestone: { title: string } | null;
+    dueDate: string | null;
+    estimate: number | null;
   };
   href: string;
+  showMilestone?: boolean;
 } = $props();
 </script>
 
@@ -33,6 +39,7 @@ let {
     <span class="text-foreground-muted sm:hidden">{issue.key}</span>
     {issue.title}
   </span>
+  <span class="hidden shrink-0 sm:flex"><IssuePlanning {issue} {showMilestone} /></span>
   <span class="hidden shrink-0 gap-1 md:flex">
     {#each issue.labels.slice(0, 3) as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
   </span>

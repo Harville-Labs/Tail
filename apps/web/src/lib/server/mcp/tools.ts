@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { IssuePriority, IssueType } from '@tail/domain';
+import { DueDate, Estimate, IssuePriority, IssueType, MilestoneState } from '@tail/domain';
 import { ConflictError, ServiceError } from '@tail/server';
 import { z } from 'zod';
 import { registerAttachmentTools } from './attachment-tools.ts';
@@ -9,6 +9,7 @@ import {
   issueOutput,
   issuesOutput,
   labelsOutput,
+  milestonesOutput,
   projectsOutput,
   statusesOutput,
   type ToolOutput,
@@ -29,6 +30,23 @@ const assignee = z
   .min(1)
   .max(254)
   .describe('"me", "none", or the email of a project member.');
+const milestoneTitle = z.string().min(1).max(255);
+const planning = {
+  milestone: milestoneTitle
+    .nullable()
+    .optional()
+    .describe('A milestone title from list_milestones; null removes it.'),
+  due_date: DueDate.nullable().optional().describe('A date like 2026-12-01; null removes it.'),
+  estimate: Estimate.nullable().optional().describe('Points, a whole number; null removes it.'),
+};
+
+function planningInput(args: {
+  milestone?: string | null | undefined;
+  due_date?: string | null | undefined;
+  estimate?: number | null | undefined;
+}) {
+  return { milestone: args.milestone, dueDate: args.due_date, estimate: args.estimate };
+}
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const ADD = {
@@ -79,6 +97,15 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
           .max(10)
           .optional()
           .describe('Has all of these labels.'),
+        milestone: milestoneTitle
+          .optional()
+          .describe('A milestone title, or "none" for issues without a milestone.'),
+        due: z
+          .enum(['overdue', 'soon', 'set', 'none'])
+          .optional()
+          .describe(
+            'overdue: open and past the due date. soon: open and due within three days. set or none: has a due date or not.',
+          ),
         limit: z.number().int().min(1).max(100).default(20),
         cursor: z.number().int().positive().optional().describe('From a previous page.'),
       },
@@ -91,6 +118,10 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
           q: args.text,
           status: args.status,
           labels: args.labels,
+          ...(args.milestone !== undefined && {
+            milestone: args.milestone === 'none' ? null : args.milestone,
+          }),
+          due: args.due,
           limit: args.limit,
           cursor: args.cursor,
           ...(args.assignee !== undefined && {
@@ -137,6 +168,23 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
   );
 
   server.registerTool(
+    'list_milestones',
+    {
+      title: 'List milestones',
+      description:
+        'Lists the milestones of a project, open first and then by due date, each with its due date and how many of its issues and estimate points are closed. Use these titles for milestone in search_issues, create_issue, and update_issue.',
+      inputSchema: { project: projectKey, state: MilestoneState.optional() },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        const milestones = await services.milestones.list(actor, project.id, { state: args.state });
+        return milestonesOutput(project.key, milestones);
+      }),
+  );
+
+  server.registerTool(
     'list_statuses',
     {
       title: 'List statuses',
@@ -161,7 +209,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Create issue',
       description:
-        'Creates an issue. Setting status, priority, labels, or assignee needs a member role or higher; without them it lands in triage.',
+        'Creates an issue. Setting status, priority, labels, assignee, milestone, due date, or estimate needs a member role or higher; without them it lands in triage.',
       inputSchema: {
         project: projectKey,
         title: z.string().min(1).max(256),
@@ -171,6 +219,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
         priority: IssuePriority.optional(),
         labels: labelNames.optional().describe('Label names that already exist in the project.'),
         assignee: assignee.optional(),
+        ...planning,
         repositories: z
           .array(z.string().min(1).max(300))
           .max(20)
@@ -190,6 +239,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
           type: args.type,
           status: args.status,
           priority: args.priority,
+          ...planningInput(args),
           ...(args.labels !== undefined && { labelIds: await labelIds(ctx, project, args.labels) }),
           ...(args.assignee !== undefined && {
             assigneeId: await assigneeId(ctx, project, args.assignee),
@@ -216,6 +266,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
         priority: IssuePriority.optional(),
         labels: labelNames.optional(),
         assignee: assignee.optional(),
+        ...planning,
       },
       annotations: {
         readOnlyHint: false,
@@ -235,6 +286,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
             body: args.body,
             status: args.status,
             priority: args.priority,
+            ...planningInput(args),
             ...(args.labels !== undefined && {
               labelIds: await labelIds(ctx, project, args.labels),
             }),

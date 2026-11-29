@@ -9,6 +9,8 @@ const feedback: NotificationInput = {
     status: statusRef('Triage'),
     type: 'feedback',
     source: 'intake',
+    milestone: null,
+    dueDate: null,
   },
   project: { key: 'TAIL', name: 'Shop' },
   issueUrl: 'https://tail.example/projects/TAIL/issues/12',
@@ -30,6 +32,17 @@ describe('renderNotification', () => {
       links: [],
       fallback: 'New feedback in Shop: TAIL-12 Checkout button does nothing',
     });
+  });
+
+  test('a milestone and due date are shown when the issue has them', () => {
+    const message = renderNotification({
+      ...feedback,
+      issue: { ...feedback.issue, milestone: { title: 'v1.0' }, dueDate: '2026-12-01' },
+    });
+    expect(message.fields.slice(3)).toEqual([
+      { label: 'Milestone', value: 'v1.0' },
+      { label: 'Due', value: 'Dec 1, 2026' },
+    ]);
   });
 
   test('linked issues and pull requests are listed with their kind, state, and URL', () => {

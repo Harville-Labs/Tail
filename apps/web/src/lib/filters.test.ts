@@ -62,6 +62,31 @@ describe('issue filters', () => {
     expect(parseFilters(new URLSearchParams('state=bogus')).state).toBe('open');
   });
 
+  test('milestone, due date, and due-date sort round-trip through the URL', () => {
+    const filters = {
+      ...EMPTY_FILTERS,
+      milestone: 'v1.0, beta',
+      due: 'overdue' as const,
+      sort: 'due' as const,
+    };
+    const search = filtersToSearch(filters);
+    expect(search).toBe('?milestone=v1.0%2C+beta&due=overdue&sort=due');
+    expect(parseFilters(new URLSearchParams(search))).toEqual(filters);
+    expect(activeFilterCount(filters)).toBe(2);
+    expect(toListInput(filters)).toEqual({
+      state: 'open',
+      milestone: 'v1.0, beta',
+      due: 'overdue',
+      sort: 'due',
+    });
+  });
+
+  test('a milestone of none asks for issues without one; unknown due and sort values drop', () => {
+    const filters = parseFilters(new URLSearchParams('milestone=none&due=later&sort=title'));
+    expect([filters.milestone, filters.due, filters.sort]).toEqual(['none', null, 'number']);
+    expect(toListInput(filters)).toEqual({ state: 'open', milestone: null });
+  });
+
   test('counts active filters and toggles values', () => {
     expect(activeFilterCount({ ...EMPTY_FILTERS, status: [TODO, DOING], q: 'x' })).toBe(3);
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);

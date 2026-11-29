@@ -1,7 +1,8 @@
 <script lang="ts">
 import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
 import { DropdownMenu } from '@sivir-ui/svelte';
-import type { IssuePriority, ProjectStatus } from '@tail/domain';
+import type { IssuePriority, ProjectStatus, StatusCategory } from '@tail/domain';
+import IssuePlanning from './IssuePlanning.svelte';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
 
@@ -21,10 +22,13 @@ let {
     id: string;
     key: string;
     title: string;
-    status: { id: string };
+    status: { id: string; category: StatusCategory };
     priority: IssuePriority;
     assignee: { name: string } | null;
     labels: { id: string; name: string; color: string }[];
+    milestone: { title: string } | null;
+    dueDate: string | null;
+    estimate: number | null;
   };
   href: string;
   statuses: readonly ProjectStatus[];
@@ -63,6 +67,9 @@ let {
   >
     {issue.title}
   </a>
+  {#if issue.milestone || issue.dueDate || issue.estimate !== null}
+    <div class="mt-2 flex"><IssuePlanning {issue} /></div>
+  {/if}
   {#if issue.labels.length}
     <div class="mt-2 flex flex-wrap gap-1">
       {#each issue.labels as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}

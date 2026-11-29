@@ -1,6 +1,7 @@
 import {
   type Actor,
   allows,
+  closeReasonOf,
   ExternalAuthor,
   type IssueId,
   IssuePriority,
@@ -16,7 +17,7 @@ import {
   syncStateOf,
   UserId,
 } from '@tail/domain';
-import { and, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import { intakeKeys, issueLabels, issues, memberships, projects } from '../db/schema/index.ts';
@@ -31,10 +32,12 @@ import {
   parseInput,
 } from './errors.ts';
 import { ListIssuesInput, listConditions } from './issue-filters.ts';
+import { milestoneChange, planningFields, resolveMilestone } from './issue-planning.ts';
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
 import { announceChange } from './live.ts';
+import type { MilestoneRef } from './milestones.ts';
 import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
 import { findStatus, loadStatuses, loadWorkflow, StatusInput, statusRef } from './statuses.ts';
 import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
@@ -51,6 +54,7 @@ export const CreateIssueInput = z.object({
   priority: IssuePriority.optional(),
   assigneeId: UserId.nullable().optional(),
   labelIds: z.array(LabelId).max(50).optional(),
+  ...planningFields,
   reporterEmail: z.email().max(254).optional(),
   externalAuthor: ExternalAuthor.optional(),
   /** Integration ids or `owner/name` paths; omitted means the repositories selected by default. */
@@ -67,6 +71,7 @@ export const UpdateIssueInput = z.object({
   priority: IssuePriority.optional(),
   assigneeId: UserId.nullable().optional(),
   labelIds: z.array(LabelId).max(50).optional(),
+  ...planningFields,
 });
 
 /** Why sync changed an issue, recorded on its `issue.updated` event. */
@@ -112,9 +117,18 @@ export function issueService(ctx: ServiceContext) {
       assertCanLink(actor, options.link);
       if (project.archivedAt) throw new ConflictError('This project is archived.');
       const data = parseInput(CreateIssueInput, input);
-      const triages = data.status ?? data.priority ?? data.assigneeId ?? data.labelIds;
+      const triages =
+        data.status ??
+        data.priority ??
+        data.assigneeId ??
+        data.labelIds ??
+        data.milestone ??
+        data.dueDate ??
+        data.estimate;
       if (triages !== undefined && !allows(access, 'issue.triage')) {
-        throw new ForbiddenError('You may not set status, priority, assignee, or labels.');
+        throw new ForbiddenError(
+          'You may not set status, priority, assignee, labels, milestone, due date, or estimate.',
+        );
       }
       if (data.reporterEmail !== undefined && actor.kind !== 'intake') {
         throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
@@ -138,6 +152,7 @@ export function issueService(ctx: ServiceContext) {
           : findStatus(workflow.statuses, data.status);
       const assigneeId = data.assigneeId ?? null;
       await assertAssignable(db, projectId, assigneeId);
+      const milestone = await resolveMilestone(db, projectId, data.milestone);
       const source = await sourceFor(db, actor);
       const targets =
         actor.kind === 'sync' ? [] : await chooseRepositories(db, projectId, data.repositories);
@@ -161,6 +176,9 @@ export function issueService(ctx: ServiceContext) {
             priority: data.priority ?? 'none',
             type: data.type ?? (actor.kind === 'intake' ? 'feedback' : 'task'),
             assigneeId,
+            milestoneId: milestone?.id ?? null,
+            dueDate: data.dueDate ?? null,
+            estimate: data.estimate ?? null,
             reporterId: actor.kind === 'user' ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
             externalAuthor: data.externalAuthor ?? null,
@@ -197,15 +215,23 @@ export function issueService(ctx: ServiceContext) {
       const { access } = await authorize(db, actor, projectId, 'issue.read');
       const f = parseInput(ListIssuesInput, input);
       const conditions = listConditions(db, projectId, f, await loadStatuses(db, projectId));
-      if (f.cursor) conditions.push(lt(issues.number, f.cursor));
+      const byDue = f.sort === 'due';
+      if (f.cursor && !byDue) conditions.push(lt(issues.number, f.cursor));
+      const offset = byDue ? (f.cursor ?? 0) : 0;
       const views = await loadIssueViews(db, {
         where: and(...conditions),
         limit: f.limit + 1,
+        offset,
         showReporterEmail: showEmail(access),
+        ...(byDue && { orderBy: [sql`${issues.dueDate} asc nulls last`, desc(issues.number)] }),
       });
       const page = views.slice(0, f.limit);
       const last = page.at(-1);
-      return { issues: page, nextCursor: views.length > f.limit && last ? last.number : null };
+      const more = views.length > f.limit && last;
+      return {
+        issues: page,
+        nextCursor: more ? (byDue ? offset + f.limit : last.number) : null,
+      };
     },
 
     /**
@@ -276,9 +302,11 @@ export function issueService(ctx: ServiceContext) {
       ) {
         throw new ForbiddenError('You may only edit the title and body of issues you reported.');
       }
-      const { version, title, body, labelIds, ...triage } = data;
+      const { version, title, body, labelIds, milestone: milestoneRef, ...triage } = data;
       if (
-        (labelIds !== undefined || Object.values(triage).some((v) => v !== undefined)) &&
+        (labelIds !== undefined ||
+          milestoneRef !== undefined ||
+          Object.values(triage).some((v) => v !== undefined)) &&
         !allows(access, 'issue.triage')
       ) {
         throw new ForbiddenError('You may not triage issues in this project.');
@@ -289,7 +317,8 @@ export function issueService(ctx: ServiceContext) {
         triage.status === undefined
           ? current.status
           : findStatus(await loadStatuses(db, projectId), triage.status);
-      const changes = diff(current, { title, body, ...triage, status });
+      const milestone = await resolveMilestone(db, projectId, milestoneRef);
+      const changes = diff(current, { title, body, ...triage, status, milestone });
       await db.transaction(async (tx) => {
         let labelsChanged = false;
         if (labelIds !== undefined) {
@@ -322,6 +351,7 @@ export function issueService(ctx: ServiceContext) {
             ...(title !== undefined && { title }),
             ...(body !== undefined && { body }),
             ...triage,
+            ...(milestone !== undefined && { milestoneId: milestone?.id ?? null }),
             statusId: status.id,
             closedAt,
             version: sql`${issues.version} + 1`,
@@ -340,10 +370,10 @@ export function issueService(ctx: ServiceContext) {
           payload: { changes, ...(options.reason && { reason: options.reason }) },
         });
         const syncedChanged =
-          changes.title !== undefined ||
-          changes.body !== undefined ||
+          SYNCED_CHANGES.some((field) => changes[field] !== undefined) ||
           labelsChanged ||
-          syncStateOf(status) !== syncStateOf(current.status);
+          syncStateOf(status) !== syncStateOf(current.status) ||
+          closeReasonOf(status) !== closeReasonOf(current.status);
         if (syncedChanged && (await isSynced(tx, issueId))) {
           await jobs.enqueue('sync.push-issue', { issueId }, { tx });
         }
@@ -389,6 +419,9 @@ function staleVersion(): ConflictError {
 
 type Change = { from: unknown; to: unknown } | { edited: true };
 
+/** Changes to these fields are pushed to linked provider issues. */
+const SYNCED_CHANGES = ['title', 'body', 'milestone', 'dueDate', 'estimate'] as const;
+
 function diff(
   current: IssueView,
   next: {
@@ -398,6 +431,9 @@ function diff(
     status: StatusRef;
     priority?: IssueView['priority'] | undefined;
     assigneeId?: UserId | null | undefined;
+    milestone?: MilestoneRef | null | undefined;
+    dueDate?: string | null | undefined;
+    estimate?: number | null | undefined;
   },
 ): Record<string, Change> {
   const changes: Record<string, Change> = {};
@@ -410,7 +446,13 @@ function diff(
   if (next.status.id !== current.status.id) {
     changes.status = { from: statusRef(current.status), to: statusRef(next.status) };
   }
-  for (const field of ['type', 'priority'] as const) {
+  if (next.milestone !== undefined && next.milestone?.id !== current.milestone?.id) {
+    changes.milestone = {
+      from: milestoneChange(current.milestone),
+      to: milestoneChange(next.milestone),
+    };
+  }
+  for (const field of ['type', 'priority', 'dueDate', 'estimate'] as const) {
     const value = next[field];
     if (value !== undefined && value !== current[field]) {
       changes[field] = { from: current[field], to: value };

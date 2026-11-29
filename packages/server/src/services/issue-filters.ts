@@ -1,4 +1,7 @@
 import {
+  addDays,
+  DUE_SOON_DAYS,
+  DueDate,
   IssuePriority,
   IssueType,
   type ProjectId,
@@ -7,11 +10,28 @@ import {
   SyncState,
   UserId,
 } from '@tail/domain';
-import { and, eq, ilike, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
-import { issueLabels, issues, labels, projectStatuses } from '../db/schema/index.ts';
+import { issueLabels, issues, labels, milestones, projectStatuses } from '../db/schema/index.ts';
+import { MilestoneInput } from './milestones.ts';
 import { findStatus, StatusInput } from './statuses.ts';
+
+export const DUE_FILTERS = ['overdue', 'soon', 'set', 'none'] as const;
+export type DueFilter = (typeof DUE_FILTERS)[number];
 
 export const ListIssuesInput = z.object({
   /** Status ids or names. */
@@ -24,11 +44,40 @@ export const ListIssuesInput = z.object({
   label: z.string().trim().min(1).optional(),
   labels: z.array(z.string().trim().min(1)).max(10).optional(),
   q: z.string().trim().min(1).max(200).optional(),
+  /** A milestone id or title; null means issues with no milestone. */
+  milestone: MilestoneInput.nullable().optional(),
+  /** `overdue` and `soon` match open issues only; `set` and `none` match any. */
+  due: z.enum(DUE_FILTERS).optional(),
+  /** The caller's date for `due`; today in UTC when omitted. */
+  today: DueDate.optional(),
+  /** `due` sorts by due date, soonest first and undated last; its cursor is an offset. */
+  sort: z.enum(['number', 'due']).default('number'),
   limit: z.number().int().min(1).max(200).default(50),
   cursor: z.number().int().positive().optional(),
 });
 
 export type ListFilters = z.output<typeof ListIssuesInput>;
+
+function dueCondition(due: DueFilter, today: string): SQL | undefined {
+  switch (due) {
+    case 'overdue':
+      return and(isNull(issues.closedAt), lt(issues.dueDate, today));
+    case 'soon':
+      return and(
+        isNull(issues.closedAt),
+        gte(issues.dueDate, today),
+        lte(issues.dueDate, addDays(today, DUE_SOON_DAYS)),
+      );
+    case 'set':
+      return isNotNull(issues.dueDate);
+    case 'none':
+      return isNull(issues.dueDate);
+    default: {
+      const _exhaustive: never = due;
+      throw new Error(`Unhandled due filter ${_exhaustive}`);
+    }
+  }
+}
 
 function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -69,6 +118,23 @@ export function listConditions(
   if (f.q) {
     const pattern = `%${escapeLike(f.q)}%`;
     conditions.push(or(ilike(issues.title, pattern), ilike(issues.body, pattern)));
+  }
+  if (f.milestone === null) conditions.push(isNull(issues.milestoneId));
+  if (f.milestone) {
+    const ref = f.milestone;
+    const named = db
+      .select({ id: milestones.id })
+      .from(milestones)
+      .where(
+        and(
+          projectId ? eq(milestones.projectId, projectId) : undefined,
+          or(eq(milestones.title, ref), sql`${milestones.id}::text = ${ref}`),
+        ),
+      );
+    conditions.push(inArray(issues.milestoneId, named));
+  }
+  if (f.due) {
+    conditions.push(dueCondition(f.due, f.today ?? new Date().toISOString().slice(0, 10)));
   }
   for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
     const labelled = db

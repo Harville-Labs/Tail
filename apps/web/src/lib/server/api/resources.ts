@@ -1,4 +1,4 @@
-import type { UserActor } from '@tail/domain';
+import { MilestoneId, type UserActor } from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
 import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
@@ -7,13 +7,16 @@ import {
   AddRepositoryBody,
   CreateCommentBody,
   CreateIssueBody,
+  CreateMilestoneBody,
   ListIssuesQuery,
+  ListMilestonesQuery,
   ListNotificationsQuery,
   ListProjectsQuery,
   MarkNotificationsReadBody,
   MyIssuesQuery,
   queryObject,
   UpdateIssueBody,
+  UpdateMilestoneBody,
 } from './schemas.ts';
 
 export type ApiRequest = {
@@ -62,6 +65,13 @@ async function project(req: ApiRequest, { services }: ApiDeps) {
 async function issue(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
   return { actor, issue: await services.issues.getByKey(actor, param(req, 'key')) };
+}
+
+async function milestone(req: ApiRequest, { services }: ApiDeps) {
+  const actor = await authenticate(req.request, services);
+  const id = MilestoneId.safeParse(param(req, 'id'));
+  if (!id.success) throw new ApiError(404, 'not_found', 'Milestone not found.');
+  return { actor, milestone: await services.milestones.get(actor, id.data) };
 }
 
 function issueLocation(key: string): Record<string, string> {
@@ -151,6 +161,38 @@ export const listLabels: Handler = async (req, deps) => {
 export const listStatuses: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
   return Response.json({ statuses: await deps.services.statuses.list(actor, p.id) });
+};
+
+export const listMilestones: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const query = parseInput(ListMilestonesQuery, queryObject(req.url));
+  return Response.json({ milestones: await deps.services.milestones.list(actor, p.id, query) });
+};
+
+export const createMilestone: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const body = parseInput(CreateMilestoneBody, await readJson(req.request, BODY_LIMIT));
+  const created = await deps.services.milestones.create(actor, p.id, body);
+  return Response.json(created, {
+    status: 201,
+    headers: { location: `/api/v1/milestones/${created.id}` },
+  });
+};
+
+export const getMilestone: Handler = async (req, deps) => {
+  return Response.json((await milestone(req, deps)).milestone);
+};
+
+export const updateMilestone: Handler = async (req, deps) => {
+  const { actor, milestone: current } = await milestone(req, deps);
+  const body = parseInput(UpdateMilestoneBody, await readJson(req.request, BODY_LIMIT));
+  return Response.json(await deps.services.milestones.update(actor, current.id, body));
+};
+
+export const deleteMilestone: Handler = async (req, deps) => {
+  const { actor, milestone: current } = await milestone(req, deps);
+  await deps.services.milestones.remove(actor, current.id);
+  return new Response(null, { status: 204 });
 };
 
 export const listMembers: Handler = async (req, deps) => {

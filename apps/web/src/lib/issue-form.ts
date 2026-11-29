@@ -1,7 +1,10 @@
 import {
+  DueDate,
+  Estimate,
   IssuePriority,
   IssueType,
   LabelId,
+  MilestoneId,
   type IssuePriority as Priority,
   StatusId,
   type IssueType as Type,
@@ -17,6 +20,9 @@ export type IssueUpdate = {
   type?: Type;
   assigneeId?: UserId | null;
   labelIds?: LabelId[];
+  milestone?: MilestoneId | null;
+  dueDate?: string | null;
+  estimate?: number | null;
 };
 
 export type ParsedUpdate = { ok: true; update: IssueUpdate } | { ok: false; message: string };
@@ -60,6 +66,29 @@ export function parseIssueUpdate(form: FormData): ParsedUpdate {
       if (!parsed.success) return { ok: false, message: 'Choose an assignee from the list.' };
       update.assigneeId = parsed.data;
     }
+  }
+  const milestone = text(form, 'milestone');
+  if (milestone !== undefined) {
+    const parsed = MilestoneId.safeParse(milestone);
+    if (milestone !== '' && !parsed.success) {
+      return { ok: false, message: 'Choose a milestone from the list.' };
+    }
+    update.milestone = parsed.success ? parsed.data : null;
+  }
+  const dueDate = text(form, 'dueDate')?.trim();
+  if (dueDate !== undefined) {
+    if (dueDate !== '' && !DueDate.safeParse(dueDate).success) {
+      return { ok: false, message: 'Enter the due date as a date, like 2026-12-01.' };
+    }
+    update.dueDate = dueDate || null;
+  }
+  const estimate = text(form, 'estimate')?.trim();
+  if (estimate !== undefined) {
+    const parsed = Estimate.safeParse(Number(estimate));
+    if (estimate !== '' && !parsed.success) {
+      return { ok: false, message: 'Enter the estimate as a whole number of points, 0 to 1000.' };
+    }
+    update.estimate = estimate === '' ? null : (parsed.data ?? null);
   }
   if (form.has('labels')) {
     const ids = form.getAll('labelIds').map((v) => LabelId.safeParse(v));

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { statusNamed, testStatuses } from '@tail/domain/testing';
 import {
   byCategory,
+  issuesByCategory,
   moveCard,
   neighbourStatus,
   settleMove,
@@ -11,11 +12,12 @@ import {
 
 const statuses = testStatuses([{ name: 'QA', category: 'review' }]);
 const s = (name: string) => statusNamed(statuses, name);
-const card = (id: string, status: string, number: number) => ({
+const card = (id: string, status: string, number: number, dueDate: string | null = null) => ({
   id,
   status: s(status),
   version: 1,
   number,
+  dueDate,
 });
 
 describe('board', () => {
@@ -29,6 +31,34 @@ describe('board', () => {
     expect(columns.get(s('Todo').id)?.map((c) => c.id)).toEqual(['b', 'a']);
     expect(columns.get(s('Done').id)?.map((c) => c.id)).toEqual(['c']);
     expect(columns.get(s('QA').id)).toEqual([]);
+  });
+
+  test('sorted by due date, the soonest comes first and undated cards come last', () => {
+    const columns = toColumns(
+      statuses,
+      [
+        card('a', 'Todo', 1, '2026-12-10'),
+        card('b', 'Todo', 2),
+        card('c', 'Todo', 3, '2026-12-01'),
+        card('d', 'Todo', 4),
+      ],
+      'due',
+    );
+    expect(columns.get(s('Todo').id)?.map((c) => c.id)).toEqual(['c', 'a', 'd', 'b']);
+  });
+
+  test('a milestone groups its issues by category in board order, newest first in a status', () => {
+    const groups = issuesByCategory(statuses, [
+      card('a', 'Done', 1),
+      card('b', 'Todo', 2),
+      card('c', 'QA', 3),
+      card('d', 'Todo', 4),
+    ]);
+    expect(groups.map((g) => `${g.category}:${g.issues.map((i) => i.id).join('')}`)).toEqual([
+      'unstarted:db',
+      'review:c',
+      'completed:a',
+    ]);
   });
 
   test('columns are grouped by category, and an empty category has no group', () => {

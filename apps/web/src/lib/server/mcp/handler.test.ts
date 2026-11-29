@@ -81,6 +81,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       search_issues: [true, undefined],
       get_issue: [true, undefined],
       list_labels: [true, undefined],
+      list_milestones: [true, undefined],
       list_statuses: [true, undefined],
       create_issue: [false, false],
       update_issue: [false, true],
@@ -192,6 +193,53 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(text(refused)).toContain('This file is none of those.');
   });
 
+  test('issues take a milestone by title, a due date, and an estimate', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    await env.services.milestones.create(owner, project.id, {
+      title: 'v1.0',
+      dueDate: '2026-12-01',
+    });
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const created = await client.callTool({
+      name: 'create_issue',
+      arguments: {
+        project: 'TAIL',
+        title: 'Ship it',
+        milestone: 'v1.0',
+        due_date: '2026-11-30',
+        estimate: 3,
+      },
+    });
+    expect(text(created)).toContain('Milestone: v1.0 · Due: 2026-11-30 · Estimate: 3 pts');
+    const milestones = await client.callTool({
+      name: 'list_milestones',
+      arguments: { project: 'TAIL' },
+    });
+    expect(text(milestones)).toBe(
+      'TAIL milestones, open first:\nv1.0 [open, due 2026-12-01] 0 of 1 issues closed, 0 pts of 3 pts',
+    );
+    const found = await client.callTool({
+      name: 'search_issues',
+      arguments: { project: 'TAIL', milestone: 'v1.0' },
+    });
+    expect(text(found)).toContain(
+      'TAIL-1 [Triage, task] Ship it (milestone: v1.0; due: 2026-11-30; estimate: 3 pts)',
+    );
+    const { issue } = created.structuredContent as { issue: { version: number } };
+    const cleared = await client.callTool({
+      name: 'update_issue',
+      arguments: { key: 'TAIL-1', version: issue.version, milestone: null, estimate: null },
+    });
+    expect(text(cleared)).toContain('Milestone: none · Due: 2026-11-30 · Estimate: none');
+    const unknown = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Later', milestone: 'v9' },
+    });
+    expect(unknown.isError).toBe(true);
+    expect(text(unknown)).toBe('No milestone "v9" in this project. Milestones: v1.0.');
+  });
+
   test('a stale version explains the conflict and names the current version', async () => {
     const env = t();
     const { owner } = await setup(env);
@@ -252,6 +300,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'get_issue',
       'list_attachments',
       'list_labels',
+      'list_milestones',
       'list_notifications',
       'list_projects',
       'list_statuses',

@@ -6,6 +6,7 @@ import {
   INSTANCE_ROLES,
   ISSUE_PRIORITIES,
   ISSUE_TYPES,
+  MILESTONE_STATES,
   PROJECT_ROLES,
   PULL_REQUEST_STATES,
   SOURCES,
@@ -26,4 +27,5 @@ export const pullRequestState = pgEnum('pull_request_state', PULL_REQUEST_STATES
 export const chatProvider = pgEnum('chat_provider', CHAT_PROVIDERS);
 export const alertLevel = pgEnum('alert_level', ALERT_LEVELS);
 export const alertDelivery = pgEnum('alert_delivery', ALERT_DELIVERIES);
+export const milestoneState = pgEnum('milestone_state', MILESTONE_STATES);
 export const importScope = pgEnum('import_scope', IMPORT_SCOPES);

@@ -1,5 +1,7 @@
 import {
   type ActorRef,
+  formatDueDate,
+  formatPoints,
   type IssueEventKind,
   IssuePriority,
   IssueType,
@@ -61,8 +63,35 @@ const FIELD_NAMES: Record<string, string> = {
   labels: 'labels',
 };
 
+function milestoneTitle(value: unknown): string {
+  const title = (value as { title?: unknown } | null)?.title;
+  return typeof title === 'string' ? title : 'a deleted milestone';
+}
+
+function describePlanning(field: string, change: Change): string | null {
+  const { from, to } = change;
+  if (field === 'milestone') {
+    if (to === null) return `removed this from milestone ${milestoneTitle(from)}`;
+    if (from === null) return `added this to milestone ${milestoneTitle(to)}`;
+    return `moved this from milestone ${milestoneTitle(from)} to ${milestoneTitle(to)}`;
+  }
+  if (field === 'dueDate') {
+    return typeof to === 'string'
+      ? `set the due date to ${formatDueDate(to)}`
+      : 'removed the due date';
+  }
+  if (field === 'estimate') {
+    return typeof to === 'number'
+      ? `set the estimate to ${formatPoints(to)}`
+      : 'removed the estimate';
+  }
+  return null;
+}
+
 function describeChange(field: string, change: Change, names: Names): string {
   if (field === 'body') return 'edited the description';
+  const planning = describePlanning(field, change);
+  if (planning !== null) return planning;
   if (field === 'assigneeId' && change.to === null) return 'removed the assignee';
   if (field === 'assigneeId' && change.from === null) {
     return `assigned ${label(field, change.to, names)}`;

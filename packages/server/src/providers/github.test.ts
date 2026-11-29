@@ -37,9 +37,14 @@ describe('GitHub provider against recorded responses', () => {
         body: 'Steps to reproduce',
         state: 'open',
         labels: ['bug'],
+        closeReason: null,
+        milestone: null,
+        dueDate: null,
+        estimate: null,
       },
       tailId,
       copies: [],
+      milestoneId: null,
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -73,9 +78,14 @@ describe('GitHub provider against recorded responses', () => {
         body: 'Steps to reproduce',
         state: 'closed',
         labels: ['bug'],
+        closeReason: null,
+        milestone: null,
+        dueDate: null,
+        estimate: null,
       },
       tailId,
       copies: [],
+      milestoneId: null,
     });
     expect(sent.map((r) => r.method)).toEqual(['POST', 'PATCH']);
     expect(issue.fields.state).toBe('closed');
@@ -92,12 +102,15 @@ describe('GitHub provider against recorded responses', () => {
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue, edited',
       state: 'closed',
+      state_reason: 'completed',
       labels: ['bug', 'ui'],
     });
     expect(issue.fields).toEqual({
       title: 'Recorded issue, edited',
       body: 'Steps to reproduce',
       state: 'closed',
+      closeReason: 'completed',
+      milestone: null,
       labels: ['bug', 'ui'],
     });
   });
@@ -112,8 +125,17 @@ describe('GitHub provider against recorded responses', () => {
       step('PATCH', issuePath),
       withFooter,
     ]);
-    const fields = { title: 'Recorded issue', body: 'Steps', state: 'open' as const, labels: [] };
-    await github.createIssue({ connection, fields, tailId, copies });
+    const fields = {
+      title: 'Recorded issue',
+      body: 'Steps',
+      state: 'open' as const,
+      labels: [],
+      closeReason: null,
+      milestone: null,
+      dueDate: null,
+      estimate: null,
+    };
+    await github.createIssue({ connection, fields, tailId, copies, milestoneId: null });
     await github.updateIssue({ connection, externalId: n, patch: { body: 'Edited' }, copies });
     expect(sent.map((r) => (r.body as { body?: string }).body)).toEqual([
       `Steps${footer}\n\n<!-- tail:${tailId} -->`,

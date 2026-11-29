@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   boardOrder,
+  closeReasonOf,
   DEFAULT_STATUSES,
   isClosedCategory,
   REQUIRED_CATEGORIES,
@@ -105,6 +106,30 @@ describe('statusForSyncState', () => {
     expect(statusForSyncState(workflow, 'open', named('Shipped'))).toBe(named('Todo'));
     expect(statusForSyncState(workflow, 'open', named('In review'))).toEqual(named('In review'));
     expect(statusForSyncState(workflow, 'open', named('Ready'))).toEqual(named('Ready'));
+  });
+
+  test('a close as not planned moves the issue to the canceled default', () => {
+    expect(statusForSyncState(workflow, 'closed', named('In progress'), 'not_planned')).toBe(
+      named('Canceled'),
+    );
+    expect(statusForSyncState(workflow, 'closed', named('Done'), 'not_planned')).toBe(
+      named('Canceled'),
+    );
+  });
+
+  test('a close as completed moves a canceled issue to the completed default', () => {
+    expect(statusForSyncState(workflow, 'closed', named('Canceled'), 'completed')).toBe(
+      named('Done'),
+    );
+    expect(statusForSyncState(workflow, 'closed', named('Shipped'), 'completed')).toEqual(
+      named('Shipped'),
+    );
+  });
+
+  test('the close reason comes from the status category', () => {
+    expect(closeReasonOf(named('Shipped'))).toBe('completed');
+    expect(closeReasonOf(named('Canceled'))).toBe('not_planned');
+    expect(closeReasonOf(named('In review'))).toBeNull();
   });
 
   test('a renamed default is still the one sync picks', () => {

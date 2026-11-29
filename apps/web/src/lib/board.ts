@@ -9,14 +9,31 @@ export type BoardCard<S extends Status = Status> = {
   number: number;
 };
 
-/** Groups cards into one column per status id, newest number first. */
-export function toColumns<C extends BoardCard>(
+export type CardOrder = 'number' | 'due';
+
+const newestFirst = (a: BoardCard, b: BoardCard) => b.number - a.number;
+
+function soonestDue(a: { dueDate: string | null }, b: { dueDate: string | null }): number {
+  if (a.dueDate === b.dueDate) return 0;
+  if (a.dueDate === null) return 1;
+  if (b.dueDate === null) return -1;
+  return a.dueDate < b.dueDate ? -1 : 1;
+}
+
+/**
+ * Groups cards into one column per status id, newest number first, or with `due` soonest due
+ * date first and undated cards last.
+ */
+export function toColumns<C extends BoardCard & { dueDate: string | null }>(
   statuses: readonly { id: string }[],
   cards: readonly C[],
+  order: CardOrder = 'number',
 ): Map<string, C[]> {
   const columns = new Map(statuses.map((s) => [s.id, [] as C[]]));
   for (const card of cards) columns.get(card.status.id)?.push(card);
-  for (const column of columns.values()) column.sort((a, b) => b.number - a.number);
+  const compare =
+    order === 'due' ? (a: C, b: C) => soonestDue(a, b) || newestFirst(a, b) : newestFirst;
+  for (const column of columns.values()) column.sort(compare);
   return columns;
 }
 
@@ -28,6 +45,24 @@ export function byCategory<S extends Status>(
     category,
     statuses: statuses.filter((s) => s.category === category),
   })).filter((group) => group.statuses.length > 0);
+}
+
+/**
+ * Issues grouped by status category in board order, each group ordered by its statuses' board
+ * order and then newest first. Empty categories are left out.
+ */
+export function issuesByCategory<I extends { number: number; status: { id: string } }>(
+  statuses: readonly Status[],
+  issues: readonly I[],
+): { category: StatusCategory; issues: I[] }[] {
+  return byCategory(statuses)
+    .map(({ category, statuses: members }) => ({
+      category,
+      issues: members.flatMap((status) =>
+        issues.filter((i) => i.status.id === status.id).sort((a, b) => b.number - a.number),
+      ),
+    }))
+    .filter((group) => group.issues.length > 0);
 }
 
 /** The status one column to the left or right, or null at the board's edge. */
