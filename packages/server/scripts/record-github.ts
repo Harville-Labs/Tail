@@ -7,7 +7,7 @@
  */
 import { writeFile } from 'node:fs/promises';
 import { createGitHubProvider } from '../src/providers/github.ts';
-import type { Exchange } from '../src/providers/replay.ts';
+import { recordingFetch } from './recorder.ts';
 
 const repo = process.argv[2];
 if (!repo?.includes('/')) throw new Error('Pass the repository as owner/name.');
@@ -16,7 +16,6 @@ const token = (await new Response(Bun.stdin.stream()).text()).trim();
 if (!token) throw new Error('Pipe a GitHub token on stdin, for example `gh auth token |`.');
 
 const KEPT_HEADERS = ['content-type', 'link', 'x-ratelimit-remaining', 'x-ratelimit-reset'];
-const exchanges: Exchange[] = [];
 
 const scrub = (text: string) =>
   text
@@ -24,31 +23,10 @@ const scrub = (text: string) =>
     .replaceAll(owner, 'acme')
     .replace(/"node_id":"[^"]+"/g, '"node_id":"X"');
 
-const recording: typeof fetch = Object.assign(
-  async (input: string | URL | Request, init?: RequestInit) => {
-    const request =
-      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
-    const body = request.body ? await request.clone().text() : null;
-    const response = await fetch(request);
-    const text = await response.clone().text();
-    const headers: Record<string, string> = {};
-    for (const name of KEPT_HEADERS) {
-      const value = response.headers.get(name);
-      if (value) headers[name] = scrub(value);
-    }
-    const url = new URL(request.url);
-    exchanges.push({
-      method: request.method,
-      path: scrub(url.pathname + url.search),
-      requestBody: body ? JSON.parse(body) : null,
-      status: response.status,
-      headers,
-      body: text ? JSON.parse(scrub(text)) : null,
-    });
-    return response;
-  },
-  { preconnect: fetch.preconnect },
-);
+const { fetch: recording, exchanges } = recordingFetch({
+  keptHeaders: KEPT_HEADERS,
+  scrub,
+});
 
 const github = createGitHubProvider({ fetch: recording });
 const connection = { baseUrl: 'https://api.github.com', repo, token };

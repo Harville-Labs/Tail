@@ -6,7 +6,7 @@
  */
 import { writeFile } from 'node:fs/promises';
 import { createGitLabProvider } from '../src/providers/gitlab.ts';
-import type { Exchange } from '../src/providers/replay.ts';
+import { recordingFetch } from './recorder.ts';
 
 const repo = process.argv[2];
 if (!repo?.includes('/')) throw new Error('Pass the project path, like group/project.');
@@ -18,7 +18,6 @@ if (!token)
   );
 
 const KEPT_HEADERS = ['content-type', 'x-next-page', 'ratelimit-remaining', 'ratelimit-reset'];
-const exchanges: Exchange[] = [];
 
 const scrub = (text: string) =>
   text
@@ -37,31 +36,11 @@ function anonymize(value: unknown): unknown {
   return object;
 }
 
-const recording: typeof fetch = Object.assign(
-  async (input: string | URL | Request, init?: RequestInit) => {
-    const request =
-      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
-    const body = request.body ? await request.clone().text() : null;
-    const response = await fetch(request);
-    const text = await response.clone().text();
-    const headers: Record<string, string> = {};
-    for (const name of KEPT_HEADERS) {
-      const value = response.headers.get(name);
-      if (value) headers[name] = scrub(value);
-    }
-    const url = new URL(request.url);
-    exchanges.push({
-      method: request.method,
-      path: scrub(url.pathname + url.search),
-      requestBody: body ? JSON.parse(body) : null,
-      status: response.status,
-      headers,
-      body: text ? anonymize(JSON.parse(scrub(text))) : null,
-    });
-    return response;
-  },
-  { preconnect: fetch.preconnect },
-);
+const { fetch: recording, exchanges } = recordingFetch({
+  keptHeaders: KEPT_HEADERS,
+  scrub,
+  anonymize,
+});
 
 const gitlab = createGitLabProvider({ fetch: recording });
 const connection = { baseUrl: 'https://gitlab.com', repo, token };
