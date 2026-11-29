@@ -145,6 +145,21 @@ export function alertSettingsService(ctx: ServiceContext) {
         });
     },
 
+    async projectWatching(actor: Actor, projectId: ProjectId): Promise<boolean> {
+      const me = requireUser(actor, 'watch projects');
+      await authorize(db, actor, projectId, 'issue.read');
+      const [row] = await db
+        .select({ watching: projectAlertSettings.watching })
+        .from(projectAlertSettings)
+        .where(
+          and(
+            eq(projectAlertSettings.projectId, projectId),
+            eq(projectAlertSettings.userId, me.userId),
+          ),
+        );
+      return row?.watching ?? false;
+    },
+
     async issueWatch(actor: Actor, issueId: IssueId): Promise<IssueWatchState> {
       const me = requireUser(actor, 'watch issues');
       await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');

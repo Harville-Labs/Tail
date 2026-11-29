@@ -90,6 +90,8 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
     ]);
     await setLevel(env, watcher, 'all');
     await env.services.alertSettings.setProject(watcher, shop.id, { watching: true });
+    expect(await env.services.alertSettings.projectWatching(watcher, shop.id)).toBe(true);
+    expect(await env.services.alertSettings.projectWatching(owner, shop.id)).toBe(false);
     await setLevel(env, mentioned, 'mentions');
     await setLevel(env, quiet, 'off');
     const issue = await env.services.issues.create(owner, shop.id, {

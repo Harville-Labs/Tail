@@ -6,11 +6,10 @@ export const load: LayoutServerLoad = async ({ locals, params, url }) => {
   const actor = requireSession(locals, url);
   const { services } = await runtime();
   const project = await orHttpError(services.projects.getByKey(actor, params.key));
-  const [labels, members, alerts] = await Promise.all([
+  const [labels, members, watching] = await Promise.all([
     orHttpError(services.labels.list(actor, project.id)),
     orHttpError(services.memberships.list(actor, project.id)),
-    orHttpError(services.alertSettings.get(actor)),
+    orHttpError(services.alertSettings.projectWatching(actor, project.id)),
   ]);
-  const watching = alerts.projects.some((p) => p.projectId === project.id && p.watching);
   return { project, labels, members, watching };
 };

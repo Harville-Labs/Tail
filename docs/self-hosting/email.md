@@ -21,13 +21,13 @@ MAIL_FROM=Tail <tail@example.com>
 
 `SMTP_URL` is `smtp://` (STARTTLS when the server offers it, usually port 587) or `smtps://` (TLS from the start, usually port 465). Percent-encode an `@` or `:` in the user or password. If you'd rather not put the password in a URL, use separate variables instead:
 
-| Variable                         | Default                     | What it does                                       |
-| -------------------------------- | --------------------------- | -------------------------------------------------- |
-| `SMTP_HOST`                      | unset                       | The SMTP server's host name.                       |
-| `SMTP_PORT`                      | `587`, or `465` with TLS    | Its port.                                          |
-| `SMTP_SECURE`                    | `true` on port 465          | `true` for TLS from the start, `false` for STARTTLS. |
-| `SMTP_USER` and `SMTP_PASSWORD`  | unset (no authentication)   | Set both, or neither.                              |
-| `MAIL_FROM`                      | required with SMTP          | The From address, like `Tail <tail@example.com>`.  |
+| Variable                        | Default                   | What it does                                         |
+| ------------------------------- | ------------------------- | ---------------------------------------------------- |
+| `SMTP_HOST`                     | unset                     | The SMTP server's host name.                         |
+| `SMTP_PORT`                     | `587`, or `465` with TLS  | Its port.                                            |
+| `SMTP_SECURE`                   | `true` on port 465        | `true` for TLS from the start, `false` for STARTTLS. |
+| `SMTP_USER` and `SMTP_PASSWORD` | unset (no authentication) | Set both, or neither.                                |
+| `MAIL_FROM`                     | required with SMTP        | The From address, like `Tail <tail@example.com>`.    |
 
 Set `SMTP_URL` or `SMTP_HOST`, not both. Tail refuses to start with an incomplete set and names the variable to fix.
 
@@ -61,12 +61,12 @@ Password reset links work for one hour and sign the person out everywhere once u
 
 Each person chooses a level at **Settings → Email alerts** (`/settings/notifications`):
 
-| Level                            | Emails about                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Off                              | nothing                                                                                            |
-| Mentions and assignments         | being `@mentioned`, or assigned an issue                                                           |
-| Participating (the default)      | the above, plus issues you reported, are assigned to, commented on, or Watch                       |
-| All activity in watched projects | the above, plus everything in projects you Watch                                                   |
+| Level                            | Emails about                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| Off                              | nothing                                                                      |
+| Mentions and assignments         | being `@mentioned`, or assigned an issue                                     |
+| Participating (the default)      | the above, plus issues you reported, are assigned to, commented on, or Watch |
+| All activity in watched projects | the above, plus everything in projects you Watch                             |
 
 A project can override the level, and the issue page has Watch and Mute. Mute stops alerts for that issue except mentions. Alerts are sent for new issues, comments, status changes, and assignment changes; title, label, and priority edits send nothing. Issues that sync imports from GitHub or GitLab send nothing, so connecting a repository doesn't flood anyone; later comments and status changes from sync do alert.
 
