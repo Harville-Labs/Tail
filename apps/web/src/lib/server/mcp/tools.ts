@@ -1,0 +1,248 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { IssuePriority, IssueStatus, IssueType } from '@tail/domain';
+import { ConflictError, ServiceError } from '@tail/server';
+import { z } from 'zod';
+import {
+  commentOutput,
+  issueOutput,
+  issuesOutput,
+  labelsOutput,
+  projectsOutput,
+  type ToolOutput,
+} from './format.ts';
+import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.ts';
+
+const projectKey = z.string().min(2).max(10).describe('Project key, like TAIL.');
+const issueKey = z.string().min(3).max(24).describe('Issue key, like TAIL-12.');
+const labelNames = z.array(z.string().min(1).max(50)).max(50);
+const assignee = z
+  .string()
+  .min(1)
+  .max(254)
+  .describe('"me", "none", or the email of a project member.');
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
+const ADD = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+} as const;
+
+async function respond(work: () => Promise<ToolOutput>): Promise<CallToolResult> {
+  try {
+    const { text, data } = await work();
+    return { content: [{ type: 'text', text }], structuredContent: data };
+  } catch (caught) {
+    if (caught instanceof ServiceError) {
+      return { isError: true, content: [{ type: 'text', text: caught.message }] };
+    }
+    throw caught;
+  }
+}
+
+function registerReadTools(server: McpServer, ctx: ToolContext): void {
+  const { services, actor } = ctx;
+
+  server.registerTool(
+    'list_projects',
+    {
+      title: 'List projects',
+      description: 'Lists the Tail projects you can see, with their keys and your role in each.',
+      annotations: READ,
+    },
+    () => respond(async () => projectsOutput(await services.projects.list(actor))),
+  );
+
+  server.registerTool(
+    'search_issues',
+    {
+      title: 'Search issues',
+      description:
+        'Finds issues in a project, newest first. Every filter is optional; filters combine with AND.',
+      inputSchema: {
+        project: projectKey,
+        text: z.string().min(1).max(200).optional().describe('Matches the title or description.'),
+        status: z.array(IssueStatus).optional().describe('Any of these statuses.'),
+        assignee: assignee.optional(),
+        labels: z
+          .array(z.string().min(1).max(50))
+          .max(10)
+          .optional()
+          .describe('Has all of these labels.'),
+        limit: z.number().int().min(1).max(100).default(20),
+        cursor: z.number().int().positive().optional().describe('From a previous page.'),
+      },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        const page = await services.issues.list(actor, project.id, {
+          q: args.text,
+          status: args.status,
+          labels: args.labels,
+          limit: args.limit,
+          cursor: args.cursor,
+          ...(args.assignee !== undefined && {
+            assigneeId: await assigneeId(ctx, project, args.assignee),
+          }),
+        });
+        return issuesOutput(project.key, page.issues, page.nextCursor);
+      }),
+  );
+
+  server.registerTool(
+    'get_issue',
+    {
+      title: 'Get issue',
+      description:
+        'Reads one issue by key, with its description, comments, linked GitHub or GitLab issues, and the version update_issue needs.',
+      inputSchema: { key: issueKey },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const issue = await services.issues.getByKey(actor, args.key);
+        const [comments, links] = await Promise.all([
+          services.comments.list(actor, issue.id),
+          services.externalLinks.listForIssue(actor, issue.id),
+        ]);
+        return issueOutput(issue, comments, links);
+      }),
+  );
+
+  server.registerTool(
+    'list_labels',
+    {
+      title: 'List labels',
+      description: 'Lists the labels defined in a project.',
+      inputSchema: { project: projectKey },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        return labelsOutput(project.key, await services.labels.list(actor, project.id));
+      }),
+  );
+}
+
+function registerWriteTools(server: McpServer, ctx: ToolContext): void {
+  const { services, actor } = ctx;
+
+  server.registerTool(
+    'create_issue',
+    {
+      title: 'Create issue',
+      description:
+        'Creates an issue. Setting status, priority, labels, or assignee needs a member role or higher; without them it lands in triage.',
+      inputSchema: {
+        project: projectKey,
+        title: z.string().min(1).max(256),
+        body: z.string().max(65536).optional().describe('Markdown description.'),
+        type: IssueType.optional(),
+        status: IssueStatus.optional(),
+        priority: IssuePriority.optional(),
+        labels: labelNames.optional().describe('Label names that already exist in the project.'),
+        assignee: assignee.optional(),
+      },
+      annotations: ADD,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        const issue = await services.issues.create(actor, project.id, {
+          title: args.title,
+          body: args.body,
+          type: args.type,
+          status: args.status,
+          priority: args.priority,
+          ...(args.labels !== undefined && { labelIds: await labelIds(ctx, project, args.labels) }),
+          ...(args.assignee !== undefined && {
+            assigneeId: await assigneeId(ctx, project, args.assignee),
+          }),
+        });
+        const { text, data } = issueOutput(issue);
+        return { text: `Created ${issue.key}.\n\n${text}`, data };
+      }),
+  );
+
+  server.registerTool(
+    'update_issue',
+    {
+      title: 'Update issue',
+      description:
+        'Changes fields of an issue. Pass the version from get_issue; if the issue changed since, the update is refused so no edit is lost. labels replaces the whole label set.',
+      inputSchema: {
+        key: issueKey,
+        version: z.number().int().positive().describe('The version get_issue returned.'),
+        title: z.string().min(1).max(256).optional(),
+        body: z.string().max(65536).optional(),
+        status: IssueStatus.optional(),
+        priority: IssuePriority.optional(),
+        labels: labelNames.optional(),
+        assignee: assignee.optional(),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    (args) =>
+      respond(async () => {
+        const current = await services.issues.getByKey(actor, args.key);
+        const project = await services.projects.get(actor, current.projectId);
+        try {
+          const issue = await services.issues.update(actor, current.id, {
+            version: args.version,
+            title: args.title,
+            body: args.body,
+            status: args.status,
+            priority: args.priority,
+            ...(args.labels !== undefined && {
+              labelIds: await labelIds(ctx, project, args.labels),
+            }),
+            ...(args.assignee !== undefined && {
+              assigneeId: await assigneeId(ctx, project, args.assignee),
+            }),
+          });
+          const { text, data } = issueOutput(issue);
+          return { text: `Updated ${issue.key}.\n\n${text}`, data };
+        } catch (caught) {
+          if (!(caught instanceof ConflictError)) throw caught;
+          const latest = await services.issues.get(actor, current.id);
+          throw new ConflictError(
+            `${latest.key} changed after version ${args.version} and is now at version ${latest.version}, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version ${latest.version}.`,
+          );
+        }
+      }),
+  );
+
+  server.registerTool(
+    'add_comment',
+    {
+      title: 'Add comment',
+      description: 'Adds a Markdown comment to an issue.',
+      inputSchema: { key: issueKey, body: z.string().min(1).max(65536) },
+      annotations: ADD,
+    },
+    (args) =>
+      respond(async () => {
+        const issue = await services.issues.getByKey(actor, args.key);
+        return commentOutput(
+          issue.key,
+          await services.comments.create(actor, issue.id, { body: args.body }),
+        );
+      }),
+  );
+}
+
+/** Registers the tools this actor may use. A read-only token sees only the read tools. */
+export function registerTools(server: McpServer, ctx: ToolContext): void {
+  registerReadTools(server, ctx);
+  if (ctx.actor.scopes.includes('write')) registerWriteTools(server, ctx);
+}

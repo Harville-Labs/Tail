@@ -1,0 +1,205 @@
+/// <reference types="bun" />
+import { describe, expect, test } from 'bun:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { UserActor } from '@tail/domain';
+import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
+import { handleMcpRequest } from './handler.ts';
+
+const URL_ = 'http://tail.test/mcp';
+
+async function tokenFor(env: TestDb, owner: UserActor, scopes: ('read' | 'write')[]) {
+  const { token } = await env.services.apiTokens.create(owner, { name: 'mcp', scopes });
+  return token;
+}
+
+async function connect(env: TestDb, token: string) {
+  const transport = new StreamableHTTPClientTransport(new URL(URL_), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    fetch: (input, init) => handleMcpRequest(new Request(input, init), env.services),
+  });
+  const client = new Client({ name: 'tail-test', version: '0.0.0' });
+  await client.connect(transport);
+  return client;
+}
+
+type Result = Awaited<ReturnType<Client['callTool']>>;
+
+function text(result: Result): string {
+  const [first] = result.content as { type: string; text: string }[];
+  return first?.text ?? '';
+}
+
+async function setup(env: TestDb) {
+  const owner = await createUser(env.db, { name: 'Owner' });
+  const viewer = await createUser(env.db, { name: 'Viewer' });
+  const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
+  await env.services.memberships.add(owner, project.id, { email: viewer.email, role: 'viewer' });
+  await env.services.labels.create(owner, project.id, { name: 'bug' });
+  return { owner, viewer, project };
+}
+
+describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
+  const t = useTestDatabase();
+
+  test('a request without a valid token gets 401 with a Bearer challenge', async () => {
+    const env = t();
+    const missing = await handleMcpRequest(new Request(URL_, { method: 'POST' }), env.services);
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get('www-authenticate')).toBe('Bearer realm="tail"');
+    const wrong = await handleMcpRequest(
+      new Request(URL_, { method: 'POST', headers: { Authorization: 'Bearer tail_pat_nope' } }),
+      env.services,
+    );
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers.get('www-authenticate')).toContain('error="invalid_token"');
+  });
+
+  test('GET and DELETE are refused because the server keeps no sessions', async () => {
+    const env = t();
+    for (const method of ['GET', 'DELETE']) {
+      const response = await handleMcpRequest(new Request(URL_, { method }), env.services);
+      expect(response.status).toBe(405);
+      expect(response.headers.get('allow')).toBe('POST');
+    }
+  });
+
+  test('a write token lists every tool with matching annotations', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const { tools } = await client.listTools();
+    const hints = Object.fromEntries(
+      tools.map((tool) => [
+        tool.name,
+        [tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint],
+      ]),
+    );
+    expect(hints).toEqual({
+      list_projects: [true, undefined],
+      search_issues: [true, undefined],
+      get_issue: [true, undefined],
+      list_labels: [true, undefined],
+      create_issue: [false, false],
+      update_issue: [false, true],
+      add_comment: [false, false],
+    });
+  });
+
+  test('create, search, update, comment, and read back an issue', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+
+    const created = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'tail', title: 'Crash on save', labels: ['Bug'], assignee: 'me' },
+    });
+    expect(created.isError).toBeFalsy();
+    expect(text(created)).toStartWith('Created TAIL-1.');
+    expect(created.structuredContent).toMatchObject({
+      issue: { key: 'TAIL-1', labels: ['bug'], assignee: 'Owner', version: 1 },
+    });
+
+    const found = await client.callTool({
+      name: 'search_issues',
+      arguments: { project: 'TAIL', text: 'crash', labels: ['bug'], assignee: 'me' },
+    });
+    expect(text(found)).toContain('TAIL-1 [triage, task] Crash on save');
+
+    const updated = await client.callTool({
+      name: 'update_issue',
+      arguments: { key: 'TAIL-1', version: 1, status: 'in_progress', priority: 'high' },
+    });
+    expect(updated.structuredContent).toMatchObject({
+      issue: { status: 'in_progress', version: 2 },
+    });
+
+    await client.callTool({ name: 'add_comment', arguments: { key: 'TAIL-1', body: 'On it.' } });
+    const read = await client.callTool({ name: 'get_issue', arguments: { key: 'tail-1' } });
+    expect(text(read)).toContain('Status: in_progress · Priority: high');
+    expect(text(read)).toContain('On it.');
+    expect(read.structuredContent).toMatchObject({
+      issue: { comments: [{ author: 'Owner', body: 'On it.', source: 'mcp' }], source: 'mcp' },
+    });
+  });
+
+  test('a stale version explains the conflict and names the current version', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    await client.callTool({ name: 'create_issue', arguments: { project: 'TAIL', title: 'Race' } });
+    await client.callTool({
+      name: 'update_issue',
+      arguments: { key: 'TAIL-1', version: 1, title: 'A' },
+    });
+    const stale = await client.callTool({
+      name: 'update_issue',
+      arguments: { key: 'TAIL-1', version: 1, title: 'B' },
+    });
+    expect(stale.isError).toBe(true);
+    expect(text(stale)).toBe(
+      'TAIL-1 changed after version 1 and is now at version 2, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version 2.',
+    );
+  });
+
+  test('an unknown label name lists the labels that exist', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const result = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'x', labels: ['nope'] },
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toBe('TAIL has no label named "nope". Labels in TAIL: bug.');
+  });
+
+  test('a viewer can read but the service refuses their writes', async () => {
+    const env = t();
+    const { owner, viewer, project } = await setup(env);
+    await env.services.issues.create(owner, project.id, { title: 'Existing' });
+    const client = await connect(env, await tokenFor(env, viewer, ['read', 'write']));
+    const listed = await client.callTool({ name: 'list_projects', arguments: {} });
+    expect(text(listed)).toBe('TAIL: Tail (your role: viewer)');
+    const denied = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Nope' },
+    });
+    expect(denied.isError).toBe(true);
+    expect(text(denied)).toBe('You may not create issues in this project.');
+    const comment = await client.callTool({
+      name: 'add_comment',
+      arguments: { key: 'TAIL-1', body: 'Nope' },
+    });
+    expect(text(comment)).toBe('You may not comment in this project.');
+  });
+
+  test('a read-only token sees only the read tools and cannot call a write tool', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read']));
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'get_issue',
+      'list_labels',
+      'list_projects',
+      'search_issues',
+    ]);
+    const refused = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Nope' },
+    });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('Tool create_issue not found');
+  });
+
+  test('a user with no access to a project gets not found', async () => {
+    const env = t();
+    await setup(env);
+    const stranger = await createUser(env.db, { name: 'Stranger' });
+    const client = await connect(env, await tokenFor(env, stranger, ['read', 'write']));
+    const result = await client.callTool({ name: 'list_labels', arguments: { project: 'TAIL' } });
+    expect(text(result)).toBe('Project not found.');
+  });
+});

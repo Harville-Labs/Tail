@@ -10,12 +10,14 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "~1.32",
     "@sivir-ui/svelte": "^0.4.5",
     "@tail/domain": "workspace:*",
     "@tail/server": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "better-auth": "^1.7.29",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "^6.0.6",

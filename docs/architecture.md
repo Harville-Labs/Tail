@@ -134,7 +134,7 @@ Routes: `/integrations/slack/commands`, `/integrations/slack/interactions`, `/in
 
 ## MCP
 
-`/mcp` serves the Model Context Protocol over streamable HTTP, authenticated with the same personal API tokens. Its tools call the service layer: `list_projects`, `search_issues`, `get_issue`, `create_issue`, `update_issue`, `add_comment`, `list_labels`.
+`/mcp` serves the Model Context Protocol over streamable HTTP in stateless mode, authenticated with the same personal API tokens. Each `POST` builds a server for the token's actor, so a read-only token lists only the read tools. The tools live in `apps/web/src/lib/server/mcp/tools.ts` and call the service layer: `list_projects`, `search_issues`, `get_issue`, `create_issue`, `update_issue`, `add_comment`, `list_labels`. Client setup is in [mcp.md](mcp.md).
 
 ## Secrets
 
