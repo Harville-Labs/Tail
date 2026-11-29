@@ -1,48 +1,74 @@
-# Publishes the image and the Helm chart for a v* tag, both named by the tag's version.
-# The image build runs scripts/check-code.sh, so a tag that fails the checks publishes nothing.
+# Cuts a release: sets the version everywhere, commits it to main, tags it, and publishes the
+# image, the Helm chart, the docs site, and a GitHub release for that tag.
+# Run it from the Actions tab or with: gh workflow run release.yml -f version=1.2.3
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 1.2.3 or 1.2.3-rc.1"
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  version:
+  prepare:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       stable: ${{ steps.resolve.outputs.stable }}
+      tag: ${{ steps.resolve.outputs.tag }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - id: resolve
         env:
-          TAG: ${{ github.ref_name }}
+          INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="${TAG#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::'$TAG' is not a release tag. Tag as v1.2.3 or v1.2.3-rc.1; Helm needs SemVer." >&2
+          version="${INPUT#v}"
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::error::$tag already exists. Pick the next version." >&2
             exit 1
           fi
           stable=true
           [[ "$version" == *-* ]] && stable=false
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - run: scripts/set-version.sh "${{ steps.resolve.outputs.version }}"
+      - name: Commit, tag, and push
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): $TAG"
+          git tag -a "$TAG" -m "$TAG"
+          git push --atomic origin HEAD:main "$TAG"
 
   image:
-    needs: version
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -55,10 +81,10 @@ jobs:
         with:
           images: ghcr.io/harville-labs/tail
           tags: |
-            type=raw,value=${{ needs.version.outputs.version }}
-            type=raw,value=latest,enable=${{ needs.version.outputs.stable == 'true' }}
+            type=raw,value=${{ needs.prepare.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.stable == 'true' }}
           labels: |
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -71,29 +97,69 @@ jobs:
           cache-to: type=gha,mode=max
 
   chart:
-    needs: [version, image]
+    needs: [prepare, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
       - uses: azure/setup-helm@v4
       - run: helm lint deploy/helm/tail --set origin=https://tail.example.com
       - name: Package
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: helm package deploy/helm/tail --version "$VERSION" --app-version "$VERSION" --destination dist
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: helm package deploy/helm/tail --destination dist && test -f "dist/tail-$VERSION.tgz"
       - name: Check the packaged chart points at this release's image
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           helm template tail "dist/tail-$VERSION.tgz" --set origin=https://tail.example.com \
             | grep -q "image: ghcr.io/harville-labs/tail:$VERSION"
       - name: Push
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
           helm push "dist/tail-$VERSION.tgz" oci://ghcr.io/harville-labs/charts
+
+  docs:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uvx zensical@0.1.4 build --strict --clean
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  docs-deploy:
+    needs: [docs, chart]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
+
+  github-release:
+    needs: [prepare, chart]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.stable == 'false' && '--prerelease' || '' }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $PRERELEASE

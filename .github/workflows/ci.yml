@@ -1,8 +1,7 @@
 name: CI
 
+# Runs on pull requests only. Merging to main builds and publishes nothing; the Release workflow does.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
