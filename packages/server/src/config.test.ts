@@ -233,3 +233,14 @@ describe('loadConfig', () => {
     });
   });
 });
+
+test('admin values are split on commas only, so group names may contain spaces', () => {
+  const config = loadConfig({
+    OIDC_PROVIDERS: 'authentik',
+    OIDC_AUTHENTIK_ISSUER: 'https://auth.example.com/application/o/tail/',
+    OIDC_AUTHENTIK_CLIENT_ID: 'tail',
+    OIDC_AUTHENTIK_CLIENT_SECRET: 'secret',
+    OIDC_AUTHENTIK_ADMIN_VALUES: 'Tail Admins, authentik Admins,',
+  });
+  expect(config.auth.oidc[0]?.admin?.values).toEqual(['Tail Admins', 'authentik Admins']);
+});
