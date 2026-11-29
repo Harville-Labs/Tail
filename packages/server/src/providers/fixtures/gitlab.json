@@ -1,0 +1,934 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v4/projects/acme%2Fapp/issues",
+    "requestBody": {
+      "title": "Recorded issue",
+      "description": "Steps to reproduce",
+      "labels": "bug"
+    },
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "88",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 212400784,
+      "iid": 3,
+      "project_id": 1,
+      "title": "Recorded issue",
+      "description": "Steps to reproduce",
+      "state": "opened",
+      "created_at": "2026-11-29T10:40:01.013Z",
+      "updated_at": "2026-11-29T10:40:01.013Z",
+      "closed_at": null,
+      "closed_by": null,
+      "labels": ["bug"],
+      "milestone": null,
+      "assignees": [],
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "type": "ISSUE",
+      "assignee": null,
+      "user_notes_count": 0,
+      "merge_requests_count": 0,
+      "upvotes": 0,
+      "downvotes": 0,
+      "start_date": null,
+      "due_date": null,
+      "confidential": false,
+      "discussion_locked": null,
+      "issue_type": "issue",
+      "web_url": "https://gitlab.com/acme/app/-/work_items/3",
+      "time_stats": {
+        "time_estimate": 0,
+        "total_time_spent": 0,
+        "human_time_estimate": null,
+        "human_total_time_spent": null
+      },
+      "task_completion_status": {
+        "count": 0,
+        "completed_count": 0
+      },
+      "blocking_issues_count": 0,
+      "has_tasks": true,
+      "task_status": "0 of 0 checklist items completed",
+      "_links": {
+        "self": "https://gitlab.com/api/v4/projects/1/issues/3",
+        "notes": "https://gitlab.com/api/v4/projects/1/issues/3/notes",
+        "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/3/award_emoji",
+        "project": "https://gitlab.com/api/v4/projects/1",
+        "closed_as_duplicate_of": null
+      },
+      "references": {
+        "short": "#3",
+        "relative": "#3",
+        "full": "acme/app#3"
+      },
+      "severity": "UNKNOWN",
+      "subscribed": true,
+      "moved_to_id": null,
+      "imported": false,
+      "imported_from": "none",
+      "service_desk_reply_to": null
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v4/projects/acme%2Fapp/issues/3",
+    "requestBody": {
+      "title": "Recorded issue, edited",
+      "state_event": "close",
+      "labels": "bug,ui"
+    },
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "87",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 212400784,
+      "iid": 3,
+      "project_id": 1,
+      "title": "Recorded issue, edited",
+      "description": "Steps to reproduce",
+      "state": "closed",
+      "created_at": "2026-11-29T10:40:01.013Z",
+      "updated_at": "2026-11-29T10:40:01.698Z",
+      "closed_at": "2026-11-29T10:40:01.402Z",
+      "closed_by": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "labels": ["bug", "ui"],
+      "milestone": null,
+      "assignees": [],
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "type": "ISSUE",
+      "assignee": null,
+      "user_notes_count": 0,
+      "merge_requests_count": 0,
+      "upvotes": 0,
+      "downvotes": 0,
+      "start_date": null,
+      "due_date": null,
+      "confidential": false,
+      "discussion_locked": null,
+      "issue_type": "issue",
+      "web_url": "https://gitlab.com/acme/app/-/work_items/3",
+      "time_stats": {
+        "time_estimate": 0,
+        "total_time_spent": 0,
+        "human_time_estimate": null,
+        "human_total_time_spent": null
+      },
+      "task_completion_status": {
+        "count": 0,
+        "completed_count": 0
+      },
+      "blocking_issues_count": 0,
+      "has_tasks": true,
+      "task_status": "0 of 0 checklist items completed",
+      "_links": {
+        "self": "https://gitlab.com/api/v4/projects/1/issues/3",
+        "notes": "https://gitlab.com/api/v4/projects/1/issues/3/notes",
+        "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/3/award_emoji",
+        "project": "https://gitlab.com/api/v4/projects/1",
+        "closed_as_duplicate_of": null
+      },
+      "references": {
+        "short": "#3",
+        "relative": "#3",
+        "full": "acme/app#3"
+      },
+      "severity": "UNKNOWN",
+      "subscribed": true,
+      "moved_to_id": null,
+      "imported": false,
+      "imported_from": "none",
+      "service_desk_reply_to": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v4/projects/acme%2Fapp/issues/3",
+    "requestBody": null,
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "86",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 212400784,
+      "iid": 3,
+      "project_id": 1,
+      "title": "Recorded issue, edited",
+      "description": "Steps to reproduce",
+      "state": "closed",
+      "created_at": "2026-11-29T10:40:01.013Z",
+      "updated_at": "2026-11-29T10:40:01.698Z",
+      "closed_at": "2026-11-29T10:40:01.402Z",
+      "closed_by": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "labels": ["bug", "ui"],
+      "milestone": null,
+      "assignees": [],
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "type": "ISSUE",
+      "assignee": null,
+      "user_notes_count": 0,
+      "merge_requests_count": 0,
+      "upvotes": 0,
+      "downvotes": 0,
+      "start_date": null,
+      "due_date": null,
+      "confidential": false,
+      "discussion_locked": null,
+      "issue_type": "issue",
+      "web_url": "https://gitlab.com/acme/app/-/work_items/3",
+      "time_stats": {
+        "time_estimate": 0,
+        "total_time_spent": 0,
+        "human_time_estimate": null,
+        "human_total_time_spent": null
+      },
+      "task_completion_status": {
+        "count": 0,
+        "completed_count": 0
+      },
+      "blocking_issues_count": 0,
+      "has_tasks": true,
+      "task_status": "0 of 0 checklist items completed",
+      "_links": {
+        "self": "https://gitlab.com/api/v4/projects/1/issues/3",
+        "notes": "https://gitlab.com/api/v4/projects/1/issues/3/notes",
+        "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/3/award_emoji",
+        "project": "https://gitlab.com/api/v4/projects/1",
+        "closed_as_duplicate_of": null
+      },
+      "references": {
+        "short": "#3",
+        "relative": "#3",
+        "full": "acme/app#3"
+      },
+      "severity": "UNKNOWN",
+      "subscribed": true,
+      "moved_to_id": null,
+      "imported": false,
+      "imported_from": "none",
+      "service_desk_reply_to": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v4/projects/acme%2Fapp/issues/3/notes",
+    "requestBody": {
+      "body": "Me too"
+    },
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "85",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 4349027277,
+      "type": null,
+      "body": "Me too",
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "created_at": "2026-11-29T10:40:02.282Z",
+      "updated_at": "2026-11-29T10:40:02.282Z",
+      "system": false,
+      "noteable_id": 212400784,
+      "noteable_type": "Issue",
+      "project_id": 1,
+      "resolvable": false,
+      "confidential": false,
+      "internal": false,
+      "imported": false,
+      "imported_from": "none",
+      "noteable_iid": 3,
+      "commands_changes": {}
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v4/projects/acme%2Fapp/issues/3/notes/4349027277",
+    "requestBody": {
+      "body": "Me too, edited"
+    },
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "84",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 4349027277,
+      "type": null,
+      "body": "Me too, edited",
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "created_at": "2026-11-29T10:40:02.282Z",
+      "updated_at": "2026-11-29T10:40:02.611Z",
+      "system": false,
+      "noteable_id": 212400784,
+      "noteable_type": "Issue",
+      "project_id": 1,
+      "resolvable": false,
+      "confidential": false,
+      "internal": false,
+      "imported": false,
+      "imported_from": "none",
+      "noteable_iid": 3,
+      "commands_changes": {}
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v4/projects/acme%2Fapp/issues/3/notes?order_by=created_at&sort=asc&per_page=100&page=1",
+    "requestBody": null,
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "83",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": [
+      {
+        "id": 4349027238,
+        "type": null,
+        "body": "<p>changed title from <code class=\"idiff\">Recorded issue</code> to <code class=\"idiff\">Recorded issue<span class=\"idiff left right addition\">, edited</span></code></p>",
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "created_at": "2026-11-29T10:40:01.764Z",
+        "updated_at": "2026-11-29T10:40:01.766Z",
+        "system": true,
+        "noteable_id": 212400784,
+        "noteable_type": "Issue",
+        "project_id": 1,
+        "resolvable": false,
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 3,
+        "commands_changes": {}
+      },
+      {
+        "id": 4349027277,
+        "type": null,
+        "body": "Me too, edited",
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "created_at": "2026-11-29T10:40:02.282Z",
+        "updated_at": "2026-11-29T10:40:02.611Z",
+        "system": false,
+        "noteable_id": 212400784,
+        "noteable_type": "Issue",
+        "project_id": 1,
+        "resolvable": false,
+        "confidential": false,
+        "internal": false,
+        "imported": false,
+        "imported_from": "none",
+        "noteable_iid": 3,
+        "commands_changes": {}
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v4/projects/acme%2Fapp/issues",
+    "requestBody": {
+      "title": "Recorded closed issue",
+      "description": "",
+      "labels": ""
+    },
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "82",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 212400786,
+      "iid": 4,
+      "project_id": 1,
+      "title": "Recorded closed issue",
+      "description": "",
+      "state": "opened",
+      "created_at": "2026-11-29T10:40:03.414Z",
+      "updated_at": "2026-11-29T10:40:03.414Z",
+      "closed_at": null,
+      "closed_by": null,
+      "labels": [],
+      "milestone": null,
+      "assignees": [],
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "type": "ISSUE",
+      "assignee": null,
+      "user_notes_count": 0,
+      "merge_requests_count": 0,
+      "upvotes": 0,
+      "downvotes": 0,
+      "start_date": null,
+      "due_date": null,
+      "confidential": false,
+      "discussion_locked": null,
+      "issue_type": "issue",
+      "web_url": "https://gitlab.com/acme/app/-/work_items/4",
+      "time_stats": {
+        "time_estimate": 0,
+        "total_time_spent": 0,
+        "human_time_estimate": null,
+        "human_total_time_spent": null
+      },
+      "task_completion_status": {
+        "count": 0,
+        "completed_count": 0
+      },
+      "blocking_issues_count": 0,
+      "has_tasks": true,
+      "task_status": "",
+      "_links": {
+        "self": "https://gitlab.com/api/v4/projects/1/issues/4",
+        "notes": "https://gitlab.com/api/v4/projects/1/issues/4/notes",
+        "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/4/award_emoji",
+        "project": "https://gitlab.com/api/v4/projects/1",
+        "closed_as_duplicate_of": null
+      },
+      "references": {
+        "short": "#4",
+        "relative": "#4",
+        "full": "acme/app#4"
+      },
+      "severity": "UNKNOWN",
+      "subscribed": true,
+      "moved_to_id": null,
+      "imported": false,
+      "imported_from": "none",
+      "service_desk_reply_to": null
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v4/projects/acme%2Fapp/issues/4",
+    "requestBody": {
+      "state_event": "close"
+    },
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "81",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "id": 212400786,
+      "iid": 4,
+      "project_id": 1,
+      "title": "Recorded closed issue",
+      "description": "",
+      "state": "closed",
+      "created_at": "2026-11-29T10:40:03.414Z",
+      "updated_at": "2026-11-29T10:40:04.065Z",
+      "closed_at": "2026-11-29T10:40:03.847Z",
+      "closed_by": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "labels": [],
+      "milestone": null,
+      "assignees": [],
+      "author": {
+        "id": 1,
+        "username": "acme",
+        "public_email": "",
+        "name": "Acme",
+        "state": "active",
+        "locked": false,
+        "avatar_url": null,
+        "web_url": "https://gitlab.com/acme"
+      },
+      "type": "ISSUE",
+      "assignee": null,
+      "user_notes_count": 0,
+      "merge_requests_count": 0,
+      "upvotes": 0,
+      "downvotes": 0,
+      "start_date": null,
+      "due_date": null,
+      "confidential": false,
+      "discussion_locked": null,
+      "issue_type": "issue",
+      "web_url": "https://gitlab.com/acme/app/-/work_items/4",
+      "time_stats": {
+        "time_estimate": 0,
+        "total_time_spent": 0,
+        "human_time_estimate": null,
+        "human_total_time_spent": null
+      },
+      "task_completion_status": {
+        "count": 0,
+        "completed_count": 0
+      },
+      "blocking_issues_count": 0,
+      "has_tasks": true,
+      "task_status": "",
+      "_links": {
+        "self": "https://gitlab.com/api/v4/projects/1/issues/4",
+        "notes": "https://gitlab.com/api/v4/projects/1/issues/4/notes",
+        "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/4/award_emoji",
+        "project": "https://gitlab.com/api/v4/projects/1",
+        "closed_as_duplicate_of": null
+      },
+      "references": {
+        "short": "#4",
+        "relative": "#4",
+        "full": "acme/app#4"
+      },
+      "severity": "UNKNOWN",
+      "subscribed": true,
+      "moved_to_id": null,
+      "imported": false,
+      "imported_from": "none",
+      "service_desk_reply_to": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v4/projects/acme%2Fapp/issues?scope=all&order_by=updated_at&sort=asc&per_page=100&page=1",
+    "requestBody": null,
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "80",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": [
+      {
+        "id": 212400776,
+        "iid": 1,
+        "project_id": 1,
+        "title": "Recorded issue, edited",
+        "description": "Steps to reproduce",
+        "state": "closed",
+        "created_at": "2026-11-29T10:39:37.462Z",
+        "updated_at": "2026-11-29T10:39:38.252Z",
+        "closed_at": "2026-11-29T10:39:37.916Z",
+        "closed_by": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "labels": ["bug", "ui"],
+        "milestone": null,
+        "assignees": [],
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "type": "ISSUE",
+        "assignee": null,
+        "user_notes_count": 1,
+        "merge_requests_count": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "start_date": null,
+        "due_date": null,
+        "confidential": false,
+        "discussion_locked": null,
+        "issue_type": "issue",
+        "web_url": "https://gitlab.com/acme/app/-/work_items/1",
+        "time_stats": {
+          "time_estimate": 0,
+          "total_time_spent": 0,
+          "human_time_estimate": null,
+          "human_total_time_spent": null
+        },
+        "task_completion_status": {
+          "count": 0,
+          "completed_count": 0
+        },
+        "blocking_issues_count": 0,
+        "has_tasks": true,
+        "task_status": "0 of 0 checklist items completed",
+        "_links": {
+          "self": "https://gitlab.com/api/v4/projects/1/issues/1",
+          "notes": "https://gitlab.com/api/v4/projects/1/issues/1/notes",
+          "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/1/award_emoji",
+          "project": "https://gitlab.com/api/v4/projects/1",
+          "closed_as_duplicate_of": null
+        },
+        "references": {
+          "short": "#1",
+          "relative": "#1",
+          "full": "acme/app#1"
+        },
+        "severity": "UNKNOWN",
+        "moved_to_id": null,
+        "imported": false,
+        "imported_from": "none",
+        "service_desk_reply_to": null
+      },
+      {
+        "id": 212400779,
+        "iid": 2,
+        "project_id": 1,
+        "title": "Recorded closed issue",
+        "description": "",
+        "state": "closed",
+        "created_at": "2026-11-29T10:39:40.044Z",
+        "updated_at": "2026-11-29T10:39:40.496Z",
+        "closed_at": "2026-11-29T10:39:40.348Z",
+        "closed_by": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "labels": [],
+        "milestone": null,
+        "assignees": [],
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "type": "ISSUE",
+        "assignee": null,
+        "user_notes_count": 0,
+        "merge_requests_count": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "start_date": null,
+        "due_date": null,
+        "confidential": false,
+        "discussion_locked": null,
+        "issue_type": "issue",
+        "web_url": "https://gitlab.com/acme/app/-/work_items/2",
+        "time_stats": {
+          "time_estimate": 0,
+          "total_time_spent": 0,
+          "human_time_estimate": null,
+          "human_total_time_spent": null
+        },
+        "task_completion_status": {
+          "count": 0,
+          "completed_count": 0
+        },
+        "blocking_issues_count": 0,
+        "has_tasks": true,
+        "task_status": "",
+        "_links": {
+          "self": "https://gitlab.com/api/v4/projects/1/issues/2",
+          "notes": "https://gitlab.com/api/v4/projects/1/issues/2/notes",
+          "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/2/award_emoji",
+          "project": "https://gitlab.com/api/v4/projects/1",
+          "closed_as_duplicate_of": null
+        },
+        "references": {
+          "short": "#2",
+          "relative": "#2",
+          "full": "acme/app#2"
+        },
+        "severity": "UNKNOWN",
+        "moved_to_id": null,
+        "imported": false,
+        "imported_from": "none",
+        "service_desk_reply_to": null
+      },
+      {
+        "id": 212400784,
+        "iid": 3,
+        "project_id": 1,
+        "title": "Recorded issue, edited",
+        "description": "Steps to reproduce",
+        "state": "closed",
+        "created_at": "2026-11-29T10:40:01.013Z",
+        "updated_at": "2026-11-29T10:40:01.698Z",
+        "closed_at": "2026-11-29T10:40:01.402Z",
+        "closed_by": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "labels": ["bug", "ui"],
+        "milestone": null,
+        "assignees": [],
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "type": "ISSUE",
+        "assignee": null,
+        "user_notes_count": 1,
+        "merge_requests_count": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "start_date": null,
+        "due_date": null,
+        "confidential": false,
+        "discussion_locked": null,
+        "issue_type": "issue",
+        "web_url": "https://gitlab.com/acme/app/-/work_items/3",
+        "time_stats": {
+          "time_estimate": 0,
+          "total_time_spent": 0,
+          "human_time_estimate": null,
+          "human_total_time_spent": null
+        },
+        "task_completion_status": {
+          "count": 0,
+          "completed_count": 0
+        },
+        "blocking_issues_count": 0,
+        "has_tasks": true,
+        "task_status": "0 of 0 checklist items completed",
+        "_links": {
+          "self": "https://gitlab.com/api/v4/projects/1/issues/3",
+          "notes": "https://gitlab.com/api/v4/projects/1/issues/3/notes",
+          "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/3/award_emoji",
+          "project": "https://gitlab.com/api/v4/projects/1",
+          "closed_as_duplicate_of": null
+        },
+        "references": {
+          "short": "#3",
+          "relative": "#3",
+          "full": "acme/app#3"
+        },
+        "severity": "UNKNOWN",
+        "moved_to_id": null,
+        "imported": false,
+        "imported_from": "none",
+        "service_desk_reply_to": null
+      },
+      {
+        "id": 212400786,
+        "iid": 4,
+        "project_id": 1,
+        "title": "Recorded closed issue",
+        "description": "",
+        "state": "closed",
+        "created_at": "2026-11-29T10:40:03.414Z",
+        "updated_at": "2026-11-29T10:40:04.065Z",
+        "closed_at": "2026-11-29T10:40:03.847Z",
+        "closed_by": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "labels": [],
+        "milestone": null,
+        "assignees": [],
+        "author": {
+          "id": 1,
+          "username": "acme",
+          "public_email": "",
+          "name": "Acme",
+          "state": "active",
+          "locked": false,
+          "avatar_url": null,
+          "web_url": "https://gitlab.com/acme"
+        },
+        "type": "ISSUE",
+        "assignee": null,
+        "user_notes_count": 0,
+        "merge_requests_count": 0,
+        "upvotes": 0,
+        "downvotes": 0,
+        "start_date": null,
+        "due_date": null,
+        "confidential": false,
+        "discussion_locked": null,
+        "issue_type": "issue",
+        "web_url": "https://gitlab.com/acme/app/-/work_items/4",
+        "time_stats": {
+          "time_estimate": 0,
+          "total_time_spent": 0,
+          "human_time_estimate": null,
+          "human_total_time_spent": null
+        },
+        "task_completion_status": {
+          "count": 0,
+          "completed_count": 0
+        },
+        "blocking_issues_count": 0,
+        "has_tasks": true,
+        "task_status": "",
+        "_links": {
+          "self": "https://gitlab.com/api/v4/projects/1/issues/4",
+          "notes": "https://gitlab.com/api/v4/projects/1/issues/4/notes",
+          "award_emoji": "https://gitlab.com/api/v4/projects/1/issues/4/award_emoji",
+          "project": "https://gitlab.com/api/v4/projects/1",
+          "closed_as_duplicate_of": null
+        },
+        "references": {
+          "short": "#4",
+          "relative": "#4",
+          "full": "acme/app#4"
+        },
+        "severity": "UNKNOWN",
+        "moved_to_id": null,
+        "imported": false,
+        "imported_from": "none",
+        "service_desk_reply_to": null
+      }
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/v4/projects/acme%2Fapp/issues/999999",
+    "requestBody": null,
+    "status": 404,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "79",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "message": "404 Not found"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v4/projects/acme%2Fapp/issues/1",
+    "requestBody": null,
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "ratelimit-remaining": "497",
+      "ratelimit-reset": "1795948860"
+    },
+    "body": {
+      "message": "401 Unauthorized"
+    }
+  }
+]

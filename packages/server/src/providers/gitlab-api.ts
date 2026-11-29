@@ -1,0 +1,109 @@
+import type { ProviderConnection } from './types.ts';
+import { ProviderError } from './types.ts';
+
+type Method = 'GET' | 'POST' | 'PUT';
+
+export type GitLabResponse = { data: unknown; nextPage: string | null };
+
+function retryAt(headers: Headers): Date | undefined {
+  const retryAfter = headers.get('retry-after');
+  if (retryAfter && Number.isFinite(Number(retryAfter))) {
+    return new Date(Date.now() + Number(retryAfter) * 1000);
+  }
+  const reset = headers.get('ratelimit-reset');
+  return reset && Number.isFinite(Number(reset)) ? new Date(Number(reset) * 1000) : undefined;
+}
+
+function errorFor(status: number, headers: Headers, message: string): ProviderError {
+  if (status === 429) {
+    const at = retryAt(headers);
+    return new ProviderError(
+      'rate_limited',
+      'GitLab rate limit reached.',
+      at && { retryAfter: at },
+    );
+  }
+  if (status === 401 || status === 403) {
+    return new ProviderError(
+      'auth',
+      `GitLab refused the token (HTTP ${status}). Check that it has not expired, has the api scope, and has at least the Planner role on the project.`,
+    );
+  }
+  if (status === 404) return new ProviderError('not_found', 'GitLab returned HTTP 404.');
+  if (status === 400 || status === 409 || status === 422) {
+    return new ProviderError('invalid', `GitLab rejected the request: ${message}`);
+  }
+  return new ProviderError('unavailable', `GitLab returned HTTP ${status}.`);
+}
+
+function messageOf(body: unknown): string {
+  if (body && typeof body === 'object') {
+    const { message, error } = body as { message?: unknown; error?: unknown };
+    const value = message ?? error;
+    if (value !== undefined) return typeof value === 'string' ? value : JSON.stringify(value);
+  }
+  return 'no message';
+}
+
+/** A minimal client for GitLab's v4 REST API that sends requests through an injected `fetch`. */
+export function gitlabApi(
+  fetcher: typeof fetch,
+  connection: ProviderConnection,
+  signal?: AbortSignal,
+) {
+  const root = `${connection.baseUrl.replace(/\/+$/, '')}/api/v4/projects/${encodeURIComponent(connection.repo)}`;
+
+  async function request(
+    method: Method,
+    path: string,
+    options: { query?: Record<string, string>; body?: Record<string, unknown> } = {},
+  ): Promise<GitLabResponse> {
+    const query = options.query ? `?${new URLSearchParams(options.query)}` : '';
+    let response: Response;
+    try {
+      response = await fetcher(`${root}${path}${query}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${connection.token}`,
+          'user-agent': 'Tail',
+          ...(options.body && { 'content-type': 'application/json' }),
+        },
+        ...(options.body && { body: JSON.stringify(options.body) }),
+        ...(signal && { signal }),
+      });
+    } catch (error) {
+      throw new ProviderError('unavailable', 'GitLab could not be reached.', { cause: error });
+    }
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!response.ok) throw errorFor(response.status, response.headers, messageOf(data));
+    return { data, nextPage: response.headers.get('x-next-page') || null };
+  }
+
+  return {
+    get: (path: string, query?: Record<string, string>) =>
+      request('GET', path, query ? { query } : {}),
+    post: (path: string, body: Record<string, unknown>) => request('POST', path, { body }),
+    put: (path: string, body: Record<string, unknown>) => request('PUT', path, { body }),
+
+    /** Every item of a paginated listing, one page at a time. */
+    async *pages(path: string, query: Record<string, string>): AsyncGenerator<unknown[]> {
+      let page: string | null = '1';
+      while (page) {
+        const { data, nextPage } = await request('GET', path, {
+          query: { ...query, per_page: '100', page },
+        });
+        if (!Array.isArray(data)) {
+          throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');
+        }
+        yield data;
+        page = nextPage;
+      }
+    },
+  };
+}

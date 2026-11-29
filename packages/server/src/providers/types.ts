@@ -72,5 +72,7 @@ export interface IssueProvider {
   ): Promise<ExternalIssue>;
   listComments(input: Call & { issueExternalId: string }): Promise<ExternalComment[]>;
   createComment(input: Call & { issueExternalId: string; body: string }): Promise<ExternalComment>;
-  updateComment(input: Call & { externalId: string; body: string }): Promise<ExternalComment>;
+  updateComment(
+    input: Call & { issueExternalId: string; externalId: string; body: string },
+  ): Promise<ExternalComment>;
 }

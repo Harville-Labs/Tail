@@ -128,7 +128,7 @@ per field: changed on one side only → take that side; changed on both to the s
 
 **Idempotent jobs.** Every sync job reads current state from both sides and merges; running a job twice converges on the same result.
 
-Providers implement one interface in `packages/server/src/providers/types.ts`; the sync service never branches on provider.
+Providers implement one interface in `packages/server/src/providers/types.ts`; the sync service never branches on provider. The GitHub provider uses `@octokit/rest`; the GitLab provider calls the v4 REST API through the injected `fetch` and skips confidential issues, internal notes, and system notes.
 
 ## Slack and Discord
 

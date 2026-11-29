@@ -1,4 +1,5 @@
 import { IntegrationId } from '@tail/domain';
+import { CreateIntegrationInput, parseInput } from '@tail/server/services';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -29,12 +30,16 @@ export const actions: Actions = {
   create: async ({ locals, request, url, params }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
-    const values = { repo: formText(form, 'repo'), baseUrl: formText(form, 'baseUrl') };
+    const values = {
+      provider: formText(form, 'provider'),
+      repo: formText(form, 'repo'),
+      baseUrl: formText(form, 'baseUrl'),
+    };
     const { services } = await runtime();
     try {
       const project = await services.projects.getByKey(actor, params.key);
       await services.integrations.create(actor, project.id, {
-        provider: 'github',
+        provider: parseInput(CreateIntegrationInput.shape.provider, values.provider),
         repo: values.repo,
         token: formText(form, 'token'),
         pushNewIssues: formText(form, 'pushNewIssues') === 'on',
@@ -58,7 +63,7 @@ export const actions: Actions = {
         ...(token && { token }),
       });
     } catch (caught) {
-      return failAction(caught, { repo: '', baseUrl: '' });
+      return failAction(caught, { provider: '', repo: '', baseUrl: '' });
     }
     return { updated: true };
   },
@@ -70,7 +75,7 @@ export const actions: Actions = {
     try {
       await services.integrations.remove(actor, integrationId(form));
     } catch (caught) {
-      return failAction(caught, { repo: '', baseUrl: '' });
+      return failAction(caught, { provider: '', repo: '', baseUrl: '' });
     }
     return { removed: true };
   },

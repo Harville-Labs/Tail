@@ -1,7 +1,9 @@
 <script lang="ts">
 import { Badge, Button, Card, CopyButton, Input } from '@sivir-ui/svelte';
+import { untrack } from 'svelte';
 import FormCheckbox from '#lib/components/FormCheckbox.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import FormSelect from '#lib/components/FormSelect.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
 import { formatDate } from '#lib/issues.ts';
 import type { ActionData, PageData } from './$types';
@@ -13,6 +15,38 @@ const STATUS = {
   paused: { label: 'Paused', variant: 'secondary' },
   error: { label: 'Stopped', variant: 'error' },
 } as const;
+
+const PROVIDERS = {
+  github: {
+    name: 'GitHub',
+    repoLabel: 'Repository',
+    repoPlaceholder: 'owner/name',
+    tokenLabel: 'Fine-grained personal access token',
+    baseUrlLabel: 'API URL',
+    baseUrlPlaceholder: 'https://api.github.com',
+    baseUrlDescription:
+      'Only for GitHub Enterprise Server, like https://github.example.com/api/v3.',
+    docs: 'docs/integrations/github.md',
+  },
+  gitlab: {
+    name: 'GitLab',
+    repoLabel: 'Project path',
+    repoPlaceholder: 'group/project',
+    tokenLabel: 'Project access token',
+    baseUrlLabel: 'GitLab URL',
+    baseUrlPlaceholder: 'https://gitlab.com',
+    baseUrlDescription: 'Only for self-managed GitLab, like https://gitlab.example.com.',
+    docs: 'docs/integrations/gitlab.md',
+  },
+} as const;
+
+const providerOptions = [
+  { value: 'github', label: 'GitHub' },
+  { value: 'gitlab', label: 'GitLab' },
+] as const;
+
+let provider = $state<string>(untrack(() => form?.values?.provider) || 'github');
+const chosen = $derived(provider === 'gitlab' ? PROVIDERS.gitlab : PROVIDERS.github);
 </script>
 
 <svelte:head><title>Integrations · {data.project.name} · Tail</title></svelte:head>
@@ -26,7 +60,7 @@ const STATUS = {
     <Card.Root>
       <Card.Header>
         <div class="flex flex-wrap items-center gap-3">
-          <Card.Title>GitHub · {integration.repo}</Card.Title>
+          <Card.Title>{PROVIDERS[integration.provider].name} · {integration.repo}</Card.Title>
           <Badge variant={STATUS[integration.status].variant}>{STATUS[integration.status].label}</Badge>
         </div>
         <Card.Description>
@@ -56,7 +90,7 @@ const STATUS = {
             description="Leave empty to keep the current token. Saving restarts a stopped integration."
           />
           <FormCheckbox
-            label="Create issues made in Tail on GitHub too"
+            label="Create issues made in Tail on {PROVIDERS[integration.provider].name} too"
             name="pushNewIssues"
             checked={integration.pushNewIssues}
           />
@@ -75,29 +109,30 @@ const STATUS = {
 
   <Card.Root>
     <Card.Header>
-      <Card.Title>Connect a GitHub repository</Card.Title>
+      <Card.Title>Connect a repository</Card.Title>
       <Card.Description>
-        Issues, labels, open or closed state, and comments sync both ways. See docs/integrations/github.md for the token permissions.
+        Issues, labels, open or closed state, and comments sync both ways. See {chosen.docs} for the token it needs.
       </Card.Description>
     </Card.Header>
     <Card.Content>
       <form method="POST" action="?/create" class="flex flex-col gap-4">
-        <Input label="Repository" name="repo" required placeholder="owner/name" value={form?.values?.repo ?? ''} />
+        <FormSelect label="Provider" name="provider" options={providerOptions} bind:value={provider} />
         <Input
-          label="Fine-grained personal access token"
-          name="token"
-          type="password"
+          label={chosen.repoLabel}
+          name="repo"
           required
-          autocomplete="off"
+          placeholder={chosen.repoPlaceholder}
+          value={form?.values?.repo ?? ''}
         />
+        <Input label={chosen.tokenLabel} name="token" type="password" required autocomplete="off" />
         <Input
-          label="API URL"
+          label={chosen.baseUrlLabel}
           name="baseUrl"
-          placeholder="https://api.github.com"
-          description="Only for GitHub Enterprise Server, like https://github.example.com/api/v3."
+          placeholder={chosen.baseUrlPlaceholder}
+          description={chosen.baseUrlDescription}
           value={form?.values?.baseUrl ?? ''}
         />
-        <FormCheckbox label="Create issues made in Tail on GitHub too" name="pushNewIssues" />
+        <FormCheckbox label="Create issues made in Tail on {chosen.name} too" name="pushNewIssues" />
         <div><Button type="submit">Connect</Button></div>
       </form>
     </Card.Content>
