@@ -126,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)('reports over a scripted history', () => {
     expect(feed.waitingNow).toBe(1);
     expect(feed.medianWaitDays).toBe(1.96);
     expect(feed.summary).toBe(
-      '2 feedback reports arrived through intake from 2026-11-02 to 2026-11-18; issues waited a median of 2 days before leaving triage. 1 issue is waiting in triage now.',
+      '2 feedback reports arrived through intake from Nov 2, 2026 to Nov 18, 2026; issues waited a median of 2 days before leaving triage. 1 issue is waiting in triage now.',
     );
   });
 

@@ -1,7 +1,7 @@
 import type { CycleState, CycleStats } from '../cycles.ts';
 import { cycleLabel } from '../cycles.ts';
 import { ISSUE_TYPES, TYPE_LABELS } from '../issue.ts';
-import type { MilestoneState } from '../planning.ts';
+import { formatDueDate, type MilestoneState } from '../planning.ts';
 import { CATEGORY_LABELS, STATUS_CATEGORIES } from '../status.ts';
 import type { DurationStats, FlowDay, IntakeSummary, IntakeWeek, ThroughputWeek } from './flow.ts';
 import type { DateRange, ReportUnit } from './params.ts';
@@ -87,11 +87,13 @@ const num = (n: number) => String(Math.round(n * 10) / 10);
 const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 const percent = (part: number, whole: number) =>
   whole === 0 ? '' : ` (${Math.round((part / whole) * 100)}%)`;
-const span = (range: DateRange) => `from ${range.from} to ${range.to}`;
+const span = (range: DateRange) =>
+  `from ${formatDueDate(range.from)} to ${formatDueDate(range.to)}`;
 
 function burndownSummary(data: BurndownReport): string {
   const label = cycleLabel(data.cycle);
-  if (data.cycle.state === 'upcoming') return `${label} starts on ${data.cycle.startDate}.`;
+  if (data.cycle.state === 'upcoming')
+    return `${label} starts on ${formatDueDate(data.cycle.startDate)}.`;
   const recorded = data.days.filter((d) => d.scope !== null && d.completed !== null);
   const last = recorded.at(-1);
   if (!last || last.scope === null || last.completed === null) {
@@ -119,14 +121,14 @@ function milestoneSummary(data: MilestoneReport): string {
   const first = known[0];
   const last = known.at(-1);
   const { title, dueDate } = data.milestone;
-  const due = dueDate ? `, due ${dueDate}` : '';
+  const due = dueDate ? `, due ${formatDueDate(dueDate)}` : '';
   if (!first || !last || last.scope === null || last.done === null) {
     return `${title} has no ${data.unit === 'issues' ? 'issues' : 'estimated issues'} yet${due}.`;
   }
   const unit = data.unit === 'issues' ? 'issue' : 'point';
   const grew =
     first.scope !== last.scope
-      ? ` Scope went from ${num(first.scope ?? 0)} to ${num(last.scope)} since ${first.date}.`
+      ? ` Scope went from ${num(first.scope ?? 0)} to ${num(last.scope)} since ${formatDueDate(first.date)}.`
       : '';
   return `${title}: ${num(last.done)} of ${plural(last.scope, unit)} closed${percent(last.done, last.scope)}${due}.${grew}`;
 }
@@ -160,9 +162,9 @@ function flowSummary(data: FlowReport): string {
   const parts = STATUS_CATEGORIES.filter((c) => last[c] > 0).map(
     (c) => `${last[c]} ${CATEGORY_LABELS[c].toLowerCase()}`,
   );
-  if (parts.length === 0) return `The project had no issues on ${last.date}.`;
+  if (parts.length === 0) return `The project had no issues on ${formatDueDate(last.date)}.`;
   const grew = last.completed - first.completed;
-  return `On ${last.date}: ${parts.join(', ')}. ${plural(grew, 'issue')} completed ${span(data.range)}.`;
+  return `On ${formatDueDate(last.date)}: ${parts.join(', ')}. ${plural(grew, 'issue')} completed ${span(data.range)}.`;
 }
 
 function intakeSummary(data: IntakeReport): string {
