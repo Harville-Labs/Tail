@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { GitHubAppClient } from './github-app.ts';
 import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
 import { call, octokit, parse, repoParts } from './github-client.ts';
+import { githubDeleteMethods } from './github-deletes.ts';
 import { githubLabelMethods } from './github-labels.ts';
 import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
 import {
@@ -228,8 +229,10 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
 
     async checkRepository({ connection, signal }) {
       const { octokit, owner, repo } = await client(connection, signal);
+      let hasIssues: boolean;
       try {
-        await call(() => octokit.rest.repos.get({ owner, repo }));
+        const { data } = await call(() => octokit.rest.repos.get({ owner, repo }));
+        hasIssues = data.has_issues !== false;
       } catch (error) {
         if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
         throw new ProviderError(
@@ -238,7 +241,15 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
           { cause: error },
         );
       }
+      if (!hasIssues) {
+        throw new ProviderError(
+          'repository_not_found',
+          `Issues are turned off for ${connection.repo} on GitHub, so Tail stopped syncing it rather than read its issues as deleted. Turn Issues back on in the repository's settings, then resume sync.`,
+        );
+      }
     },
+
+    ...githubDeleteMethods(client),
 
     async getWebhookStatus({ url }) {
       let hook: Awaited<ReturnType<GitHubAppClient['webhook']>>;

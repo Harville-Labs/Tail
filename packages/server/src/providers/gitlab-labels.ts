@@ -9,7 +9,10 @@ import {
   ProviderError,
 } from './types.ts';
 
-type Api = (connection: ProviderConnection, signal?: AbortSignal) => ReturnType<typeof gitlabApi>;
+export type ProjectApi = (
+  connection: ProviderConnection,
+  signal?: AbortSignal,
+) => ReturnType<typeof gitlabApi>;
 
 const Label = z.object({
   id: z.number().int(),
@@ -50,7 +53,7 @@ const labelBody = (patch: Partial<LabelFields>) => ({
   ...(patch.description !== undefined && { description: patch.description }),
 });
 
-async function unlessGone(work: () => Promise<unknown>): Promise<void> {
+export async function unlessGone(work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
   } catch (error) {
@@ -59,7 +62,7 @@ async function unlessGone(work: () => Promise<unknown>): Promise<void> {
 }
 
 /** Project labels and milestone deletion through `/projects/:id/labels` and `/milestones`. */
-export function gitlabLabelMethods(api: Api) {
+export function gitlabLabelMethods(api: ProjectApi) {
   return {
     async listLabels({ connection, signal }) {
       const labels: ExternalLabel[] = [];

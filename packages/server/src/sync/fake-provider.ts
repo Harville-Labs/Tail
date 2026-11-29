@@ -10,14 +10,15 @@ import {
   type SyncedRelations,
 } from '@tail/domain';
 import {
-  type ExternalComment,
   type ExternalIssue,
   type ExternalPullRequest,
+  type IssueGone,
   type IssueProvider,
   ProviderError,
   type RelationSupport,
   type WebhookStatus,
 } from '../providers/types.ts';
+import { fakeComments } from './fake-comments.ts';
 import { fakeLabels } from './fake-labels.ts';
 import { fakeMilestones } from './fake-milestones.ts';
 
@@ -38,6 +39,8 @@ type Write =
   | 'updateRelations'
   | 'createComment'
   | 'updateComment'
+  | 'deleteComment'
+  | 'deleteIssue'
   | 'createMilestone'
   | 'updateMilestone'
   | 'deleteMilestone'
@@ -77,15 +80,16 @@ export function fakeProvider(
   const relations = new Map<string, SyncedRelations>();
   const duplicates = new Map<string, string>();
   const issues = new Map<string, ExternalIssue>();
-  const comments = new Map<string, ExternalComment[]>();
+  const gone = new Map<string, IssueGone>();
   const pullRequests = new Map<string, ExternalPullRequest>();
   const writes: { kind: Write; externalId: string }[] = [];
   let pullRequestsForbidden: ProviderError | null = null;
   let repositoryGone = false;
   let webhookStatus: WebhookStatus = { state: 'unknown' };
   let nextNumber = 1;
-  let nextComment = 1000;
   let failWith: ProviderError | null = null;
+  let goneFails: ProviderError | null = null;
+  let refusesDeletes = false;
   let clock = 0;
 
   /** Strictly increasing times, so two edits never share an update time. */
@@ -157,28 +161,6 @@ export function fakeProvider(
     if (issue) issues.set(issueExternalId, { ...issue, updatedAt: at });
   }
 
-  function addComment(
-    issueExternalId: string,
-    body: string,
-    author: string,
-    tailId: string | null = null,
-  ): ExternalComment {
-    const now = tick();
-    const comment: ExternalComment = {
-      externalId: String(nextComment++),
-      issueExternalId,
-      author,
-      body,
-      url: `${web}/issues/${issueExternalId}#comment`,
-      createdAt: now,
-      updatedAt: now,
-      tailId,
-    };
-    comments.set(issueExternalId, [...(comments.get(issueExternalId) ?? []), comment]);
-    touch(issueExternalId, now);
-    return comment;
-  }
-
   function check() {
     if (failWith) throw failWith;
     if (repositoryGone) throw new ProviderError('not_found', 'The fake repository is gone.');
@@ -224,6 +206,15 @@ export function fakeProvider(
       throw new ProviderError('not_found', `No fake issue ${externalId}.`);
   }
 
+  const commentParts = fakeComments({ web, tick, check, record, requireIssue, touch });
+
+  /** Takes the issue away, saying why for `issueGone`. */
+  function take(externalId: string, why: IssueGone) {
+    issues.delete(externalId);
+    commentParts.comments.delete(externalId);
+    gone.set(externalId, why);
+  }
+
   const byUpdate = (a: ExternalIssue, b: ExternalIssue) =>
     a.updatedAt.getTime() - b.updatedAt.getTime() || a.number - b.number;
 
@@ -264,6 +255,21 @@ export function fakeProvider(
     async listRecentIssues() {
       check();
       return [...issues.values()].sort((a, b) => b.number - a.number).slice(0, 50);
+    },
+    async issueGone({ externalId }) {
+      check();
+      if (goneFails) throw goneFails;
+      if (issues.has(externalId)) return null;
+      return gone.get(externalId) ?? { kind: 'deleted' };
+    },
+    async deleteIssue({ externalId }) {
+      check();
+      if (refusesDeletes) return 'refused';
+      if (issues.has(externalId)) {
+        take(externalId, { kind: 'deleted' });
+        writes.push({ kind: 'deleteIssue', externalId });
+      }
+      return 'deleted';
     },
     async checkRepository() {
       if (repositoryGone) {
@@ -344,21 +350,7 @@ export function fakeProvider(
       const recent = [...pullRequests.values()].filter((pr) => pr.updatedAt >= since);
       yield* recent.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     },
-    async listComments({ issueExternalId }) {
-      check();
-      requireIssue(issueExternalId);
-      return comments.get(issueExternalId) ?? [];
-    },
-    async createComment({ issueExternalId, body, tailId }) {
-      check();
-      requireIssue(issueExternalId);
-      const comment = addComment(issueExternalId, body, 'tail-bot', tailId);
-      writes.push({ kind: 'createComment', externalId: comment.externalId });
-      return comment;
-    },
-    async updateComment({ externalId }) {
-      throw new Error(`The fake provider does not edit comments (${externalId}).`);
-    },
+    ...commentParts.methods,
 
     async listIssueTemplateFiles() {
       return [];
@@ -368,7 +360,7 @@ export function fakeProvider(
   return {
     provider,
     issues,
-    comments,
+    comments: commentParts.comments,
     writes,
     /** An issue someone opened on the provider. */
     open(fields: Partial<SyncedFields> & { title: string }, updatedAt?: Date) {
@@ -397,13 +389,30 @@ export function fakeProvider(
     ref: (number: number) => issueRef(repo, number),
     /** What Tail closed each issue as a duplicate of. */
     duplicates,
-    /** Someone deleted or transferred the issue. */
+    /** Someone deleted the issue. */
     remove(externalId: string) {
-      issues.delete(externalId);
-      comments.delete(externalId);
+      take(externalId, { kind: 'deleted' });
+    },
+    /** Someone moved the issue to `repo`, where it is `externalId`, or to a repository not named. */
+    transfer(externalId: string, to: { repo: string | null; externalId: string | null }) {
+      take(externalId, { kind: 'transferred', ...to });
+    },
+    /** The issue is still there but not synced, like a GitLab issue made confidential. */
+    hide(externalId: string) {
+      take(externalId, { kind: 'hidden' });
+    },
+    /** Answers `deleteIssue` with a refusal, like GitHub for an app without admin rights. */
+    refuseDeletes(refuses = true) {
+      refusesDeletes = refuses;
+    },
+    /** Makes `issueGone` throw, as when the provider fails while Tail asks why an issue is gone. */
+    failGone(error: ProviderError | null) {
+      goneFails = error;
     },
     comment: (issueExternalId: string, body: string, author: string) =>
-      addComment(issueExternalId, body, author),
+      commentParts.add(issueExternalId, body, author),
+    editComment: commentParts.edit,
+    removeComment: commentParts.remove,
     pullRequests,
     /** A pull request someone opened or changed on the provider; numbers start at 100. */
     pullRequest(number: number, fields: PullRequestInput = {}) {

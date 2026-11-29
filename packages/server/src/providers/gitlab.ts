@@ -7,6 +7,7 @@ import {
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
+import { gitlabDeleteMethods } from './gitlab-deletes.ts';
 import { gitlabLabelMethods } from './gitlab-labels.ts';
 import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
 import {
@@ -15,7 +16,9 @@ import {
   issueBody,
   milestoneBody,
   milestonePath,
+  notePath,
   parse,
+  syncable,
   toIssue,
   toMilestone,
   writeIssue,
@@ -145,7 +148,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         const client = api(connection, signal);
         const { data } = await client.get(iidPath(externalId));
         const issue = parse(Issue, data);
-        if (issue.confidential) return null;
+        if (!syncable(issue)) return null;
         if (!gitlabRelationSupport(connection.unsupported).blockedBy) return toIssue(issue);
         const relations = await readBlockers(client, connection.baseUrl, externalId);
         return { ...toIssue(issue), relations };
@@ -173,7 +176,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       const rows = data.map((row) => parse(Issue, row));
       const last = rows.at(-1);
       return {
-        issues: rows.filter((issue) => !issue.confidential).map(toIssue),
+        issues: rows.filter(syncable).map(toIssue),
         lastUpdatedAt: last ? new Date(last.updated_at) : null,
         full: rows.length === PAGE_SIZE,
       };
@@ -193,7 +196,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       }
       return data
         .map((row) => parse(Issue, row))
-        .filter((issue) => !issue.confidential)
+        .filter(syncable)
         .map(toIssue);
     },
 
@@ -209,6 +212,8 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         );
       }
     },
+
+    ...gitlabDeleteMethods(api),
 
     async getWebhookStatus({ connection, signal, url }) {
       let hooks: unknown;
@@ -389,13 +394,9 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     },
 
     async updateComment({ connection, signal, issueExternalId, externalId, body }) {
-      if (!/^\d+$/.test(externalId)) {
-        throw new ProviderError('invalid', `"${externalId}" is not a GitLab note id.`);
-      }
-      const { data } = await api(connection, signal).put(
-        `${iidPath(issueExternalId)}/notes/${externalId}`,
-        { body },
-      );
+      const { data } = await api(connection, signal).put(notePath(issueExternalId, externalId), {
+        body,
+      });
       return toComment(connection, issueExternalId, parse(Note, data));
     },
 

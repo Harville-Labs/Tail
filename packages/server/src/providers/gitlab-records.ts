@@ -20,6 +20,8 @@ export const Issue = z.object({
   state: z.enum(['opened', 'closed']),
   labels: z.array(z.string()),
   confidential: z.boolean().optional(),
+  /** Set once the issue was moved to another project; GitLab keeps the old one, closed. */
+  moved_to_id: z.number().int().nullish(),
   author: z.object({ username: z.string(), web_url: z.string() }).nullish(),
   milestone: z.object({ id: z.number().int(), title: z.string() }).nullish(),
   due_date: z.string().nullish(),
@@ -28,6 +30,9 @@ export const Issue = z.object({
   updated_at: z.string(),
 });
 type Issue = z.infer<typeof Issue>;
+
+/** Whether Tail syncs the issue: not confidential, and not left behind by a move. */
+export const syncable = (issue: Issue) => !issue.confidential && issue.moved_to_id == null;
 
 const Milestone = z.object({
   id: z.number().int(),
@@ -143,4 +148,11 @@ export const iidPath = (externalId: string) => {
     throw new ProviderError('invalid', `"${externalId}" is not a GitLab issue number.`);
   }
   return `/issues/${externalId}`;
+};
+
+export const notePath = (issueExternalId: string, externalId: string) => {
+  if (!/^\d+$/.test(externalId)) {
+    throw new ProviderError('invalid', `"${externalId}" is not a GitLab note id.`);
+  }
+  return `${iidPath(issueExternalId)}/notes/${externalId}`;
 };

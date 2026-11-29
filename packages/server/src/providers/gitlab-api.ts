@@ -122,7 +122,8 @@ export function gitlabApi(
       request('GET', path, options),
     post: (path: string, body: Record<string, unknown>, options: { forbidden?: string } = {}) =>
       request('POST', path, { body, ...options }),
-    delete: (path: string) => request('DELETE', path),
+    delete: (path: string, options: { forbidden?: string } = {}) =>
+      request('DELETE', path, options),
     put: (path: string, body: Record<string, unknown>) => request('PUT', path, { body }),
 
     /** Every item of a paginated listing, one page at a time. */
