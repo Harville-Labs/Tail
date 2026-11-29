@@ -40,7 +40,7 @@ export {
   type Executor,
   type Transaction,
 } from './db/client.ts';
-export { migrateDatabase } from './db/migrate.ts';
+export { migrateDatabase, schemaReady } from './db/migrate.ts';
 export { registerHandlers } from './jobs/handlers.ts';
 export * from './jobs/index.ts';
 export { createProviders, type ProviderRegistry, providerRegistry } from './providers/registry.ts';
