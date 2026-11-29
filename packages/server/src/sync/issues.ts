@@ -15,15 +15,16 @@ import {
   syncStateOf,
   toWorkflow,
 } from '@tail/domain';
-import { and, asc, eq, inArray, ne, not } from 'drizzle-orm';
-import { comments, externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
+import { and, asc, eq, ne, not } from 'drizzle-orm';
+import { externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
 import type { ExternalIssue } from '../providers/types.ts';
 import { recordActivity } from '../services/activity.ts';
 import type { IssueView, NewExternalLink } from '../services/index.ts';
-import { issueLinkCount, linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
+import { linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
 import { carriedFields, creatableFields, rememberUnsupported } from './carried.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
+import { settleGone } from './issue-gone.ts';
 import { syncLabelsOnce } from './labels.ts';
 import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
 import {
@@ -182,47 +183,6 @@ const reread = (env: SyncEnv, externalId: string) =>
   env.provider.getIssue({ connection: env.connection, externalId });
 
 /**
- * Removes the link to an issue the provider no longer has (deleted, transferred, or made
- * private) and says so on the Tail issue. The repository is checked first: when it is the
- * repository that is gone, this throws and sync stops instead of unlinking everything.
- */
-async function unlinkGone(env: SyncEnv, link: LinkRow): Promise<void> {
-  await env.provider.checkRepository({ connection: env.connection });
-  const issueId = link.issueId;
-  if (!issueId) return;
-  await env.db.transaction(async (tx) => {
-    const issueComments = tx
-      .select({ id: comments.id })
-      .from(comments)
-      .where(eq(comments.issueId, issueId));
-    await tx
-      .delete(externalLinks)
-      .where(
-        and(
-          eq(externalLinks.integrationId, env.integration.id),
-          eq(externalLinks.kind, 'comment'),
-          inArray(externalLinks.commentId, issueComments),
-        ),
-      );
-    await tx.delete(externalLinks).where(eq(externalLinks.id, link.id));
-    if ((await issueLinkCount(tx, issueId)) > 0) {
-      await env.jobs.enqueue('sync.push-issue', { issueId }, { tx });
-    }
-    await recordActivity(tx, env, {
-      projectId: env.projectId,
-      issueId,
-      actor: env.actor,
-      kind: 'sync.unlinked',
-      payload: {
-        integrationId: env.integration.id,
-        externalUrl: link.externalUrl,
-        externalNumber: link.externalNumber,
-      },
-    });
-  });
-}
-
-/**
  * Merges a linked pair against its base and writes each side only what it is missing. Before
  * writing a remote copy that may be stale, and again after writing, it re-reads the provider;
  * if someone changed the issue there in between, it merges again from the newer copy, so the
@@ -269,7 +229,7 @@ async function reconcile(
   if (writes && !options.fresh) {
     const current = await reread(env, remote.externalId);
     if (!current) {
-      await unlinkGone(env, link);
+      await settleGone(env, link);
       return true;
     }
     if (!sameRemote(current, remote)) {
@@ -385,7 +345,7 @@ export async function syncRemoteIssue(
   return true;
 }
 
-/** Pulls the issue a webhook named; unlinks it when the provider no longer has it. */
+/** Pulls the issue a webhook named, or settles its link when the provider no longer has it. */
 export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise<void> {
   const remote = await reread(env, externalId);
   if (remote) {
@@ -393,7 +353,7 @@ export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise
     return;
   }
   const link = await findLink(env, { externalId });
-  if (link) await unlinkGone(env, link);
+  if (link) await settleGone(env, link);
 }
 
 /**
@@ -425,7 +385,7 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
   if (link) {
     const remote = await reread(env, link.externalId);
     if (remote) await reconcile(env, link, remote, { fresh: true });
-    else await unlinkGone(env, link);
+    else await settleGone(env, link);
     return;
   }
   if (!(await isTarget(env, issueId))) return;

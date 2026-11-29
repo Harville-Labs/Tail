@@ -24,6 +24,7 @@ import type { Transaction } from '../db/client.ts';
 import { bulkActions, issues } from '../db/schema/index.ts';
 import { lockIssue, resolveBulkChanges } from './bulk-changes.ts';
 import { authorize, instanceToday, type ServiceContext } from './context.ts';
+import { type DeletePlan, planDeletes } from './delete-plan.ts';
 import {
   ConflictError,
   ForbiddenError,
@@ -265,6 +266,17 @@ export function bulkService(ctx: ServiceContext) {
         if (caught instanceof DryRun) return caught.result;
         throw caught;
       }
+    },
+
+    /** What deleting these issues does to their copies in GitHub and GitLab. */
+    async deletePlan(
+      actor: Actor,
+      projectId: ProjectId,
+      input: z.input<typeof BulkDeleteInput>,
+    ): Promise<DeletePlan> {
+      await authorize(db, actor, projectId, 'issue.read');
+      const ids = await targets(projectId, parseInput(BulkDeleteInput, input));
+      return planDeletes(db, projectId, ids);
     },
 
     /** Deletes many issues; each needs `issue.delete`. Deleting cannot be undone. */

@@ -8,6 +8,8 @@ import type { JobHandler, JobName } from './index.ts';
 export const SYNC_JOBS = [
   'sync.pull-issue',
   'sync.push-issue',
+  'sync.delete-issue',
+  'sync.delete-comment',
   'sync.push-milestone',
   'sync.delete-milestone',
   'sync.milestones',
@@ -25,6 +27,8 @@ export function syncJobHandlers(sync: Sync): SyncJobHandlers {
   return {
     'sync.pull-issue': (payload) => sync.pullIssue(payload),
     'sync.push-issue': (payload) => sync.pushIssue(payload),
+    'sync.delete-issue': (payload) => sync.deleteIssue(payload),
+    'sync.delete-comment': (payload) => sync.deleteComment(payload),
     'sync.push-milestone': (payload) => sync.pushMilestone(payload),
     'sync.delete-milestone': (payload) => sync.deleteMilestone(payload),
     'sync.milestones': (payload) => sync.milestones(payload),

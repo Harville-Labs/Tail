@@ -1,19 +1,31 @@
-import type { Actor, CommentId, IssueId, Source, UserId } from '@tail/domain';
-import { asc, eq } from 'drizzle-orm';
+import {
+  type Actor,
+  allows,
+  type CommentId,
+  type IssueId,
+  type Source,
+  type UserId,
+} from '@tail/domain';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { comments, user } from '../db/schema/index.ts';
+import type { Transaction } from '../db/client.ts';
+import { attachments, comments, externalLinks, user } from '../db/schema/index.ts';
+import type { Jobs } from '../jobs/index.ts';
 import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
-import { InvalidInputError, parseInput } from './errors.ts';
+import { ForbiddenError, InvalidInputError, NotFoundError, parseInput } from './errors.ts';
 import { sourceFor } from './issue-source.ts';
 import type { UserRef } from './issue-view.ts';
 import { assertCanLink, isSynced, linkComment, type NewExternalLink } from './sync-links.ts';
 
+const CommentBody = z.string().trim().min(1).max(65536);
+
 export const CreateCommentInput = z.object({
-  body: z.string().trim().min(1).max(65536),
+  body: CommentBody,
   externalAuthor: z.string().trim().min(1).max(200).optional(),
 });
+export const UpdateCommentInput = z.object({ body: CommentBody });
 
 export type CommentView = {
   id: CommentId;
@@ -26,8 +38,69 @@ export type CommentView = {
   updatedAt: Date;
 };
 
+type CommentRow = typeof comments.$inferSelect;
+
+/**
+ * Queues the deletion of the comment's copy in each repository it was synced to. The links
+ * cascade with the comment, so they are read first, each with its issue's id there.
+ */
+async function queueRemoteDeletes(
+  tx: Transaction,
+  jobs: Pick<Jobs, 'enqueue'>,
+  comment: CommentRow,
+): Promise<void> {
+  const copies = await tx
+    .select({ integrationId: externalLinks.integrationId, externalId: externalLinks.externalId })
+    .from(externalLinks)
+    .where(and(eq(externalLinks.commentId, comment.id), eq(externalLinks.kind, 'comment')));
+  if (copies.length === 0) return;
+  const issueCopies = await tx
+    .select({ integrationId: externalLinks.integrationId, externalId: externalLinks.externalId })
+    .from(externalLinks)
+    .where(and(eq(externalLinks.issueId, comment.issueId), eq(externalLinks.kind, 'issue')));
+  for (const copy of copies) {
+    const issue = issueCopies.find((link) => link.integrationId === copy.integrationId);
+    if (!issue) continue;
+    await jobs.enqueue(
+      'sync.delete-comment',
+      { ...copy, issueExternalId: issue.externalId },
+      { tx },
+    );
+  }
+}
+
 export function commentService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
+
+  /**
+   * Loads a comment for a change, checking that the actor may make it: sync with `syncAction`,
+   * its author with `comment.edit_own`, or anyone with `otherAction` when there is one.
+   */
+  async function forChange(
+    actor: Actor,
+    commentId: CommentId,
+    syncAction: 'comment.edit' | 'comment.delete',
+    otherAction: 'comment.delete' | null,
+  ) {
+    const [row] = await db.select().from(comments).where(eq(comments.id, commentId));
+    if (!row) throw new NotFoundError('Comment not found.');
+    const projectId = await issueProjectId(db, row.issueId);
+    const { access } = await authorize(db, actor, projectId, 'comment.read');
+    const own = actor.kind === 'user' && row.authorId === actor.userId;
+    const allowed =
+      actor.kind === 'sync'
+        ? allows(access, syncAction)
+        : (own && allows(access, 'comment.edit_own')) ||
+          (otherAction !== null && allows(access, otherAction));
+    if (!allowed) {
+      throw new ForbiddenError(
+        otherAction
+          ? 'You may delete only your own comments, unless you maintain this project.'
+          : 'You may edit only your own comments.',
+      );
+    }
+    return { row, projectId };
+  }
 
   async function list(actor: Actor, issueId: IssueId): Promise<CommentView[]> {
     await authorize(db, actor, await issueProjectId(db, issueId), 'comment.read');
@@ -91,6 +164,79 @@ export function commentService(ctx: ServiceContext) {
       });
       const authorName = actor.kind === 'user' ? await nameOf(actor.userId) : null;
       return toView(row, authorName);
+    },
+
+    /**
+     * Changes a comment's text: its author's own, or any comment for sync. A synced comment's
+     * copies get the new text at the next push.
+     */
+    async update(
+      actor: Actor,
+      commentId: CommentId,
+      input: z.input<typeof UpdateCommentInput>,
+    ): Promise<CommentView> {
+      const { row, projectId } = await forChange(actor, commentId, 'comment.edit', null);
+      const data = parseInput(UpdateCommentInput, input);
+      const updated =
+        data.body === row.body
+          ? row
+          : await db.transaction(async (tx) => {
+              const [saved] = await tx
+                .update(comments)
+                .set({ body: data.body, updatedAt: new Date() })
+                .where(eq(comments.id, commentId))
+                .returning();
+              if (!saved) throw new NotFoundError('Comment not found.');
+              await recordActivity(tx, ctx, {
+                projectId,
+                issueId: row.issueId,
+                actor,
+                kind: 'comment.edited',
+                payload: { commentId },
+              });
+              await claimAttachments(
+                tx,
+                actor,
+                projectId,
+                { issueId: row.issueId, commentId },
+                data.body,
+              );
+              if (actor.kind !== 'sync' && (await isSynced(tx, row.issueId))) {
+                await jobs.enqueue('sync.push-issue', { issueId: row.issueId }, { tx });
+              }
+              return saved;
+            });
+      return toView(updated, updated.authorId ? await nameOf(updated.authorId) : null);
+    },
+
+    /**
+     * Deletes a comment: its author's own, any comment for a maintainer, or one sync found
+     * deleted on a provider. Its copies in GitHub and GitLab are deleted too, and its
+     * attachments are cleaned up.
+     */
+    async remove(actor: Actor, commentId: CommentId): Promise<void> {
+      const { row, projectId } = await forChange(
+        actor,
+        commentId,
+        'comment.delete',
+        'comment.delete',
+      );
+      await db.transaction(async (tx) => {
+        await queueRemoteDeletes(tx, jobs, row);
+        await tx
+          .update(attachments)
+          .set({ issueId: null })
+          .where(eq(attachments.commentId, commentId));
+        await tx.delete(comments).where(eq(comments.id, commentId));
+        await recordActivity(tx, ctx, {
+          projectId,
+          issueId: row.issueId,
+          actor,
+          kind: 'comment.deleted',
+          payload: { commentId },
+        });
+        await jobs.enqueue('attachments.cleanup', {}, { tx });
+      });
     },
   };
 

@@ -86,6 +86,7 @@ export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
 export * from './cycles.ts';
+export type { DeletePlan, DeletePlanCopy } from './delete-plan.ts';
 export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';

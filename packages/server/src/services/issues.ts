@@ -17,7 +17,7 @@ import {
 import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Transaction } from '../db/client.ts';
-import { intakeKeys, issueLabels, issues, projects } from '../db/schema/index.ts';
+import { externalLinks, intakeKeys, issueLabels, issues, projects } from '../db/schema/index.ts';
 import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
 import { authorize, instanceToday, issueProjectId, type ServiceContext } from './context.ts';
@@ -311,14 +311,32 @@ export function issueService(ctx: ServiceContext) {
 }
 
 /**
- * Deletes an issue the caller may delete, inside `tx`, and queues what follows: pushes for the
- * issues related to it and the cleanup of its attachments.
+ * Deletes an issue the caller may delete, inside `tx`, and queues what follows: the deletion of
+ * its copy in each repository it is linked in, pushes for the issues related to it, and the
+ * cleanup of its attachments. The links cascade with the issue, so they are read first.
  */
 export async function deleteIssue(
   tx: Transaction,
   ctx: Pick<ServiceContext, 'jobs'>,
   issueId: IssueId,
 ): Promise<void> {
+  const [issue] = await tx
+    .select({ number: issues.number, title: issues.title, projectKey: projects.key })
+    .from(issues)
+    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .where(eq(issues.id, issueId));
+  const links = await tx
+    .select({
+      integrationId: externalLinks.integrationId,
+      externalId: externalLinks.externalId,
+      externalUrl: externalLinks.externalUrl,
+    })
+    .from(externalLinks)
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+  const subject = issue ? `${issue.projectKey}-${issue.number} ${issue.title}` : issueId;
+  for (const link of links) {
+    await ctx.jobs.enqueue('sync.delete-issue', { ...link, issueId, subject }, { tx });
+  }
   await pushIssuesRelatedTo(tx, ctx.jobs, issueId);
   await tx.delete(issues).where(eq(issues.id, issueId));
   await ctx.jobs.enqueue('attachments.cleanup', {}, { tx });

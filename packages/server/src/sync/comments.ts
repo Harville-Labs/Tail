@@ -1,8 +1,8 @@
-import type { CommentId, IssueId } from '@tail/domain';
+import { CommentFields, type CommentId, type IssueId, mergeComment } from '@tail/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import { externalLinks } from '../db/schema/index.ts';
 import type { ExternalComment } from '../providers/types.ts';
-import type { NewExternalLink } from '../services/index.ts';
+import type { CommentView, NewExternalLink } from '../services/index.ts';
 import { linkComment } from '../services/sync-links.ts';
 import type { SyncEnv } from './context.ts';
 
@@ -17,11 +17,66 @@ function linkFor(env: SyncEnv, comment: ExternalComment): NewExternalLink {
   };
 }
 
+type CommentLink = typeof externalLinks.$inferSelect;
+
 /**
- * Copies comments that exist on one side only to the other, and returns how many came into
- * Tail. A provider comment carrying the marker of an unlinked Tail comment is that comment,
- * created before a crash kept the link from being saved, so it is linked rather than copied.
- * Comments are append-only in Tail, so an edit to an already synced comment is not carried.
+ * A linked comment the provider no longer lists was deleted there. Its link goes first, so
+ * deleting the Tail comment queues the deletion of its copies in other repositories only.
+ */
+async function removeGone(env: SyncEnv, link: CommentLink, commentId: CommentId): Promise<void> {
+  await env.db.delete(externalLinks).where(eq(externalLinks.id, link.id));
+  await env.services.comments.remove(env.actor, commentId);
+}
+
+/**
+ * Merges a linked comment's text against its base and writes each side what it is missing.
+ * Returns whether Tail changed. A provider comment emptied of text is left alone, since a Tail
+ * comment can't be empty.
+ */
+async function mergePair(
+  env: SyncEnv,
+  link: CommentLink,
+  local: CommentView,
+  remote: ExternalComment,
+  issueExternalId: string,
+): Promise<boolean> {
+  const base = CommentFields.parse(link.baseSnapshot);
+  const result = mergeComment(
+    base,
+    { fields: { body: local.body }, updatedAt: local.updatedAt },
+    { fields: { body: remote.body }, updatedAt: remote.updatedAt },
+  );
+  const toLocal = result.toLocal.body;
+  if (toLocal !== undefined && toLocal.trim() === '') return false;
+  let updatedAt = remote.updatedAt;
+  if (result.toRemote.body !== undefined) {
+    const saved = await env.provider.updateComment({
+      connection: env.connection,
+      issueExternalId,
+      externalId: remote.externalId,
+      body: result.toRemote.body,
+    });
+    updatedAt = saved.updatedAt;
+  }
+  if (toLocal !== undefined)
+    await env.services.comments.update(env.actor, local.id, { body: toLocal });
+  const unchanged = toLocal === undefined && result.toRemote.body === undefined;
+  const current = result.nextBase.body === base.body && link.updatedAt >= local.updatedAt;
+  if (unchanged && current) return false;
+  await env.db
+    .update(externalLinks)
+    .set({ baseSnapshot: result.nextBase, externalUpdatedAt: updatedAt })
+    .where(eq(externalLinks.id, link.id));
+  return toLocal !== undefined;
+}
+
+/**
+ * Makes the issue's comments the same on both sides, and returns how many Tail comments it
+ * created, changed, or deleted. Linked pairs merge their text against the base; a linked comment
+ * the provider no longer lists is deleted in Tail, which only a listing that succeeded can show.
+ * Comments on one side only are copied to the other. A provider comment carrying the marker of
+ * an unlinked Tail comment is that comment, created before a crash kept the link from being
+ * saved, so it is linked rather than copied.
  */
 export async function syncComments(
   env: SyncEnv,
@@ -35,7 +90,7 @@ export async function syncComments(
     ids.length === 0
       ? []
       : await env.db
-          .select({ commentId: externalLinks.commentId, externalId: externalLinks.externalId })
+          .select()
           .from(externalLinks)
           .where(
             and(
@@ -44,11 +99,24 @@ export async function syncComments(
               inArray(externalLinks.commentId, ids),
             ),
           );
+  const remoteById = new Map(remote.map((comment) => [comment.externalId, comment]));
+  const localById = new Map(local.map((comment) => [comment.id, comment]));
   const remoteLinked = new Set(links.map((link) => link.externalId));
   const localLinked = new Set<CommentId | null>(links.map((link) => link.commentId));
   const localIds = new Set<string>(ids);
 
-  let imported = 0;
+  let changed = 0;
+  for (const link of links) {
+    const mine = link.commentId ? localById.get(link.commentId) : undefined;
+    if (!mine) continue;
+    const theirs = remoteById.get(link.externalId);
+    if (!theirs) {
+      await removeGone(env, link, mine.id);
+      changed += 1;
+    } else if (await mergePair(env, link, mine, theirs, issueExternalId)) {
+      changed += 1;
+    }
+  }
   for (const comment of remote) {
     if (remoteLinked.has(comment.externalId)) continue;
     const own =
@@ -65,7 +133,7 @@ export async function syncComments(
       { body: comment.body, externalAuthor: comment.author },
       { link: linkFor(env, comment) },
     );
-    imported += 1;
+    changed += 1;
   }
   for (const comment of local) {
     if (localLinked.has(comment.id)) continue;
@@ -77,5 +145,5 @@ export async function syncComments(
     });
     await env.db.transaction((tx) => linkComment(tx, comment.id, linkFor(env, created)));
   }
-  return imported;
+  return changed;
 }

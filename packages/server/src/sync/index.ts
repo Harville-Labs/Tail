@@ -7,7 +7,8 @@ import {
 } from '@tail/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import { integrations, issues, labels, milestoneLinks } from '../db/schema/index.ts';
-import type { ProviderKind, WebhookRequest } from '../providers/types.ts';
+import { type JobPayload, RetryLater } from '../jobs/index.ts';
+import { ProviderError, type ProviderKind, type WebhookRequest } from '../providers/types.ts';
 import { schedulePoll } from '../services/integrations.ts';
 import {
   type IntegrationRow,
@@ -19,6 +20,7 @@ import {
   withPollLock,
 } from './context.ts';
 import { applyInstallationEvent, integrationsFor, parseAppDelivery } from './github-app-webhook.ts';
+import { deleteRemoteIssue } from './issue-deletes.ts';
 import { pullRemoteIssue, pushLocalIssue } from './issues.ts';
 import { syncLabels } from './labels.ts';
 import { syncMilestoneLinks } from './milestones.ts';
@@ -28,6 +30,13 @@ import { syncPullRequest } from './pull-requests.ts';
 export type { SyncDeps } from './context.ts';
 
 export type WebhookOutcome = 'queued' | 'ignored' | 'unauthorized' | 'not_found';
+
+/** How long a deletion waits before it looks again at an integration that is not syncing. */
+export const DELETE_WAIT_MS = 15 * 60_000;
+
+const stopsSync = (error: unknown) =>
+  error instanceof ProviderError &&
+  (error.kind === 'auth' || error.kind === 'repository_not_found');
 
 /** The provider-neutral two-way sync (ADR 0002). Every entry point is safe to run twice. */
 export function createSync(deps: SyncDeps) {
@@ -77,6 +86,35 @@ export function createSync(deps: SyncDeps) {
     const env = await activeEnv(integrationId);
     if (!env) return;
     await recordingErrors(env, () => withIntegrationLock(env, () => work(env)));
+  }
+
+  /**
+   * Runs a deletion on one integration's provider. A paused or stopped integration, or one this
+   * run stops, makes the job wait and look again later rather than end, so a deletion made in
+   * Tail reaches the provider once sync resumes. A removed integration has nothing to delete.
+   */
+  async function deleting(
+    integrationId: IntegrationId,
+    work: (env: ReturnType<typeof syncEnv>) => Promise<void>,
+  ) {
+    const row = await loadIntegration(deps, integrationId);
+    if (!row) return;
+    const wait = (why: string) =>
+      new RetryLater(new Date(now().getTime() + DELETE_WAIT_MS), `${why} The deletion waits.`);
+    if (row.status !== 'active') throw wait(`Sync with ${row.repo} is ${row.status}.`);
+    const env = syncEnv(deps, row);
+    let stopped = false;
+    await recordingErrors(env, () =>
+      withIntegrationLock(env, async () => {
+        try {
+          await work(env);
+        } catch (error) {
+          stopped = stopsSync(error);
+          throw error;
+        }
+      }),
+    );
+    if (stopped) throw wait(`Sync with ${row.repo} stopped.`);
   }
 
   return {
@@ -201,9 +239,23 @@ export function createSync(deps: SyncDeps) {
       for (const row of rows) await locked(row.id, (env) => syncLabels(env));
     },
 
+    /** Deletes a deleted Tail issue's copy in one repository, or closes it if refused. */
+    deleteIssue: (payload: JobPayload<'sync.delete-issue'>) =>
+      deleting(payload.integrationId, (env) => deleteRemoteIssue(env, payload)),
+
+    /** Deletes a deleted Tail comment's copy in one repository; one already gone is done. */
+    deleteComment: (payload: JobPayload<'sync.delete-comment'>) =>
+      deleting(payload.integrationId, (env) =>
+        env.provider.deleteComment({
+          connection: env.connection,
+          issueExternalId: payload.issueExternalId,
+          externalId: payload.externalId,
+        }),
+      ),
+
     /** Deletes a deleted Tail label's copy in one repository; one already gone is done. */
     deleteLabel: (payload: { integrationId: IntegrationId; externalId: string; name: string }) =>
-      locked(payload.integrationId, (env) =>
+      deleting(payload.integrationId, (env) =>
         env.provider.deleteLabel({
           connection: env.connection,
           externalId: payload.externalId,
@@ -213,7 +265,7 @@ export function createSync(deps: SyncDeps) {
 
     /** Deletes a deleted Tail milestone's copy in one repository; one already gone is done. */
     deleteMilestone: (payload: { integrationId: IntegrationId; externalId: string }) =>
-      locked(payload.integrationId, (env) =>
+      deleting(payload.integrationId, (env) =>
         env.provider.deleteMilestone({
           connection: env.connection,
           externalId: payload.externalId,

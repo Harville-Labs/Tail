@@ -4,6 +4,7 @@ import type { Executor } from '../db/client.ts';
 import { externalLinks, integrations, pullOnOpen } from '../db/schema/index.ts';
 import { inReserve } from '../providers/metered-fetch.ts';
 import { authorize, issueProjectId, type ServiceContext } from './context.ts';
+import { type DeletePlan, planDeletes } from './delete-plan.ts';
 
 /**
  * A linked provider issue, or a pull or merge request with its title, state, and whether it
@@ -44,6 +45,13 @@ export function externalLinkService(ctx: ServiceContext) {
     async listForIssue(actor: Actor, issueId: IssueId): Promise<ExternalLinkView[]> {
       await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
       return issueLinks(db, issueId);
+    },
+
+    /** What deleting the issue does to each of its copies in GitHub and GitLab. */
+    async deletePlan(actor: Actor, issueId: IssueId): Promise<DeletePlan> {
+      const projectId = await issueProjectId(db, issueId);
+      await authorize(db, actor, projectId, 'issue.read');
+      return planDeletes(db, projectId, [issueId]);
     },
 
     /**

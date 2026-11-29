@@ -149,12 +149,12 @@ describe.skipIf(!testDatabaseUrl)('sync recovery', () => {
     expect(s.fake.comments.get(remote.externalId)?.map((c) => c.body)).toEqual(['Also while down']);
   });
 
-  test('an issue deleted on the provider is unlinked with an event and not pushed again', async () => {
+  test('an issue made private on the provider is unlinked with an event and not pushed again', async () => {
     const env = t();
     const s = await setup(env, { pushNewIssues: true });
     const remote = s.fake.open({ title: 'Doomed' });
     await s.poll();
-    s.fake.remove(remote.externalId);
+    s.fake.hide(remote.externalId);
     await s.sync.pullIssue({ integrationId: s.integration.id, externalId: remote.externalId });
 
     expect(await linksOf(env, 'issue')).toEqual([]);

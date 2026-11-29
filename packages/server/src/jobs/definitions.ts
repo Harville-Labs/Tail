@@ -14,6 +14,20 @@ import { z } from 'zod';
 export type JobPayloads = {
   'sync.pull-issue': { integrationId: IntegrationId; externalId: string };
   'sync.push-issue': { issueId: IssueId };
+  'sync.delete-issue': {
+    integrationId: IntegrationId;
+    externalId: string;
+    externalUrl: string;
+    /** The deleted Tail issue's id, which marks the comment left when the provider refuses. */
+    issueId: IssueId;
+    /** Like `TAIL-12 Fix crash`, for the sync audit. */
+    subject: string;
+  };
+  'sync.delete-comment': {
+    integrationId: IntegrationId;
+    issueExternalId: string;
+    externalId: string;
+  };
   'sync.push-milestone': { milestoneId: MilestoneId };
   'sync.delete-milestone': { integrationId: IntegrationId; externalId: string };
   'sync.milestones': { integrationId: IntegrationId };
@@ -40,6 +54,18 @@ export type JobPayload<N extends JobName> = JobPayloads[N];
 export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'sync.pull-issue': z.object({ integrationId: IntegrationId, externalId: z.string().min(1) }),
   'sync.push-issue': z.object({ issueId: IssueId }),
+  'sync.delete-issue': z.object({
+    integrationId: IntegrationId,
+    externalId: z.string().min(1),
+    externalUrl: z.string().min(1),
+    issueId: IssueId,
+    subject: z.string().min(1),
+  }),
+  'sync.delete-comment': z.object({
+    integrationId: IntegrationId,
+    issueExternalId: z.string().min(1),
+    externalId: z.string().min(1),
+  }),
   'sync.push-milestone': z.object({ milestoneId: MilestoneId }),
   'sync.delete-milestone': z.object({
     integrationId: IntegrationId,
@@ -82,6 +108,8 @@ const SYNC_RETRIES = { retryLimit: 6, retryDelay: 15, retryBackoff: true, retryD
 export const QUEUE_OPTIONS: Partial<Record<JobName, typeof MAIL_RETRIES>> = {
   'sync.pull-issue': SYNC_RETRIES,
   'sync.push-issue': SYNC_RETRIES,
+  'sync.delete-issue': SYNC_RETRIES,
+  'sync.delete-comment': SYNC_RETRIES,
   'sync.push-milestone': SYNC_RETRIES,
   'sync.delete-milestone': SYNC_RETRIES,
   'sync.milestones': SYNC_RETRIES,

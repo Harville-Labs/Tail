@@ -7,8 +7,8 @@ import type { SyncEnv } from './context.ts';
 /**
  * Tail issues the provider is behind on, found from state rather than from jobs, so a push that
  * failed, ran out of retries, or died with the worker is still caught: linked issues edited since
- * their last sync, linked issues with comments not on the provider yet, and issues chosen for
- * this repository that were never pushed.
+ * their last sync, linked issues with comments not on the provider yet or edited since their
+ * link's last sync, and issues chosen for this repository that were never pushed.
  */
 export async function outboundBacklog(env: SyncEnv, limit: number): Promise<IssueId[]> {
   const { db } = env;
@@ -42,9 +42,24 @@ export async function outboundBacklog(env: SyncEnv, limit: number): Promise<Issu
     .where(notExists(commentLinks))
     .limit(limit);
 
+  const editedComments = await db
+    .selectDistinct({ id: comments.issueId })
+    .from(comments)
+    .innerJoin(
+      externalLinks,
+      and(
+        eq(externalLinks.integrationId, integrationId),
+        eq(externalLinks.kind, 'comment'),
+        eq(externalLinks.commentId, comments.id),
+      ),
+    )
+    .where(gt(comments.updatedAt, externalLinks.updatedAt))
+    .limit(limit);
+
   const found = new Set<IssueId>([
     ...edited.flatMap((row) => (row.id ? [row.id] : [])),
     ...uncommented.map((row) => row.id),
+    ...editedComments.map((row) => row.id),
   ]);
   const linked = db
     .select({ id: externalLinks.issueId })
