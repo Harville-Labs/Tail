@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { isSetParentKey, type KeyInput, matchShortcut } from './shortcuts.ts';
+import {
+  isSetParentKey,
+  type KeyInput,
+  matchShortcut,
+  SHORTCUT_GROUPS,
+  SHORTCUTS,
+} from './shortcuts.ts';
 
 const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
   key: k,
@@ -47,5 +53,25 @@ describe('keyboard shortcuts', () => {
     );
     expect(isSetParentKey({ ...key('P', { metaKey: true }), shiftKey: true })).toBe(false);
     expect(matchShortcut(key('P'), null).action).toBeNull();
+  });
+
+  test('the dialog groups every shortcut once under a plain heading', () => {
+    expect(SHORTCUT_GROUPS.map((g) => g.title)).toEqual([
+      'General',
+      'Go to',
+      'Issue list',
+      'Issue page',
+      'Board',
+      'Inbox',
+    ]);
+    const listed = SHORTCUT_GROUPS.flatMap((g) => g.shortcuts);
+    for (const shortcut of SHORTCUTS) {
+      expect(listed.filter((s) => s.keys.join(' ') === shortcut.keys.join(' '))).toHaveLength(1);
+    }
+    expect(SHORTCUT_GROUPS[1]?.shortcuts.every((s) => s.keys[0] === 'g')).toBe(true);
+    for (const group of SHORTCUT_GROUPS) {
+      const labels = group.shortcuts.map((s) => s.label);
+      expect(new Set(labels).size).toBe(labels.length);
+    }
   });
 });

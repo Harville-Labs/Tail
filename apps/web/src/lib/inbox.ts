@@ -57,12 +57,3 @@ export function inboxCommand(event: KeyInput & { shiftKey: boolean }): InboxComm
       return null;
   }
 }
-
-/** The inbox page's keys, for the shortcuts dialog. */
-export const INBOX_SHORTCUTS = [
-  { keys: ['J'], label: 'Inbox: next issue' },
-  { keys: ['K'], label: 'Inbox: previous issue' },
-  { keys: ['Enter'], label: 'Inbox: open the issue and mark it read' },
-  { keys: ['E'], label: 'Inbox: archive the issue' },
-  { keys: ['Shift', 'I'], label: 'Inbox: mark all read' },
-];

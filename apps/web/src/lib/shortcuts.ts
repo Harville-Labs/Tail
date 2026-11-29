@@ -10,16 +10,19 @@ export type ShortcutAction =
 
 export type Shortcut = { keys: string[]; action: ShortcutAction; label: string };
 
+/** A key combination and what it does, as the shortcuts dialog lists it. */
+export type ShortcutHint = { keys: string[]; label: string };
+
 /** Single-key shortcuts; `g` then a letter navigates. */
 export const SHORTCUTS: Shortcut[] = [
   { keys: ['c'], action: 'new-issue', label: 'New issue' },
   { keys: ['/'], action: 'search', label: 'Search issues' },
-  { keys: ['g', 'n'], action: 'inbox', label: 'Go to inbox' },
-  { keys: ['g', 'm'], action: 'my-issues', label: 'Go to My issues' },
-  { keys: ['g', 'i'], action: 'list', label: 'Go to issue list' },
-  { keys: ['g', 'b'], action: 'board', label: 'Go to board' },
-  { keys: ['g', 't'], action: 'triage', label: 'Go to triage' },
   { keys: ['?'], action: 'help', label: 'Show keyboard shortcuts' },
+  { keys: ['g', 'n'], action: 'inbox', label: 'Inbox' },
+  { keys: ['g', 'm'], action: 'my-issues', label: 'My issues' },
+  { keys: ['g', 'i'], action: 'list', label: 'Issue list' },
+  { keys: ['g', 'b'], action: 'board', label: 'Board' },
+  { keys: ['g', 't'], action: 'triage', label: 'Triage' },
 ];
 
 export type KeyInput = {
@@ -62,10 +65,7 @@ export function matchShortcut(
   return { action: null, pending: !pending && prefix ? key : null };
 }
 
-/** Shortcuts on an issue's page. */
-export const ISSUE_SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ['Shift', 'P'], label: 'Set the parent (on an issue page)' },
-];
+const ISSUE_SHORTCUTS: ShortcutHint[] = [{ keys: ['Shift', 'P'], label: 'Set the parent' }];
 
 /** Whether a keydown on an issue's page asks to set its parent: Shift+P outside a field. */
 export function isSetParentKey(event: KeyInput & { shiftKey: boolean }): boolean {
@@ -79,12 +79,31 @@ export function isSetParentKey(event: KeyInput & { shiftKey: boolean }): boolean
   );
 }
 
-/** Selection shortcuts on the issue list. */
-export const LIST_SHORTCUTS: { keys: string[]; label: string }[] = [
-  { keys: ['X'], label: 'Select or deselect the focused issue (on the issue list)' },
-  {
-    keys: ['Shift', 'X'],
-    label: 'Select every issue from the last one you chose to the focused one',
-  },
+const LIST_SHORTCUTS: ShortcutHint[] = [
+  { keys: ['X'], label: 'Select or deselect the focused issue' },
+  { keys: ['Shift', 'X'], label: 'Extend the selection to here' },
   { keys: ['Esc'], label: 'Clear the selection' },
+];
+
+const BOARD_SHORTCUTS: ShortcutHint[] = [
+  { keys: ['Shift', '←'], label: 'Move the focused card left' },
+  { keys: ['Shift', '→'], label: 'Move the focused card right' },
+];
+
+const INBOX_SHORTCUTS: ShortcutHint[] = [
+  { keys: ['J'], label: 'Next issue' },
+  { keys: ['K'], label: 'Previous issue' },
+  { keys: ['Enter'], label: 'Open the issue and mark it read' },
+  { keys: ['E'], label: 'Archive the issue' },
+  { keys: ['Shift', 'I'], label: 'Mark all read' },
+];
+
+/** Every shortcut, grouped by where it works, in the order the shortcuts dialog shows them. */
+export const SHORTCUT_GROUPS: { title: string; shortcuts: ShortcutHint[] }[] = [
+  { title: 'General', shortcuts: SHORTCUTS.filter((s) => s.keys[0] !== 'g') },
+  { title: 'Go to', shortcuts: SHORTCUTS.filter((s) => s.keys[0] === 'g') },
+  { title: 'Issue list', shortcuts: LIST_SHORTCUTS },
+  { title: 'Issue page', shortcuts: ISSUE_SHORTCUTS },
+  { title: 'Board', shortcuts: BOARD_SHORTCUTS },
+  { title: 'Inbox', shortcuts: INBOX_SHORTCUTS },
 ];
