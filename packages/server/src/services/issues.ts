@@ -73,6 +73,7 @@ export const ListIssuesInput = z.object({
   type: z.array(IssueType).optional(),
   assigneeId: UserId.nullable().optional(),
   label: z.string().trim().min(1).optional(),
+  labels: z.array(z.string().trim().min(1)).max(10).optional(),
   q: z.string().trim().min(1).max(200).optional(),
   limit: z.number().int().min(1).max(200).default(50),
   cursor: z.number().int().positive().optional(),
@@ -226,12 +227,12 @@ export function issueService(ctx: ServiceContext) {
         const pattern = `%${escapeLike(f.q)}%`;
         conditions.push(or(ilike(issues.title, pattern), ilike(issues.body, pattern)));
       }
-      if (f.label) {
+      for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
         const labelled = db
           .select({ issueId: issueLabels.issueId })
           .from(issueLabels)
           .innerJoin(labels, eq(labels.id, issueLabels.labelId))
-          .where(and(eq(labels.projectId, projectId), eq(labels.name, f.label)));
+          .where(and(eq(labels.projectId, projectId), eq(labels.name, name)));
         conditions.push(inArray(issues.id, labelled));
       }
       const views = await loadIssueViews(db, {

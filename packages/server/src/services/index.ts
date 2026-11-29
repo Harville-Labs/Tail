@@ -2,6 +2,7 @@ import { apiTokenService } from './api-tokens.ts';
 import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
 import { eventService } from './events.ts';
+import { externalLinkService } from './external-links.ts';
 import { intakeKeyService } from './intake-keys.ts';
 import { issueService } from './issues.ts';
 import { labelService } from './labels.ts';
@@ -16,6 +17,7 @@ export function createServices(ctx: ServiceContext) {
     comments: commentService(ctx),
     labels: labelService(ctx),
     events: eventService(ctx),
+    externalLinks: externalLinkService(ctx),
     apiTokens: apiTokenService(ctx),
     intakeKeys: intakeKeyService(ctx),
   };
@@ -28,6 +30,7 @@ export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
 export * from './errors.ts';
 export * from './events.ts';
+export * from './external-links.ts';
 export * from './intake-keys.ts';
 export type { IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
