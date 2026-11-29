@@ -1,6 +1,11 @@
 # Email alerts
 
-Tail emails you about issues when the instance has an SMTP server ([setup](../self-hosting/email.md)). You choose how much. Your settings save even when email is off, and take effect when it's turned on.
+Tail tells you about issues in two places:
+
+- **The inbox**, in the app. It always uses the Participating rules: mentions, assignments, and issues you reported, commented on, or Watch. It works with or without email. See [Inbox and My issues](inbox.md).
+- **Email**, when the instance has an SMTP server ([setup](../self-hosting/email.md)). You choose how much, below. Your settings save even when email is off, and take effect when it's turned on.
+
+Both come from the same decision about who an update concerns. They differ in two ways: **All activity** also emails about projects you Watch, which the inbox leaves out, and on a muted issue an assignment still emails you but adds no inbox entry. Turning email off, or down to **Mentions and assignments**, leaves the inbox as it is.
 
 ## Choose your level
 

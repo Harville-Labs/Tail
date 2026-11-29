@@ -68,10 +68,11 @@ Attach screenshots, GIFs, videos, and other files by pasting them, dropping them
 | ++c++                             | New issue, in the current project      |
 | ++slash++                         | Search issues                          |
 | ++g++ then ++i++, ++b++, or ++t++ | Go to the issue list, board, or triage |
+| ++g++ then ++n++ or ++m++         | Go to the inbox or My issues           |
 | ++question++                      | Show the shortcuts                     |
 | ++shift+left++ / ++shift+right++  | Move the focused board card one column |
 
-Shortcuts are off while you type in a field or a menu is open.
+Shortcuts are off while you type in a field or a menu is open. The inbox has its own keys; see [Inbox and My issues](inbox.md#inbox).
 
 ## Theme
 

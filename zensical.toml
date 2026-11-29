@@ -14,6 +14,7 @@ nav = [
   { "Quick start" = "getting-started.md" },
   { "Use Tail" = [
     "guide/projects.md",
+    "guide/inbox.md",
     "guide/issues.md",
     "guide/feedback-forms.md",
     "guide/notifications.md",
