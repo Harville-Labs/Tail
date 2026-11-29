@@ -30,9 +30,21 @@ const NotePayload = z.object({
   issue: z.object({ iid: z.number().int(), confidential: z.boolean().optional() }).optional(),
 });
 
+/**
+ * GitLab 18.2 and later. Its docs show `action` at the top level and list it under
+ * `object_attributes`; any milestone event queues the same merge, so neither is read.
+ * https://docs.gitlab.com/user/project/integrations/webhook_events/#milestone-events
+ */
+const MilestonePayload = z.object({
+  object_kind: z.literal('milestone'),
+  object_attributes: z.object({ id: z.number().int() }),
+});
+
+const EVENTS = new Set(['Issue Hook', 'Note Hook', 'Merge Request Hook', 'Milestone Hook']);
+
 export function parseGitLabWebhook(request: WebhookRequest): WebhookEvent {
   const event = request.headers.get('x-gitlab-event');
-  if (event !== 'Issue Hook' && event !== 'Note Hook' && event !== 'Merge Request Hook') {
+  if (!event || !EVENTS.has(event)) {
     return { kind: 'ignored', reason: `Tail does not sync "${event ?? 'unnamed'}" events.` };
   }
   let json: unknown;
@@ -40,6 +52,11 @@ export function parseGitLabWebhook(request: WebhookRequest): WebhookEvent {
     json = JSON.parse(request.rawBody);
   } catch {
     return { kind: 'ignored', reason: 'The payload is not JSON.' };
+  }
+  if (event === 'Milestone Hook') {
+    return MilestonePayload.safeParse(json).success
+      ? { kind: 'milestones' }
+      : { kind: 'ignored', reason: 'The milestone payload has no milestone.' };
   }
   if (event === 'Merge Request Hook') {
     const payload = MergeRequestPayload.safeParse(json);

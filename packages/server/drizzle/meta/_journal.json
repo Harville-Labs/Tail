@@ -155,6 +155,13 @@
       "when": 1795979015400,
       "tag": "0021_saved_views_bulk_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795993869588,
+      "tag": "0022_labels_as_objects",
+      "breakpoints": true
     }
   ]
 }

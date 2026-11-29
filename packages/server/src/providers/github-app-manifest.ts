@@ -53,7 +53,15 @@ export function appManifest(input: { origin: string; suffix: string }): AppManif
       contents: 'read',
       metadata: 'read',
     },
-    default_events: ['issues', 'issue_comment', 'pull_request', 'sub_issues', 'issue_dependencies'],
+    default_events: [
+      'issues',
+      'issue_comment',
+      'label',
+      'milestone',
+      'pull_request',
+      'sub_issues',
+      'issue_dependencies',
+    ],
   };
 }
 

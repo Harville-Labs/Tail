@@ -1,6 +1,12 @@
-import { IntegrationId, type IssueId, type MilestoneId, webhookHealth } from '@tail/domain';
+import {
+  IntegrationId,
+  type IssueId,
+  type LabelId,
+  type MilestoneId,
+  webhookHealth,
+} from '@tail/domain';
 import { and, eq, inArray } from 'drizzle-orm';
-import { integrations, issues, milestoneLinks } from '../db/schema/index.ts';
+import { integrations, issues, labels, milestoneLinks } from '../db/schema/index.ts';
 import type { ProviderKind, WebhookRequest } from '../providers/types.ts';
 import { schedulePoll } from '../services/integrations.ts';
 import {
@@ -14,6 +20,7 @@ import {
 } from './context.ts';
 import { applyInstallationEvent, integrationsFor, parseAppDelivery } from './github-app-webhook.ts';
 import { pullRemoteIssue, pushLocalIssue } from './issues.ts';
+import { syncLabels } from './labels.ts';
 import { syncMilestoneLinks } from './milestones.ts';
 import { pollOnce } from './poll.ts';
 import { syncPullRequest } from './pull-requests.ts';
@@ -39,6 +46,12 @@ export function createSync(deps: SyncDeps) {
     if (webhookHealth(row).state === 'degraded') await schedulePoll(jobs, row.id);
     const event = deps.providers.get(row.provider).parseWebhook({ request });
     if (event.kind === 'ignored' || row.status !== 'active') return 'ignored';
+    if (event.kind === 'labels' || event.kind === 'milestones') {
+      await jobs.enqueue(event.kind === 'labels' ? 'sync.labels' : 'sync.milestones', {
+        integrationId: row.id,
+      });
+      return 'queued';
+    }
     if (event.kind === 'pull_request') {
       await jobs.enqueue('sync.link-pull-request', {
         integrationId: row.id,
@@ -54,6 +67,16 @@ export function createSync(deps: SyncDeps) {
   async function activeEnv(integrationId: IntegrationId) {
     const row = await loadIntegration(deps, integrationId);
     return row?.status === 'active' ? syncEnv(deps, row) : null;
+  }
+
+  /** Runs `work` for one active integration, holding its lock and recording its errors. */
+  async function locked(
+    integrationId: IntegrationId,
+    work: (env: ReturnType<typeof syncEnv>) => Promise<void>,
+  ) {
+    const env = await activeEnv(integrationId);
+    if (!env) return;
+    await recordingErrors(env, () => withIntegrationLock(env, () => work(env)));
   }
 
   return {
@@ -155,6 +178,47 @@ export function createSync(deps: SyncDeps) {
         );
       }
     },
+
+    /** Makes the repository's labels and the project's the same, as a label webhook asks. */
+    labels: (payload: { integrationId: IntegrationId }) =>
+      locked(payload.integrationId, (env) => syncLabels(env)),
+
+    /** Merges the integration's linked milestones, as a milestone webhook asks. */
+    milestones: (payload: { integrationId: IntegrationId }) =>
+      locked(payload.integrationId, (env) => syncMilestoneLinks(env)),
+
+    /** Merges a Tail label with every repository the project syncs. */
+    async pushLabel(payload: { labelId: LabelId }) {
+      const [label] = await db
+        .select({ projectId: labels.projectId })
+        .from(labels)
+        .where(eq(labels.id, payload.labelId));
+      if (!label) return;
+      const rows = await db
+        .select({ id: integrations.id })
+        .from(integrations)
+        .where(and(eq(integrations.projectId, label.projectId), eq(integrations.status, 'active')));
+      for (const row of rows) await locked(row.id, (env) => syncLabels(env));
+    },
+
+    /** Deletes a deleted Tail label's copy in one repository; one already gone is done. */
+    deleteLabel: (payload: { integrationId: IntegrationId; externalId: string; name: string }) =>
+      locked(payload.integrationId, (env) =>
+        env.provider.deleteLabel({
+          connection: env.connection,
+          externalId: payload.externalId,
+          name: payload.name,
+        }),
+      ),
+
+    /** Deletes a deleted Tail milestone's copy in one repository; one already gone is done. */
+    deleteMilestone: (payload: { integrationId: IntegrationId; externalId: string }) =>
+      locked(payload.integrationId, (env) =>
+        env.provider.deleteMilestone({
+          connection: env.connection,
+          externalId: payload.externalId,
+        }),
+      ),
 
     /**
      * Reconciles the whole integration from state: provider issues changed since the cursor,

@@ -18,6 +18,7 @@ import {
   type RelationSupport,
   type WebhookStatus,
 } from '../providers/types.ts';
+import { fakeLabels } from './fake-labels.ts';
 import { fakeMilestones } from './fake-milestones.ts';
 
 export { fakeRepositories } from './fake-repositories.ts';
@@ -38,7 +39,11 @@ type Write =
   | 'createComment'
   | 'updateComment'
   | 'createMilestone'
-  | 'updateMilestone';
+  | 'updateMilestone'
+  | 'deleteMilestone'
+  | 'createLabel'
+  | 'updateLabel'
+  | 'deleteLabel';
 
 const EMPTY_PLANNING = { closeReason: null, milestone: null, dueDate: null, estimate: null };
 
@@ -110,6 +115,7 @@ export function fakeProvider(
     author: ExternalAuthor | null = issues.get(String(number))?.author ?? null,
     copies: readonly string[] = issues.get(String(number))?.copies ?? [],
   ): ExternalIssue {
+    labelParts.ensure(fields.labels);
     const issue: ExternalIssue = {
       externalId: String(number),
       number,
@@ -178,11 +184,39 @@ export function fakeProvider(
     if (repositoryGone) throw new ProviderError('not_found', 'The fake repository is gone.');
   }
 
+  const record = (kind: string, externalId: string) =>
+    writes.push({ kind: kind as Write, externalId });
+
+  /** Changes issues in place, as a provider does when a label or milestone changes under them. */
+  function rewrite(change: (fields: RemoteFields) => RemoteFields | null) {
+    for (const [externalId, issue] of issues) {
+      const fields = change(issue.fields);
+      if (!fields) continue;
+      const milestoneId = planning.titled(fields.milestone)?.externalId ?? null;
+      issues.set(externalId, { ...issue, fields: carried(fields), milestoneId });
+    }
+  }
+
   const planning = fakeMilestones({
     web,
     tick,
     check,
-    record: (kind, externalId) => writes.push({ kind: kind as Write, externalId }),
+    record,
+    clear: (title) =>
+      rewrite((fields) => (fields.milestone === title ? { ...fields, milestone: null } : null)),
+  });
+  const labelParts = fakeLabels({
+    check,
+    record,
+    relabel: (from, to) =>
+      rewrite((fields) =>
+        fields.labels.includes(from)
+          ? {
+              ...fields,
+              labels: [...fields.labels.filter((name) => name !== from), ...(to ? [to] : [])],
+            }
+          : null,
+      ),
   });
 
   function requireIssue(externalId: string) {
@@ -202,7 +236,9 @@ export function fakeProvider(
         issue: string;
         comment?: string;
         pull_request?: string;
+        event?: 'labels' | 'milestones';
       };
+      if (body.event) return { kind: body.event };
       if (body.pull_request) return { kind: 'pull_request', externalId: body.pull_request };
       return body.comment
         ? { kind: 'comment', issueExternalId: body.issue, externalId: body.comment }
@@ -276,6 +312,7 @@ export function fakeProvider(
       return { ...issue, fields: carried(issue.fields, ignores) };
     },
     ...planning.methods,
+    ...labelParts.methods,
     relationSupport: () => support,
     async updateRelations({ externalId, patch }) {
       check();
@@ -348,6 +385,11 @@ export function fakeProvider(
     milestones: planning.milestones,
     milestone: planning.milestone,
     editMilestone: planning.editMilestone,
+    removeMilestone: planning.removeMilestone,
+    labels: labelParts.labels,
+    label: labelParts.label,
+    editLabel: labelParts.editLabel,
+    removeLabel: labelParts.removeLabel,
     /** A parent or blockers someone set on the provider, as references. */
     relate: (externalId: string, patch: Partial<SyncedRelations>, at?: Date) =>
       relate(externalId, patch, at),

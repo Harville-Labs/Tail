@@ -42,6 +42,8 @@ export type SyncEnv = SyncDeps & {
   connection: ProviderConnection;
   importRule: ImportRule;
   now: () => Date;
+  /** Work one run does at most once, however many issues it merges. */
+  memo: { labelsSynced: boolean };
 };
 
 export async function loadIntegration(
@@ -65,6 +67,7 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
     },
     importRule: { scope: integration.importScope, since: integration.importSince },
     now: deps.now ?? (() => new Date()),
+    memo: { labelsSynced: false },
   };
 }
 

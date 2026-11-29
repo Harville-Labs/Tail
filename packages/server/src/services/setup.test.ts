@@ -140,6 +140,7 @@ describe.skipIf(!testDatabaseUrl)('first-run setup', () => {
       issues_events: true,
       note_events: true,
       merge_requests_events: true,
+      milestone_events: true,
       push_events: false,
     });
     expect(await env.services.setup.due(admin)).toBe(false);

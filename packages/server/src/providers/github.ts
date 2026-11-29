@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { GitHubAppClient } from './github-app.ts';
 import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
 import { call, octokit, parse, repoParts } from './github-client.ts';
+import { githubLabelMethods } from './github-labels.ts';
 import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
 import {
   blockersOf,
@@ -374,6 +375,8 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       );
       return toMilestone(data);
     },
+
+    ...githubLabelMethods(client),
 
     relationSupport: (connection) => githubRelationSupport(connection.baseUrl),
 

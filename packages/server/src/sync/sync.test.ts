@@ -234,6 +234,27 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     expect(pulls).toEqual([{ integrationId: s.integration.id, externalId: '7' }]);
   });
 
+  test('label and milestone webhooks queue a merge of the whole repository', async () => {
+    const env = t();
+    const s = await setup(env);
+    const deliver = (event: string) =>
+      s.sync.receiveWebhook({
+        provider: 'gitlab',
+        integrationId: s.integration.id,
+        request: {
+          headers: new Headers({ 'x-signature': s.webhookSecret }),
+          rawBody: JSON.stringify({ event }),
+        },
+      });
+
+    expect(await deliver('labels')).toBe('queued');
+    expect(await deliver('milestones')).toBe('queued');
+
+    const payload = { integrationId: s.integration.id };
+    expect((await env.jobs.boss.findJobs('sync.labels')).map((j) => j.data)).toEqual([payload]);
+    expect((await env.jobs.boss.findJobs('sync.milestones')).map((j) => j.data)).toEqual([payload]);
+  });
+
   test('a poll imports what changed and records when it ran', async () => {
     const env = t();
     const s = await setup(env, { importScope: 'all' });

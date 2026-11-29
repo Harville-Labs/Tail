@@ -23,6 +23,8 @@ describe('GitHub App manifest', () => {
       default_events: [
         'issues',
         'issue_comment',
+        'label',
+        'milestone',
         'pull_request',
         'sub_issues',
         'issue_dependencies',

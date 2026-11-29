@@ -7,6 +7,7 @@ import {
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
+import { gitlabLabelMethods } from './gitlab-labels.ts';
 import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
 import {
   Issue,
@@ -251,6 +252,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         issues_events: true,
         note_events: true,
         merge_requests_events: true,
+        milestone_events: true,
         push_events: false,
         enable_ssl_verification: url.startsWith('https://'),
       });
@@ -322,6 +324,8 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       );
       return toMilestone(data);
     },
+
+    ...gitlabLabelMethods(api),
 
     relationSupport: (connection) => gitlabRelationSupport(connection.unsupported),
 

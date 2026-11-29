@@ -43,6 +43,15 @@ const issue = (fields: IssueFields, updatedAt = '2026-11-29T10:00:00.000Z') => [
 const notes = (...list: unknown[]) =>
   reply('GET', `${notesPath}?order_by=created_at&sort=asc&per_page=100&page=1`, list);
 const note = (id: number, body: string) => ({ ...userNote, id, body });
+const label = (id: number, name: string, color: string) => ({
+  id,
+  name,
+  color,
+  description: null,
+  is_project_label: true,
+});
+const projectLabels = (...list: unknown[]) =>
+  reply('GET', `${project}/labels?per_page=100&page=1`, list);
 
 const opened: IssueFields = {
   title: 'Crash on save',
@@ -104,6 +113,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
       ...issue(opened),
       notes(),
       ...issue({ ...opened, ...edited }, '2026-11-29T11:00:00.000Z'),
+      projectLabels(label(1, 'bug', '#d9534f'), label(2, 'ui', '#5cb85c')),
       notes(),
     ]);
     await s.pull();
@@ -111,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
 
     const { issue: after } = await s.linked();
     expect(after).toMatchObject({ title: 'New', status: { name: 'Done' } });
-    expect(after.labels.map((l) => l.name)).toEqual(['ui']);
+    expect(after.labels).toMatchObject([{ name: 'ui', color: '#5cb85c' }]);
     expect(writes(s.replay.sent)).toEqual([]);
     expect(s.replay.remaining()).toBe(0);
   });

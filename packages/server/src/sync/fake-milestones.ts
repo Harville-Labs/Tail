@@ -9,9 +9,9 @@ export type FakeParts = {
   record: (kind: string, externalId: string) => void;
 };
 
-/** The fake provider's milestones. */
-export function fakeMilestones(parts: FakeParts) {
-  const { web, tick, check, record } = parts;
+/** The fake provider's milestones. Deleting one takes it off every issue that has it. */
+export function fakeMilestones(parts: FakeParts & { clear: (title: string) => void }) {
+  const { web, tick, check, record, clear } = parts;
   const milestones = new Map<string, ExternalMilestone>();
   let next = 500;
 
@@ -28,6 +28,14 @@ export function fakeMilestones(parts: FakeParts) {
 
   const titled = (title: string | null) =>
     title === null ? undefined : [...milestones.values()].find((m) => m.fields.title === title);
+
+  function remove(externalId: string) {
+    const milestone = milestones.get(externalId);
+    if (!milestone) return false;
+    milestones.delete(externalId);
+    clear(milestone.fields.title);
+    return true;
+  }
 
   const methods = {
     async listMilestones() {
@@ -46,6 +54,10 @@ export function fakeMilestones(parts: FakeParts) {
       if (!current) throw new ProviderError('not_found', `No fake milestone ${externalId}.`);
       record('updateMilestone', externalId);
       return save(externalId, { ...current.fields, ...patch });
+    },
+    async deleteMilestone({ externalId }) {
+      check();
+      if (remove(externalId)) record('deleteMilestone', externalId);
     },
   } satisfies Partial<IssueProvider>;
 
@@ -72,6 +84,10 @@ export function fakeMilestones(parts: FakeParts) {
       const current = milestones.get(externalId);
       if (!current) throw new Error(`No fake milestone ${externalId}`);
       return save(externalId, { ...current.fields, ...patch }, updatedAt);
+    },
+    /** A milestone someone deleted on the provider. */
+    removeMilestone(externalId: string) {
+      if (!remove(externalId)) throw new Error(`No fake milestone ${externalId}`);
     },
   };
 }

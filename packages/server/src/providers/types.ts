@@ -2,6 +2,7 @@ import {
   type ClosingSyntax,
   ExternalAuthor,
   type IssueRef,
+  type LabelFields,
   type MilestoneFields,
   type PullRequestState,
   type RemoteFields,
@@ -96,6 +97,16 @@ export type ExternalMilestone = {
   updatedAt: Date;
 };
 
+/**
+ * A repository's label. `readOnly` marks one the repository uses but can't change, like a GitLab
+ * group label seen from a project.
+ */
+export type ExternalLabel = {
+  externalId: string;
+  fields: LabelFields;
+  readOnly?: boolean;
+};
+
 /** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
 export type IssuePage = {
   issues: ExternalIssue[];
@@ -143,6 +154,8 @@ export type WebhookEvent =
   | { kind: 'issue'; externalId: string }
   | { kind: 'comment'; issueExternalId: string; externalId: string }
   | { kind: 'pull_request'; externalId: string }
+  | { kind: 'labels' }
+  | { kind: 'milestones' }
   | { kind: 'ignored'; reason: string };
 
 /**
@@ -237,6 +250,20 @@ export interface IssueProvider {
   updateMilestone(
     input: Call & { externalId: string; patch: Partial<MilestoneFields> },
   ): Promise<ExternalMilestone>;
+  /** Deletes the milestone; one already gone counts as deleted. */
+  deleteMilestone(input: Call & { externalId: string }): Promise<void>;
+  /** Every label of the repository. A failed listing throws; it is never partial. */
+  listLabels(input: Call): Promise<ExternalLabel[]>;
+  createLabel(input: Call & { fields: LabelFields }): Promise<ExternalLabel>;
+  /**
+   * Changes the label. `name` is its current name on the provider, which GitHub addresses it by.
+   * A new name another label has throws `invalid`.
+   */
+  updateLabel(
+    input: Call & { externalId: string; name: string; patch: Partial<LabelFields> },
+  ): Promise<ExternalLabel>;
+  /** Deletes the label by id or current name; one already gone counts as deleted. */
+  deleteLabel(input: Call & { externalId: string; name: string }): Promise<void>;
   /** What relations this provider syncs for the connection. */
   relationSupport(connection: ProviderConnection): RelationSupport;
   /**

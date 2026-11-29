@@ -252,7 +252,7 @@ export function milestoneService(ctx: ServiceContext) {
 
     /**
      * Deletes a milestone. Its issues lose it, each with an `issue.updated` event and a push if
-     * synced; copies in repositories are left alone.
+     * synced, and the deletion of its copy in every repository that has one is queued.
      */
     async remove(actor: Actor, milestoneId: MilestoneId): Promise<void> {
       const projectId = await milestoneProject(db, milestoneId);
@@ -264,6 +264,14 @@ export function milestoneService(ctx: ServiceContext) {
           .where(eq(milestones.id, milestoneId))
           .for('update');
         if (!milestone) throw new NotFoundError('Milestone not found.');
+        const links = await tx
+          .select({
+            integrationId: milestoneLinks.integrationId,
+            externalId: milestoneLinks.externalId,
+          })
+          .from(milestoneLinks)
+          .where(eq(milestoneLinks.milestoneId, milestoneId));
+        for (const link of links) await jobs.enqueue('sync.delete-milestone', link, { tx });
         const affected = await tx
           .update(issues)
           .set({ milestoneId: null, version: sql`${issues.version} + 1` })

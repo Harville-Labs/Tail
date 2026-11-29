@@ -9,6 +9,7 @@ import { and, eq } from 'drizzle-orm';
 import { milestoneLinks, milestones } from '../db/schema/index.ts';
 import type { ExternalMilestone } from '../providers/types.ts';
 import type { MilestoneRow } from '../services/index.ts';
+import { recordSyncAudit } from '../services/sync-audit.ts';
 import type { SyncEnv } from './context.ts';
 
 type MilestoneLinkRow = typeof milestoneLinks.$inferSelect;
@@ -163,8 +164,27 @@ export async function localMilestoneFor(
 }
 
 /**
- * Merges every linked milestone of this integration with the provider's copy; a copy the
- * provider no longer has is unlinked, and the Tail milestone stays. With `only`, just that one.
+ * A milestone deleted on the provider: its link goes first, so deleting the Tail milestone queues
+ * the deletion of its copies in the project's other repositories but not in this one.
+ */
+async function removeGone(env: SyncEnv, row: MilestoneLinkRow): Promise<void> {
+  await env.db.delete(milestoneLinks).where(eq(milestoneLinks.id, row.id));
+  const local = await localMilestone(env, row.milestoneId);
+  if (!local) return;
+  await env.services.milestones.remove(env.actor, local.id);
+  await recordSyncAudit(env.db, {
+    projectId: env.projectId,
+    integrationId: env.integration.id,
+    kind: 'milestone.deleted',
+    subject: local.title,
+    externalUrl: row.externalUrl,
+  });
+}
+
+/**
+ * Merges every linked milestone of this integration with the provider's copy, from one complete
+ * listing; one the provider no longer has was deleted there, so it is deleted in Tail. With
+ * `only`, just that one.
  */
 export async function syncMilestoneLinks(env: SyncEnv, only?: MilestoneId): Promise<void> {
   const links = await env.db
@@ -181,6 +201,6 @@ export async function syncMilestoneLinks(env: SyncEnv, only?: MilestoneId): Prom
   for (const row of links) {
     const remote = remotes.get(row.externalId);
     if (remote) await reconcileMilestone(env, row, remote);
-    else await env.db.delete(milestoneLinks).where(eq(milestoneLinks.id, row.id));
+    else await removeGone(env, row);
   }
 }

@@ -3,6 +3,7 @@ import {
   IssueId,
   merge,
   mergeRelations,
+  normalizeLabels,
   type RelationConflict,
   type SyncConflict,
   SyncedFields,
@@ -23,6 +24,7 @@ import { issueLinkCount, linkIssue, unlinkedSinceChosen } from '../services/sync
 import { carriedFields, creatableFields, rememberUnsupported } from './carried.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
+import { syncLabelsOnce } from './labels.ts';
 import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
 import {
   applyLocalRelations,
@@ -168,6 +170,9 @@ async function recordConflicts(
 
 const isEmpty = (patch: object) => Object.keys(patch).length === 0;
 
+const sameLabels = (base: readonly string[], ...sides: (readonly string[])[]) =>
+  sides.every((side) => normalizeLabels(side).join('\n') === normalizeLabels(base).join('\n'));
+
 const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
   a.updatedAt.getTime() === b.updatedAt.getTime() &&
   JSON.stringify(a.fields) === JSON.stringify(b.fields) &&
@@ -240,7 +245,11 @@ async function reconcile(
   if (fields.milestone !== null && fields.milestone !== base.milestone) {
     await localMilestoneFor(env, remote.milestoneId, fields.milestone);
   }
-  const issue = await env.services.issues.get(env.actor, link.issueId);
+  let issue = await env.services.issues.get(env.actor, link.issueId);
+  const labelsMoved = !sameLabels(base.labels, localSide(issue).fields.labels, fields.labels);
+  if (labelsMoved && (await syncLabelsOnce(env))) {
+    issue = await env.services.issues.get(env.actor, link.issueId);
+  }
   const result = merge(base, localSide(issue), { fields, updatedAt: remote.updatedAt });
   const support = relationSupportFor(env);
   const relationBase = SyncedRelations.parse(link.baseSnapshot);
