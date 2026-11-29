@@ -14,7 +14,7 @@ Use SemVer. A version with a suffix, like `1.3.0-rc.1`, is a prerelease. The wor
 
 1. Sets the version in every `package.json` and in the Helm chart's `version` and `appVersion` with `scripts/set-version.sh`.
 2. Commits that to `main` as `chore(release): v1.2.3`, tags it `v1.2.3`, and pushes both. It stops if the tag already exists.
-3. Builds the image for amd64 and arm64 from the tag and pushes `ghcr.io/harville-labs/tail:1.2.3`. A stable release also moves `latest`.
+3. Builds the image for amd64 from the tag and pushes `ghcr.io/harville-labs/tail:1.2.3`. A stable release also moves `latest`.
 4. Packages the chart, checks it points at that image, and pushes it to `oci://ghcr.io/harville-labs/charts/tail`.
 5. Publishes this docs site to GitHub Pages.
 6. Creates the GitHub release with notes generated from the merged pull requests.
