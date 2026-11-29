@@ -1,12 +1,6 @@
 import type { UserActor } from '@tail/domain';
 import type { ChatWorkspace, Services, Signer, SlackApi } from '@tail/server';
-import { z } from 'zod';
-
-export const LINK_PURPOSE = 'slack-link';
-const LINK_TTL_MS = 15 * 60_000;
-
-/** What a link URL proves: this Slack user in this Slack team asked to be linked. */
-export const LinkToken = z.object({ teamId: z.string().min(1), userId: z.string().min(1) });
+import { chatLinkUrl } from '../chat.ts';
 
 export type SlackIdentityDeps = {
   services: Services;
@@ -23,7 +17,7 @@ export const NOT_INSTALLED =
   'Tail is not connected to this Slack workspace yet. A project maintainer can connect it from the project’s notification settings in Tail.';
 
 /** The Slack user's name and confirmed email, each null when Slack won't say. */
-export async function slackProfile(
+async function slackProfile(
   deps: Pick<SlackIdentityDeps, 'slack'>,
   workspace: ChatWorkspace,
   userId: string,
@@ -56,13 +50,12 @@ export async function identifySlackUser(
   const linked = await deps.services.chat.linkedActor(workspace, userId);
   if (linked) return { kind: 'linked', actor: linked, workspace };
 
-  const { verifiedEmail } = await slackProfile(deps, workspace, userId);
+  const { name, verifiedEmail } = await slackProfile(deps, workspace, userId);
   if (verifiedEmail) {
     const actor = await deps.services.chat.linkByVerifiedEmail(workspace, userId, verifiedEmail);
     if (actor) return { kind: 'linked', actor, workspace };
   }
-  const token = deps.signer.sign(LINK_PURPOSE, { teamId, userId }, LINK_TTL_MS);
-  const url = `${deps.origin}/integrations/slack/link?token=${encodeURIComponent(token)}`;
+  const url = chatLinkUrl(deps, { provider: 'slack', workspace: teamId, user: userId, name });
   return {
     kind: 'message',
     text: `Link your Slack account to Tail first: <${url}|sign in to Tail and link it>, then try again. The link works for 15 minutes.`,

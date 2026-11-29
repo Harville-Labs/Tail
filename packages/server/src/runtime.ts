@@ -1,6 +1,7 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
+import { discordNotifier } from './chat/discord/notifier.ts';
 import { createNotify, type Notify } from './chat/notify.ts';
 import { createSlackApi, type SlackApi } from './chat/slack/client.ts';
 import { slackNotifier } from './chat/slack/notifier.ts';
@@ -57,7 +58,10 @@ export async function startRuntime(options: {
     notify: createNotify({
       db,
       secrets,
-      notifiers: { slack: slackNotifier(slack) },
+      notifiers: {
+        slack: slackNotifier(slack),
+        discord: discordNotifier({ apiUrl: config.discordApiUrl, fetch: globalThis.fetch }),
+      },
       origin: config.origin,
     }),
     slack,

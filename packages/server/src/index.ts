@@ -1,4 +1,16 @@
 export { type Auth, actorForSession, createAuth } from './auth.ts';
+export {
+  DISCORD_COMMAND_NAME,
+  registerDiscordCommands,
+  TAIL_COMMAND,
+} from './chat/discord/commands.ts';
+export { escapeDiscord, notificationEmbed } from './chat/discord/embed.ts';
+export { discordNotifier } from './chat/discord/notifier.ts';
+export {
+  DISCORD_REPLAY_WINDOW_SECONDS,
+  type DiscordVerifier,
+  discordVerifier,
+} from './chat/discord/verify.ts';
 export { createNotify, type Notify } from './chat/notify.ts';
 export { escapeSlack, notificationBlocks } from './chat/slack/blocks.ts';
 export {
@@ -11,7 +23,14 @@ export {
 export { slackNotifier } from './chat/slack/notifier.ts';
 export { SLACK_REPLAY_WINDOW_SECONDS, verifySlackRequest } from './chat/slack/verify.ts';
 export type { ChatNotifier, ChatNotifiers, ChatTarget } from './chat/types.ts';
-export { type Config, ConfigError, getConfig, loadConfig, type SlackConfig } from './config.ts';
+export {
+  type Config,
+  ConfigError,
+  type DiscordConfig,
+  getConfig,
+  loadConfig,
+  type SlackConfig,
+} from './config.ts';
 export { createSecretBox, createSigner, type SecretBox, type Signer } from './crypto.ts';
 export {
   connect,

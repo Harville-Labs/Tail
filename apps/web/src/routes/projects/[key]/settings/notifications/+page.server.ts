@@ -10,6 +10,9 @@ const EVENTS: { value: NotificationEvent; label: string }[] = [
   { value: 'issue.synced', label: 'An issue is linked to GitHub' },
 ];
 
+const chosenEvents = (form: FormData) =>
+  EVENTS.filter((e) => formText(form, `event:${e.value}`) === 'on').map((e) => e.value);
+
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
   const actor = requireSession(locals, url);
   const { project } = await parent();
@@ -36,9 +39,7 @@ export const actions: Actions = {
       workspaceId: formText(form, 'workspaceId'),
       channelId: formText(form, 'channelId'),
     };
-    const events = EVENTS.filter((e) => formText(form, `event:${e.value}`) === 'on').map(
-      (e) => e.value,
-    );
+    const events = chosenEvents(form);
     const { services } = await runtime();
     try {
       const project = await services.projects.getByKey(actor, params.key);
@@ -50,6 +51,23 @@ export const actions: Actions = {
       });
     } catch (caught) {
       return failAction(caught, values);
+    }
+    return { added: true };
+  },
+
+  addDiscord: async ({ locals, request, url, params }) => {
+    const actor = requireSession(locals, url);
+    const form = await request.formData();
+    const { services } = await runtime();
+    try {
+      const project = await services.projects.getByKey(actor, params.key);
+      await services.notificationChannels.add(actor, project.id, {
+        provider: 'discord',
+        webhookUrl: formText(form, 'webhookUrl'),
+        events: chosenEvents(form),
+      });
+    } catch (caught) {
+      return failAction(caught, { workspaceId: '', channelId: '' });
     }
     return { added: true };
   },

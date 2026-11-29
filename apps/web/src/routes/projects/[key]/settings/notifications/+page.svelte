@@ -14,7 +14,24 @@ $effect.pre(() => {
   if (!workspaceId && data.workspaces[0]) workspaceId = data.workspaces[0].id;
 });
 const eventLabel = (value: string) => data.events.find((e) => e.value === value)?.label ?? value;
+const channelName = (channel: PageData['channels'][number]) =>
+  channel.provider === 'discord'
+    ? `Discord · webhook ${channel.externalChannelId}`
+    : `Slack · ${channel.workspaceName ?? 'unknown workspace'} · ${channel.externalChannelId}`;
 </script>
+
+{#snippet eventFields()}
+  <fieldset class="flex flex-col gap-2">
+    <legend class="mb-1 text-sm font-medium">Post a message when</legend>
+    {#each data.events as event (event.value)}
+      <FormCheckbox
+        label={event.label}
+        name="event:{event.value}"
+        checked={event.value === 'issue.created_from_intake'}
+      />
+    {/each}
+  </fieldset>
+{/snippet}
 
 <svelte:head><title>Notifications · {data.project.name} · Tail</title></svelte:head>
 
@@ -61,7 +78,7 @@ const eventLabel = (value: string) => data.events.find((e) => e.value === value)
   {#each data.channels as channel (channel.id)}
     <Card.Root>
       <Card.Header>
-        <Card.Title>Slack · {channel.workspaceName ?? 'unknown workspace'} · {channel.externalChannelId}</Card.Title>
+        <Card.Title>{channelName(channel)}</Card.Title>
         <Card.Description>{channel.events.map(eventLabel).join(' · ')}</Card.Description>
       </Card.Header>
       <Card.Content>
@@ -93,19 +110,35 @@ const eventLabel = (value: string) => data.events.find((e) => e.value === value)
             description="In Slack, open the channel’s details; the ID is at the bottom of the About tab."
             value={form?.values?.channelId ?? ''}
           />
-          <fieldset class="flex flex-col gap-2">
-            <legend class="mb-1 text-sm font-medium">Post a message when</legend>
-            {#each data.events as event (event.value)}
-              <FormCheckbox
-                label={event.label}
-                name="event:{event.value}"
-                checked={event.value === 'issue.created_from_intake'}
-              />
-            {/each}
-          </fieldset>
+          {@render eventFields()}
           <div><Button type="submit">Add channel</Button></div>
         </form>
       </Card.Content>
     </Card.Root>
   {/if}
+
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>Add a Discord channel</Card.Title>
+      <Card.Description>
+        Tail posts through the channel’s webhook: one message per issue, edited as the issue changes. Messages never
+        mention anyone.
+      </Card.Description>
+    </Card.Header>
+    <Card.Content>
+      <form method="POST" action="?/addDiscord" class="flex flex-col gap-4">
+        <Input
+          label="Webhook URL"
+          name="webhookUrl"
+          type="password"
+          required
+          autocomplete="off"
+          placeholder="https://discord.com/api/webhooks/…"
+          description="In Discord, open the channel’s settings, then Integrations → Webhooks → New Webhook → Copy Webhook URL. Tail stores it encrypted."
+        />
+        {@render eventFields()}
+        <div><Button type="submit">Add Discord channel</Button></div>
+      </form>
+    </Card.Content>
+  </Card.Root>
 </div>

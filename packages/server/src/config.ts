@@ -66,6 +66,13 @@ const Env = z.object({
     )
     .optional(),
   DISCORD_BOT_TOKEN: z.string().min(1).optional(),
+  DISCORD_API_URL: z
+    .url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL ending in /api/v10/' })
+    .refine(
+      (value) => value.endsWith('/'),
+      'must end with a slash, like https://discord.com/api/v10/',
+    )
+    .default('https://discord.com/api/v10/'),
   TAIL_TRUSTED_PROXY_HEADER: z
     .string()
     .trim()
@@ -93,6 +100,7 @@ export type Config = {
   slack: SlackConfig | null;
   slackApiUrl: string;
   discord: DiscordConfig | null;
+  discordApiUrl: string;
   trustedProxyHeader: string | null;
   auth: AuthConfig;
 };
@@ -179,6 +187,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             botToken: e.DISCORD_BOT_TOKEN ?? null,
           }
         : null,
+    discordApiUrl: e.DISCORD_API_URL,
     trustedProxyHeader: e.TAIL_TRUSTED_PROXY_HEADER ?? null,
     auth: {
       passwordEnabled: e.AUTH_PASSWORD_ENABLED,
