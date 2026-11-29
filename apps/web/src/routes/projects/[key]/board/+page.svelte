@@ -174,7 +174,7 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
       <li class="flex flex-col gap-1.5" aria-labelledby="category-{group.category}">
         <h2
           id="category-{group.category}"
-          class="px-2 text-xs font-medium tracking-wide text-foreground-muted uppercase"
+          class="px-2 text-sm font-medium text-foreground-muted"
         >
           {CATEGORY_LABELS[group.category]}
         </h2>
