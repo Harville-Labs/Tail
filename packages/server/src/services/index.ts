@@ -22,6 +22,7 @@ import { myIssueService } from './my-issues.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
 import { relationService } from './relations.ts';
+import { reportService } from './reports.ts';
 import { repositoryService } from './repositories.ts';
 import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
@@ -54,6 +55,7 @@ export function createServices(ctx: ServiceContext) {
     templates: templateService(ctx),
     templateImport: templateImportService(ctx),
     cycles: cycleService(ctx),
+    reports: reportService(ctx),
     live: liveService(ctx),
     inbox: inboxService(ctx),
     myIssues: myIssueService(ctx),
@@ -101,6 +103,7 @@ export * from './my-issues.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
 export * from './relations.ts';
+export * from './reports.ts';
 export * from './repositories.ts';
 export * from './setup.ts';
 export * from './sign-in-methods.ts';
