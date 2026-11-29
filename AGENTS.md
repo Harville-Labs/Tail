@@ -46,7 +46,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 
 **Add a permission.** Add the action to `Action` and the role sets in `packages/domain/src/permissions.ts`, update the table in `docs/architecture.md`, and extend `permissions.test.ts`.
 
-**Add a REST endpoint.** Define request and response schemas in `apps/web/src/lib/server/api/schemas.ts`, add the route under `apps/web/src/routes/api/v1/`, call a service, and register it in the OpenAPI document. Add a round-trip test.
+**Add a REST endpoint.** Define request and response schemas in `apps/web/src/lib/server/api/schemas.ts`, write the handler in `apps/web/src/lib/server/api/resources.ts` calling a service, export it from a route under `apps/web/src/routes/api/v1/` with `endpoint(handler)`, and add it to `paths` in `api/openapi.ts` (`openapi.test.ts` fails until you do). Add a round-trip test in `resources.test.ts`. Update `docs/api.md`.
 
 **Add an MCP tool.** Add it in `apps/web/src/lib/server/mcp/tools.ts` with a Zod input schema, calling a service.
 

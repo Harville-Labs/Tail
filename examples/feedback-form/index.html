@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Send feedback</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+      label { display: block; margin-top: 1rem; font-weight: 600; }
+      input, textarea { box-sizing: border-box; width: 100%; padding: 0.5rem; font: inherit; }
+      button { margin-top: 1rem; padding: 0.5rem 1rem; font: inherit; }
+      [role="status"] { margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Send feedback</h1>
+    <form id="feedback" data-tail-url="http://localhost:5173" data-tail-key="tail_pk_REPLACE_ME">
+      <label for="title">Summary</label>
+      <input id="title" name="title" required maxlength="256" />
+      <label for="body">What happened?</label>
+      <textarea id="body" name="body" required rows="6"></textarea>
+      <label for="email">Email (optional, if you want a reply)</label>
+      <input id="email" name="email" type="email" autocomplete="email" />
+      <button type="submit">Send</button>
+      <p id="result" role="status"></p>
+    </form>
+    <script>
+      const form = document.getElementById('feedback');
+      const result = document.getElementById('result');
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        const email = String(data.get('email') || '').trim();
+        const submission = {
+          title: String(data.get('title')),
+          body: String(data.get('body')),
+          meta: { page: location.href, language: navigator.language },
+        };
+        if (email) submission.email = email;
+
+        const button = form.querySelector('button');
+        button.disabled = true;
+        result.textContent = 'Sending…';
+        try {
+          const response = await fetch(`${form.dataset.tailUrl}/api/v1/intake`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-tail-intake-key': form.dataset.tailKey,
+            },
+            body: JSON.stringify(submission),
+          });
+          if (response.ok) {
+            form.reset();
+            result.textContent = 'Thanks! We got your feedback.';
+          } else {
+            const { error } = await response.json();
+            result.textContent = `Could not send: ${error.message}`;
+          }
+        } catch {
+          result.textContent = 'Could not reach the feedback server. Try again later.';
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

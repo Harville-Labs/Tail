@@ -103,4 +103,18 @@ describe.skipIf(!testDatabaseUrl)('intake keys', () => {
     });
     expect(local.allowedOrigins).toEqual(['http://localhost:5173']);
   });
+
+  test('an origin is allowed while some active key lists it', async () => {
+    const { db, services } = t();
+    const owner = await createUser(db);
+    const project = await services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
+    const key = await services.intakeKeys.create(owner, project.id, {
+      name: 'Site',
+      allowedOrigins: ['https://shop.example.com'],
+    });
+    expect(await services.intakeKeys.allowsOrigin('https://shop.example.com')).toBe(true);
+    expect(await services.intakeKeys.allowsOrigin('https://evil.example.com')).toBe(false);
+    await services.intakeKeys.revoke(owner, project.id, key.id);
+    expect(await services.intakeKeys.allowsOrigin('https://shop.example.com')).toBe(false);
+  });
 });

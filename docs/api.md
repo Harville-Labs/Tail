@@ -1,0 +1,110 @@
+# REST API
+
+Tail serves a JSON API under `/api/v1`. The machine-readable description is the OpenAPI 3.1 document at `GET /api/v1/openapi.json`, generated from the same Zod schemas the handlers use. This page covers what the document can't: authentication, errors, paging, and the public intake endpoint.
+
+## Authentication
+
+Every endpoint except `/api/v1/intake` and `/api/v1/openapi.json` takes a personal API token:
+
+```sh
+curl -H "Authorization: Bearer tail_pat_..." https://tail.example.com/api/v1/projects
+```
+
+Create tokens from a signed-in browser session; a token cannot create other tokens. A token acts as its user, with that user's project roles. A read-only token (scope `read`) may only read issues and comments, whatever the role. A missing, unknown, expired, or revoked token answers `401` with a `WWW-Authenticate: Bearer` header.
+
+## Endpoints
+
+| Method and path                      | Does                                                              |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| `GET /api/v1/projects`               | Projects you can see. `?includeArchived=true` adds archived ones. |
+| `GET /api/v1/projects/{key}`         | One project, by key such as `TAIL`.                               |
+| `GET /api/v1/projects/{key}/issues`  | Issues, newest first, filtered and paged (below).                 |
+| `POST /api/v1/projects/{key}/issues` | Create an issue.                                                  |
+| `GET /api/v1/projects/{key}/labels`  | The project's labels.                                             |
+| `GET /api/v1/projects/{key}/members` | Members and their roles.                                          |
+| `GET /api/v1/issues/{key}`           | One issue, by key such as `TAIL-12`.                              |
+| `PATCH /api/v1/issues/{key}`         | Update an issue. Send the `version` you read.                     |
+| `DELETE /api/v1/issues/{key}`        | Delete an issue. Owners only.                                     |
+| `GET /api/v1/issues/{key}/comments`  | Comments, oldest first.                                           |
+| `POST /api/v1/issues/{key}/comments` | Add a comment.                                                    |
+| `POST /api/v1/intake`                | Public feedback intake (below).                                   |
+| `GET /api/v1/openapi.json`           | The OpenAPI document.                                             |
+
+Request bodies are `application/json`, at most 256 KiB. Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, or `labelIds` on create needs the triage permission, as in the web UI.
+
+### Listing issues
+
+`GET /api/v1/projects/{key}/issues` takes these query parameters, all optional:
+
+| Parameter  | Meaning                                                         |
+| ---------- | --------------------------------------------------------------- |
+| `status`   | Comma-separated statuses, such as `triage,backlog`. May repeat. |
+| `state`    | `open` or `closed`.                                             |
+| `priority` | Comma-separated priorities.                                     |
+| `type`     | Comma-separated types.                                          |
+| `assignee` | A user id, or `none` for unassigned issues.                     |
+| `label`    | A label name.                                                   |
+| `q`        | Text to find in the title or body.                              |
+| `limit`    | 1 to 200, default 50.                                           |
+| `cursor`   | The `nextCursor` from the previous page.                        |
+
+The answer is `{ "issues": [...], "nextCursor": 12 }`. `nextCursor` is `null` on the last page.
+
+### Concurrent edits
+
+Every issue has a `version`. `PATCH` needs the `version` you last read. If someone changed the issue since, the answer is `409` and nothing changes: read it again and reapply your change.
+
+## Errors
+
+Every error has the same shape:
+
+```json
+{
+  "error": {
+    "code": "invalid",
+    "message": "title: Too small: expected string to have >=1 characters",
+    "issues": [{ "path": "title", "message": "..." }]
+  }
+}
+```
+
+| Status | `code`                   | When                                                                      |
+| ------ | ------------------------ | ------------------------------------------------------------------------- |
+| 400    | `bad_request`            | The body is not valid JSON.                                               |
+| 401    | `unauthorized`           | The token or intake key is missing or not valid.                          |
+| 403    | `forbidden`              | Your role, the token's scope, or the intake key's origins don't allow it. |
+| 404    | `not_found`              | No such project or issue, or you have no access to the project.           |
+| 409    | `conflict`               | A stale `version`, a duplicate, or an archived project.                   |
+| 413    | `payload_too_large`      | The body is over the limit.                                               |
+| 415    | `unsupported_media_type` | The body is not `application/json`.                                       |
+| 422    | `invalid`                | The input fails validation; `issues` lists the fields.                    |
+| 429    | `rate_limited`           | Too many intake submissions; wait `Retry-After` seconds.                  |
+| 500    | `internal`               | A bug in Tail. The server log has the cause.                              |
+
+## Intake
+
+`POST /api/v1/intake` is the endpoint a website's feedback form posts to. It needs no token. Instead it takes a public intake key (`tail_pk_...`), created per project by an owner or maintainer, either in the `X-Tail-Intake-Key` header or as a `key` field in the body. The key is not a secret: it only lets someone file feedback into its project.
+
+```sh
+curl -X POST https://tail.example.com/api/v1/intake \
+  -H "Content-Type: application/json" \
+  -H "X-Tail-Intake-Key: tail_pk_..." \
+  -d '{"title":"Checkout is broken","body":"The pay button does nothing.","email":"ada@example.com","meta":{"page":"/cart"}}'
+```
+
+| Field   | Required | Meaning                                                                                                                                          |
+| ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title` | yes      | 1 to 256 characters.                                                                                                                             |
+| `body`  | yes      | The reporter's text.                                                                                                                             |
+| `email` | no       | Where to reach the reporter. Shown only to people who may triage, never logged.                                                                  |
+| `meta`  | no       | Up to 20 fields of strings (500 characters at most), numbers, or booleans, such as the page URL or app version. Shown as a table under the body. |
+
+A submission becomes an issue of type `feedback` in `triage`, with the key's default labels. The answer is `201 {"received": true}`; it does not reveal the issue key.
+
+**Limits.** The body is capped at 16 KiB, checked before it is parsed. Each client address may submit 10 times a minute (bursts up to 10), and each key 60 times a minute (bursts up to 60). Over the limit, the answer is `429` with `Retry-After`.
+
+**Browsers and CORS.** A browser sends a preflight before the JSON post. Tail answers it only for an origin that some active intake key lists in its allowed origins. The post itself is accepted only when its `Origin` is one of that key's allowed origins, and only then carries `Access-Control-Allow-Origin`. A request without an `Origin` header (from a server, not a browser) is accepted. [examples/feedback-form](../examples/feedback-form) is a working form.
+
+**Client addresses behind a proxy.** By default the rate limit uses the address of the connection. Behind a reverse proxy, set `TAIL_TRUSTED_PROXY_HEADER` to the header your proxy writes the client address into (such as `x-forwarded-for`), or every submission looks like it comes from the proxy. Tail takes the last entry of that header, the one your proxy appended. Set it only when a proxy you run always sets that header; otherwise clients can choose their own address.
+
+**More than one replica.** Rate limits are counted in memory in each web process. With N replicas behind a load balancer, a client can submit up to N times the limit. Tail is built to run one web replica; if you run more, put a rate limit at your proxy too.

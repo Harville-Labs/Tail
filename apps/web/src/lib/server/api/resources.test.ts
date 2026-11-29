@@ -1,0 +1,204 @@
+import { describe, expect, test } from 'bun:test';
+import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
+import {
+  createComment,
+  createIssue,
+  deleteIssue,
+  getIssue,
+  getProject,
+  listComments,
+  listIssues,
+  listLabels,
+  listMembers,
+  listProjects,
+  updateIssue,
+} from './resources.ts';
+import {
+  Comment,
+  CommentList,
+  ErrorBody,
+  Issue,
+  IssuePage,
+  LabelList,
+  MemberList,
+  Project,
+  ProjectList,
+} from './schemas.ts';
+import { caller, documented } from './testing.ts';
+
+async function setup({ db, services }: TestDb) {
+  const owner = await createUser(db, { name: 'Owner' });
+  const outsider = await createUser(db, { name: 'Outsider' });
+  const project = await services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
+  const write = await services.apiTokens.create(owner, { name: 'cli' });
+  const read = await services.apiTokens.create(owner, { name: 'ro', scopes: ['read'] });
+  const other = await services.apiTokens.create(outsider, { name: 'cli' });
+  return { owner, project, token: write.token, readOnly: read.token, outsider: other.token };
+}
+
+describe.skipIf(!testDatabaseUrl)('REST API v1', () => {
+  const t = useTestDatabase();
+  const call = caller(() => t().services);
+  const tail = { key: 'TAIL' };
+
+  test('a request without a valid bearer token is refused with a challenge', async () => {
+    await setup(t());
+    const missing = await call(listProjects, {});
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get('www-authenticate')).toBe('Bearer');
+    expect((await documented(missing, ErrorBody)).error.code).toBe('unauthorized');
+    const unknown = await call(listProjects, { token: 'tail_pat_nope' });
+    expect(unknown.status).toBe(401);
+    expect(unknown.headers.get('www-authenticate')).toContain('invalid_token');
+  });
+
+  test('projects are listed and fetched by key, and hidden from outsiders', async () => {
+    const { token, outsider } = await setup(t());
+    const list = await documented(await call(listProjects, { token }), ProjectList);
+    expect(list.projects.map((p) => `${p.key}:${p.role}`)).toEqual(['TAIL:owner']);
+    const one = await call(getProject, { token, params: { key: 'tail' } });
+    expect((await documented(one, Project)).name).toBe('Tail');
+    expect((await call(listProjects, { token: outsider })).status).toBe(200);
+    const hidden = await call(getProject, { token: outsider, params: tail });
+    expect(hidden.status).toBe(404);
+  });
+
+  test('an issue round-trips through create, get, update, and delete', async () => {
+    const { token } = await setup(t());
+    const created = await call(createIssue, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: 'Crash on save', body: 'Steps…', priority: 'high' },
+    });
+    expect(created.status).toBe(201);
+    expect(created.headers.get('location')).toBe('/api/v1/issues/TAIL-1');
+    const issue = await documented(created, Issue);
+    expect([issue.key, issue.status, issue.priority, issue.source]).toEqual([
+      'TAIL-1',
+      'triage',
+      'high',
+      'api',
+    ]);
+
+    const fetched = await documented(
+      await call(getIssue, { token, params: { key: 'tail-1' } }),
+      Issue,
+    );
+    expect(fetched.title).toBe('Crash on save');
+
+    const patched = await call(updateIssue, {
+      method: 'PATCH',
+      token,
+      params: { key: 'TAIL-1' },
+      body: { version: issue.version, status: 'done' },
+    });
+    const updated = await documented(patched, Issue);
+    expect([updated.status, updated.version, updated.closedAt === null]).toEqual([
+      'done',
+      issue.version + 1,
+      false,
+    ]);
+
+    const stale = await call(updateIssue, {
+      method: 'PATCH',
+      token,
+      params: { key: 'TAIL-1' },
+      body: { version: issue.version, title: 'Lost update' },
+    });
+    expect(stale.status).toBe(409);
+    expect((await documented(stale, ErrorBody)).error.code).toBe('conflict');
+
+    const removed = await call(deleteIssue, { method: 'DELETE', token, params: { key: 'TAIL-1' } });
+    expect(removed.status).toBe(204);
+    expect((await call(getIssue, { token, params: { key: 'TAIL-1' } })).status).toBe(404);
+  });
+
+  test('invalid input answers 422 with the fields at fault', async () => {
+    const { token } = await setup(t());
+    const response = await call(createIssue, {
+      method: 'POST',
+      token,
+      params: tail,
+      body: { title: '', priority: 'whenever' },
+    });
+    expect(response.status).toBe(422);
+    const { error } = await documented(response, ErrorBody);
+    expect(error.code).toBe('invalid');
+    expect(error.issues?.map((i) => i.path).sort()).toEqual(['priority', 'title']);
+  });
+
+  test('a malformed or non-JSON body is refused before any service runs', async () => {
+    const { token } = await setup(t());
+    const post = { method: 'POST', token, params: tail };
+    const broken = await call(createIssue, { ...post, body: '{"title":' });
+    expect(broken.status).toBe(400);
+    const form = await call(createIssue, {
+      ...post,
+      body: 'title=x',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    expect(form.status).toBe(415);
+  });
+
+  test('a read-only token reads but cannot write', async () => {
+    const { readOnly } = await setup(t());
+    expect((await call(listIssues, { token: readOnly, params: tail })).status).toBe(200);
+    const denied = await call(createIssue, {
+      method: 'POST',
+      token: readOnly,
+      params: tail,
+      body: { title: 'Nope' },
+    });
+    expect(denied.status).toBe(403);
+    expect((await documented(denied, ErrorBody)).error.code).toBe('forbidden');
+  });
+
+  test('issues filter by query parameters and page with a cursor', async () => {
+    const env = t();
+    const { owner, project, token } = await setup(env);
+    for (const title of ['Alpha bug', 'Beta', 'Gamma bug']) {
+      await env.services.issues.create(owner, project.id, { title, type: 'bug' });
+    }
+    await env.services.issues.create(owner, project.id, { title: 'Delta', status: 'done' });
+
+    const page = (query: string) =>
+      call(listIssues, { token, params: tail, path: `/api/v1/projects/TAIL/issues${query}` });
+    const bugs = await documented(await page('?q=bug&type=bug,feature'), IssuePage);
+    expect(bugs.issues.map((i) => i.title)).toEqual(['Gamma bug', 'Alpha bug']);
+    const open = await documented(await page('?state=open&status=triage&status=todo'), IssuePage);
+    expect(open.issues.length).toBe(3);
+
+    const first = await documented(await page('?limit=2'), IssuePage);
+    expect(first.issues.map((i) => i.key)).toEqual(['TAIL-4', 'TAIL-3']);
+    const second = await documented(await page(`?limit=2&cursor=${first.nextCursor}`), IssuePage);
+    expect(second.issues.map((i) => i.key)).toEqual(['TAIL-2', 'TAIL-1']);
+    expect(second.nextCursor).toBeNull();
+
+    expect((await page('?status=nope')).status).toBe(422);
+  });
+
+  test('comments, labels, and members are listed per issue or project', async () => {
+    const env = t();
+    const { owner, project, token } = await setup(env);
+    await env.services.labels.create(owner, project.id, { name: 'bug', color: '#ff0000' });
+    await env.services.issues.create(owner, project.id, { title: 'Discuss' });
+    const params = { key: 'TAIL-1' };
+
+    const posted = await call(createComment, {
+      method: 'POST',
+      token,
+      params,
+      body: { body: 'Seen it too.' },
+    });
+    expect(posted.status).toBe(201);
+    expect((await documented(posted, Comment)).author?.name).toBe('Owner');
+    const comments = await documented(await call(listComments, { token, params }), CommentList);
+    expect(comments.comments.map((c) => c.body)).toEqual(['Seen it too.']);
+
+    const labels = await documented(await call(listLabels, { token, params: tail }), LabelList);
+    expect(labels.labels.map((l) => [l.name, l.color])).toEqual([['bug', '#ff0000']]);
+    const members = await documented(await call(listMembers, { token, params: tail }), MemberList);
+    expect(members.members.map((m) => [m.name, m.role])).toEqual([['Owner', 'owner']]);
+  });
+});

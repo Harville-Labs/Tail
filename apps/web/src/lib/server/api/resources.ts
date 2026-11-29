@@ -1,0 +1,130 @@
+import type { UserActor } from '@tail/domain';
+import { parseInput, type Services } from '@tail/server';
+import { bearerToken } from '../bearer.ts';
+import { ApiError, readJson } from './http.ts';
+import {
+  CreateCommentBody,
+  CreateIssueBody,
+  ListIssuesQuery,
+  ListProjectsQuery,
+  queryObject,
+  UpdateIssueBody,
+} from './schemas.ts';
+
+export type ApiRequest = {
+  request: Request;
+  url: URL;
+  params: Record<string, string>;
+  clientAddress: string;
+};
+
+export type ApiDeps = { services: Services };
+
+export type Handler = (req: ApiRequest, deps: ApiDeps) => Promise<Response>;
+
+const BODY_LIMIT = 256 * 1024;
+
+async function authenticate(request: Request, services: Services): Promise<UserActor> {
+  const token = bearerToken(request);
+  if (!token) {
+    throw new ApiError(
+      401,
+      'unauthorized',
+      'Send a personal API token as `Authorization: Bearer tail_pat_...`. Create one in your Tail account settings.',
+      { 'www-authenticate': 'Bearer' },
+    );
+  }
+  const actor = await services.apiTokens.verify(token, 'api');
+  if (!actor) {
+    throw new ApiError(401, 'unauthorized', 'The API token is unknown, expired, or revoked.', {
+      'www-authenticate': 'Bearer error="invalid_token"',
+    });
+  }
+  return actor;
+}
+
+function param(req: ApiRequest, name: string): string {
+  const value = req.params[name];
+  if (value === undefined) throw new Error(`The route has no [${name}] parameter.`);
+  return value;
+}
+
+async function project(req: ApiRequest, { services }: ApiDeps) {
+  const actor = await authenticate(req.request, services);
+  return { actor, project: await services.projects.getByKey(actor, param(req, 'key')) };
+}
+
+async function issue(req: ApiRequest, { services }: ApiDeps) {
+  const actor = await authenticate(req.request, services);
+  return { actor, issue: await services.issues.getByKey(actor, param(req, 'key')) };
+}
+
+function issueLocation(key: string): Record<string, string> {
+  return { location: `/api/v1/issues/${key}` };
+}
+
+export const listProjects: Handler = async (req, { services }) => {
+  const actor = await authenticate(req.request, services);
+  const query = parseInput(ListProjectsQuery, queryObject(req.url));
+  return Response.json({ projects: await services.projects.list(actor, query) });
+};
+
+export const getProject: Handler = async (req, deps) => {
+  return Response.json((await project(req, deps)).project);
+};
+
+export const listIssues: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const query = parseInput(ListIssuesQuery, queryObject(req.url));
+  const { assignee, ...filters } = query;
+  const page = await deps.services.issues.list(actor, p.id, {
+    ...filters,
+    ...(assignee !== undefined && { assigneeId: assignee }),
+  });
+  return Response.json(page);
+};
+
+export const createIssue: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const body = parseInput(CreateIssueBody, await readJson(req.request, BODY_LIMIT));
+  const created = await deps.services.issues.create(actor, p.id, body);
+  return Response.json(created, { status: 201, headers: issueLocation(created.key) });
+};
+
+export const getIssue: Handler = async (req, deps) => {
+  return Response.json((await issue(req, deps)).issue);
+};
+
+export const updateIssue: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const body = parseInput(UpdateIssueBody, await readJson(req.request, BODY_LIMIT));
+  return Response.json(await deps.services.issues.update(actor, current.id, body));
+};
+
+export const deleteIssue: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  await deps.services.issues.remove(actor, current.id);
+  return new Response(null, { status: 204 });
+};
+
+export const listComments: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  return Response.json({ comments: await deps.services.comments.list(actor, current.id) });
+};
+
+export const createComment: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const body = parseInput(CreateCommentBody, await readJson(req.request, BODY_LIMIT));
+  const created = await deps.services.comments.create(actor, current.id, body);
+  return Response.json(created, { status: 201 });
+};
+
+export const listLabels: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  return Response.json({ labels: await deps.services.labels.list(actor, p.id) });
+};
+
+export const listMembers: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  return Response.json({ members: await deps.services.memberships.list(actor, p.id) });
+};

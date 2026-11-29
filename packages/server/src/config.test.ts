@@ -48,4 +48,14 @@ describe('loadConfig', () => {
       botToken: null,
     });
   });
+
+  test('the trusted proxy header is off unless named, and must be a header name', () => {
+    expect(loadConfig({}).trustedProxyHeader).toBeNull();
+    expect(loadConfig({ TAIL_TRUSTED_PROXY_HEADER: 'X-Forwarded-For' }).trustedProxyHeader).toBe(
+      'x-forwarded-for',
+    );
+    expect(() => loadConfig({ TAIL_TRUSTED_PROXY_HEADER: 'x forwarded' })).toThrow(
+      'must be a header name',
+    );
+  });
 });
