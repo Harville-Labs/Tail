@@ -1,10 +1,10 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
+import { activeFilterCount, filtersToSearch } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import EmptyState from '#lib/components/EmptyState.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
-import { activeFilterCount, filtersToSearch } from '#lib/filters.ts';
 import { whenVisible } from '#lib/infinite-scroll.ts';
 import { fetchMore, fetchPages } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';

@@ -1,11 +1,19 @@
 import {
   type Actor,
   type ActorRef,
+  ALERT_REASONS,
+  type AlertDelivery,
+  type AlertRecipient,
   alertActivity,
   alertRecipients,
+  describeBulkChange,
   formatIssueKey,
+  groupRecipients,
   INBOX_READ_RETENTION_DAYS,
+  INBOX_REASONS,
   type InboxReason,
+  type InboxRecipient,
+  type IssueEventId,
   IssueId,
   inboxRecipients,
   inboxSummary,
@@ -13,11 +21,24 @@ import {
   type UserActor,
   type UserId,
 } from '@tail/domain';
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import {
+  bulkActions,
   integrations,
   issueEvents,
   issues,
@@ -117,6 +138,7 @@ export function inboxService(ctx: ServiceContext) {
           projectKey: projects.key,
           projectName: projects.name,
           event: { kind: issueEvents.kind, actor: issueEvents.actor, payload: issueEvents.payload },
+          bulk: { phrases: bulkActions.phrases, items: bulkActions.items },
           actorName: actorUser.name,
           provider: integrations.provider,
         })
@@ -124,6 +146,7 @@ export function inboxService(ctx: ServiceContext) {
         .innerJoin(issues, eq(issues.id, notifications.issueId))
         .innerJoin(projects, eq(projects.id, issues.projectId))
         .innerJoin(issueEvents, eq(issueEvents.id, notifications.issueEventId))
+        .leftJoin(bulkActions, eq(bulkActions.id, notifications.bulkActionId))
         .leftJoin(actorUser, sql`${actorUser.id} = (${issueEvents.actor}->>'userId')::uuid`)
         .leftJoin(
           integrations,
@@ -151,7 +174,9 @@ export function inboxService(ctx: ServiceContext) {
         readAt: row.entry.readAt,
         createdAt: row.entry.createdAt,
         actor: actorName(row.event.actor, row.actorName, row.provider),
-        summary: inboxSummary(activities[i] ?? null, me.userId, nameOf),
+        summary: row.bulk?.items
+          ? describeBulkChange(row.bulk.items.length, row.bulk.phrases ?? [])
+          : inboxSummary(activities[i] ?? null, me.userId, nameOf),
         issue: {
           id: row.entry.issueId,
           key: formatIssueKey({ projectKey: row.projectKey, number: row.number }),
@@ -249,7 +274,60 @@ export function inboxService(ctx: ServiceContext) {
           );
         }
         if (ctx.config.mail) {
-          await queueEmailAlerts(tx, jobs, payload.eventId, alertRecipients(facts), delivery);
+          const alerts = alertRecipients(facts).map((r) => ({ ...r, eventId: payload.eventId }));
+          await queueEmailAlerts(tx, jobs, alerts, delivery);
+        }
+      });
+    },
+
+    /**
+     * The `bulk-action.fan-out` job: decides who hears about each event of a bulk action, as
+     * the single-event fan-out does, then gives each person one inbox entry and one email alert
+     * for the whole action, with their strongest reason. A rerun adds nothing.
+     */
+    async fanOutBulk(payload: JobPayload<'bulk-action.fan-out'>): Promise<void> {
+      const events = await db
+        .select({ id: issueEvents.id })
+        .from(issueEvents)
+        .where(eq(issueEvents.bulkActionId, payload.bulkActionId))
+        .orderBy(asc(issueEvents.id));
+      const inboxEvents: { eventId: IssueEventId; recipients: InboxRecipient[] }[] = [];
+      const emailEvents: { eventId: IssueEventId; recipients: AlertRecipient[] }[] = [];
+      const issueOf = new Map<IssueEventId, IssueId>();
+      const delivery = new Map<UserId, AlertDelivery>();
+      for (const { id } of events) {
+        const context = await loadAlertContext(db, id);
+        if (!context) continue;
+        const loaded = await loadAlertFacts(db, context);
+        issueOf.set(id, context.issue.id);
+        for (const [userId, choice] of loaded.delivery) delivery.set(userId, choice);
+        inboxEvents.push({ eventId: id, recipients: inboxRecipients(loaded.facts) });
+        emailEvents.push({ eventId: id, recipients: alertRecipients(loaded.facts) });
+      }
+      const inbox = groupRecipients(inboxEvents, INBOX_REASONS);
+      await db.transaction(async (tx) => {
+        if (inbox.length > 0) {
+          const added = await tx
+            .insert(notifications)
+            .values(
+              inbox.map(({ userId, reason, eventId }) => ({
+                userId,
+                reason,
+                issueId: issueOf.get(eventId) as IssueId,
+                issueEventId: eventId,
+                bulkActionId: payload.bulkActionId,
+              })),
+            )
+            .onConflictDoNothing()
+            .returning({ userId: notifications.userId });
+          await announceInbox(
+            tx,
+            added.map((row) => row.userId),
+          );
+        }
+        if (ctx.config.mail) {
+          const alerts = groupRecipients(emailEvents, ALERT_REASONS);
+          await queueEmailAlerts(tx, jobs, alerts, delivery, payload.bulkActionId);
         }
       });
     },

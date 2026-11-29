@@ -16,3 +16,4 @@ export * from './relations.ts';
 export * from './statuses.ts';
 export * from './sync.ts';
 export * from './templates.ts';
+export * from './views.ts';

@@ -1,7 +1,6 @@
 import { fail } from '@sveltejs/kit';
-import { CycleId, IssueId, StatusId } from '@tail/domain';
+import { CycleId, IssueId, parseFilters, StatusId, toListInput } from '@tail/domain';
 import { ConflictError } from '@tail/server';
-import { parseFilters, toListInput } from '#lib/filters.ts';
 import { projectKey } from '#lib/live.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { moreIssues } from '#lib/server/issue-pages.ts';

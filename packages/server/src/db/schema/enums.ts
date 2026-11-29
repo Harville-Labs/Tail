@@ -12,6 +12,7 @@ import {
   RELATION_KINDS,
   SOURCES,
   STATUS_CATEGORIES,
+  VIEW_PAGES,
 } from '@tail/domain';
 import { pgEnum } from 'drizzle-orm/pg-core';
 
@@ -31,3 +32,4 @@ export const alertDelivery = pgEnum('alert_delivery', ALERT_DELIVERIES);
 export const milestoneState = pgEnum('milestone_state', MILESTONE_STATES);
 export const importScope = pgEnum('import_scope', IMPORT_SCOPES);
 export const relationKind = pgEnum('relation_kind', RELATION_KINDS);
+export const viewPage = pgEnum('view_page', VIEW_PAGES);

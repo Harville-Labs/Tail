@@ -1,6 +1,7 @@
 import { alertSettingsService } from './alert-settings.ts';
 import { apiTokenService } from './api-tokens.ts';
 import { attachmentService } from './attachments.ts';
+import { bulkService } from './bulk.ts';
 import { chatService } from './chat.ts';
 import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
@@ -28,6 +29,7 @@ import { statusService } from './statuses.ts';
 import { templateImportService } from './template-import.ts';
 import { templateService } from './templates.ts';
 import { userService } from './users.ts';
+import { viewService } from './views.ts';
 
 export function createServices(ctx: ServiceContext) {
   const memberships = membershipService(ctx);
@@ -41,6 +43,8 @@ export function createServices(ctx: ServiceContext) {
     invites: inviteService(ctx, memberships),
     alertSettings: alertSettingsService(ctx),
     issues,
+    bulk: bulkService(ctx),
+    views: viewService(ctx),
     relations: relationService(ctx, issues),
     comments: commentService(ctx),
     attachments: attachmentService(ctx),
@@ -73,6 +77,7 @@ export type Services = ReturnType<typeof createServices>;
 export * from './alert-settings.ts';
 export * from './api-tokens.ts';
 export * from './attachments.ts';
+export * from './bulk.ts';
 export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
@@ -104,3 +109,4 @@ export type { NewExternalLink } from './sync-links.ts';
 export * from './template-import.ts';
 export * from './templates.ts';
 export { promoteFirstUser, type UserView } from './users.ts';
+export * from './views.ts';

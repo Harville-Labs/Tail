@@ -109,6 +109,7 @@ const DESCRIPTIONS: Record<Action, string> = {
   'issue.edit_own': 'edit issues you reported',
   'issue.edit': 'edit issues in this project',
   'issue.triage': 'triage issues in this project',
+  'view.manage_shared': 'manage shared views in this project',
   'label.manage': 'manage labels in this project',
   'status.manage': 'manage statuses in this project',
   'milestone.manage': 'manage milestones in this project',

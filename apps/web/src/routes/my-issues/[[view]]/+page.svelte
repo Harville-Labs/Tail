@@ -1,12 +1,17 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
-import { MY_ISSUE_VIEW_LABELS, MY_ISSUE_VIEWS, type MyIssueView } from '@tail/domain';
+import {
+  activeFilterCount,
+  filtersToSearch,
+  MY_ISSUE_VIEW_LABELS,
+  MY_ISSUE_VIEWS,
+  type MyIssueView,
+} from '@tail/domain';
 import EmptyState from '#lib/components/EmptyState.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
 import TabNav from '#lib/components/TabNav.svelte';
-import { activeFilterCount, filtersToSearch } from '#lib/filters.ts';
 import { whenVisible } from '#lib/infinite-scroll.ts';
 import { issueHref } from '#lib/issues.ts';
 import { fetchMore } from '#lib/load-more.ts';

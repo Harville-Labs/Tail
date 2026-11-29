@@ -1,6 +1,7 @@
 import {
   type AlertDelivery,
   type AlertRecipient,
+  type BulkActionId,
   digestDue,
   type IssueEventId,
   type UserId,
@@ -54,21 +55,22 @@ export function enqueueAccountEmail(
 }
 
 /**
- * Records one email alert per recipient of an issue event, and queues delivery for those who
- * want email at once. A rerun records nothing new and queues nothing.
+ * Records one email alert per recipient, and queues delivery for those who want email at once.
+ * A bulk action's alerts carry its id and hang on each recipient's first event of it. A rerun
+ * records nothing new and queues nothing.
  */
 export async function queueEmailAlerts(
   tx: Transaction,
   jobs: Pick<Jobs, 'enqueue'>,
-  eventId: IssueEventId,
-  recipients: readonly AlertRecipient[],
+  alerts: readonly (AlertRecipient & { eventId: IssueEventId })[],
   delivery: ReadonlyMap<UserId, AlertDelivery>,
+  bulkActionId: BulkActionId | null = null,
 ): Promise<void> {
-  for (const { userId, reason } of recipients) {
+  for (const { userId, reason, eventId } of alerts) {
     const digest = (delivery.get(userId) ?? DEFAULT_DELIVERY) === 'digest';
     const [row] = await tx
       .insert(emailAlerts)
-      .values({ userId, issueEventId: eventId, reason, digest })
+      .values({ userId, issueEventId: eventId, reason, digest, bulkActionId })
       .onConflictDoNothing()
       .returning({ id: emailAlerts.id });
     if (row && !digest) await jobs.enqueue('email.deliver', { alertId: row.id }, { tx });

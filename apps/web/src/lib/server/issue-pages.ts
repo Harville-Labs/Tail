@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { parseFilters, toListInput } from '../filters.ts';
+import { parseFilters, toListInput } from '@tail/domain';
 import { parseCursor } from '../paging.ts';
 import { failAction, formText, requireSession } from './guards.ts';
 import { runtime } from './runtime.ts';

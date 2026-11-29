@@ -1,6 +1,7 @@
 import {
   type Actor,
   allows,
+  type BulkActionId,
   formatIssueKey,
   IssueId,
   isClosedCategory,
@@ -104,39 +105,101 @@ async function issueRow(db: Executor, issueId: IssueId) {
   return row;
 }
 
+async function noteRelated(
+  tx: Transaction,
+  ctx: Pick<ServiceContext, 'jobs'>,
+  actor: Actor,
+  on: { id: IssueId; projectId: ProjectId },
+  relation: RelatedAs,
+  action: 'added' | 'removed',
+  other: IssueId,
+  bulkActionId?: BulkActionId,
+): Promise<void> {
+  const [row] = await related(tx, [other]);
+  if (!row) throw new NotFoundError('Issue not found.');
+  await recordActivity(tx, ctx, {
+    projectId: on.projectId,
+    issueId: on.id,
+    actor,
+    kind: 'issue.related',
+    payload: { relation, action, issue: { id: other, key: row.key } },
+    bulkActionId,
+  });
+}
+
+async function pushIfIssueSynced(
+  tx: Transaction,
+  ctx: Pick<ServiceContext, 'jobs'>,
+  issueId: IssueId,
+): Promise<void> {
+  if (await isSynced(tx, issueId)) await ctx.jobs.enqueue('sync.push-issue', { issueId }, { tx });
+}
+
+/**
+ * Makes the issue a sub-issue of `parentId`, or a top-level issue with null, inside `tx`. Holds
+ * the project's advisory lock so two concurrent changes can't make a loop between them.
+ */
+export async function setIssueParent(
+  tx: Transaction,
+  ctx: Pick<ServiceContext, 'jobs'>,
+  actor: Actor,
+  childId: IssueId,
+  parentId: IssueId | null,
+  bulkActionId?: BulkActionId,
+): Promise<void> {
+  const child = await issueRow(tx, childId);
+  await authorize(tx, actor, child.projectId, 'issue.edit');
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${child.projectId}, 2))`);
+  const [current] = await tx
+    .select({ parentId: issues.parentId })
+    .from(issues)
+    .where(eq(issues.id, childId));
+  const before = current?.parentId ?? null;
+  if (before === parentId) return;
+  if (parentId) {
+    const parent = await issueRow(tx, parentId);
+    const problem = parentProblem({
+      child,
+      parent,
+      parentAncestors: await ancestorsOf(tx, parentId),
+    });
+    if (problem) throw new InvalidInputError(problem);
+  }
+  await tx.update(issues).set({ parentId }).where(eq(issues.id, childId));
+  const note = (
+    on: { id: IssueId; projectId: ProjectId },
+    relation: RelatedAs,
+    action: 'added' | 'removed',
+    other: IssueId,
+  ) => noteRelated(tx, ctx, actor, on, relation, action, other, bulkActionId);
+  if (before) {
+    await note(child, 'parent', 'removed', before);
+    await note({ id: before, projectId: child.projectId }, 'sub_issue', 'removed', childId);
+  }
+  if (parentId) {
+    await note(child, 'parent', 'added', parentId);
+    await note({ id: parentId, projectId: child.projectId }, 'sub_issue', 'added', childId);
+  }
+  await pushIfIssueSynced(tx, ctx, childId);
+}
+
 /**
  * Parents and sub-issues, and the blocks and duplicates relations between issues. Changing either
  * end's relations takes `issue.edit` on the issue being edited and `issue.read` on the other.
  */
 export function relationService(ctx: ServiceContext, issueService: IssueService) {
-  const { db, jobs } = ctx;
+  const { db } = ctx;
 
-  async function keyOf(executor: Executor, issueId: IssueId): Promise<string> {
-    const [row] = await related(executor, [issueId]);
-    if (!row) throw new NotFoundError('Issue not found.');
-    return row.key;
-  }
-
-  async function note(
+  const note = (
     tx: Transaction,
     actor: Actor,
     on: { id: IssueId; projectId: ProjectId },
     relation: RelatedAs,
     action: 'added' | 'removed',
     other: IssueId,
-  ): Promise<void> {
-    await recordActivity(tx, ctx, {
-      projectId: on.projectId,
-      issueId: on.id,
-      actor,
-      kind: 'issue.related',
-      payload: { relation, action, issue: { id: other, key: await keyOf(tx, other) } },
-    });
-  }
+  ) => noteRelated(tx, ctx, actor, on, relation, action, other);
 
-  async function pushIfSynced(tx: Transaction, issueId: IssueId): Promise<void> {
-    if (await isSynced(tx, issueId)) await jobs.enqueue('sync.push-issue', { issueId }, { tx });
-  }
+  const pushIfSynced = (tx: Transaction, issueId: IssueId) => pushIfIssueSynced(tx, ctx, issueId);
 
   /** Readable related issues, and how many others the actor may not see. */
   async function visible(actor: Actor, list: RelatedIssue[]) {
@@ -232,52 +295,7 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
       input: z.input<typeof SetParentInput>,
     ): Promise<void> {
       const { parentId } = parseInput(SetParentInput, input);
-      const child = await issueRow(db, childId);
-      await authorize(db, actor, child.projectId, 'issue.edit');
-      await db.transaction(async (tx) => {
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${child.projectId}, 2))`,
-        );
-        const [current] = await tx
-          .select({ parentId: issues.parentId })
-          .from(issues)
-          .where(eq(issues.id, childId));
-        const before = current?.parentId ?? null;
-        if (before === parentId) return;
-        if (parentId) {
-          const parent = await issueRow(tx, parentId);
-          const problem = parentProblem({
-            child,
-            parent,
-            parentAncestors: await ancestorsOf(tx, parentId),
-          });
-          if (problem) throw new InvalidInputError(problem);
-        }
-        await tx.update(issues).set({ parentId }).where(eq(issues.id, childId));
-        if (before) {
-          await note(tx, actor, child, 'parent', 'removed', before);
-          await note(
-            tx,
-            actor,
-            { id: before, projectId: child.projectId },
-            'sub_issue',
-            'removed',
-            childId,
-          );
-        }
-        if (parentId) {
-          await note(tx, actor, child, 'parent', 'added', parentId);
-          await note(
-            tx,
-            actor,
-            { id: parentId, projectId: child.projectId },
-            'sub_issue',
-            'added',
-            childId,
-          );
-        }
-        await pushIfSynced(tx, childId);
-      });
+      await db.transaction((tx) => setIssueParent(tx, ctx, actor, childId, parentId));
     },
 
     /**

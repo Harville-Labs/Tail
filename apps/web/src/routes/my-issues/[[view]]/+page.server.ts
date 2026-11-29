@@ -1,6 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { MyIssueView } from '@tail/domain';
-import { type IssueFilters, parseFilters, toListInput } from '#lib/filters.ts';
+import { type IssueFilters, MyIssueView, parseFilters, toListInput } from '@tail/domain';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';

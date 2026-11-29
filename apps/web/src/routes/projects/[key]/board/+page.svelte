@@ -3,6 +3,7 @@ import { Button, toast } from '@sivir-ui/svelte';
 import {
   CATEGORY_LABELS,
   cycleLabel,
+  filtersToSearch,
   formatPoints,
   type ProjectStatus,
   sumEstimates,
@@ -21,7 +22,6 @@ import {
 import BoardCard from '#lib/components/BoardCard.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
-import { filtersToSearch } from '#lib/filters.ts';
 import { fetchMore, fetchPages } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';
 import { deserialize } from '$app/forms';

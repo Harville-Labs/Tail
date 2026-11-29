@@ -21,7 +21,11 @@ export type AlertItem = {
   message: NotificationMessage;
   projectName: string;
   reason: AlertReason;
+  /** Set for a bulk action's one alert: how many issues it changed and the first of them. */
+  bulk?: { count: number; issues: BulkIssueLine[] };
 };
+
+export type BulkIssueLine = { key: string; title: string; url: string };
 
 const EXCERPT_LIMIT = 4000;
 
@@ -63,7 +67,31 @@ export function alertHeadline(
   }
 }
 
+function bulkText(item: AlertItem, bulk: NonNullable<AlertItem['bulk']>): string {
+  const lines = [item.headline, ''];
+  for (const issue of bulk.issues) lines.push(`${issue.key} ${issue.title}: ${issue.url}`);
+  const more = bulk.count - bulk.issues.length;
+  if (more > 0) lines.push(`and ${more} more`);
+  return lines.join('\n');
+}
+
+function bulkHtml(item: AlertItem, bulk: NonNullable<AlertItem['bulk']>): string {
+  const more = bulk.count - bulk.issues.length;
+  const rows = bulk.issues
+    .map(
+      (i) =>
+        `<li><a href="${escapeHtml(i.url)}">${escapeHtml(i.key)} ${escapeHtml(i.title)}</a></li>`,
+    )
+    .join('');
+  return [
+    `<p style="margin:0 0 8px"><strong>${escapeHtml(item.headline)}</strong></p>`,
+    `<ul style="margin:8px 0;padding-left:20px">${rows}</ul>`,
+    more > 0 ? `<p style="color:#57606a">and ${more} more</p>` : '',
+  ].join('');
+}
+
 function itemText(item: AlertItem): string {
+  if (item.bulk) return bulkText(item, item.bulk);
   const { message } = item;
   const lines = [item.headline, ''];
   if (item.excerpt) lines.push(clip(item.excerpt), '');
@@ -75,6 +103,7 @@ function itemText(item: AlertItem): string {
 }
 
 function itemHtml(item: AlertItem): string {
+  if (item.bulk) return bulkHtml(item, item.bulk);
   const { message } = item;
   const excerpt = item.excerpt
     ? `<blockquote style="margin:12px 0;padding:0 12px;border-left:3px solid #d0d7de;white-space:pre-wrap">${escapeHtml(clip(item.excerpt))}</blockquote>`
@@ -113,7 +142,9 @@ function page(body: string): string {
 export function renderAlert(item: AlertItem, footer: Footer): RenderedEmail {
   const why = `You get this because ${ALERT_REASON_LABELS[item.reason]}.`;
   return {
-    subject: `[${item.projectName}] ${item.message.key} ${item.message.title}`,
+    subject: item.bulk
+      ? `[${item.projectName}] ${item.headline}`
+      : `[${item.projectName}] ${item.message.key} ${item.message.title}`,
     text: `${itemText(item)}\n\n${footerText(footer, why)}\n`,
     html: page(itemHtml(item) + footerHtml(footer, why)),
   };

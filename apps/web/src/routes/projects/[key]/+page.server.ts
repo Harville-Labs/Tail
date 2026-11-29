@@ -1,4 +1,4 @@
-import { parseFilters, toListInput } from '#lib/filters.ts';
+import { parseFilters, toListInput } from '@tail/domain';
 import { projectKey } from '#lib/live.ts';
 import { totalCount } from '#lib/paging.ts';
 import { orHttpError, requireSession } from '#lib/server/guards.ts';

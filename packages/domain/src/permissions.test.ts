@@ -20,6 +20,7 @@ const docTable: Record<Action, readonly ProjectRole[]> = {
   'issue.edit_own': ['owner', 'maintainer', 'member', 'reporter'],
   'issue.edit': ['owner', 'maintainer', 'member'],
   'issue.triage': ['owner', 'maintainer', 'member'],
+  'view.manage_shared': ['owner', 'maintainer', 'member'],
   'label.manage': ['owner', 'maintainer'],
   'status.manage': ['owner', 'maintainer'],
   'milestone.manage': ['owner', 'maintainer'],
