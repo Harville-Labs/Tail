@@ -13,7 +13,8 @@
     "db:generate": "bun --filter @tail/server db:generate",
     "db:migrate": "bun --filter @tail/server db:migrate",
     "format": "biome check --write .",
-    "check": "scripts/check.sh"
+    "check": "scripts/check.sh",
+    "discord:register": "bun packages/server/src/chat/discord/register-cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

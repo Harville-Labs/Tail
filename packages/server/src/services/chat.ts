@@ -57,6 +57,24 @@ export function chatService(ctx: ServiceContext) {
       });
   }
 
+  async function findWorkspace(
+    provider: ChatProvider,
+    externalId: string,
+  ): Promise<ChatWorkspace | null> {
+    const [row] = await db
+      .select()
+      .from(chatWorkspaces)
+      .where(and(eq(chatWorkspaces.provider, provider), eq(chatWorkspaces.externalId, externalId)));
+    if (!row) return null;
+    return {
+      id: row.id,
+      provider: row.provider,
+      externalId: row.externalId,
+      name: row.name,
+      botToken: row.botTokenCiphertext ? secrets.open(row.botTokenCiphertext) : null,
+    };
+  }
+
   return {
     /** Saves the bot token from an OAuth install. Installing the same workspace again replaces it. */
     async install(
@@ -101,21 +119,24 @@ export function chatService(ctx: ServiceContext) {
     },
 
     /** For signed chat requests: the workspace they came from, or null if it isn't installed. */
-    async findWorkspace(provider: ChatProvider, externalId: string): Promise<ChatWorkspace | null> {
-      const [row] = await db
-        .select()
-        .from(chatWorkspaces)
-        .where(
-          and(eq(chatWorkspaces.provider, provider), eq(chatWorkspaces.externalId, externalId)),
-        );
-      if (!row) return null;
-      return {
-        id: row.id,
-        provider: row.provider,
-        externalId: row.externalId,
-        name: row.name,
-        botToken: row.botTokenCiphertext ? secrets.open(row.botTokenCiphertext) : null,
-      };
+    findWorkspace,
+
+    /**
+     * For signed chat requests from a provider with no install step, like a Discord
+     * application: its workspace, created without a bot token on first use.
+     */
+    async ensureWorkspace(
+      provider: ChatProvider,
+      externalId: string,
+      name: string,
+    ): Promise<ChatWorkspace> {
+      await db
+        .insert(chatWorkspaces)
+        .values({ provider, externalId, name })
+        .onConflictDoNothing({ target: [chatWorkspaces.provider, chatWorkspaces.externalId] });
+      const workspace = await findWorkspace(provider, externalId);
+      if (!workspace) throw new Error('Saving the chat workspace returned no row.');
+      return workspace;
     },
 
     /** The Tail user a chat user is linked to, acting through that chat. */

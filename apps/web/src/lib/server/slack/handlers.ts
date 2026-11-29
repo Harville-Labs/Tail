@@ -1,4 +1,4 @@
-import { can, issuePath, parseIssueKey } from '@tail/domain';
+import { issuePath, parseIssueKey } from '@tail/domain';
 import {
   escapeSlack,
   InvalidInputError,
@@ -7,6 +7,7 @@ import {
   verifySlackRequest,
 } from '@tail/server';
 import { z } from 'zod';
+import { creatableProjects, NO_PROJECTS } from '../chat.ts';
 import { identifySlackUser, type SlackIdentityDeps } from './identity.ts';
 import { issueModal, MODAL_ID, ModalContext, parseSubmission } from './modal.ts';
 
@@ -100,12 +101,8 @@ async function openIssueModal(
 ): Promise<string | null> {
   const who = await identifySlackUser(deps, input.teamId, input.userId);
   if (who.kind === 'message') return who.text;
-  const projects = (await deps.services.projects.list(who.actor)).filter(
-    (p) => p.role !== null && can(p.role, 'issue.create'),
-  );
-  if (projects.length === 0) {
-    return 'You can’t create issues in any Tail project yet. Ask a project owner to add you.';
-  }
+  const projects = await creatableProjects(deps.services, who.actor);
+  if (projects.length === 0) return NO_PROJECTS;
   await deps.slack.client(who.workspace.botToken ?? undefined).views.open({
     trigger_id: input.triggerId,
     view: issueModal({

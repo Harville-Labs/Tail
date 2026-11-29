@@ -9,6 +9,7 @@ import {
 } from '@tail/domain';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { DiscordWebhookUrl } from '../chat/discord/webhook-url.ts';
 import type { Executor, Transaction } from '../db/client.ts';
 import { chatWorkspaces, notificationChannels } from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
@@ -31,6 +32,11 @@ export const AddChannelInput = z.discriminatedUnion('provider', [
         /^[CG][A-Z0-9]{8,}$/,
         'must be a Slack channel ID like C0123ABCDEF. In Slack, open the channel details; the ID is at the bottom.',
       ),
+    events: Events,
+  }),
+  z.object({
+    provider: z.literal('discord'),
+    webhookUrl: DiscordWebhookUrl,
     events: Events,
   }),
 ]);
@@ -69,6 +75,17 @@ async function hasChannels(db: Executor, projectId: ProjectId): Promise<boolean>
 export function notificationChannelService(ctx: ServiceContext) {
   const { db } = ctx;
 
+  async function slackDestination(workspaceId: ChatWorkspaceId, channelId: string) {
+    const [workspace] = await db
+      .select({ provider: chatWorkspaces.provider })
+      .from(chatWorkspaces)
+      .where(eq(chatWorkspaces.id, workspaceId));
+    if (workspace?.provider !== 'slack') {
+      throw new InvalidInputError('Connect that Slack workspace before adding its channels.');
+    }
+    return { workspaceId, externalChannelId: channelId, webhookUrlCiphertext: null };
+  }
+
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<NotificationChannelView[]> {
       await authorize(db, actor, projectId, 'notification.manage');
@@ -94,20 +111,20 @@ export function notificationChannelService(ctx: ServiceContext) {
     ): Promise<NotificationChannelId> {
       await authorize(db, actor, projectId, 'notification.manage');
       const data = parseInput(AddChannelInput, input);
-      const [workspace] = await db
-        .select({ provider: chatWorkspaces.provider })
-        .from(chatWorkspaces)
-        .where(eq(chatWorkspaces.id, data.workspaceId));
-      if (workspace?.provider !== data.provider) {
-        throw new InvalidInputError('Connect that Slack workspace before adding its channels.');
-      }
+      const destination =
+        data.provider === 'slack'
+          ? await slackDestination(data.workspaceId, data.channelId)
+          : {
+              workspaceId: null,
+              externalChannelId: data.webhookUrl.id,
+              webhookUrlCiphertext: ctx.secrets.seal(data.webhookUrl.url),
+            };
       const [row] = await db
         .insert(notificationChannels)
         .values({
           projectId,
           provider: data.provider,
-          workspaceId: data.workspaceId,
-          externalChannelId: data.channelId,
+          ...destination,
           events: data.events,
           createdBy: actor.kind === 'user' ? actor.userId : null,
         })

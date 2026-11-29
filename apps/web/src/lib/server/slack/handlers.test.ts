@@ -10,8 +10,8 @@ import {
   useTestDatabase,
 } from '@tail/server/testing';
 import { sql } from 'drizzle-orm';
+import { LINK_PURPOSE, LinkToken } from '../chat.ts';
 import { type SlackDeps, slackCommand, slackInteraction } from './handlers.ts';
-import { LINK_PURPOSE, LinkToken } from './identity.ts';
 import { MODAL_ID } from './modal.ts';
 
 const SECRET = 'signing-secret';
@@ -121,8 +121,10 @@ describe.skipIf(!testDatabaseUrl)('Slack requests', () => {
     if (!url) throw new Error(`No link in: ${reply.text}`);
     const token = decodeURIComponent(new URL(url).searchParams.get('token') ?? '');
     expect(s.deps.signer.verify(LINK_PURPOSE, token, LinkToken)).toEqual({
-      teamId: 'T0ACME',
-      userId: 'U0ADA',
+      provider: 'slack',
+      workspace: 'T0ACME',
+      user: 'U0ADA',
+      name: 'ada',
     });
     expect(s.slack.named('views.open')).toEqual([]);
 

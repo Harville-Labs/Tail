@@ -47,6 +47,10 @@ describe('loadConfig', () => {
       publicKey: 'ab'.repeat(32),
       botToken: null,
     });
+    expect(config.discordApiUrl).toBe('https://discord.com/api/v10/');
+    expect(() => loadConfig({ DISCORD_API_URL: 'https://discord.com/api/v10' })).toThrow(
+      'must end with a slash',
+    );
   });
 
   test('the trusted proxy header is off unless named, and must be a header name', () => {

@@ -98,4 +98,5 @@ export async function createUser(
   };
 }
 
+export { type DiscordCall, type FakeDiscord, fakeDiscord } from './chat/discord/fake-discord.ts';
 export { type FakeSlack, fakeSlack, type SlackCall } from './chat/slack/fake-slack.ts';
