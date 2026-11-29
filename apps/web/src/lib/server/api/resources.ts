@@ -1,8 +1,9 @@
-import { MilestoneId, type UserActor } from '@tail/domain';
+import { type IssueId, MilestoneId, type UserActor } from '@tail/domain';
 import { parseInput, type Services } from '@tail/server';
 import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
 import { ApiError, readJson } from './http.ts';
+import { AddRelationBody, RelationParams, SetParentBody } from './relation-schemas.ts';
 import {
   AddRepositoryBody,
   CreateCommentBody,
@@ -106,10 +107,40 @@ export const createIssue: Handler = async (req, deps) => {
   return Response.json(created, { status: 201, headers: issueLocation(created.key) });
 };
 
+async function relationsOf(deps: ApiDeps, actor: UserActor, issueId: IssueId) {
+  const view = await deps.services.relations.forIssue(actor, issueId);
+  return { children: view.subIssues, related: view.relations, hiddenRelated: view.hidden };
+}
+
 export const getIssue: Handler = async (req, deps) => {
   const { actor, issue: found } = await issue(req, deps);
   const links = await deps.services.externalLinks.listForIssue(actor, found.id);
-  return Response.json({ ...found, links });
+  return Response.json({ ...found, links, ...(await relationsOf(deps, actor, found.id)) });
+};
+
+export const setParent: Handler = async (req, deps) => {
+  const { actor, issue: child } = await issue(req, deps);
+  const body = parseInput(SetParentBody, await readJson(req.request, BODY_LIMIT));
+  const parent = body.parent ? await deps.services.issues.getByKey(actor, body.parent) : null;
+  await deps.services.relations.setParent(actor, child.id, { parentId: parent?.id ?? null });
+  return Response.json(await deps.services.issues.get(actor, child.id));
+};
+
+export const addRelation: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const body = parseInput(AddRelationBody, await readJson(req.request, BODY_LIMIT));
+  const other = await deps.services.issues.getByKey(actor, body.issue);
+  await deps.services.relations.add(actor, current.id, { side: body.side, issueId: other.id });
+  const { related, hiddenRelated } = await relationsOf(deps, actor, current.id);
+  return Response.json({ related, hiddenRelated });
+};
+
+export const removeRelation: Handler = async (req, deps) => {
+  const { actor, issue: current } = await issue(req, deps);
+  const params = parseInput(RelationParams, req.params);
+  const other = await deps.services.issues.getByKey(actor, params.other);
+  await deps.services.relations.remove(actor, current.id, { side: params.side, issueId: other.id });
+  return new Response(null, { status: 204 });
 };
 
 export const updateIssue: Handler = async (req, deps) => {

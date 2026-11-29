@@ -19,6 +19,7 @@ import { milestoneService } from './milestones.ts';
 import { myIssueService } from './my-issues.ts';
 import { notificationChannelService } from './notifications.ts';
 import { projectService } from './projects.ts';
+import { relationService } from './relations.ts';
 import { repositoryService } from './repositories.ts';
 import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
@@ -30,12 +31,14 @@ export function createServices(ctx: ServiceContext) {
   const projects = projectService(ctx);
   const integrations = integrationService(ctx);
   const githubApp = githubAppService(ctx);
+  const issues = issueService(ctx);
   return {
     projects,
     memberships,
     invites: inviteService(ctx, memberships),
     alertSettings: alertSettingsService(ctx),
-    issues: issueService(ctx),
+    issues,
+    relations: relationService(ctx, issues),
     comments: commentService(ctx),
     attachments: attachmentService(ctx),
     labels: labelService(ctx),
@@ -76,7 +79,7 @@ export * from './inbox.ts';
 export * from './intake-keys.ts';
 export * from './integrations.ts';
 export * from './invites.ts';
-export type { IssueView, UserRef } from './issue-view.ts';
+export type { IssueLink, IssueView, UserRef } from './issue-view.ts';
 export * from './issues.ts';
 export * from './labels.ts';
 export * from './live.ts';
@@ -85,6 +88,7 @@ export * from './milestones.ts';
 export * from './my-issues.ts';
 export * from './notifications.ts';
 export * from './projects.ts';
+export * from './relations.ts';
 export * from './repositories.ts';
 export * from './setup.ts';
 export * from './sign-in-methods.ts';

@@ -61,3 +61,20 @@ export function matchShortcut(
   const prefix = SHORTCUTS.some((s) => s.keys.length > 1 && s.keys[0] === key);
   return { action: null, pending: !pending && prefix ? key : null };
 }
+
+/** Shortcuts on an issue's page. */
+export const ISSUE_SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ['Shift', 'P'], label: 'Set the parent (on an issue page)' },
+];
+
+/** Whether a keydown on an issue's page asks to set its parent: Shift+P outside a field. */
+export function isSetParentKey(event: KeyInput & { shiftKey: boolean }): boolean {
+  return (
+    event.shiftKey &&
+    event.key.toLowerCase() === 'p' &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !isTyping(event.target)
+  );
+}

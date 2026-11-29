@@ -1,6 +1,6 @@
 # GitLab
 
-One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. Tail syncs each issue's title, description, open or closed state, labels (by name), milestone (by title), due date, weight, and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. Tail syncs each issue's title, description, open or closed state, labels (by name), milestone (by title), due date, weight, comments, and on Premium and Ultimate blocking links both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
 
 Tail never copies anything private out of GitLab. It skips confidential issues, internal notes, and system notes (the "changed the title" and "added label" lines GitLab writes itself).
 
@@ -73,6 +73,16 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 - **Due dates** sync both ways.
 - **Weight** syncs with Tail's estimate. GitLab Free returns no weight, so estimates stay in Tail. If GitLab ignores or refuses a weight Tail sends, Tail remembers that for the integration and stops sending it, without an error.
 - **Close reasons**: GitLab has none. Closing on GitLab moves an issue to the first Completed status unless it is already closed, and closing in Tail, as done or canceled, closes it on GitLab.
+
+## Blocking links and sub-issues
+
+Tail syncs **Blocked by** relations as GitLab `is_blocked_by` issue links. Blocking links need GitLab Premium or Ultimate. On a tier without them, GitLab refuses the first one Tail adds, or stores it as "relates to". Tail then removes the link it added, remembers that this repository takes no blocking links, and keeps blocked-by relations in Tail only. Nothing needs setting up either way.
+
+- **Both issues must be synced** to the same GitLab instance, in repositories connected to the same Tail project. Until the other issue is linked, the relation waits in Tail.
+- **Links Tail doesn't know**, such as one to a project Tail doesn't connect, and plain "relates to" links are left alone.
+- **When changes on GitLab arrive.** GitLab sends no webhook when someone adds or removes a link. A link change on GitLab reaches Tail the next time the issue syncs: when it is edited or commented on, when someone opens it in Tail, or at the daily re-check of each link. Reading the links costs one extra request each time Tail reads an issue, until GitLab has refused a blocking link.
+
+Parents and sub-issues stay in Tail. GitLab's REST API has no way to set an issue's parent: an issue's children on GitLab are tasks, a separate kind of work item that only its GraphQL API reaches, and issues sit under epics only on Premium and Ultimate. Duplicates stay in Tail too, since the REST API can't mark an issue as one; closing a duplicate in Tail closes the GitLab issue.
 
 ## Several repositories in one project
 

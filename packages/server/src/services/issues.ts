@@ -40,7 +40,13 @@ import { announceChange } from './live.ts';
 import type { MilestoneRef } from './milestones.ts';
 import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
 import { findStatus, loadStatuses, loadWorkflow, StatusInput, statusRef } from './statuses.ts';
-import { assertCanLink, isSynced, linkIssue, type NewExternalLink } from './sync-links.ts';
+import {
+  assertCanLink,
+  isSynced,
+  linkIssue,
+  type NewExternalLink,
+  pushIssuesRelatedTo,
+} from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
@@ -406,6 +412,7 @@ export function issueService(ctx: ServiceContext) {
       await authorize(db, actor, await issueProjectId(db, issueId), 'issue.delete');
       await db.transaction(async (tx) => {
         await announceChange(tx, issueId);
+        await pushIssuesRelatedTo(tx, jobs, issueId);
         await tx.delete(issues).where(eq(issues.id, issueId));
         await jobs.enqueue('attachments.cleanup', {}, { tx });
       });

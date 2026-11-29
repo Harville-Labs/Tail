@@ -10,10 +10,18 @@ import type { GitHubAppClient } from './github-app.ts';
 import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
 import { call, octokit, parse, repoParts } from './github-client.ts';
 import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
+import {
+  blockersOf,
+  duplicateClose,
+  githubRelationSupport,
+  type IssueRelationFields,
+  writeRelations,
+} from './github-relations.ts';
 import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
 import {
   DEFAULT_BASE_URLS,
   type ExternalComment,
+  type ExternalIssue,
   type ExternalPullRequest,
   type IssuePage,
   type IssueProvider,
@@ -80,6 +88,16 @@ const Comment = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
+
+/** Adds the issue's blockers, which GitHub lists apart from the issue, when it has any. */
+async function withBlockers(
+  client: Parameters<typeof blockersOf>[0],
+  issue: ExternalIssue,
+  fields: IssueRelationFields,
+): Promise<ExternalIssue> {
+  const blockers = await blockersOf(client, issue.number, fields);
+  return { ...issue, relations: { ...issue.relations, ...blockers } };
+}
 
 const PAGE_SIZE = 100;
 const RECENT_ISSUES = 50;
@@ -153,7 +171,8 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         const moved = !issue.html_url
           .toLowerCase()
           .includes(`/${owner}/${repo}/issues/`.toLowerCase());
-        return issue.pull_request === undefined && !moved ? toIssue(data, bot) : null;
+        if (issue.pull_request !== undefined || moved) return null;
+        return withBlockers({ octokit, owner, repo }, toIssue(data, bot), issue);
       } catch (error) {
         if (error instanceof ProviderError && error.kind === 'not_found') return null;
         throw error;
@@ -176,10 +195,13 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       );
       const rows = data.map((row) => parse(Issue, row));
       const last = rows.at(-1);
+      const issues: ExternalIssue[] = [];
+      for (const [i, row] of rows.entries()) {
+        if (row.pull_request !== undefined) continue;
+        issues.push(await withBlockers({ octokit, owner, repo }, toIssue(data[i], bot), row));
+      }
       return {
-        issues: data
-          .filter((_, i) => rows[i]?.pull_request === undefined)
-          .map((row) => toIssue(row, bot)),
+        issues,
         lastUpdatedAt: last ? new Date(last.updated_at) : null,
         full: rows.length === PAGE_SIZE,
       };
@@ -278,7 +300,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return toIssue(closed, bot);
     },
 
-    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId }) {
+    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId, duplicateOf }) {
       const { octokit, owner, repo, bot } = await client(connection, signal);
       const issue_number = Number(externalId);
       const reason = patch.closeReason ?? null;
@@ -288,6 +310,10 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         await call(() => octokit.rest.issues.update({ owner, repo, issue_number, state: 'open' }));
       }
       const closes = patch.state === 'closed' || (patch.state === undefined && reason !== null);
+      const duplicate =
+        patch.state === 'closed' && duplicateOf && githubRelationSupport(connection.baseUrl).parent
+          ? await duplicateClose(octokit, duplicateOf)
+          : {};
       const { data } = await call(() =>
         octokit.rest.issues.update({
           owner,
@@ -297,6 +323,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
           ...(patch.body !== undefined && { body: writeDescription(patch.body, { copies }) }),
           ...(patch.state === 'open' && { state: 'open' as const }),
           ...(closes && { state: 'closed' as const, state_reason: reason ?? 'completed' }),
+          ...(closes && duplicate),
           ...(patch.labels !== undefined && { labels: patch.labels }),
           ...(patch.milestone !== undefined && {
             milestone: milestoneId ? Number(milestoneId) : null,
@@ -345,6 +372,13 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         }),
       );
       return toMilestone(data);
+    },
+
+    relationSupport: (connection) => githubRelationSupport(connection.baseUrl),
+
+    async updateRelations({ connection, signal, externalId, patch }) {
+      const { octokit, owner, repo } = await client(connection, signal);
+      await writeRelations({ octokit, owner, repo }, Number(externalId), patch);
     },
 
     async getPullRequest({ connection, signal, externalId }) {

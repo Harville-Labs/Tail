@@ -1,10 +1,12 @@
 import {
   type ActorRef,
+  describeRelated,
   formatDueDate,
   formatPoints,
   type IssueEventKind,
   IssuePriority,
   IssueType,
+  RelatedPayload,
   StatusRef,
 } from '@tail/domain';
 import { PRIORITY_LABELS, TYPE_LABELS } from './issues.ts';
@@ -141,6 +143,12 @@ export function describeEvents(events: readonly EventInput[], names: Names): Act
             at,
           },
         ];
+      }
+      case 'issue.related': {
+        const payload = RelatedPayload.safeParse(event.payload);
+        return payload.success
+          ? [{ id: event.id, actor, text: describeRelated(payload.data), at }]
+          : [];
       }
       case 'issue.updated': {
         const changes = (event.payload.changes ?? {}) as Record<string, Change>;

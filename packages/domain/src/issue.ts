@@ -64,6 +64,7 @@ export type ExternalAuthor = z.infer<typeof ExternalAuthor>;
 export const ISSUE_EVENT_KINDS = [
   'issue.created',
   'issue.updated',
+  'issue.related',
   'comment.created',
   'sync.conflict',
   'sync.unlinked',

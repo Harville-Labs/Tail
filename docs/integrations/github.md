@@ -1,6 +1,6 @@
 # GitHub
 
-One integration links one Tail project to one GitHub repository. Tail syncs each issue's title, body, open or closed state and close reason, labels (by name), milestone (by title), and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitHub repository. Tail syncs each issue's title, body, open or closed state and close reason, labels (by name), milestone (by title), comments, parent (as a sub-issue), and blockers (as issue dependencies) both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
 
 Tail connects to GitHub through a GitHub App that belongs to your Tail instance. An instance admin creates the app once; after that, project owners and maintainers add it to the GitHub accounts and organizations whose repositories they want to sync. Tail never asks for a personal access token.
 
@@ -28,7 +28,7 @@ The app asks for:
 | Pull requests | Read         | Linking pull requests to the issues they refer to |
 | Metadata      | Read         | Required by GitHub for every app                  |
 
-It subscribes to the **Issues**, **Issue comment**, and **Pull request** events, and is private to the account that owns it.
+It subscribes to the **Issues**, **Issue comment**, **Pull request**, **Sub-issues**, and **Issue dependencies** events, and is private to the account that owns it. An app created before Tail synced sub-issues doesn't have the last two: turn them on in the app's settings on GitHub, under **Permissions & events → Subscribe to events**. Without them, sub-issue and dependency changes made on GitHub reach Tail at the next 5-minute check or when someone opens the issue.
 
 An instance has one app. **Instance admin → GitHub App** shows it, the accounts it is installed on, and **Remove from Tail**. Removing it pauses every GitHub integration; the app stays on GitHub until you delete it there.
 
@@ -81,6 +81,18 @@ Tail also hears when the app loses access, and pauses the affected integrations 
 - **Due dates on milestones**: GitHub stores a milestone's due date as a timestamp. Tail writes noon UTC and reads back the date, so the date doesn't move between time zones.
 - **Due dates and estimates on issues** stay in Tail. GitHub issues have neither, so they are never sent and never cleared by a sync.
 - **Close reasons**: canceling an issue in Tail closes the GitHub issue as _not planned_, and completing it closes it as _completed_. An issue closed on GitHub as _not planned_ or as a _duplicate_ moves to the first Canceled status in Tail; one closed as _completed_ moves to the first Completed status. Moving an already closed issue between Completed and Canceled reopens and closes it on GitHub, because GitHub only takes a new reason when the state changes.
+
+## Sub-issues and dependencies
+
+A Tail issue's parent syncs as a GitHub sub-issue, and its **Blocked by** issues as GitHub issue dependencies, both ways, merged against the last synced state like labels. See [Sub-issues, epics, and relations](../guide/issues.md#sub-issues-epics-and-relations).
+
+- **Both issues must be synced.** GitHub refers to issues by their own ids, so a relation reaches GitHub only when both issues are linked to the same GitHub instance. Until the other issue is linked, the relation stays in Tail and waits; it is pushed as soon as that issue gets its GitHub copy.
+- **Across repositories.** GitHub needs a sub-issue and its parent to have the same owner. A dependency may cross repositories, so a blocker in `acme/api` and a blocked issue in `acme/web` sync when both repositories are connected to the Tail project. A parent in a repository with another owner stays in Tail.
+- **Across Tail projects.** Relations between issues in different Tail projects stay in Tail. A parent is always in the same project.
+- **Issues Tail doesn't know.** A dependency on GitHub that names an issue Tail hasn't linked in this project is left alone: Tail neither imports it as a relation nor removes it. A GitHub parent Tail doesn't know reads as no parent.
+- **Duplicates.** Closing an issue as a duplicate in Tail closes the GitHub issue as a _duplicate_ of the original, when the original is synced too. GitHub's API doesn't say which issue a duplicate points to, so an issue closed as a duplicate on GitHub moves to Canceled in Tail without a duplicate relation.
+- **GitHub Enterprise Server** keeps parents and blockers in Tail; Tail syncs them with github.com only.
+- **A relation GitHub refuses**, such as a sub-issue under a parent with another owner, shows its error on the integration and stays in Tail. Sync of everything else goes on, and the next sync tries the relation again.
 
 ## Several repositories in one project
 

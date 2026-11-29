@@ -1,7 +1,7 @@
 import type { ProviderConnection } from './types.ts';
 import { ProviderError } from './types.ts';
 
-type Method = 'GET' | 'POST' | 'PUT';
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export type GitLabResponse = { data: unknown; nextPage: string | null };
 
@@ -115,7 +115,9 @@ export function gitlabApi(
   return {
     get: (path: string, options: { query?: Record<string, string>; forbidden?: string } = {}) =>
       request('GET', path, options),
-    post: (path: string, body: Record<string, unknown>) => request('POST', path, { body }),
+    post: (path: string, body: Record<string, unknown>, options: { forbidden?: string } = {}) =>
+      request('POST', path, { body, ...options }),
+    delete: (path: string) => request('DELETE', path),
     put: (path: string, body: Record<string, unknown>) => request('PUT', path, { body }),
 
     /** Every item of a paginated listing, one page at a time. */

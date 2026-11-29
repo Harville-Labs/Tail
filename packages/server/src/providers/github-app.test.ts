@@ -15,7 +15,13 @@ describe('GitHub App manifest', () => {
       setup_on_update: true,
       public: false,
       default_permissions: { issues: 'write', pull_requests: 'read', metadata: 'read' },
-      default_events: ['issues', 'issue_comment', 'pull_request'],
+      default_events: [
+        'issues',
+        'issue_comment',
+        'pull_request',
+        'sub_issues',
+        'issue_dependencies',
+      ],
     });
   });
 

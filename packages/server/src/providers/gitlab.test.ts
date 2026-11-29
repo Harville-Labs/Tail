@@ -206,6 +206,7 @@ describe('GitLab provider against recorded responses', () => {
   test('reads an issue and the project listing', async () => {
     const { gitlab, remaining } = replaying([
       step('GET', issuePath),
+      { ...step('GET', issuePath), path: `${issuePath}/links`, body: [] },
       step('GET', `${project}/issues?scope=all&order_by=updated_at&sort=asc&per_page=100&page=1`),
     ]);
     const issue = await gitlab.getIssue({ connection, externalId: n });
@@ -281,7 +282,10 @@ describe('GitLab provider against recorded responses', () => {
   test('self-managed requests go to the configured base URL and nested group paths', async () => {
     const recordedGet = step('GET', issuePath);
     const nested = '/gitlab/api/v4/projects/team%2Fsub%2Fapp';
-    const { gitlab } = replaying([{ ...recordedGet, path: `${nested}/issues/${n}` }]);
+    const { gitlab } = replaying([
+      { ...recordedGet, path: `${nested}/issues/${n}` },
+      { ...recordedGet, path: `${nested}/issues/${n}/links`, body: [] },
+    ]);
     const selfManaged = {
       ...connection,
       baseUrl: 'https://git.example.com/gitlab/',

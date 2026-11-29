@@ -2,7 +2,7 @@ import { type Actor, IssueId, ProjectId, UserId } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Transaction } from '../db/client.ts';
-import { issues } from '../db/schema/index.ts';
+import { issueRelations, issues } from '../db/schema/index.ts';
 import { authorize, type ServiceContext } from './context.ts';
 import { ServiceError } from './errors.ts';
 
@@ -25,6 +25,20 @@ export async function announceChange(tx: Transaction, issueId: IssueId): Promise
   await tx.execute(
     sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', ${issues.projectId}, 'issueId', ${issues.id})::text) from ${issues} where ${issues.id} = ${issueId}`,
   );
+}
+
+/**
+ * Announces a change to an issue to the pages of the issues that show it: its parent, its
+ * sub-issues, and the issues related to it, so an epic's progress or a blocked badge updates.
+ */
+export async function announceRelated(tx: Transaction, issueId: IssueId): Promise<void> {
+  await tx.execute(sql`
+    select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', i.project_id, 'issueId', i.id)::text)
+    from ${issues} i
+    where i.id in (select ${issues.parentId} from ${issues} where ${issues.id} = ${issueId})
+      or i.parent_id = ${issueId}
+      or i.id in (select ${issueRelations.toIssueId} from ${issueRelations} where ${issueRelations.fromIssueId} = ${issueId})
+      or i.id in (select ${issueRelations.fromIssueId} from ${issueRelations} where ${issueRelations.toIssueId} = ${issueId})`);
 }
 
 /** The Postgres channel that changes to one user's inbox are announced on. */

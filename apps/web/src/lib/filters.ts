@@ -10,6 +10,8 @@ import type { Services } from '@tail/server';
 
 export type DueFilter = NonNullable<NonNullable<Parameters<Services['issues']['list']>[2]>['due']>;
 
+import { z } from 'zod';
+
 type Schema<T> = { safeParse(value: unknown): { success: boolean; data?: T } };
 
 /** `none` means unassigned; a string is a user id. */
@@ -31,6 +33,14 @@ export type IssueSort = (typeof SORTS)[number];
 
 /** `none` means issues with no milestone; any other string is a milestone title. */
 export type MilestoneFilter = 'none' | string | null;
+export const SHAPES = ['sub-issue', 'epic', 'blocked'] as const;
+export type Shape = (typeof SHAPES)[number];
+export const SHAPE_OPTIONS: { value: Shape; label: string }[] = [
+  { value: 'sub-issue', label: 'Has a parent' },
+  { value: 'epic', label: 'Epic (has sub-issues)' },
+  { value: 'blocked', label: 'Blocked' },
+];
+const ShapeSchema = z.enum(SHAPES);
 
 export type IssueFilters = {
   state: IssueState;
@@ -42,6 +52,8 @@ export type IssueFilters = {
   label: string | null;
   milestone: MilestoneFilter;
   due: DueFilter | null;
+  /** Issues that are all of these: a sub-issue, an epic, blocked. */
+  shape: Shape[];
   q: string;
   sort: IssueSort;
 };
@@ -55,6 +67,7 @@ export const EMPTY_FILTERS: IssueFilters = {
   label: null,
   milestone: null,
   due: null,
+  shape: [],
   q: '',
   sort: 'number',
 };
@@ -82,6 +95,7 @@ export function parseFilters(params: URLSearchParams): IssueFilters {
     label: params.get('label')?.trim() || null,
     milestone: params.get('milestone')?.trim().slice(0, 255) || null,
     due: DUE_FILTERS.find((d) => d === params.get('due')) ?? null,
+    shape: many(params, 'is', ShapeSchema),
     q: params.get('q')?.trim().slice(0, 200) ?? '',
     sort: SORTS.find((s) => s === params.get('sort')) ?? 'number',
   };
@@ -97,6 +111,7 @@ export function filtersToSearch(filters: IssueFilters): string {
   if (filters.label) params.set('label', filters.label);
   if (filters.milestone) params.set('milestone', filters.milestone);
   if (filters.due) params.set('due', filters.due);
+  if (filters.shape.length) params.set('is', filters.shape.join(','));
   if (filters.q) params.set('q', filters.q);
   if (filters.sort !== 'number') params.set('sort', filters.sort);
   const text = params.toString();
@@ -112,6 +127,7 @@ export function activeFilterCount(filters: IssueFilters): number {
     (filters.label ? 1 : 0) +
     (filters.milestone ? 1 : 0) +
     (filters.due ? 1 : 0) +
+    filters.shape.length +
     (filters.q ? 1 : 0)
   );
 }
@@ -131,6 +147,9 @@ export type ListInput = {
   due?: DueFilter;
   q?: string;
   sort?: 'due';
+  hasParent?: boolean;
+  epic?: boolean;
+  blocked?: boolean;
 };
 
 /** The service's list input for these filters. */
@@ -148,5 +167,8 @@ export function toListInput(filters: IssueFilters): ListInput {
   if (filters.due) input.due = filters.due;
   if (filters.q) input.q = filters.q;
   if (filters.sort === 'due') input.sort = 'due';
+  if (filters.shape.includes('sub-issue')) input.hasParent = true;
+  if (filters.shape.includes('epic')) input.epic = true;
+  if (filters.shape.includes('blocked')) input.blocked = true;
   return input;
 }

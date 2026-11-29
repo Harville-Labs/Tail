@@ -92,6 +92,7 @@ const gitlab: Case = (() => {
         state: state === 'open' ? 'opened' : 'closed',
         updated_at: `2026-11-29T1${state === 'open' ? 0 : 1}:00:00Z`,
       }),
+      reply(`${path}/links`, []),
       reply(`${path}/notes?order_by=created_at&sort=asc&per_page=100&page=1`, []),
     ],
     closedWebhook: (secret) => ({

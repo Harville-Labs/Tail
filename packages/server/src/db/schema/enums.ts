@@ -9,6 +9,7 @@ import {
   MILESTONE_STATES,
   PROJECT_ROLES,
   PULL_REQUEST_STATES,
+  RELATION_KINDS,
   SOURCES,
   STATUS_CATEGORIES,
 } from '@tail/domain';
@@ -29,3 +30,4 @@ export const alertLevel = pgEnum('alert_level', ALERT_LEVELS);
 export const alertDelivery = pgEnum('alert_delivery', ALERT_DELIVERIES);
 export const milestoneState = pgEnum('milestone_state', MILESTONE_STATES);
 export const importScope = pgEnum('import_scope', IMPORT_SCOPES);
+export const relationKind = pgEnum('relation_kind', RELATION_KINDS);

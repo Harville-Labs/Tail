@@ -2,8 +2,11 @@ import {
   closeReasonOf,
   IssueId,
   merge,
+  mergeRelations,
+  type RelationConflict,
   type SyncConflict,
   SyncedFields,
+  SyncedRelations,
   type SyncSide,
   sameCopies,
   shouldImport,
@@ -21,6 +24,15 @@ import { carriedFields, creatableFields, rememberUnsupported } from './carried.t
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
 import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
+import {
+  applyLocalRelations,
+  duplicateRef,
+  localRelations,
+  relationSupportFor,
+  remoteRelations,
+  sameRelations,
+  writeRelations,
+} from './relations.ts';
 
 type LinkRow = typeof externalLinks.$inferSelect;
 
@@ -132,7 +144,11 @@ async function milestoneIdFor(env: SyncEnv, patch: Partial<SyncedFields>) {
   return patch.milestone === null ? null : remoteMilestoneFor(env, patch.milestone);
 }
 
-async function recordConflicts(env: SyncEnv, issueId: IssueId, conflicts: SyncConflict[]) {
+async function recordConflicts(
+  env: SyncEnv,
+  issueId: IssueId,
+  conflicts: (SyncConflict | RelationConflict)[],
+) {
   if (conflicts.length === 0) return;
   await env.db.transaction(async (tx) => {
     for (const conflict of conflicts) {
@@ -154,7 +170,8 @@ const isEmpty = (patch: object) => Object.keys(patch).length === 0;
 
 const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
   a.updatedAt.getTime() === b.updatedAt.getTime() &&
-  JSON.stringify(a.fields) === JSON.stringify(b.fields);
+  JSON.stringify(a.fields) === JSON.stringify(b.fields) &&
+  sameRelations(a, b);
 
 const reread = (env: SyncEnv, externalId: string) =>
   env.provider.getIssue({ connection: env.connection, externalId });
@@ -225,12 +242,21 @@ async function reconcile(
   }
   const issue = await env.services.issues.get(env.actor, link.issueId);
   const result = merge(base, localSide(issue), { fields, updatedAt: remote.updatedAt });
+  const support = relationSupportFor(env);
+  const relationBase = SyncedRelations.parse(link.baseSnapshot);
+  const local = await localRelations(env, issue.id, support);
+  const remoteRead = await remoteRelations(env, remote, support);
+  const relations = mergeRelations(
+    relationBase,
+    { relations: local, updatedAt: issue.updatedAt },
+    { relations: remoteRead, updatedAt: remote.updatedAt },
+  );
   const copies = await copiesOf(env, issue.id);
   const toRemote =
     result.toRemote.body === undefined && !sameCopies(remote.copies, copies)
       ? { ...result.toRemote, body: result.nextBase.body }
       : result.toRemote;
-  const writes = !isEmpty(toRemote);
+  const writes = !isEmpty(toRemote) || !isEmpty(relations.toRemote);
   if (writes && !options.fresh) {
     const current = await reread(env, remote.externalId);
     if (!current) {
@@ -242,32 +268,42 @@ async function reconcile(
     }
   }
   let latest = remote;
-  if (writes) {
+  if (!isEmpty(toRemote)) {
     const milestoneId = await milestoneIdFor(env, toRemote);
+    const duplicateOf = toRemote.state === 'closed' ? await duplicateRef(env, issue.id) : undefined;
     latest = await env.provider.updateIssue({
       connection: env.connection,
       externalId: remote.externalId,
       patch: toRemote,
       copies,
       ...(milestoneId !== undefined && { milestoneId }),
+      ...(duplicateOf && { duplicateOf }),
     });
     await rememberUnsupported(env, toRemote, latest.fields);
   }
+  const relationNext = await writeRelations(env, remote, remoteRead, relations, relationBase);
   if (!isEmpty(result.toLocal)) await applyLocal(env, issue, remote, result.toLocal);
+  if (!isEmpty(relations.toLocal)) {
+    await applyLocalRelations(env, issue.id, local, relations.toLocal);
+  }
   if (remote.author && !issue.externalAuthor && issue.source === env.integration.provider) {
     await env.services.issues.attributeExternal(env.actor, issue.id, remote.author);
   }
-  await recordConflicts(env, issue.id, result.conflicts);
+  await recordConflicts(env, issue.id, [...result.conflicts, ...relations.conflicts]);
   await env.db
     .update(externalLinks)
     .set({
-      baseSnapshot: result.nextBase,
+      baseSnapshot: {
+        ...result.nextBase,
+        ...(support.parent && { parent: relationNext.parent }),
+        ...(support.blockedBy && { blockedBy: relationNext.blockedBy }),
+      },
       externalUrl: latest.url,
       externalUpdatedAt: latest.updatedAt,
     })
     .where(eq(externalLinks.id, link.id));
   const imported = await syncComments(env, issue.id, remote.externalId);
-  const changed = !isEmpty(result.toLocal) || imported > 0;
+  const changed = !isEmpty(result.toLocal) || !isEmpty(relations.toLocal) || imported > 0;
   if (!writes || remerges >= MAX_REMERGES) return changed;
   const after = await reread(env, remote.externalId);
   if (!after || sameRemote(after, latest)) return changed;

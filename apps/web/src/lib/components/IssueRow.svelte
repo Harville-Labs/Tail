@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { IssuePriority, StatusCategory } from '@tail/domain';
 import { formatDate } from '#lib/issues.ts';
+import HierarchyBadges from './HierarchyBadges.svelte';
 import IssuePlanning from './IssuePlanning.svelte';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
@@ -22,6 +23,9 @@ let {
     milestone: { title: string } | null;
     dueDate: string | null;
     estimate: number | null;
+    parent: { key: string; title: string } | null;
+    subIssues: { closed: number; total: number };
+    blocked: boolean;
   };
   href: string;
   showMilestone?: boolean;
@@ -40,6 +44,9 @@ let {
     {issue.title}
   </span>
   <span class="hidden shrink-0 sm:flex"><IssuePlanning {issue} {showMilestone} /></span>
+  <span class="flex shrink-0 items-center gap-2 text-[length:var(--font-size-meta)] text-foreground-muted">
+    <HierarchyBadges {issue} />
+  </span>
   <span class="hidden shrink-0 gap-1 md:flex">
     {#each issue.labels.slice(0, 3) as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
   </span>

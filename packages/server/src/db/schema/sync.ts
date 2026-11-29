@@ -5,9 +5,9 @@ import type {
   IssueId,
   MilestoneId,
   MilestoneLinkId,
-  OptionalSyncedField,
   PollCursor,
   ProjectId,
+  UnsupportedField,
 } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import {
@@ -79,7 +79,7 @@ export const integrations = pgTable(
     /** Optional fields the provider refused or ignored on a write, so sync stops sending them. */
     unsupportedFields: text('unsupported_fields')
       .array()
-      .$type<OptionalSyncedField[]>()
+      .$type<UnsupportedField[]>()
       .notNull()
       .default(sql`'{}'::text[]`),
     createdAt: createdAt(),

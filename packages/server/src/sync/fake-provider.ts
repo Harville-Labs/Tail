@@ -1,11 +1,14 @@
 import {
   type ExternalAuthor,
+  issueRef,
   type MilestoneFields,
   normalizeLabels,
+  normalizeRefs,
   OPTIONAL_SYNCED_FIELDS,
   type OptionalSyncedField,
   type RemoteFields,
   type SyncedFields,
+  type SyncedRelations,
 } from '@tail/domain';
 import {
   type ExternalComment,
@@ -14,6 +17,7 @@ import {
   type ExternalPullRequest,
   type IssueProvider,
   ProviderError,
+  type RelationSupport,
   type WebhookStatus,
 } from '../providers/types.ts';
 
@@ -29,12 +33,16 @@ const FAKE_BOT: ExternalAuthor = { name: 'tail-bot', url: 'https://github.exampl
 type Write =
   | 'createIssue'
   | 'updateIssue'
+  | 'updateRelations'
   | 'createComment'
   | 'updateComment'
   | 'createMilestone'
   | 'updateMilestone';
 
 const EMPTY_PLANNING = { closeReason: null, milestone: null, dueDate: null, estimate: null };
+
+/** GitHub's relations: sub-issues under the same owner, and blockers. */
+export const GITHUB_LIKE: RelationSupport = { parent: 'owner', blockedBy: 'instance' };
 
 /**
  * An in-memory provider for sync tests. The webhook secret is sent as the signature. Listings
@@ -49,6 +57,9 @@ export function fakeProvider(
     repo?: string;
     carries?: readonly OptionalSyncedField[];
     ignores?: readonly OptionalSyncedField[];
+    relations?: RelationSupport;
+    /** Refuses blocking links like a GitLab tier without them. */
+    refuseBlocking?: boolean;
   } = {},
 ) {
   const pageSize = options.pageSize ?? 100;
@@ -56,7 +67,11 @@ export function fakeProvider(
   const ignores = new Set(options.ignores ?? []);
   const milestones = new Map<string, ExternalMilestone>();
   let nextMilestone = 500;
-  const web = `https://github.example/${options.repo ?? 'acme/app'}`;
+  const repo = options.repo ?? 'acme/app';
+  const web = `https://github.example/${repo}`;
+  const support = options.relations ?? { parent: null, blockedBy: null };
+  const relations = new Map<string, SyncedRelations>();
+  const duplicates = new Map<string, string>();
   const issues = new Map<string, ExternalIssue>();
   const comments = new Map<string, ExternalComment[]>();
   const pullRequests = new Map<string, ExternalPullRequest>();
@@ -110,9 +125,29 @@ export function fakeProvider(
       tailId,
       copies: [...copies],
       author,
+      ...((support.parent || support.blockedBy) && { relations: readRelations(String(number)) }),
     };
     issues.set(issue.externalId, issue);
     return issue;
+  }
+
+  function readRelations(externalId: string): Partial<SyncedRelations> {
+    const current = relations.get(externalId) ?? { parent: null, blockedBy: [] };
+    return {
+      ...(support.parent && { parent: current.parent }),
+      ...(support.blockedBy && { blockedBy: current.blockedBy }),
+    };
+  }
+
+  function relate(externalId: string, patch: Partial<SyncedRelations>, at?: Date) {
+    const current = relations.get(externalId) ?? { parent: null, blockedBy: [] };
+    relations.set(externalId, {
+      parent: patch.parent === undefined ? current.parent : patch.parent,
+      blockedBy: normalizeRefs(patch.blockedBy ?? current.blockedBy),
+    });
+    const issue = issues.get(externalId);
+    if (!issue) throw new Error(`No fake issue ${externalId}`);
+    return store(issue.number, issue.fields, tick(at), issue.tailId);
   }
 
   function touch(issueExternalId: string, at: Date) {
@@ -232,12 +267,13 @@ export function fakeProvider(
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return { ...issue, fields: carried(issue.fields, ignores) };
     },
-    async updateIssue({ externalId, patch, copies, milestoneId }) {
+    async updateIssue({ externalId, patch, copies, milestoneId, duplicateOf }) {
       check();
       requireIssue(externalId);
       if (patch.milestone !== undefined) assertMilestone(patch.milestone, milestoneId ?? null);
       const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
+      if (duplicateOf) duplicates.set(externalId, duplicateOf);
       const body = patch.body !== undefined;
       const accepted = Object.fromEntries(
         Object.entries(patch).filter(
@@ -273,6 +309,26 @@ export function fakeProvider(
       if (!current) throw new ProviderError('not_found', `No fake milestone ${externalId}.`);
       writes.push({ kind: 'updateMilestone', externalId });
       return saveMilestone(externalId, { ...current.fields, ...patch });
+    },
+    relationSupport: () => support,
+    async updateRelations({ externalId, patch }) {
+      check();
+      requireIssue(externalId);
+      writes.push({ kind: 'updateRelations', externalId });
+      if (patch.blockedBy && options.refuseBlocking) {
+        throw new ProviderError('unsupported', 'Blocking links need GitLab Premium or Ultimate.');
+      }
+      const current = relations.get(externalId) ?? { parent: null, blockedBy: [] };
+      const blockedBy = patch.blockedBy
+        ? [
+            ...current.blockedBy.filter((ref) => !patch.blockedBy?.remove.includes(ref)),
+            ...patch.blockedBy.add,
+          ]
+        : undefined;
+      relate(externalId, {
+        ...(patch.parent && { parent: patch.parent.to }),
+        ...(blockedBy && { blockedBy }),
+      });
     },
     async getPullRequest({ externalId }) {
       check();
@@ -331,6 +387,13 @@ export function fakeProvider(
       if (!current) throw new Error(`No fake milestone ${externalId}`);
       return saveMilestone(externalId, { ...current.fields, ...patch }, updatedAt);
     },
+    /** A parent or blockers someone set on the provider, as references. */
+    relate: (externalId: string, patch: Partial<SyncedRelations>, at?: Date) =>
+      relate(externalId, patch, at),
+    /** The reference to one of this repository's issues. */
+    ref: (number: number) => issueRef(repo, number),
+    /** What Tail closed each issue as a duplicate of. */
+    duplicates,
     /** Someone deleted or transferred the issue. */
     remove(externalId: string) {
       issues.delete(externalId);
@@ -397,6 +460,8 @@ export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProv
     listMilestones: (input) => pick(input).listMilestones(input),
     createMilestone: (input) => pick(input).createMilestone(input),
     updateMilestone: (input) => pick(input).updateMilestone(input),
+    relationSupport: (connection) => pick({ connection }).relationSupport(connection),
+    updateRelations: (input) => pick(input).updateRelations(input),
     getPullRequest: (input) => pick(input).getPullRequest(input),
     listPullRequestsUpdatedSince: (input) => pick(input).listPullRequestsUpdatedSince(input),
     listComments: (input) => pick(input).listComments(input),

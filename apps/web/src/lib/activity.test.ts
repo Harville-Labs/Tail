@@ -109,4 +109,20 @@ describe('activity', () => {
     expect(line('estimate', 3, 1)).toBe('set the estimate to 1 pt');
     expect(line('estimate', 3, null)).toBe('removed the estimate');
   });
+
+  test('a relation event reads as one line naming the other issue', () => {
+    const [entry] = describeEvents(
+      [
+        event('issue.related', {
+          relation: 'parent',
+          action: 'added',
+          issue: { id: '0190f5a0-0000-7000-8000-000000000001', key: 'TAIL-1' },
+        }),
+      ],
+      names,
+    );
+    expect(`${entry?.actor} ${entry?.text}`).toBe(
+      'Ada Lovelace made this issue a sub-issue of TAIL-1',
+    );
+  });
 });

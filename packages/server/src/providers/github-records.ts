@@ -1,6 +1,7 @@
 import { type MilestoneFields, normalizeLabels, readDescription } from '@tail/domain';
 import { z } from 'zod';
 import { parse } from './github-client.ts';
+import { IssueRelationFields, parentOf } from './github-relations.ts';
 import {
   type ExternalIssue,
   type ExternalMilestone,
@@ -10,7 +11,7 @@ import {
 
 const Label = z.union([z.string(), z.object({ name: z.string() })]);
 
-export const Issue = z.object({
+export const Issue = IssueRelationFields.extend({
   number: z.number().int(),
   html_url: z.string(),
   title: z.string(),
@@ -108,5 +109,6 @@ export function toIssue(data: unknown, bot: string | null): ExternalIssue {
     copies,
     author:
       issue.user?.login === bot ? null : externalAuthor(issue.user?.login, issue.user?.html_url),
+    relations: parentOf(issue),
   };
 }

@@ -35,8 +35,11 @@ const reply = (method: string, path: string, body: unknown, status = 200): Excha
   headers: { 'content-type': 'application/json' },
   body,
 });
-const issue = (fields: IssueFields, updatedAt = '2026-11-29T10:00:00.000Z') =>
-  reply('GET', issuePath, { ...recordedIssue, ...fields, updated_at: updatedAt });
+/** The issue as GitLab answers it, then its links, which Tail reads for blocking links. */
+const issue = (fields: IssueFields, updatedAt = '2026-11-29T10:00:00.000Z') => [
+  reply('GET', issuePath, { ...recordedIssue, ...fields, updated_at: updatedAt }),
+  reply('GET', `${issuePath}/links`, []),
+];
 const notes = (...list: unknown[]) =>
   reply('GET', `${notesPath}?order_by=created_at&sort=asc&per_page=100&page=1`, list);
 const note = (id: number, body: string) => ({ ...userNote, id, body });
@@ -76,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
 
   test('a GitLab issue is imported with its comments and without system notes', async () => {
     const env = t();
-    const s = await setup(env, [issue(opened), notes(systemNote, note(11, 'Me too'))]);
+    const s = await setup(env, [...issue(opened), notes(systemNote, note(11, 'Me too'))]);
     await s.pull();
 
     const { link, issue: imported } = await s.linked();
@@ -98,9 +101,9 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     const env = t();
     const edited = { title: 'New', state: 'closed', labels: ['ui'] };
     const s = await setup(env, [
-      issue(opened),
+      ...issue(opened),
       notes(),
-      issue({ ...opened, ...edited }, '2026-11-29T11:00:00.000Z'),
+      ...issue({ ...opened, ...edited }, '2026-11-29T11:00:00.000Z'),
       notes(),
     ]);
     await s.pull();
@@ -117,13 +120,13 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     const env = t();
     const pushed = { ...opened, title: 'Edited in Tail', state: 'closed' };
     const s = await setup(env, [
-      issue(opened),
+      ...issue(opened),
       notes(),
-      issue(opened),
+      ...issue(opened),
       reply('PUT', issuePath, { ...recordedIssue, ...pushed, updated_at: '2026-11-29T12:00:00Z' }),
       notes(),
-      issue(pushed, '2026-11-29T12:00:00Z'),
-      issue(pushed, '2026-11-29T12:00:00Z'),
+      ...issue(pushed, '2026-11-29T12:00:00Z'),
+      ...issue(pushed, '2026-11-29T12:00:00Z'),
       notes(),
     ]);
     await s.pull();
@@ -151,12 +154,12 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     const env = t();
     const posted = note(21, 'From Tail');
     const s = await setup(env, [
-      issue(opened),
+      ...issue(opened),
       notes(),
-      issue(opened),
+      ...issue(opened),
       notes(),
       reply('POST', notesPath, posted, 201),
-      issue(opened),
+      ...issue(opened),
       notes(systemNote, posted),
     ]);
     await s.pull();

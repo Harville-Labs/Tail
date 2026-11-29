@@ -59,7 +59,10 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
     projectId: integration.projectId,
     actor: { kind: 'sync', integrationId: integration.id, projectId: integration.projectId },
     provider: deps.providers.get(integration.provider),
-    connection: connectionFor(deps.secrets, integration),
+    connection: {
+      ...connectionFor(deps.secrets, integration),
+      unsupported: integration.unsupportedFields,
+    },
     importRule: { scope: integration.importScope, since: integration.importSince },
     now: deps.now ?? (() => new Date()),
   };

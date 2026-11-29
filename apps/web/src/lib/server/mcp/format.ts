@@ -1,7 +1,14 @@
-import { CATEGORY_LABELS, formatPoints, type ProjectStatus } from '@tail/domain';
+import {
+  CATEGORY_LABELS,
+  formatPoints,
+  type ProjectStatus,
+  RELATION_SIDE_LABELS,
+  RELATION_SIDES,
+} from '@tail/domain';
 import type {
   CommentView,
   ExternalLinkView,
+  IssueRelationsView,
   IssueView,
   LabelView,
   MilestoneView,
@@ -22,6 +29,9 @@ export function issueSummary(issue: IssueView) {
     milestone: issue.milestone?.title ?? null,
     dueDate: issue.dueDate,
     estimate: issue.estimate,
+    parent: issue.parent?.key ?? null,
+    subIssues: issue.subIssues,
+    blocked: issue.blocked,
     version: issue.version,
     updatedAt: issue.updatedAt.toISOString(),
   };
@@ -84,10 +94,52 @@ function linkLine(link: ExternalLinkView): string {
   return `${kind} ${link.repo}#${link.externalNumber} (${link.state}${closes}): ${link.title} ${link.externalUrl}`;
 }
 
+const keys = (issues: readonly { key: string }[]) => issues.map((i) => i.key);
+
+function progressText({ closed, total, points }: IssueRelationsView['progress']): string {
+  const estimate = points ? `, ${points.closed} of ${formatPoints(points.total)}` : '';
+  return `${closed} of ${total} closed${estimate}`;
+}
+
+function relationLines(issue: IssueView, relations: IssueRelationsView): string[] {
+  const lines = [
+    issue.parent ? `Parent: ${issue.parent.key} ${issue.parent.title}` : null,
+    relations.subIssues.length > 0
+      ? `Sub-issues (${progressText(relations.progress)}): ${relations.subIssues.map((i) => `${i.key} [${i.status.name}]`).join(', ')}`
+      : null,
+    ...RELATION_SIDES.map((side) =>
+      relations.relations[side].length > 0
+        ? `${RELATION_SIDE_LABELS[side]}: ${keys(relations.relations[side]).join(', ')}`
+        : null,
+    ),
+    relations.hidden > 0 ? `Related issues you can't read: ${relations.hidden}` : null,
+  ];
+  return lines.filter((line): line is string => line !== null);
+}
+
+function relationData(relations: IssueRelationsView) {
+  return {
+    subIssues: keys(relations.subIssues),
+    progress: relations.progress,
+    ...Object.fromEntries(RELATION_SIDES.map((side) => [side, keys(relations.relations[side])])),
+    hiddenRelated: relations.hidden,
+  };
+}
+
+/** An issue's parent, sub-issues, and relations, after a change to them. */
+export function relationsOutput(issue: IssueView, relations: IssueRelationsView): ToolOutput {
+  const lines = relationLines(issue, relations);
+  return {
+    text: lines.length > 0 ? lines.join('\n') : `${issue.key} has no parent and no relations.`,
+    data: { key: issue.key, parent: issue.parent?.key ?? null, ...relationData(relations) },
+  };
+}
+
 export function issueOutput(
   issue: IssueView,
   comments: CommentView[] = [],
   links: ExternalLinkView[] = [],
+  relations?: IssueRelationsView,
 ): ToolOutput {
   const header = [
     `${issue.key}: ${issue.title}`,
@@ -96,6 +148,7 @@ export function issueOutput(
     `Labels: ${issue.labels.map((l) => l.name).join(', ') || 'none'}`,
     `Milestone: ${issue.milestone?.title ?? 'none'} · Due: ${issue.dueDate ?? 'none'} · Estimate: ${issue.estimate === null ? 'none' : formatPoints(issue.estimate)}`,
     ...links.map(linkLine),
+    ...(relations ? relationLines(issue, relations) : []),
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
   const thread = comments.map(
@@ -125,6 +178,7 @@ export function issueOutput(
           createdAt: c.createdAt.toISOString(),
         })),
         externalLinks: links,
+        ...(relations && relationData(relations)),
       },
     },
   };
