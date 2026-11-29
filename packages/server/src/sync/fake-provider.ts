@@ -1,7 +1,6 @@
 import {
   type ExternalAuthor,
   issueRef,
-  type MilestoneFields,
   normalizeLabels,
   normalizeRefs,
   OPTIONAL_SYNCED_FIELDS,
@@ -13,13 +12,15 @@ import {
 import {
   type ExternalComment,
   type ExternalIssue,
-  type ExternalMilestone,
   type ExternalPullRequest,
   type IssueProvider,
   ProviderError,
   type RelationSupport,
   type WebhookStatus,
 } from '../providers/types.ts';
+import { fakeMilestones } from './fake-milestones.ts';
+
+export { fakeRepositories } from './fake-repositories.ts';
 
 type PullRequestInput = Partial<Omit<ExternalPullRequest, 'externalId' | 'number' | 'url'>>;
 
@@ -65,8 +66,6 @@ export function fakeProvider(
   const pageSize = options.pageSize ?? 100;
   const carries = new Set(options.carries ?? OPTIONAL_SYNCED_FIELDS);
   const ignores = new Set(options.ignores ?? []);
-  const milestones = new Map<string, ExternalMilestone>();
-  let nextMilestone = 500;
   const repo = options.repo ?? 'acme/app';
   const web = `https://github.example/${repo}`;
   const support = options.relations ?? { parent: null, blockedBy: null };
@@ -103,9 +102,6 @@ export function fakeProvider(
     return out;
   }
 
-  const milestoneTitled = (title: string | null) =>
-    title === null ? undefined : [...milestones.values()].find((m) => m.fields.title === title);
-
   function store(
     number: number,
     fields: RemoteFields,
@@ -119,7 +115,7 @@ export function fakeProvider(
       number,
       url: `${web}/issues/${number}`,
       fields: carried(fields),
-      milestoneId: milestoneTitled(fields.milestone)?.externalId ?? null,
+      milestoneId: planning.titled(fields.milestone)?.externalId ?? null,
       stateReason: fields.state === 'closed' ? (fields.closeReason ?? 'completed') : null,
       updatedAt,
       tailId,
@@ -182,30 +178,16 @@ export function fakeProvider(
     if (repositoryGone) throw new ProviderError('not_found', 'The fake repository is gone.');
   }
 
+  const planning = fakeMilestones({
+    web,
+    tick,
+    check,
+    record: (kind, externalId) => writes.push({ kind: kind as Write, externalId }),
+  });
+
   function requireIssue(externalId: string) {
     if (!issues.has(externalId))
       throw new ProviderError('not_found', `No fake issue ${externalId}.`);
-  }
-
-  function saveMilestone(externalId: string, fields: MilestoneFields, at?: Date) {
-    const milestone: ExternalMilestone = {
-      externalId,
-      url: `${web}/milestone/${externalId}`,
-      fields,
-      updatedAt: tick(at),
-    };
-    milestones.set(externalId, milestone);
-    return milestone;
-  }
-
-  /** Sync must name the provider's own milestone for the title it sets. */
-  function assertMilestone(title: string | null, milestoneId: string | null) {
-    const expected = milestoneTitled(title)?.externalId ?? null;
-    if (expected !== milestoneId) {
-      throw new Error(
-        `Milestone "${title}" is ${expected} on the fake, but sync sent ${milestoneId}.`,
-      );
-    }
   }
 
   const byUpdate = (a: ExternalIssue, b: ExternalIssue) =>
@@ -261,7 +243,7 @@ export function fakeProvider(
     issueUrlPrefix: () => `${web}/issues/`,
     async createIssue({ fields, tailId, copies, milestoneId }) {
       check();
-      assertMilestone(fields.milestone, milestoneId);
+      planning.assert(fields.milestone, milestoneId);
       const kept = Object.fromEntries([...ignores].map((field) => [field, EMPTY_PLANNING[field]]));
       const issue = store(nextNumber++, { ...fields, ...kept }, tick(), tailId, FAKE_BOT, copies);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
@@ -270,7 +252,7 @@ export function fakeProvider(
     async updateIssue({ externalId, patch, copies, milestoneId, duplicateOf }) {
       check();
       requireIssue(externalId);
-      if (patch.milestone !== undefined) assertMilestone(patch.milestone, milestoneId ?? null);
+      if (patch.milestone !== undefined) planning.assert(patch.milestone, milestoneId ?? null);
       const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
       if (duplicateOf) duplicates.set(externalId, duplicateOf);
@@ -293,23 +275,7 @@ export function fakeProvider(
       );
       return { ...issue, fields: carried(issue.fields, ignores) };
     },
-    async listMilestones() {
-      check();
-      return [...milestones.values()];
-    },
-    async createMilestone({ fields }) {
-      check();
-      const milestone = saveMilestone(String(nextMilestone++), fields);
-      writes.push({ kind: 'createMilestone', externalId: milestone.externalId });
-      return milestone;
-    },
-    async updateMilestone({ externalId, patch }) {
-      check();
-      const current = milestones.get(externalId);
-      if (!current) throw new ProviderError('not_found', `No fake milestone ${externalId}.`);
-      writes.push({ kind: 'updateMilestone', externalId });
-      return saveMilestone(externalId, { ...current.fields, ...patch });
-    },
+    ...planning.methods,
     relationSupport: () => support,
     async updateRelations({ externalId, patch }) {
       check();
@@ -379,18 +345,9 @@ export function fakeProvider(
       const tailId = patch.body === undefined ? current.tailId : null;
       return store(current.number, { ...current.fields, ...patch }, tick(updatedAt), tailId);
     },
-    milestones,
-    /** A milestone someone made on the provider. */
-    milestone(fields: Partial<MilestoneFields> & { title: string }, updatedAt?: Date) {
-      const full = { description: '', dueDate: null, state: 'open' as const, ...fields };
-      return saveMilestone(String(nextMilestone++), full, updatedAt);
-    },
-    /** An edit someone made to a milestone on the provider. */
-    editMilestone(externalId: string, patch: Partial<MilestoneFields>, updatedAt?: Date) {
-      const current = milestones.get(externalId);
-      if (!current) throw new Error(`No fake milestone ${externalId}`);
-      return saveMilestone(externalId, { ...current.fields, ...patch }, updatedAt);
-    },
+    milestones: planning.milestones,
+    milestone: planning.milestone,
+    editMilestone: planning.editMilestone,
     /** A parent or blockers someone set on the provider, as references. */
     relate: (externalId: string, patch: Partial<SyncedRelations>, at?: Date) =>
       relate(externalId, patch, at),
@@ -441,36 +398,3 @@ export function fakeProvider(
 }
 
 export type FakeProvider = ReturnType<typeof fakeProvider>;
-
-/** One provider over several fake repositories, each call answered by the one its connection names. */
-export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProvider {
-  const pick = (input: { connection: { repo: string } }) => {
-    const fake = fakes[input.connection.repo];
-    if (!fake) throw new Error(`No fake repository ${input.connection.repo}.`);
-    return fake.provider;
-  };
-  const base = Object.values(fakes)[0]?.provider;
-  if (!base) throw new Error('fakeRepositories needs at least one repository.');
-  return {
-    ...base,
-    getIssue: (input) => pick(input).getIssue(input),
-    listIssuePage: (input) => pick(input).listIssuePage(input),
-    listRecentIssues: (input) => pick(input).listRecentIssues(input),
-    checkRepository: (input) => pick(input).checkRepository(input),
-    getWebhookStatus: (input) => pick(input).getWebhookStatus(input),
-    issueUrlPrefix: (connection) => pick({ connection }).issueUrlPrefix(connection),
-    createIssue: (input) => pick(input).createIssue(input),
-    updateIssue: (input) => pick(input).updateIssue(input),
-    listMilestones: (input) => pick(input).listMilestones(input),
-    createMilestone: (input) => pick(input).createMilestone(input),
-    updateMilestone: (input) => pick(input).updateMilestone(input),
-    relationSupport: (connection) => pick({ connection }).relationSupport(connection),
-    updateRelations: (input) => pick(input).updateRelations(input),
-    getPullRequest: (input) => pick(input).getPullRequest(input),
-    listPullRequestsUpdatedSince: (input) => pick(input).listPullRequestsUpdatedSince(input),
-    listComments: (input) => pick(input).listComments(input),
-    createComment: (input) => pick(input).createComment(input),
-    updateComment: (input) => pick(input).updateComment(input),
-    listIssueTemplateFiles: (input) => pick(input).listIssueTemplateFiles(input),
-  };
-}
