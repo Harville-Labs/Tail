@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tail
+      POSTGRES_PASSWORD: tail
+      POSTGRES_DB: tail
+    ports:
+      - "127.0.0.1:${TAIL_DB_PORT:-55432}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tail -d tail"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db:
