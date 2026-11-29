@@ -13,6 +13,8 @@ import {
   type IssueFilters,
   type IssueSort,
   type IssueState,
+  SHAPE_OPTIONS,
+  type Shape,
   toggle,
 } from '#lib/filters.ts';
 import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
@@ -184,6 +186,12 @@ const count = $derived(activeFilterCount(filters));
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     {/if}
+    <FilterMenu
+      label="Hierarchy"
+      options={SHAPE_OPTIONS}
+      selected={filters.shape}
+      onchange={(v) => apply({ ...filters, shape: toggle(filters.shape, v as Shape) })}
+    />
     {#if count > 0}
       <Button
         variant="ghost"

@@ -1,7 +1,13 @@
 import type { Actor, CommentId, IntegrationId, IssueId, PullRequestState } from '@tail/domain';
-import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '../db/client.ts';
-import { externalLinks, issueEvents, issueSyncTargets } from '../db/schema/index.ts';
+import {
+  externalLinks,
+  issueEvents,
+  issueRelations,
+  issueSyncTargets,
+  issues,
+} from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
 import { ForbiddenError } from './errors.ts';
 import { announceChange } from './live.ts';
@@ -41,9 +47,40 @@ export async function issueLinkCount(db: Executor, issueId: IssueId): Promise<nu
 }
 
 /**
+ * Synced issues whose synced relations name `issueId`: its sub-issues and the issues it blocks.
+ * Their relations sync waits until this one is linked, so linking it, or deleting it, pushes them.
+ */
+export async function pushIssuesRelatedTo(
+  tx: Transaction,
+  jobs: Pick<Jobs, 'enqueue'>,
+  issueId: IssueId,
+): Promise<void> {
+  const rows = await tx
+    .selectDistinct({ issueId: issues.id })
+    .from(issues)
+    .innerJoin(
+      externalLinks,
+      and(eq(externalLinks.issueId, issues.id), eq(externalLinks.kind, 'issue')),
+    )
+    .where(
+      or(
+        eq(issues.parentId, issueId),
+        inArray(
+          issues.id,
+          tx
+            .select({ id: issueRelations.toIssueId })
+            .from(issueRelations)
+            .where(and(eq(issueRelations.fromIssueId, issueId), eq(issueRelations.kind, 'blocks'))),
+        ),
+      ),
+    );
+  for (const row of rows) await jobs.enqueue('sync.push-issue', { issueId: row.issueId }, { tx });
+}
+
+/**
  * Links an issue to its external copy and tells chat, so a feedback message shows the link.
  * When the issue now has copies in several repositories, it queues a push so every copy's
- * description lists the others.
+ * description lists the others, and it pushes the issues whose relations name it.
  */
 export async function linkIssue(
   tx: Transaction,
@@ -56,6 +93,7 @@ export async function linkIssue(
   if ((await issueLinkCount(tx, issueId)) > 1) {
     await jobs.enqueue('sync.push-issue', { issueId }, { tx });
   }
+  await pushIssuesRelatedTo(tx, jobs, issueId);
   await announceChange(tx, issueId);
 }
 

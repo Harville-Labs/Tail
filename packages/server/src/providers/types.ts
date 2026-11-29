@@ -1,10 +1,12 @@
 import {
   type ClosingSyntax,
   ExternalAuthor,
+  type IssueRef,
   type MilestoneFields,
   type PullRequestState,
   type RemoteFields,
   type SyncedFields,
+  type SyncedRelations,
 } from '@tail/domain';
 
 export type ProviderKind = 'github' | 'gitlab';
@@ -27,6 +29,23 @@ export type ProviderConnection = {
   baseUrl: string;
   repo: string;
   auth: ProviderAuth;
+  /** Fields and relations the provider refused for this repository, which sync stops sending. */
+  unsupported?: readonly string[];
+};
+
+/**
+ * Which issues a provider relation may point at, from this repository: issues in it, in
+ * repositories with the same owner, or anywhere on the same instance.
+ */
+export type RelationReach = 'repository' | 'owner' | 'instance';
+
+/** The relations a provider can read and write for a connection; null where it can't. */
+export type RelationSupport = { parent: RelationReach | null; blockedBy: RelationReach | null };
+
+/** A change to an issue's relations on the provider. Blockers not named are left alone. */
+export type RelationsPatch = {
+  parent?: { from: IssueRef | null; to: IssueRef | null };
+  blockedBy?: { add: IssueRef[]; remove: IssueRef[] };
 };
 
 /** What `ensureWebhook` did: added one, found one, or nothing because the provider routes them itself. */
@@ -55,6 +74,8 @@ export type ExternalIssue = {
   copies: string[];
   /** Who opened it, when the provider still knows. */
   author: ExternalAuthor | null;
+  /** The relations the provider read, as references; one it didn't read is left out. */
+  relations?: Partial<SyncedRelations>;
 };
 
 /** The author a provider response names. A profile URL that isn't http(s) is dropped, not shown. */
@@ -124,7 +145,9 @@ export type WebhookEvent =
   | { kind: 'ignored'; reason: string };
 
 /**
- * `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read this.
+ * `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read or
+ * write this. `unsupported`: the repository can't take this kind of thing at all, such as
+ * blocking links on GitLab Free.
  * `repository_not_found`: the repository is gone or out of the token's reach, so sync stops.
  */
 export type ProviderErrorKind =
@@ -134,7 +157,8 @@ export type ProviderErrorKind =
   | 'not_found'
   | 'rate_limited'
   | 'invalid'
-  | 'unavailable';
+  | 'unavailable'
+  | 'unsupported';
 
 export class ProviderError extends Error {
   override name = 'ProviderError';
@@ -194,7 +218,8 @@ export interface IssueProvider {
   /**
    * Writes the patched fields; a patched body is written with a footer listing `copies`. A field
    * the provider doesn't carry is not written. When the patch has a milestone, `milestoneId` is
-   * the provider's id for it.
+   * the provider's id for it. A patch that closes the issue names `duplicateOf` when Tail
+   * closed it as a duplicate of that issue; a provider that can't record that closes it plainly.
    */
   updateIssue(
     input: Call & {
@@ -202,6 +227,7 @@ export interface IssueProvider {
       patch: Partial<SyncedFields>;
       copies: readonly string[];
       milestoneId?: string | null;
+      duplicateOf?: IssueRef;
     },
   ): Promise<ExternalIssue>;
   /** Every milestone of the repository, open and closed. */
@@ -210,6 +236,14 @@ export interface IssueProvider {
   updateMilestone(
     input: Call & { externalId: string; patch: Partial<MilestoneFields> },
   ): Promise<ExternalMilestone>;
+  /** What relations this provider syncs for the connection. */
+  relationSupport(connection: ProviderConnection): RelationSupport;
+  /**
+   * Changes the issue's parent and blockers. Throws `ProviderError` kind `unsupported` when the
+   * repository takes no relations of that kind, such as a GitLab tier without blocking links, and
+   * `forbidden` when the provider refuses this one relation.
+   */
+  updateRelations(input: Call & { externalId: string; patch: RelationsPatch }): Promise<void>;
   getPullRequest(input: Call & { externalId: string }): Promise<ExternalPullRequest | null>;
   /** Pull requests updated at or after `since`, most recently updated first. */
   listPullRequestsUpdatedSince(input: Call & { since: Date }): AsyncIterable<ExternalPullRequest>;

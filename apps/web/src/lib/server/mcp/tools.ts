@@ -16,6 +16,7 @@ import {
 } from './format.ts';
 import { registerInboxTools } from './inbox-tools.ts';
 import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.ts';
+import { registerRelationTools } from './relation-tools.ts';
 
 const projectKey = z.string().min(2).max(10).describe('Project key, like TAIL.');
 const issueKey = z.string().min(3).max(24).describe('Issue key, like TAIL-12.');
@@ -106,6 +107,9 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
           .describe(
             'overdue: open and past the due date. soon: open and due within three days. set or none: has a due date or not.',
           ),
+        hasParent: z.boolean().optional().describe('true: only sub-issues. false: only top-level.'),
+        epic: z.boolean().optional().describe('true: only issues with sub-issues.'),
+        blocked: z.boolean().optional().describe('true: only issues an open issue blocks.'),
         limit: z.number().int().min(1).max(100).default(20),
         cursor: z.number().int().positive().optional().describe('From a previous page.'),
       },
@@ -122,6 +126,9 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
             milestone: args.milestone === 'none' ? null : args.milestone,
           }),
           due: args.due,
+          hasParent: args.hasParent,
+          epic: args.epic,
+          blocked: args.blocked,
           limit: args.limit,
           cursor: args.cursor,
           ...(args.assignee !== undefined && {
@@ -137,18 +144,19 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Get issue',
       description:
-        'Reads one issue by key, with its description, comments, linked GitHub or GitLab issues, linked pull or merge requests with their state, and the version update_issue needs.',
+        'Reads one issue by key, with its description, comments, parent, sub-issues and progress, blocks and duplicate relations, linked GitHub or GitLab issues, linked pull or merge requests with their state, and the version update_issue needs.',
       inputSchema: { key: issueKey },
       annotations: READ,
     },
     (args) =>
       respond(async () => {
         const issue = await services.issues.getByKey(actor, args.key);
-        const [comments, links] = await Promise.all([
+        const [comments, links, relations] = await Promise.all([
           services.comments.list(actor, issue.id),
           services.externalLinks.listForIssue(actor, issue.id),
+          services.relations.forIssue(actor, issue.id),
         ]);
-        return issueOutput(issue, comments, links);
+        return issueOutput(issue, comments, links, relations);
       }),
   );
 
@@ -328,7 +336,17 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
 /** Registers the tools this actor may use. A read-only token sees only the read tools. */
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   registerReadTools(server, ctx);
-  if (ctx.actor.scopes.includes('write')) registerWriteTools(server, ctx);
+  if (ctx.actor.scopes.includes('write')) {
+    registerWriteTools(server, ctx);
+    registerRelationTools(server, ctx, respond, {
+      change: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    });
+  }
   registerAttachmentTools(server, ctx, respond, { read: READ, add: ADD });
   registerInboxTools(server, ctx, respond, { read: READ });
 }

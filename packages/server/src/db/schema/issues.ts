@@ -13,6 +13,7 @@ import type {
 } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   check,
   date,
   foreignKey,
@@ -45,6 +46,10 @@ export const issues = pgTable(
     title: text('title').notNull(),
     body: text('body').notNull().default(''),
     statusId: uuid('status_id').$type<StatusId>().notNull(),
+    /** An issue in the same project; the service refuses loops. */
+    parentId: uuid('parent_id')
+      .$type<IssueId>()
+      .references((): AnyPgColumn => issues.id, { onDelete: 'set null' }),
     priority: issuePriority('priority').notNull().default('none'),
     type: issueType('type').notNull().default('task'),
     assigneeId: uuid('assignee_id')
@@ -72,6 +77,7 @@ export const issues = pgTable(
     index('issues_assignee_idx').on(t.assigneeId),
     index('issues_milestone_idx').on(t.milestoneId),
     check('issues_estimate_check', sql`${t.estimate} >= 0`),
+    index('issues_parent_idx').on(t.parentId),
     foreignKey({
       name: 'issues_status_fk',
       columns: [t.projectId, t.statusId],

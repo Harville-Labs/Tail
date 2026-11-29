@@ -26,7 +26,14 @@ import {
 } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
-import { issueLabels, issues, labels, milestones, projectStatuses } from '../db/schema/index.ts';
+import {
+  issueLabels,
+  issueRelations,
+  issues,
+  labels,
+  milestones,
+  projectStatuses,
+} from '../db/schema/index.ts';
 import { MilestoneInput } from './milestones.ts';
 import { findStatus, StatusInput } from './statuses.ts';
 
@@ -52,6 +59,12 @@ export const ListIssuesInput = z.object({
   today: DueDate.optional(),
   /** `due` sorts by due date, soonest first and undated last; its cursor is an offset. */
   sort: z.enum(['number', 'due']).default('number'),
+  /** Only sub-issues (true) or only top-level issues (false). */
+  hasParent: z.boolean().optional(),
+  /** Only issues with sub-issues (true) or without (false). */
+  epic: z.boolean().optional(),
+  /** Only issues an open issue blocks (true) or none does (false). */
+  blocked: z.boolean().optional(),
   limit: z.number().int().min(1).max(200).default(50),
   cursor: z.number().int().positive().optional(),
 });
@@ -135,6 +148,17 @@ export function listConditions(
   }
   if (f.due) {
     conditions.push(dueCondition(f.due, f.today ?? new Date().toISOString().slice(0, 10)));
+  }
+  if (f.hasParent !== undefined) {
+    conditions.push(f.hasParent ? isNotNull(issues.parentId) : isNull(issues.parentId));
+  }
+  if (f.epic !== undefined) {
+    const epic = sql`exists (select 1 from ${issues} sub where sub.parent_id = "issues"."id")`;
+    conditions.push(f.epic ? epic : sql`not ${epic}`);
+  }
+  if (f.blocked !== undefined) {
+    const blocked = sql`exists (select 1 from ${issueRelations} r join ${issues} b on b.id = r.from_issue_id where r.to_issue_id = "issues"."id" and r.kind = 'blocks' and b.closed_at is null)`;
+    conditions.push(f.blocked ? blocked : sql`not ${blocked}`);
   }
   for (const name of new Set([...(f.label ? [f.label] : []), ...(f.labels ?? [])])) {
     const labelled = db

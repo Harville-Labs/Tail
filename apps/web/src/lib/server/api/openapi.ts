@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import {
+  AddRelationBody,
+  IssueDetail,
+  RelationParams,
+  Relations,
+  SetParentBody,
+} from './relation-schemas.ts';
+import {
   AddRepositoryBody,
   Attachment,
   AttachmentList,
@@ -12,7 +19,6 @@ import {
   CreateMilestoneBody,
   ErrorBody,
   Issue,
-  IssueDetail,
   IssueKeyParam,
   IssuePage,
   IssueRepositoryList,
@@ -228,6 +234,36 @@ export const paths = {
       requestParams: { path: IssueKeyParam },
       requestBody: body(AddRepositoryBody),
       responses: { ...ok(IssueRepositoryList), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/issues/{key}/parent': {
+    put: {
+      operationId: 'setParent',
+      summary: 'Make the issue a sub-issue of another, or a top-level issue',
+      description:
+        'The parent must be in the same project, and an issue can’t be below itself. Synced to GitHub as a sub-issue; GitLab keeps it in Tail. Needs a role that may edit issues.',
+      requestParams: { path: IssueKeyParam },
+      requestBody: body(SetParentBody),
+      responses: { ...ok(Issue), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/issues/{key}/relations': {
+    post: {
+      operationId: 'addRelation',
+      summary: 'Relate the issue to another: blocks, blocked by, duplicate of, or duplicated by',
+      description:
+        'The other issue may be in any project you can read. Marking an issue a duplicate closes it in its project’s first canceled status; removing the relation reopens it in the status it had. Needs a role that may edit this issue, and the duplicate’s.',
+      requestParams: { path: IssueKeyParam },
+      requestBody: body(AddRelationBody),
+      responses: { ...ok(Relations), ...errors(...WRITE) },
+    },
+  },
+  '/api/v1/issues/{key}/relations/{side}/{other}': {
+    delete: {
+      operationId: 'removeRelation',
+      summary: 'Remove a relation between two issues',
+      requestParams: { path: RelationParams },
+      responses: { '204': { description: 'Removed' }, ...errors(...READ) },
     },
   },
   '/api/v1/issues/{key}/comments': {

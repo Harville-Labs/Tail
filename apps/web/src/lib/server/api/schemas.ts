@@ -16,6 +16,7 @@ import {
   ProjectKey,
   ProjectRole,
   PullRequestState,
+  RelationSide,
   Source,
   StatusCategory,
   StatusId,
@@ -131,6 +132,9 @@ export const Milestone = z
       .meta({ description: 'Issues and estimate points closed, out of the total.' }),
   })
   .meta({ id: 'Milestone' });
+const IssueLink = z
+  .object({ id: IssueId, key: z.string().meta({ example: 'TAIL-3' }), title: z.string() })
+  .meta({ id: 'IssueLink' });
 
 export const Issue = z
   .object({
@@ -161,6 +165,11 @@ export const Issue = z
     milestone: MilestoneRef.nullable(),
     dueDate: DueDateField.nullable(),
     estimate: Estimate.nullable().meta({ description: 'Points.' }),
+    parent: IssueLink.nullable().meta({ description: 'The parent issue, in the same project.' }),
+    subIssues: z
+      .object({ closed: z.number().int(), total: z.number().int() })
+      .meta({ description: 'How many direct sub-issues it has, and how many are closed.' }),
+    blocked: z.boolean().meta({ description: 'Whether an open issue blocks it.' }),
   })
   .meta({ id: 'Issue' });
 
@@ -182,10 +191,6 @@ export const ExternalLink = z
     description:
       'A GitHub or GitLab issue this issue syncs with, or a pull or merge request linked to it.',
   });
-
-export const IssueDetail = Issue.extend({ links: z.array(ExternalLink) }).meta({
-  id: 'IssueDetail',
-});
 
 export const IssueRepository = z
   .object({
@@ -367,6 +372,12 @@ const Flag = z
   .optional()
   .transform((value) => value === 'true');
 
+/** `true` or `false`; left out means either. */
+const Choice = z
+  .enum(['true', 'false'])
+  .optional()
+  .transform((value) => (value === undefined ? undefined : value === 'true'));
+
 export const ListProjectsQuery = z.object({ includeArchived: Flag });
 
 export const ListIssuesQuery = z.object({
@@ -398,6 +409,11 @@ export const ListIssuesQuery = z.object({
   sort: z.enum(['number', 'due']).optional().meta({
     description:
       '`number` (the default) is newest first; `due` is soonest due date first, undated last.',
+  }),
+  hasParent: Choice.meta({ description: '`true` lists only sub-issues, `false` only top-level.' }),
+  epic: Choice.meta({ description: '`true` lists only issues with sub-issues, `false` the rest.' }),
+  blocked: Choice.meta({
+    description: '`true` lists only issues an open issue blocks, `false` the rest.',
   }),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.coerce.number().int().positive().optional(),

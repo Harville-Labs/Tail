@@ -1,12 +1,6 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
-import {
-  issuePath,
-  MY_ISSUE_VIEW_LABELS,
-  MY_ISSUE_VIEWS,
-  type MyIssueView,
-  parseIssueKey,
-} from '@tail/domain';
+import { MY_ISSUE_VIEW_LABELS, MY_ISSUE_VIEWS, type MyIssueView } from '@tail/domain';
 import EmptyState from '#lib/components/EmptyState.svelte';
 import FilterBar from '#lib/components/FilterBar.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
@@ -14,6 +8,7 @@ import PageHeader from '#lib/components/PageHeader.svelte';
 import TabNav from '#lib/components/TabNav.svelte';
 import { activeFilterCount, filtersToSearch } from '#lib/filters.ts';
 import { whenVisible } from '#lib/infinite-scroll.ts';
+import { issueHref } from '#lib/issues.ts';
 import { fetchMore } from '#lib/load-more.ts';
 import { appendPage } from '#lib/paging.ts';
 import type { PageData } from './$types';
@@ -31,10 +26,6 @@ const EMPTY: Record<MyIssueView, string> = {
 
 let { data }: { data: PageData } = $props();
 
-function issueHref(key: string): string {
-  const parsed = parseIssueKey(key);
-  return parsed ? issuePath(parsed) : '/my-issues';
-}
 const search = $derived(filtersToSearch(data.filters));
 const filtered = $derived(activeFilterCount(data.filters) > 0);
 const tabs = $derived(

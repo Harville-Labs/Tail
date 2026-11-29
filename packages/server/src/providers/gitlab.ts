@@ -7,6 +7,7 @@ import {
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
+import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
 import {
   Issue,
   iidPath,
@@ -139,9 +140,13 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     async getIssue({ connection, signal, externalId }) {
       try {
-        const { data } = await api(connection, signal).get(iidPath(externalId));
+        const client = api(connection, signal);
+        const { data } = await client.get(iidPath(externalId));
         const issue = parse(Issue, data);
-        return issue.confidential ? null : toIssue(issue);
+        if (issue.confidential) return null;
+        if (!gitlabRelationSupport(connection.unsupported).blockedBy) return toIssue(issue);
+        const relations = await readBlockers(client, connection.baseUrl, externalId);
+        return { ...toIssue(issue), relations };
       } catch (error) {
         if (error instanceof ProviderError && error.kind === 'not_found') return null;
         throw error;
@@ -315,6 +320,13 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         milestoneBody(patch),
       );
       return toMilestone(data);
+    },
+
+    relationSupport: (connection) => gitlabRelationSupport(connection.unsupported),
+
+    async updateRelations({ connection, signal, externalId, patch }) {
+      iidPath(externalId);
+      await writeBlockers(api(connection, signal), connection.baseUrl, externalId, patch);
     },
 
     async getPullRequest({ connection, signal, externalId }) {

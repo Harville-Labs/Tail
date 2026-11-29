@@ -190,7 +190,10 @@ describe('GitLab planning fields', () => {
 
   test('an issue without a weight key, as on GitLab Free, carries no estimate', async () => {
     const { weight: _weight, ...free } = gitlabIssue;
-    const { provider } = gitlab([answer('GET', glPath, free)]);
+    const { provider } = gitlab([
+      answer('GET', glPath, free),
+      answer('GET', `${glPath}/links`, []),
+    ]);
     const issue = await provider.getIssue({
       connection: glConnection,
       externalId: String(gitlabIssue.iid),

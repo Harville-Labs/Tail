@@ -2,6 +2,7 @@
 import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
 import { DropdownMenu } from '@sivir-ui/svelte';
 import type { IssuePriority, ProjectStatus, StatusCategory } from '@tail/domain';
+import HierarchyBadges from './HierarchyBadges.svelte';
 import IssuePlanning from './IssuePlanning.svelte';
 import LabelChip from './LabelChip.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
@@ -29,6 +30,9 @@ let {
     milestone: { title: string } | null;
     dueDate: string | null;
     estimate: number | null;
+    parent: { key: string; title: string } | null;
+    subIssues: { closed: number; total: number };
+    blocked: boolean;
   };
   href: string;
   statuses: readonly ProjectStatus[];
@@ -54,6 +58,7 @@ let {
   <div class="mb-1.5 flex items-center gap-2 pr-7 text-xs text-foreground-muted">
     <PriorityIcon priority={issue.priority} />
     <span>{issue.key}</span>
+    <HierarchyBadges {issue} />
     {#if issue.assignee}
       <span class="ml-auto truncate" title="Assigned to {issue.assignee.name}">{issue.assignee.name}</span>
     {/if}

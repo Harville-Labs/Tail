@@ -24,7 +24,7 @@ Each issue also has a priority (none, low, medium, high, urgent), a type (bug, f
 
 ## The issue list
 
-A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, due date, or text, and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
+A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
 
 ## The board
 
@@ -43,9 +43,24 @@ The header says where the issue came from: the web app, the API, MCP, Slack, Dis
 - Comments and the activity history are below the description.
 - Linked GitHub or GitLab issues and pull or merge requests are listed with their state.
 - **Also open in…** opens the issue in another repository the project connects. It needs the member role or higher.
+- **Parent**, **Sub-issues**, and **Relations** are described in [Sub-issues, epics, and relations](#sub-issues-epics-and-relations).
 - **Watch** or **Mute** controls whether the issue sends you [email](notifications.md).
 
 If someone else saved the issue while you were editing, Tail refuses your edit rather than overwriting theirs and offers **Reload**.
+
+## Sub-issues, epics, and relations
+
+An issue can have a parent issue in the same project. An issue with sub-issues is an epic: its page lists them with their status and a progress bar of how many are closed, with their estimate totals when they have estimates, and the list and board show its count, like `1/3`. A sub-issue shows its parent's key. Sub-issues can have their own sub-issues; the page shows one level at a time.
+
+- **Parent**, in the details, sets or changes the parent from a searchable list of the project's issues, or removes it. ++shift+p++ opens it. Tail refuses a parent that is already below the issue, since that would make a loop.
+- **Sub-issues** creates a new sub-issue from a title, or adds an existing issue as one.
+- **Relations** relates the issue to another issue in any project you can read: it **blocks** it, is **blocked by** it, is a **duplicate of** it, or is **duplicated by** it. Each relation shows on both issues.
+
+A blocked issue shows **Blocked** on the list and board while any issue blocking it is open. Marking an issue a duplicate closes it in the project's first Canceled status. Removing the relation reopens it in the status it had, unless someone has moved it since.
+
+Changing the parent, sub-issues, or relations needs the member role or higher in the issue's project; relating to an issue in another project also needs read access there. Related issues in projects you can't read are left out, and the page says how many. These changes show in the activity history of both issues, in the inbox, and in email alerts.
+
+With GitHub, parents sync as sub-issues and blockers as issue dependencies; with GitLab, blockers sync as blocking links on Premium and Ultimate, and parents stay in Tail. See [GitHub](../integrations/github.md#sub-issues-and-dependencies) and [GitLab](../integrations/gitlab.md#blocking-links-and-sub-issues).
 
 ## Choosing repositories
 
@@ -55,7 +70,7 @@ When an issue is in more than one repository, each copy's description ends with 
 
 ## Live updates
 
-The list, board, triage, and issue pages update on their own when someone changes an issue or comments, whether in Tail, through the API, or by sync. Every project page also updates when someone changes the project's statuses. Text you are typing, an open menu, and issues you loaded by scrolling are kept.
+The list, board, triage, and issue pages update on their own when someone changes an issue or comments, whether in Tail, through the API, or by sync. An epic's page updates when one of its sub-issues changes, and a blocked issue's page when its blocker does. Every project page also updates when someone changes the project's statuses. Text you are typing, an open menu, and issues you loaded by scrolling are kept.
 
 Opening an issue page also checks its linked GitHub or GitLab issue, at most every 30 seconds, so a change made there shows even if its webhook was lost.
 
@@ -74,6 +89,7 @@ Attach screenshots, GIFs, videos, and other files by pasting them, dropping them
 | ++g++ then ++i++, ++b++, or ++t++ | Go to the issue list, board, or triage |
 | ++g++ then ++n++ or ++m++         | Go to the inbox or My issues           |
 | ++question++                      | Show the shortcuts                     |
+| ++shift+p++                       | Set the parent, on an issue page       |
 | ++shift+left++ / ++shift+right++  | Move the focused board card one column |
 
 Shortcuts are off while you type in a field or a menu is open. The inbox has its own keys; see [Inbox and My issues](inbox.md#inbox).

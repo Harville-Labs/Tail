@@ -27,9 +27,61 @@ const PULL_REQUEST_ACTIONS = new Set([
 
 const CommentPayload = z.object({ issue: IssueRef, comment: z.object({ id: z.number().int() }) });
 
+const Repo = z.object({ full_name: z.string() });
+/** https://docs.github.com/en/webhooks/webhook-events-and-payloads#sub_issues */
+const SubIssuesPayload = z.object({
+  action: z.string(),
+  repository: Repo,
+  sub_issue: z.object({ number: z.number().int() }),
+  sub_issue_repo: Repo.optional(),
+});
+/** https://docs.github.com/en/webhooks/webhook-events-and-payloads#issue_dependencies */
+const DependenciesPayload = z.object({
+  action: z.string(),
+  repository: Repo,
+  blocked_issue: z.object({ number: z.number().int() }),
+  blocked_issue_repo: Repo.optional(),
+});
+
+const sameRepo = (a: { full_name: string }, b: { full_name: string } | undefined) =>
+  !b || a.full_name.toLowerCase() === b.full_name.toLowerCase();
+
+/**
+ * A relation event names the issue whose synced relation changed: the sub-issue, whose parent
+ * Tail syncs, or the blocked issue, whose blockers it syncs. GitHub sends the event to both
+ * repositories; only the one that holds that issue pulls it.
+ */
+function relationEvent(event: string, json: unknown): WebhookEvent {
+  if (event === 'sub_issues') {
+    const payload = SubIssuesPayload.safeParse(json);
+    if (!payload.success)
+      return { kind: 'ignored', reason: 'The sub-issue payload is incomplete.' };
+    const { action, repository, sub_issue, sub_issue_repo } = payload.data;
+    const here = action.startsWith('parent_issue_') || sameRepo(repository, sub_issue_repo);
+    return here
+      ? { kind: 'issue', externalId: String(sub_issue.number) }
+      : { kind: 'ignored', reason: 'The sub-issue is in another repository.' };
+  }
+  const payload = DependenciesPayload.safeParse(json);
+  if (!payload.success) return { kind: 'ignored', reason: 'The dependency payload is incomplete.' };
+  const { action, repository, blocked_issue, blocked_issue_repo } = payload.data;
+  const here = action.startsWith('blocked_by_') || sameRepo(repository, blocked_issue_repo);
+  return here
+    ? { kind: 'issue', externalId: String(blocked_issue.number) }
+    : { kind: 'ignored', reason: 'The blocked issue is in another repository.' };
+}
+
+const EVENTS = new Set([
+  'issues',
+  'issue_comment',
+  'pull_request',
+  'sub_issues',
+  'issue_dependencies',
+]);
+
 export function parseGitHubWebhook(request: WebhookRequest): WebhookEvent {
   const event = request.headers.get('x-github-event');
-  if (event !== 'issues' && event !== 'issue_comment' && event !== 'pull_request') {
+  if (!event || !EVENTS.has(event)) {
     return { kind: 'ignored', reason: `Tail does not sync "${event ?? 'unnamed'}" events.` };
   }
   let json: unknown;
@@ -38,6 +90,7 @@ export function parseGitHubWebhook(request: WebhookRequest): WebhookEvent {
   } catch {
     return { kind: 'ignored', reason: 'The payload is not JSON.' };
   }
+  if (event === 'sub_issues' || event === 'issue_dependencies') return relationEvent(event, json);
   if (event === 'pull_request') {
     const payload = PullRequestPayload.safeParse(json);
     if (!payload.success) {

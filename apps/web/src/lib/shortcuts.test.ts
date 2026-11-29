@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { type KeyInput, matchShortcut } from './shortcuts.ts';
+import { isSetParentKey, type KeyInput, matchShortcut } from './shortcuts.ts';
 
 const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
   key: k,
@@ -37,5 +37,15 @@ describe('keyboard shortcuts', () => {
     expect(
       matchShortcut(key('c', { target: { tagName: 'DIV', closest: () => ({}) } }), null).action,
     ).toBeNull();
+  });
+
+  test('Shift+P sets the parent on an issue page, but not while typing', () => {
+    expect(isSetParentKey({ ...key('P'), shiftKey: true })).toBe(true);
+    expect(isSetParentKey({ ...key('p'), shiftKey: false })).toBe(false);
+    expect(isSetParentKey({ ...key('P', { target: { tagName: 'INPUT' } }), shiftKey: true })).toBe(
+      false,
+    );
+    expect(isSetParentKey({ ...key('P', { metaKey: true }), shiftKey: true })).toBe(false);
+    expect(matchShortcut(key('P'), null).action).toBeNull();
   });
 });

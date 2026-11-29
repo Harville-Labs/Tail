@@ -127,6 +127,13 @@
       "when": 1795973519139,
       "tag": "0017_planning_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795975604440,
+      "tag": "0018_issue_hierarchy_relations",
+      "breakpoints": true
     }
   ]
 }

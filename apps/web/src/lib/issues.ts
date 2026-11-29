@@ -3,7 +3,9 @@ import {
   ISSUE_TYPES,
   type IssuePriority,
   type IssueType,
+  issuePath,
   type ProjectStatus,
+  parseIssueKey,
   TYPE_LABELS,
 } from '@tail/domain';
 
@@ -31,6 +33,12 @@ export const TYPE_OPTIONS: Option<IssueType>[] = ISSUE_TYPES.map((value) => ({
   value,
   label: TYPE_LABELS[value],
 }));
+
+/** The page of the issue with this key, like `TAIL-12`. */
+export function issueHref(key: string): string {
+  const parsed = parseIssueKey(key);
+  return parsed ? issuePath(parsed) : '/projects';
+}
 
 export function formatDate(date: Date): string {
   return date.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });

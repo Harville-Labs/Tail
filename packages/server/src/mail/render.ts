@@ -3,6 +3,7 @@ import {
   type AlertActivity,
   type AlertReason,
   describeIssueChange,
+  describeRelated,
   type IssueId,
   type NotificationMessage,
   type UserId,
@@ -53,6 +54,8 @@ export function alertHeadline(
       return `${actorName} commented on ${key}`;
     case 'issue.changed':
       return `${actorName} ${describeIssueChange(activity, recipient, nameOf)} on ${key}`;
+    case 'issue.related':
+      return `${actorName} ${describeRelated(activity.related, key)}`;
     default: {
       const _exhaustive: never = activity;
       throw new Error(`Unhandled activity ${JSON.stringify(_exhaustive)}`);

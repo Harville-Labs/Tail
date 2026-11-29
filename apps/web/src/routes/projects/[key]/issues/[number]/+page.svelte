@@ -9,12 +9,15 @@ import DueDate from '#lib/components/DueDate.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import InputField from '#lib/components/InputField.svelte';
+import IssueParent from '#lib/components/IssueParent.svelte';
+import IssueRelations from '#lib/components/IssueRelations.svelte';
 import IssueRepositories from '#lib/components/IssueRepositories.svelte';
 import IssueWatch from '#lib/components/IssueWatch.svelte';
 import LabelPicker from '#lib/components/LabelPicker.svelte';
 import PriorityIcon from '#lib/components/PriorityIcon.svelte';
 import ProviderIcon from '#lib/components/ProviderIcon.svelte';
 import StatusIcon from '#lib/components/StatusIcon.svelte';
+import SubIssues from '#lib/components/SubIssues.svelte';
 import Timeline from '#lib/components/Timeline.svelte';
 import TitleEditor from '#lib/components/TitleEditor.svelte';
 import { describeOrigin } from '#lib/issue-origin.ts';
@@ -25,6 +28,7 @@ import {
   TYPE_LABELS,
   TYPE_OPTIONS,
 } from '#lib/issues.ts';
+import { isSetParentKey } from '#lib/shortcuts.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
 
@@ -70,7 +74,22 @@ const milestoneOptions = $derived([
     .map((m) => ({ value: m.id, label: m.state === 'closed' ? `${m.title} (closed)` : m.title })),
 ]);
 let commenting = $state(false);
+const canEdit = $derived(allowed(role, 'issue.edit'));
+const candidates = $derived(`/projects/${data.project.key}/issues/${issue.number}/candidates`);
+const childIds = $derived(data.relations.subIssues.map((child) => child.id));
+let parentOpen = $state(false);
+
+function onkeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || !canEdit) return;
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
+  if (!isSetParentKey({ key, metaKey, ctrlKey, altKey, shiftKey, target })) return;
+  event.preventDefault();
+  parentOpen = true;
+}
 </script>
+
+<svelte:window {onkeydown} />
 
 <svelte:head><title>{issue.key} {issue.title} · Tail</title></svelte:head>
 
@@ -105,6 +124,22 @@ let commenting = $state(false);
       editable={canEditText}
       projectKey={data.project.key}
       attachments={data.attachments.filter((a) => a.commentId === null)}
+    />
+
+    <SubIssues
+      subIssues={data.relations.subIssues}
+      progress={data.relations.progress}
+      exclude={[issue.id, ...(issue.parent ? [issue.parent.id] : []), ...childIds]}
+      candidates="{candidates}?scope=project"
+      editable={canEdit}
+    />
+
+    <IssueRelations
+      relations={data.relations.relations}
+      hidden={data.relations.hidden}
+      self={issue.id}
+      {candidates}
+      editable={canEdit}
     />
 
     <section aria-labelledby="activity" class="flex flex-col gap-4 border-t border-border pt-6">
@@ -200,6 +235,13 @@ let commenting = $state(false);
         <span class={issue.estimate === null ? 'text-foreground-muted' : ''}>{issue.estimate === null ? 'None' : formatPoints(issue.estimate)}</span>
       {/snippet}
     </InputField>
+    <IssueParent
+      parent={data.relations.parent}
+      exclude={[issue.id, ...childIds]}
+      candidates="{candidates}?scope=project"
+      editable={canEdit}
+      bind:open={parentOpen}
+    />
     <IssueWatch state={data.watch} />
     {#if issue.reporterEmail}
       <div class="grid grid-cols-[6rem_1fr] gap-2 py-1.5">

@@ -6,6 +6,7 @@ import {
   type Relation,
   relationTo,
 } from './alerts.ts';
+import { describeRelated } from './hierarchy.ts';
 import type { UserId } from './ids.ts';
 
 export const INBOX_REASONS = [
@@ -69,6 +70,8 @@ export function inboxSummary(
       return 'commented';
     case 'issue.changed':
       return describeIssueChange(activity, recipient, nameOf);
+    case 'issue.related':
+      return describeRelated(activity.related, 'it');
     default:
       return 'updated the issue';
   }

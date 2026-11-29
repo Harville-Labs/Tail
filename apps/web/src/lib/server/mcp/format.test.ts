@@ -28,6 +28,9 @@ const issue: IssueView = {
   milestone: null,
   dueDate: null,
   estimate: null,
+  parent: null,
+  subIssues: { closed: 0, total: 0 },
+  blocked: false,
 };
 
 const synced: ExternalLinkView = {

@@ -14,34 +14,37 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 
 ## Endpoints
 
-| Method and path                                     | Does                                                                                                                  |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/projects`                              | Projects you can see. `?includeArchived=true` adds archived ones.                                                     |
-| `GET /api/v1/projects/{key}`                        | One project, by key such as `TAIL`.                                                                                   |
-| `GET /api/v1/projects/{key}/issues`                 | Issues, newest first, filtered and paged (below).                                                                     |
-| `POST /api/v1/projects/{key}/issues`                | Create an issue.                                                                                                      |
-| `GET /api/v1/projects/{key}/labels`                 | The project's labels.                                                                                                 |
-| `GET /api/v1/projects/{key}/milestones`             | The project's milestones with their progress (below).                                                                 |
-| `POST /api/v1/projects/{key}/milestones`            | Create a milestone. Maintainers and owners.                                                                           |
-| `GET /api/v1/projects/{key}/statuses`               | The project's statuses, in board order (below).                                                                       |
-| `GET /api/v1/projects/{key}/members`                | Members and their roles.                                                                                              |
-| `GET /api/v1/issues/{key}`                          | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
-| `PATCH /api/v1/issues/{key}`                        | Update an issue. Send the `version` you read.                                                                         |
-| `DELETE /api/v1/issues/{key}`                       | Delete an issue. Owners only.                                                                                         |
-| `GET /api/v1/milestones/{id}`                       | One milestone, by id.                                                                                                 |
-| `PATCH /api/v1/milestones/{id}`                     | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
-| `DELETE /api/v1/milestones/{id}`                    | Delete a milestone; its issues lose it. Maintainers and owners.                                                       |
-| `GET /api/v1/issues/{key}/comments`                 | Comments, oldest first.                                                                                               |
-| `POST /api/v1/issues/{key}/comments`                | Add a comment.                                                                                                        |
-| `GET /api/v1/issues/{key}/repositories`             | The project's connected repositories and whether the issue is in each (below).                                        |
-| `POST /api/v1/issues/{key}/repositories`            | Open the issue in another connected repository: `{ "repository": "acme/app" }`.                                       |
-| `POST /api/v1/projects/{key}/attachments?filename=` | Upload a file as the raw body. Returns its `markdown`; the file is attached once a saved body or comment links to it. |
-| `GET /api/v1/issues/{key}/attachments`              | Files attached to the issue and its comments.                                                                         |
-| `GET /api/v1/notifications`                         | Your inbox, newest first (below).                                                                                     |
-| `POST /api/v1/notifications/read`                   | Mark inbox entries read (below).                                                                                      |
-| `GET /api/v1/me/issues`                             | Issues that concern you across your projects (below).                                                                 |
-| `POST /api/v1/intake`                               | Public feedback intake (below).                                                                                       |
-| `GET /api/v1/openapi.json`                          | The OpenAPI document.                                                                                                 |
+| Method and path                                        | Does                                                                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/projects`                                 | Projects you can see. `?includeArchived=true` adds archived ones.                                                     |
+| `GET /api/v1/projects/{key}`                           | One project, by key such as `TAIL`.                                                                                   |
+| `GET /api/v1/projects/{key}/issues`                    | Issues, newest first, filtered and paged (below).                                                                     |
+| `POST /api/v1/projects/{key}/issues`                   | Create an issue.                                                                                                      |
+| `GET /api/v1/projects/{key}/labels`                    | The project's labels.                                                                                                 |
+| `GET /api/v1/projects/{key}/milestones`                | The project's milestones with their progress (below).                                                                 |
+| `POST /api/v1/projects/{key}/milestones`               | Create a milestone. Maintainers and owners.                                                                           |
+| `GET /api/v1/projects/{key}/statuses`                  | The project's statuses, in board order (below).                                                                       |
+| `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
+| `GET /api/v1/issues/{key}`                             | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
+| `PATCH /api/v1/issues/{key}`                           | Update an issue. Send the `version` you read.                                                                         |
+| `DELETE /api/v1/issues/{key}`                          | Delete an issue. Owners only.                                                                                         |
+| `GET /api/v1/milestones/{id}`                          | One milestone, by id.                                                                                                 |
+| `PATCH /api/v1/milestones/{id}`                        | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
+| `DELETE /api/v1/milestones/{id}`                       | Delete a milestone; its issues lose it. Maintainers and owners.                                                       |
+| `GET /api/v1/issues/{key}/comments`                    | Comments, oldest first.                                                                                               |
+| `POST /api/v1/issues/{key}/comments`                   | Add a comment.                                                                                                        |
+| `GET /api/v1/issues/{key}/repositories`                | The project's connected repositories and whether the issue is in each (below).                                        |
+| `POST /api/v1/issues/{key}/repositories`               | Open the issue in another connected repository: `{ "repository": "acme/app" }`.                                       |
+| `PUT /api/v1/issues/{key}/parent`                      | Set the parent: `{ "parent": "TAIL-3" }`, or `null` for none (below).                                                 |
+| `POST /api/v1/issues/{key}/relations`                  | Relate the issue to another: `{ "side": "blocked_by", "issue": "OPS-4" }` (below).                                    |
+| `DELETE /api/v1/issues/{key}/relations/{side}/{other}` | Remove a relation, like `DELETE /api/v1/issues/TAIL-12/relations/blocked_by/OPS-4`.                                   |
+| `POST /api/v1/projects/{key}/attachments?filename=`    | Upload a file as the raw body. Returns its `markdown`; the file is attached once a saved body or comment links to it. |
+| `GET /api/v1/issues/{key}/attachments`                 | Files attached to the issue and its comments.                                                                         |
+| `GET /api/v1/notifications`                            | Your inbox, newest first (below).                                                                                     |
+| `POST /api/v1/notifications/read`                      | Mark inbox entries read (below).                                                                                      |
+| `GET /api/v1/me/issues`                                | Issues that concern you across your projects (below).                                                                 |
+| `POST /api/v1/intake`                                  | Public feedback intake (below).                                                                                       |
+| `GET /api/v1/openapi.json`                             | The OpenAPI document.                                                                                                 |
 
 Request bodies are `application/json`, at most 256 KiB, except uploads, which are the raw file up to `ATTACHMENT_MAX_BYTES` (default 25 MiB). The type is decided from the bytes; see [self-hosting/storage.md](self-hosting/storage.md#what-can-be-uploaded). Fetch an attachment's `url` with the same token.
 
@@ -78,6 +81,9 @@ An issue's `status` is an object: `{ "id": "...", "name": "In progress", "catego
 | `due`       | `overdue`, `soon` (open, due within three days), `set`, or `none`.           |
 | `today`     | Your date for `due`, like `2026-11-29`. Defaults to today in UTC.            |
 | `sort`      | `number` (newest first, the default) or `due` (soonest first).               |
+| `hasParent` | `true` for sub-issues only, `false` for top-level issues only.               |
+| `epic`      | `true` for issues with sub-issues, `false` for the rest.                     |
+| `blocked`   | `true` for issues an open issue blocks, `false` for the rest.                |
 | `limit`     | 1 to 200, default 50.                                                        |
 | `cursor`    | The `nextCursor` from the previous page.                                     |
 
@@ -94,6 +100,16 @@ An issue has `milestone` (`{ "id", "title", "state", "dueDate" }` or `null`), `d
 ### Linked issues and pull requests
 
 `GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. See [integrations/github.md](integrations/github.md#pull-request-links).
+
+### Parents and relations
+
+Every issue has `parent` (`{ id, key, title }` or `null`), `subIssues` (`{ closed, total }`, its direct sub-issues), and `blocked` (whether an open issue blocks it). `GET /api/v1/issues/{key}` adds `children`, its sub-issues with their `status` and `estimate`, and `related`: the issues it `blocks`, is `blocked_by`, is a `duplicate_of`, and is `duplicated_by`. Related issues in projects you can't read are left out and counted in `hiddenRelated`.
+
+`PUT /api/v1/issues/{key}/parent` takes `{ "parent": "TAIL-3" }` or `{ "parent": null }` and answers the issue. The parent must be in the same project, and one that is already below the issue answers `422`.
+
+`POST /api/v1/issues/{key}/relations` takes `side` (`blocks`, `blocked_by`, `duplicate_of`, or `duplicated_by`, read from this issue) and the other issue's key, and answers `{ "related": {...}, "hiddenRelated": 0 }`. The other issue may be in any project you can read. Marking an issue a duplicate closes it in its project's first `canceled` status. `DELETE /api/v1/issues/{key}/relations/{side}/{other}` removes a relation; removing a duplicate reopens it in the status it had, unless someone moved it since. An issue can be a duplicate of one issue only.
+
+These need a token with the `write` scope and a role that may edit issues in the issue's project, and in the duplicate's project when marking one. See [Sub-issues, epics, and relations](guide/issues.md#sub-issues-epics-and-relations).
 
 ### Repositories
 

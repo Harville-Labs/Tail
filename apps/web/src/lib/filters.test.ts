@@ -92,4 +92,17 @@ describe('issue filters', () => {
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);
     expect(toggle(['a'], 'b')).toEqual(['a', 'b']);
   });
+
+  test('hierarchy filters round-trip and become the service flags', () => {
+    const filters = { ...EMPTY_FILTERS, shape: ['epic' as const, 'blocked' as const] };
+    expect(filtersToSearch(filters)).toBe('?is=epic%2Cblocked');
+    expect(parseFilters(new URLSearchParams('is=epic,blocked,cousin'))).toEqual(filters);
+    expect(toListInput({ ...filters, shape: ['sub-issue', 'epic', 'blocked'] })).toEqual({
+      state: 'open',
+      hasParent: true,
+      epic: true,
+      blocked: true,
+    });
+    expect(activeFilterCount(filters)).toBe(2);
+  });
 });

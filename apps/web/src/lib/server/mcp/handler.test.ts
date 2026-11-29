@@ -86,11 +86,58 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       create_issue: [false, false],
       update_issue: [false, true],
       add_comment: [false, false],
+      set_parent: [false, false],
+      add_relation: [false, false],
+      remove_relation: [false, false],
       list_attachments: [true, undefined],
       add_attachment: [false, false],
       list_notifications: [true, undefined],
       my_issues: [true, undefined],
     });
+  });
+
+  test('set_parent, add_relation, and remove_relation change what get_issue shows', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    for (const title of ['Epic', 'Child', 'Original', 'Copy']) {
+      await env.services.issues.create(owner, project.id, { title });
+    }
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const parented = await client.callTool({
+      name: 'set_parent',
+      arguments: { key: 'TAIL-2', parent: 'TAIL-1' },
+    });
+    expect(text(parented)).toStartWith('TAIL-2 is now a sub-issue of TAIL-1.');
+    await client.callTool({
+      name: 'add_relation',
+      arguments: { key: 'TAIL-1', side: 'blocked_by', other: 'TAIL-3' },
+    });
+    const duplicate = await client.callTool({
+      name: 'add_relation',
+      arguments: { key: 'TAIL-4', side: 'duplicate_of', other: 'TAIL-3' },
+    });
+    expect(duplicate.structuredContent).toMatchObject({ key: 'TAIL-4', duplicate_of: ['TAIL-3'] });
+
+    const epic = await client.callTool({ name: 'get_issue', arguments: { key: 'TAIL-1' } });
+    expect(text(epic)).toContain('Sub-issues (0 of 1 closed): TAIL-2 [Triage]');
+    expect(text(epic)).toContain('Blocked by: TAIL-3');
+    expect(epic.structuredContent).toMatchObject({
+      issue: { subIssues: ['TAIL-2'], blocked: true, blocked_by: ['TAIL-3'] },
+    });
+    const copy = await env.services.issues.getByKey(owner, 'TAIL-4');
+    expect(copy.status.category).toBe('canceled');
+
+    await client.callTool({
+      name: 'remove_relation',
+      arguments: { key: 'TAIL-4', side: 'duplicate_of', other: 'TAIL-3' },
+    });
+    expect((await env.services.issues.getByKey(owner, 'TAIL-4')).status.name).toBe('Triage');
+    const loop = await client.callTool({
+      name: 'set_parent',
+      arguments: { key: 'TAIL-1', parent: 'TAIL-2' },
+    });
+    expect(loop.isError).toBe(true);
+    expect(text(loop)).toContain('loop');
   });
 
   test('create_issue opens the issue only in the repositories it names', async () => {

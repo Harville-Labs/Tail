@@ -31,7 +31,13 @@ export const HEALTHY: Faults = {
 };
 
 const WRITES = new Set(['createIssue', 'updateIssue', 'createComment', 'updateComment']);
-const PASSTHROUGH = new Set(['kind', 'closingSyntax', 'verifyWebhook', 'parseWebhook']);
+const PASSTHROUGH = new Set([
+  'kind',
+  'closingSyntax',
+  'verifyWebhook',
+  'parseWebhook',
+  'relationSupport',
+]);
 
 /**
  * The fake provider behind a fault switchboard. Every write it accepts also queues the webhook

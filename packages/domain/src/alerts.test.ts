@@ -20,7 +20,9 @@ import {
   findMentions,
   localClock,
 } from './alerts.ts';
-import { CommentId, IntakeKeyId, IntegrationId } from './ids.ts';
+import { describeRelated } from './hierarchy.ts';
+import { CommentId, IntakeKeyId, IntegrationId, IssueId } from './ids.ts';
+import { inboxSummary } from './inbox.ts';
 import { statusRef } from './testing.ts';
 
 const TODO = statusRef('Todo');
@@ -149,6 +151,32 @@ describe('alertActivity', () => {
       alertActivity({ kind: 'comment.created', actor: user, payload: { commentId } }, null),
     ).toEqual({ kind: 'comment.created', commentId });
     expect(alertActivity({ kind: 'sync.conflict', actor: user, payload: {} }, null)).toBeNull();
+  });
+});
+
+describe('relation events', () => {
+  const user = { kind: 'user' as const, userId: ACTOR };
+  const issue = { id: IssueId.parse(uuid(8)), key: 'OPS-4' };
+
+  test('a relation event alerts and reads from each issue’s side', () => {
+    const payload = { relation: 'blocked_by' as const, action: 'added' as const, issue };
+    const activity = alertActivity({ kind: 'issue.related', actor: user, payload }, null);
+    expect(activity).toEqual({ kind: 'issue.related', related: payload });
+    if (activity?.kind !== 'issue.related') throw new Error('Not a relation event');
+    expect(describeRelated(activity.related, 'TAIL-1')).toBe('marked TAIL-1 as blocked by OPS-4');
+    expect(inboxSummary(activity, ME, () => '')).toBe('marked it as blocked by OPS-4');
+    expect(describeRelated({ relation: 'duplicated_by', action: 'removed', issue }, 'TAIL-1')).toBe(
+      'marked OPS-4 as not a duplicate of TAIL-1',
+    );
+    expect(describeRelated({ relation: 'sub_issue', action: 'added', issue })).toBe(
+      'added sub-issue OPS-4 to this issue',
+    );
+  });
+
+  test('a malformed relation payload sends nothing', () => {
+    expect(
+      alertActivity({ kind: 'issue.related', actor: user, payload: { relation: 'cousin' } }, null),
+    ).toBeNull();
   });
 });
 

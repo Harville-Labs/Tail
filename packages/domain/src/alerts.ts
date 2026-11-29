@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ActorRef } from './actor.ts';
+import { RelatedPayload } from './hierarchy.ts';
 import { CommentId, UserId } from './ids.ts';
 import { DueDate, formatDueDate } from './planning.ts';
 import { StatusRef } from './status.ts';
@@ -34,7 +35,8 @@ type FromTo<T> = { from: T; to: T };
 
 /**
  * What happened, as far as email alerts care. Other edits (title, labels, priority, estimate)
- * send nothing.
+ * send nothing. A relation event alerts both issues' participants, since each issue records
+ * its own side.
  */
 export type AlertActivity =
   | { kind: 'issue.created'; assigneeId: UserId | null }
@@ -46,7 +48,8 @@ export type AlertActivity =
       milestone: FromTo<string | null> | null;
       dueDate: FromTo<string | null> | null;
     }
-  | { kind: 'comment.created'; commentId: CommentId };
+  | { kind: 'comment.created'; commentId: CommentId }
+  | { kind: 'issue.related'; related: RelatedPayload };
 
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 const MilestoneSnapshot = z.object({ title: z.string() }).nullable();
@@ -87,6 +90,10 @@ export function alertActivity(
           : null,
         dueDate: dueDate ?? null,
       };
+    }
+    case 'issue.related': {
+      const parsed = RelatedPayload.safeParse(event.payload);
+      return parsed.success ? { kind: 'issue.related', related: parsed.data } : null;
     }
     case 'comment.created': {
       const parsed = CommentPayload.safeParse(event.payload);
