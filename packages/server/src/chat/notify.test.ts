@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { NotificationEvent, NotificationMessage } from '@tail/domain';
-import { chatMessages } from '../db/schema/index.ts';
+import { sql } from 'drizzle-orm';
+import { chatMessageClaims, chatMessages, notificationChannels } from '../db/schema/index.ts';
 import type { JobPayload } from '../jobs/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { fakeProvider } from '../sync/fake-provider.ts';
@@ -127,6 +128,59 @@ describe.skipIf(!testDatabaseUrl)('notify.issue', () => {
 
     expect(s.fake.calls.map((c) => c.kind)).toEqual(['post', 'update', 'update']);
     expect(await env.db.select().from(chatMessages)).toHaveLength(1);
+  });
+
+  test('two concurrent runs post once, and neither holds a transaction during the call', async () => {
+    const env = t();
+    const s = await setup(env, ['issue.created']);
+    const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Race' });
+    await env.jobs.boss.deleteAllJobs();
+    const openTransactions: number[] = [];
+    const { post, update } = s.fake.notifier;
+    const slow = <T>(call: () => Promise<T>) =>
+      (async () => {
+        const [row] = await env.db.execute<{ open: number }>(sql`
+          select count(*)::int as open from pg_stat_activity
+          where datname = current_database() and state like 'idle in transaction%'
+        `);
+        openTransactions.push(row?.open ?? -1);
+        await Bun.sleep(150);
+        return call();
+      })();
+    const notify = createNotify({
+      db: env.db,
+      secrets: env.secrets,
+      notifiers: {
+        slack: {
+          post: (target, message) => slow(() => post(target, message)),
+          update: (target, id, message) => slow(() => update(target, id, message)),
+        },
+      },
+      origin: 'https://tail.example',
+    });
+    const payload = { issueId: issue.id, event: 'issue.created' as const };
+    await Promise.all([notify.issue(payload), notify.issue(payload)]);
+
+    expect(s.fake.calls.map((c) => c.kind)).toEqual(['post', 'update']);
+    expect(openTransactions).toEqual([0, 0]);
+    expect(await env.db.select().from(chatMessages)).toHaveLength(1);
+    expect(await env.db.select().from(chatMessageClaims)).toEqual([]);
+  });
+
+  test('a claim left by a crashed run expires and the next run posts', async () => {
+    const env = t();
+    const s = await setup(env, ['issue.created']);
+    const issue = await env.services.issues.create(s.owner, s.project.id, { title: 'Crash' });
+    const [channel] = await env.db.select().from(notificationChannels);
+    if (!channel) throw new Error('setup added no channel');
+    await env.db.insert(chatMessageClaims).values({
+      notificationChannelId: channel.id,
+      issueId: issue.id,
+      token: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() - 1000),
+    });
+    await s.notify.issue({ issueId: issue.id, event: 'issue.created' });
+    expect(s.fake.calls.map((c) => c.kind)).toEqual(['post']);
   });
 
   test('a status change edits the message without posting to channels that skip it', async () => {

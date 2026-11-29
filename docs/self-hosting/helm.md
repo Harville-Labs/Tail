@@ -55,6 +55,10 @@ and set `secretKey.existingSecret=tail-secret-key`.
 
 Attachments go on a PersistentVolumeClaim by default, which limits the chart to one web replica unless the volume is ReadWriteMany. The `storage` values switch to an S3-compatible bucket. [storage.md](storage.md) covers both.
 
+## Several replicas
+
+Web and worker scale out with `web.replicas` (or `web.autoscaling`) and `worker.replicas`. The chart adds PodDisruptionBudgets, spreads pods across nodes and zones, and rolls updates without dropping requests. [high-availability.md](high-availability.md) covers the settings, external Postgres, and PgBouncer.
+
 ## Other settings
 
 Slack, Discord, OIDC sign-in ([sso.md](sso.md)), and any other variable in [configuration.md](../configuration.md) go through `extraEnv` (plain values) and `extraEnvFrom` (Secrets you manage):

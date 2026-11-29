@@ -52,3 +52,40 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - run: scripts/smoke-image.sh tail:ci
+      - run: docker save tail:ci | gzip > tail-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tail-image
+          path: tail-image.tar.gz
+          retention-days: 1
+
+  helm-kind:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [bundled, ha]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: tail-image
+      - run: gunzip -c tail-image.tar.gz | docker load
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Write the kind cluster config
+        run: |
+          if [ "${{ matrix.config }}" = ha ]; then
+            printf 'kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\nnodes:\n  - role: control-plane\n  - role: worker\n  - role: worker\n' > kind.yaml
+          else
+            printf 'kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\n' > kind.yaml
+          fi
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: tail
+          config: kind.yaml
+      - run: kind load docker-image tail:ci --name tail
+      - run: scripts/kind-e2e.sh ${{ matrix.config }}

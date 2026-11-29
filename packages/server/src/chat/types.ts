@@ -1,5 +1,8 @@
 import type { ChatProvider, NotificationMessage } from '@tail/domain';
 
+/** The longest one chat provider call may take. notify.ts leases each channel for longer. */
+export const CHAT_CALL_TIMEOUT_MS = 30_000;
+
 /** Where a notification goes: a Slack channel with its bot token, or a Discord webhook URL. */
 export type ChatTarget = {
   channelId: string | null;

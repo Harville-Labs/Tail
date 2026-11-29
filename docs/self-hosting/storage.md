@@ -25,7 +25,7 @@ With Helm, the chart creates a PersistentVolumeClaim (`storage.filesystem.size`,
 
 - runs the worker on the web pod's node,
 - replaces pods with the `Recreate` strategy, so an upgrade has a short outage,
-- refuses `web.replicas` above 1. Set `storage.filesystem.accessMode: ReadWriteMany` on a storage class that supports it (NFS, CephFS, EFS), or use S3.
+- refuses `web.replicas` above 1, and `web.autoscaling`. Set `storage.filesystem.accessMode: ReadWriteMany` on a storage class that supports it (NFS, CephFS, EFS), or use S3.
 
 The claim is kept when you uninstall the chart. To use a claim you made, set `storage.filesystem.existingClaim`.
 

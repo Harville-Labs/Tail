@@ -43,6 +43,13 @@
       "when": 1795952246681,
       "tag": "0005_email",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795952987569,
+      "tag": "0006_shared_rate_limits_and_notify_claims",
+      "breakpoints": true
     }
   ]
 }

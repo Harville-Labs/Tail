@@ -7,10 +7,7 @@ metadata:
     app.kubernetes.io/component: worker
 spec:
   replicas: {{ .Values.worker.replicas }}
-  {{- if include "tail.storageSingleNode" . }}
-  strategy:
-    type: Recreate
-  {{- end }}
+  {{- include "tail.strategy" . | nindent 2 }}
   selector:
     matchLabels:
       {{- include "tail.selectorLabels" . | nindent 6 }}
@@ -22,6 +19,7 @@ spec:
         app.kubernetes.io/component: worker
     spec:
       {{- include "tail.podSpecCommon" . | nindent 6 }}
+      {{- include "tail.topologySpread" (dict "root" . "component" "worker") | nindent 6 }}
       {{- if and (include "tail.storageSingleNode" .) (not .Values.affinity) }}
       affinity:
         podAffinity:

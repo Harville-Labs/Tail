@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ChatNotifier, ChatTarget } from '../types.ts';
+import { CHAT_CALL_TIMEOUT_MS, type ChatNotifier, type ChatTarget } from '../types.ts';
 import { notificationEmbed } from './embed.ts';
 import { parseDiscordWebhookUrl } from './webhook-url.ts';
 
@@ -46,6 +46,7 @@ export function discordNotifier(options: DiscordApiOptions): ChatNotifier {
       method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(CHAT_CALL_TIMEOUT_MS),
     });
 
   return {

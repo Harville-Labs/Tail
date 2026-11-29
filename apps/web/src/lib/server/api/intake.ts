@@ -1,7 +1,7 @@
-import { CreateIssueInput, parseInput, type Services } from '@tail/server';
+import type { IntakeKeyId } from '@tail/domain';
+import { CreateIssueInput, parseInput, type RateLimiter, type Services } from '@tail/server';
 import { z } from 'zod';
 import { ApiError, readJson, respond } from './http.ts';
-import { TokenBuckets } from './rate-limit.ts';
 import type { ApiRequest } from './resources.ts';
 
 export const INTAKE_BODY_LIMIT = 16 * 1024;
@@ -32,12 +32,17 @@ export const IntakeBody = z
 
 export const IntakeReceipt = z.object({ received: z.literal(true) }).meta({ id: 'IntakeReceipt' });
 
-export type IntakeLimits = { ip: TokenBuckets; key: TokenBuckets };
+/** Each takes one submission from its budget: 0 when allowed, or the seconds to wait. */
+export type IntakeLimits = {
+  ip(address: string): Promise<number>;
+  key(id: IntakeKeyId): Promise<number>;
+};
 
-export function createIntakeLimits(now?: () => number): IntakeLimits {
+export function createIntakeLimits(limiter: RateLimiter): IntakeLimits {
   return {
-    ip: new TokenBuckets({ capacity: 10, refillPerSecond: 10 / 60 }, now),
-    key: new TokenBuckets({ capacity: 60, refillPerSecond: 1 }, now),
+    ip: (address) =>
+      limiter.take(`intake:ip:${address}`, { capacity: 10, refillPerSecond: 10 / 60 }),
+    key: (id) => limiter.take(`intake:key:${id}`, { capacity: 60, refillPerSecond: 1 }),
   };
 }
 
@@ -87,7 +92,7 @@ export async function intakeSubmit(req: ApiRequest, deps: IntakeDeps): Promise<R
   const origin = request.headers.get('origin');
   let cors: Record<string, string> = {};
   return respond(async () => {
-    const wait = deps.limits.ip.take(req.clientAddress);
+    const wait = await deps.limits.ip(req.clientAddress);
     if (wait > 0) throw limited(wait, 'Too many submissions from this address. Try again later.');
 
     const raw = await readJson(request, INTAKE_BODY_LIMIT);
@@ -106,7 +111,7 @@ export async function intakeSubmit(req: ApiRequest, deps: IntakeDeps): Promise<R
     }
     if (origin !== null) cors = corsHeaders(origin);
 
-    const keyWait = deps.limits.key.take(resolved.actor.intakeKeyId);
+    const keyWait = await deps.limits.key(resolved.actor.intakeKeyId);
     if (keyWait > 0)
       throw limited(keyWait, 'This form is getting too many submissions. Try later.');
 
