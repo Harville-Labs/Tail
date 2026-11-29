@@ -13,7 +13,7 @@ The web app lives in `apps/web/src/routes`. Pages arrange components from `apps/
 | `/projects/KEY/issues/N` | Title and description edit in place; status, priority, type, assignee, and labels save as you pick them; comments and activity from issue events; linked GitHub or GitLab issues. An edit made against an old version is refused with a Reload action.  |
 | `/projects/KEY/settings` | General, Members and roles, Labels, Intake keys, and Integrations. Maintainers and owners see it; only owners change the name, description, and members.                                                                                                |
 | `/settings/tokens`       | Your API tokens. A new token is shown once.                                                                                                                                                                                                             |
-| `/admin`                 | Instance admins see every user and change their instance role. Tail keeps at least one admin.                                                                                                                                                           |
+| `/admin`                 | Instance admins see every user and change their instance role. Tail keeps at least one admin. The Sign-in tab (`/admin/sign-in`) shows the configured sign-in methods.                                                                                  |
 
 ## Keyboard
 
