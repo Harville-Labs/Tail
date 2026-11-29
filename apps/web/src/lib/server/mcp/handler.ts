@@ -1,14 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { Services } from '@tail/server';
+import { bearerToken } from '../bearer.ts';
 import { registerTools } from './tools.ts';
 
 const MAX_BODY_BYTES = 256 * 1024;
-
-function bearerToken(request: Request): string | null {
-  const match = /^Bearer\s+(\S+)\s*$/i.exec(request.headers.get('authorization') ?? '');
-  return match?.[1] ?? null;
-}
 
 function jsonError(status: number, message: string, headers: Record<string, string>): Response {
   return Response.json(
