@@ -119,6 +119,7 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
       reply('PUT', issuePath, { ...recordedIssue, ...pushed, updated_at: '2026-11-29T12:00:00Z' }),
       notes(),
       issue(pushed, '2026-11-29T12:00:00Z'),
+      issue(pushed, '2026-11-29T12:00:00Z'),
       notes(),
     ]);
     await s.pull();
@@ -156,12 +157,12 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     ]);
     await s.pull();
     const { issue: imported } = await s.linked();
-    await env.services.comments.create(s.owner, imported.id, { body: 'From Tail' });
+    const local = await env.services.comments.create(s.owner, imported.id, { body: 'From Tail' });
     await s.sync.pushIssue({ issueId: imported.id });
     await s.pull();
 
     expect(writes(s.replay.sent).map((r) => [r.method, r.path, r.body])).toEqual([
-      ['POST', notesPath, { body: 'From Tail' }],
+      ['POST', notesPath, { body: `From Tail\n\n<!-- tail:${local.id} -->` }],
     ]);
     const comments = await env.services.comments.list(s.owner, imported.id);
     expect(comments.map((c) => c.body)).toEqual(['From Tail']);

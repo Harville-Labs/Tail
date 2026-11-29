@@ -87,5 +87,6 @@ export const ISSUE_EVENT_KINDS = [
   'issue.updated',
   'comment.created',
   'sync.conflict',
+  'sync.unlinked',
 ] as const;
 export type IssueEventKind = (typeof ISSUE_EVENT_KINDS)[number];

@@ -9,6 +9,7 @@ const exchanges = recorded as Exchange[];
 const created = exchanges[0]?.body as { number: number };
 const n = String(created.number);
 const issuePath = `/repos/acme/app/issues/${n}`;
+const tailId = '0193a0d2-0000-7000-8000-00000000000a';
 const connection = { baseUrl: 'https://api.github.com', repo: 'acme/app', token: 'github_pat_x' };
 
 function replaying(steps: readonly Exchange[]) {
@@ -33,6 +34,7 @@ describe('GitHub provider against recorded responses', () => {
         state: 'open',
         labels: ['bug'],
       },
+      tailId,
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -47,7 +49,7 @@ describe('GitHub provider against recorded responses', () => {
     });
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue',
-      body: 'Steps to reproduce',
+      body: `Steps to reproduce\n\n<!-- tail:${tailId} -->`,
       labels: ['bug'],
     });
     expect(sent[0]?.authorization).toBe('token github_pat_x');
@@ -67,6 +69,7 @@ describe('GitHub provider against recorded responses', () => {
         state: 'closed',
         labels: ['bug'],
       },
+      tailId,
     });
     expect(sent.map((r) => r.method)).toEqual(['POST', 'PATCH']);
     expect(issue.fields.state).toBe('closed');
@@ -104,11 +107,11 @@ describe('GitHub provider against recorded responses', () => {
     expect(comments.map((c) => [c.issueExternalId, c.author, c.body])).toEqual([
       [n, 'acme', 'Me too'],
     ]);
-    const listed = [];
-    for await (const item of github.listIssuesUpdatedSince({ connection, since: null })) {
-      listed.push(item.externalId);
-    }
+    const page = await github.listIssuePage({ connection, since: null, page: 1, openOnly: false });
+    const listed = page.issues.map((item) => item.externalId);
     expect(listed).toContain(n);
+    expect(page.full).toBe(false);
+    expect(page.lastUpdatedAt).toBeInstanceOf(Date);
     expect(listed).toHaveLength(new Set(listed).size);
     expect(remaining()).toBe(0);
   });

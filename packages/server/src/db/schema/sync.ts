@@ -1,4 +1,11 @@
-import type { CommentId, ExternalLinkId, IntegrationId, IssueId, ProjectId } from '@tail/domain';
+import type {
+  CommentId,
+  ExternalLinkId,
+  IntegrationId,
+  IssueId,
+  PollCursor,
+  ProjectId,
+} from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -13,9 +20,23 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, updatedAt } from './columns.ts';
-import { externalLinkKind, integrationStatus, provider, pullRequestState } from './enums.ts';
+import {
+  externalLinkKind,
+  importScope,
+  integrationStatus,
+  provider,
+  pullRequestState,
+} from './enums.ts';
 import { comments, issues } from './issues.ts';
 import { projects } from './projects.ts';
+
+/** The provider's rate-limit headers from the latest response with this integration's token. */
+export type RateLimitSnapshot = {
+  limit: number;
+  remaining: number;
+  resetAt: string;
+  observedAt: string;
+};
 
 export const integrations = pgTable(
   'integrations',
@@ -34,6 +55,14 @@ export const integrations = pgTable(
     status: integrationStatus('status').notNull().default('active'),
     lastError: text('last_error'),
     lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
+    importScope: importScope('import_scope').notNull().default('open'),
+    importSince: timestamp('import_since', { withTimezone: true }),
+    pollCursor: jsonb('poll_cursor').$type<PollCursor>(),
+    lastWebhookAt: timestamp('last_webhook_at', { withTimezone: true }),
+    webhookMissedAt: timestamp('webhook_missed_at', { withTimezone: true }),
+    webhookProblem: text('webhook_problem'),
+    webhookCheckedAt: timestamp('webhook_checked_at', { withTimezone: true }),
+    rateLimit: jsonb('rate_limit').$type<RateLimitSnapshot>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

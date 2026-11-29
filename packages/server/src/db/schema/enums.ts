@@ -2,6 +2,7 @@ import {
   ALERT_DELIVERIES,
   ALERT_LEVELS,
   CHAT_PROVIDERS,
+  IMPORT_SCOPES,
   INSTANCE_ROLES,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
@@ -25,3 +26,4 @@ export const pullRequestState = pgEnum('pull_request_state', PULL_REQUEST_STATES
 export const chatProvider = pgEnum('chat_provider', CHAT_PROVIDERS);
 export const alertLevel = pgEnum('alert_level', ALERT_LEVELS);
 export const alertDelivery = pgEnum('alert_delivery', ALERT_DELIVERIES);
+export const importScope = pgEnum('import_scope', IMPORT_SCOPES);

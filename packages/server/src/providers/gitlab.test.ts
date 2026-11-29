@@ -9,6 +9,7 @@ const created = exchanges[0]?.body as { iid: number };
 const n = String(created.iid);
 const project = '/api/v4/projects/acme%2Fapp';
 const issuePath = `${project}/issues/${n}`;
+const tailId = '0193a0d2-0000-7000-8000-00000000000a';
 const connection = { baseUrl: 'https://gitlab.com', repo: 'acme/app', token: 'glpat-x' };
 
 function replaying(steps: readonly Exchange[]) {
@@ -36,6 +37,7 @@ describe('GitLab provider against recorded responses', () => {
         state: 'open',
         labels: ['bug'],
       },
+      tailId,
     });
     expect(issue).toMatchObject({
       externalId: n,
@@ -50,7 +52,7 @@ describe('GitLab provider against recorded responses', () => {
     });
     expect(sent[0]?.body).toEqual({
       title: 'Recorded issue',
-      description: 'Steps to reproduce',
+      description: `Steps to reproduce\n\n<!-- tail:${tailId} -->`,
       labels: 'bug',
     });
     expect(sent[0]?.authorization).toBe('Bearer glpat-x');
@@ -66,9 +68,13 @@ describe('GitLab provider against recorded responses', () => {
     const issue = await gitlab.createIssue({
       connection,
       fields: { title: 'Recorded closed issue', body: '', state: 'closed', labels: [] },
+      tailId,
     });
     expect(sent.map((r) => [r.method, r.body])).toEqual([
-      ['POST', { title: 'Recorded closed issue', description: '', labels: '' }],
+      [
+        'POST',
+        { title: 'Recorded closed issue', description: `\n\n<!-- tail:${tailId} -->`, labels: '' },
+      ],
       ['PUT', { state_event: 'close' }],
     ]);
     expect(issue.fields.state).toBe('closed');
@@ -110,7 +116,12 @@ describe('GitLab provider against recorded responses', () => {
       step('PUT', `${notes}/${noteId}`),
       step('GET', `${notes}?order_by=created_at&sort=asc&per_page=100&page=1`),
     ]);
-    const comment = await gitlab.createComment({ connection, issueExternalId: n, body: 'Me too' });
+    const comment = await gitlab.createComment({
+      connection,
+      issueExternalId: n,
+      body: 'Me too',
+      tailId,
+    });
     expect(comment).toMatchObject({
       externalId: noteId,
       issueExternalId: n,
@@ -138,15 +149,12 @@ describe('GitLab provider against recorded responses', () => {
     ]);
     const issue = await gitlab.getIssue({ connection, externalId: n });
     expect(issue?.fields).toMatchObject({ title: 'Recorded issue, edited', state: 'closed' });
-    const listed = [];
-    for await (const item of gitlab.listIssuesUpdatedSince({ connection, since: null })) {
-      listed.push(item.externalId);
-    }
-    expect(listed).toContain(n);
+    const page = await gitlab.listIssuePage({ connection, since: null, page: 1, openOnly: false });
+    expect(page.issues.map((item) => item.externalId)).toContain(n);
     expect(remaining()).toBe(0);
   });
 
-  test('the listing follows x-next-page and passes updated_after', async () => {
+  test('a listing page passes updated_after, the page number, and the open filter', async () => {
     const listing = step(
       'GET',
       `${project}/issues?scope=all&order_by=updated_at&sort=asc&per_page=100&page=1`,
@@ -154,26 +162,13 @@ describe('GitLab provider against recorded responses', () => {
     const [first, second] = listing.body as unknown[];
     const since = new Date('2026-11-01T00:00:00.000Z');
     const query =
-      'scope=all&order_by=updated_at&sort=asc&updated_after=2026-11-01T00%3A00%3A00.000Z&per_page=100';
+      'scope=all&order_by=updated_at&sort=asc&updated_after=2026-11-01T00%3A00%3A00.000Z&state=opened&per_page=100';
     const { gitlab, remaining } = replaying([
-      {
-        ...listing,
-        path: `${project}/issues?${query}&page=1`,
-        headers: { 'x-next-page': '2' },
-        body: [first],
-      },
-      {
-        ...listing,
-        path: `${project}/issues?${query}&page=2`,
-        headers: { 'x-next-page': '' },
-        body: [second],
-      },
+      { ...listing, path: `${project}/issues?${query}&page=2`, body: [first, second] },
     ]);
-    const listed = [];
-    for await (const item of gitlab.listIssuesUpdatedSince({ connection, since })) {
-      listed.push(item.externalId);
-    }
-    expect(listed).toHaveLength(2);
+    const page = await gitlab.listIssuePage({ connection, since, page: 2, openOnly: true });
+    expect(page.issues).toHaveLength(2);
+    expect(page.full).toBe(false);
     expect(remaining()).toBe(0);
   });
 

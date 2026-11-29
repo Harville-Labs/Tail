@@ -2,7 +2,9 @@ import {
   type ClosingSyntax,
   normalizeLabels,
   type PullRequestState,
+  readMarker,
   type SyncedFields,
+  withMarker,
 } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
@@ -11,6 +13,7 @@ import {
   type ExternalComment,
   type ExternalIssue,
   type ExternalPullRequest,
+  type IssuePage,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
@@ -95,19 +98,31 @@ function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
 }
 
 function toIssue(issue: Issue): ExternalIssue {
+  const { body, tailId } = readMarker(issue.description ?? '');
   return {
     externalId: String(issue.iid),
     number: issue.iid,
     url: issue.web_url,
     fields: {
       title: issue.title,
-      body: issue.description ?? '',
+      body,
       state: issue.state === 'opened' ? 'open' : 'closed',
       labels: normalizeLabels(issue.labels),
     },
     updatedAt: new Date(issue.updated_at),
+    tailId,
   };
 }
+
+const Hook = z.object({
+  url: z.string(),
+  alert_status: z.string().nullish(),
+  disabled_until: z.string().nullish(),
+});
+
+const PAGE_SIZE = 100;
+const RECENT_ISSUES = 50;
+const UNREADABLE = new Set<string>(['auth', 'forbidden', 'not_found']);
 
 const isSynced = (note: Note) => !note.system && !note.internal && !note.confidential;
 
@@ -117,11 +132,13 @@ function toComment(
   note: Note,
 ): ExternalComment {
   const base = connection.baseUrl.replace(/\/+$/, '');
+  const { body, tailId } = readMarker(note.body ?? '');
   return {
     externalId: String(note.id),
     issueExternalId,
     author: note.author?.username ?? 'ghost',
-    body: note.body ?? '',
+    body,
+    tailId,
     url: `${base}/${connection.repo}/-/issues/${issueExternalId}#note_${note.id}`,
     createdAt: new Date(note.created_at),
     updatedAt: new Date(note.updated_at),
@@ -172,25 +189,96 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       }
     },
 
-    async *listIssuesUpdatedSince({ connection, signal, since }) {
-      const pages = api(connection, signal).pages('/issues', {
-        scope: 'all',
-        order_by: 'updated_at',
-        sort: 'asc',
-        ...(since && { updated_after: since.toISOString() }),
+    async listIssuePage({ connection, signal, since, page, openOnly }): Promise<IssuePage> {
+      const { data } = await api(connection, signal).get('/issues', {
+        query: {
+          scope: 'all',
+          order_by: 'updated_at',
+          sort: 'asc',
+          ...(since && { updated_after: since.toISOString() }),
+          ...(openOnly && { state: 'opened' }),
+          per_page: String(PAGE_SIZE),
+          page: String(page),
+        },
       });
-      for await (const page of pages) {
-        for (const data of page) {
-          const issue = parse(Issue, data);
-          if (!issue.confidential) yield toIssue(issue);
-        }
+      if (!Array.isArray(data)) {
+        throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');
+      }
+      const rows = data.map((row) => parse(Issue, row));
+      const last = rows.at(-1);
+      return {
+        issues: rows.filter((issue) => !issue.confidential).map(toIssue),
+        lastUpdatedAt: last ? new Date(last.updated_at) : null,
+        full: rows.length === PAGE_SIZE,
+      };
+    },
+
+    async listRecentIssues({ connection, signal }) {
+      const { data } = await api(connection, signal).get('/issues', {
+        query: {
+          scope: 'all',
+          order_by: 'created_at',
+          sort: 'desc',
+          per_page: String(RECENT_ISSUES),
+        },
+      });
+      if (!Array.isArray(data)) {
+        throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');
+      }
+      return data
+        .map((row) => parse(Issue, row))
+        .filter((issue) => !issue.confidential)
+        .map(toIssue);
+    },
+
+    async checkRepository({ connection, signal }) {
+      try {
+        await api(connection, signal).get('');
+      } catch (error) {
+        if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+        throw new ProviderError(
+          'repository_not_found',
+          `GitLab has no project ${connection.repo} that this token can see. It was deleted, moved, or the token lost access. Fix that or save a new token, then resume sync.`,
+          { cause: error },
+        );
       }
     },
 
-    async createIssue({ connection, signal, fields }) {
+    async getWebhookStatus({ connection, signal, url }) {
+      let hooks: unknown;
+      try {
+        ({ data: hooks } = await api(connection, signal).get('/hooks'));
+      } catch (error) {
+        if (error instanceof ProviderError && UNREADABLE.has(error.kind))
+          return { state: 'unknown' };
+        throw error;
+      }
+      if (!Array.isArray(hooks)) return { state: 'unknown' };
+      const hook = hooks.map((row) => parse(Hook, row)).find((h) => h.url === url);
+      if (!hook) return { state: 'problem', detail: `No webhook on GitLab points at ${url}.` };
+      const until = hook.disabled_until ? new Date(hook.disabled_until) : null;
+      if (hook.alert_status === 'disabled') {
+        return {
+          state: 'problem',
+          detail: 'GitLab disabled the webhook after repeated failed deliveries.',
+        };
+      }
+      if (hook.alert_status === 'temporarily_disabled' || (until && until > new Date())) {
+        return {
+          state: 'problem',
+          detail: `GitLab paused the webhook after failed deliveries${until ? ` until ${until.toISOString()}` : ''}.`,
+        };
+      }
+      return { state: 'ok' };
+    },
+
+    async createIssue({ connection, signal, fields, tailId }) {
       const client = api(connection, signal);
       const { state, ...open } = fields;
-      const { data } = await client.post('/issues', issueBody(open));
+      const { data } = await client.post(
+        '/issues',
+        issueBody({ ...open, body: withMarker(open.body, tailId) }),
+      );
       const created = toIssue(parse(Issue, data));
       if (state === 'open') return created;
       const { data: closed } = await client.put(iidPath(created.externalId), {
@@ -251,9 +339,9 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       return comments;
     },
 
-    async createComment({ connection, signal, issueExternalId, body }) {
+    async createComment({ connection, signal, issueExternalId, body, tailId }) {
       const { data } = await api(connection, signal).post(`${iidPath(issueExternalId)}/notes`, {
-        body,
+        body: withMarker(body, tailId),
       });
       return toComment(connection, issueExternalId, parse(Note, data));
     },

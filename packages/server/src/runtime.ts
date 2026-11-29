@@ -13,6 +13,7 @@ import { type Jobs, startJobs } from './jobs/index.ts';
 import { createEmail, type Email, enqueueAccountEmail } from './mail/email.ts';
 import { smtpMailer } from './mail/transport.ts';
 import { withAttachmentLinks } from './providers/attachment-links.ts';
+import { meteredFetch } from './providers/metered-fetch.ts';
 import { createProviders } from './providers/registry.ts';
 import { createRateLimiter, type RateLimiter } from './rate-limit.ts';
 import { createServices, type Services } from './services/index.ts';
@@ -59,10 +60,8 @@ export async function startRuntime(options: {
   });
   const blobs = createBlobStore(config.storage);
   const services = createServices({ db, jobs, secrets, auth, config, blobs });
-  const providers = withAttachmentLinks(
-    createProviders({ fetch: globalThis.fetch }),
-    config.origin,
-  );
+  const metered = meteredFetch({ fetch: globalThis.fetch });
+  const providers = withAttachmentLinks(createProviders({ fetch: metered.fetch }), config.origin);
   const slack = createSlackApi({ apiUrl: config.slackApiUrl });
   return {
     config,
@@ -70,7 +69,16 @@ export async function startRuntime(options: {
     jobs,
     services,
     secrets,
-    sync: createSync({ db, jobs, services, secrets, providers }),
+    sync: createSync({
+      db,
+      jobs,
+      services,
+      secrets,
+      providers,
+      config,
+      origin: config.origin,
+      budget: metered.budget,
+    }),
     notify: createNotify({
       db,
       secrets,

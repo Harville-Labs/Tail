@@ -1,41 +1,71 @@
 import { normalizeLabels, type SyncedFields } from '@tail/domain';
-import type {
-  ExternalComment,
-  ExternalIssue,
-  ExternalPullRequest,
-  IssueProvider,
+import {
+  type ExternalComment,
+  type ExternalIssue,
+  type ExternalPullRequest,
+  type IssueProvider,
   ProviderError,
+  type WebhookStatus,
 } from '../providers/types.ts';
 
 type PullRequestInput = Partial<Omit<ExternalPullRequest, 'externalId' | 'number' | 'url'>>;
 
 type Write = 'createIssue' | 'updateIssue' | 'createComment' | 'updateComment';
 
-/** An in-memory provider for sync tests. The webhook secret is sent as the signature. */
-export function fakeProvider() {
+/**
+ * An in-memory provider for sync tests. The webhook secret is sent as the signature. Listings
+ * page `pageSize` issues at a time, so checkpointed polls are exercised with few issues.
+ */
+export function fakeProvider(options: { pageSize?: number } = {}) {
+  const pageSize = options.pageSize ?? 100;
   const issues = new Map<string, ExternalIssue>();
   const comments = new Map<string, ExternalComment[]>();
   const pullRequests = new Map<string, ExternalPullRequest>();
   const writes: { kind: Write; externalId: string }[] = [];
   let pullRequestsForbidden: ProviderError | null = null;
+  let repositoryGone = false;
+  let webhookStatus: WebhookStatus = { state: 'unknown' };
   let nextNumber = 1;
   let nextComment = 1000;
   let failWith: ProviderError | null = null;
+  let clock = 0;
 
-  function store(number: number, fields: SyncedFields, updatedAt: Date): ExternalIssue {
+  /** Strictly increasing times, so two edits never share an update time. */
+  function tick(at?: Date): Date {
+    clock = Math.max(clock + 1, at?.getTime() ?? Date.now());
+    return new Date(clock);
+  }
+
+  function store(
+    number: number,
+    fields: SyncedFields,
+    updatedAt: Date,
+    tailId: string | null = null,
+  ): ExternalIssue {
     const issue: ExternalIssue = {
       externalId: String(number),
       number,
       url: `https://github.example/acme/app/issues/${number}`,
       fields: { ...fields, labels: normalizeLabels(fields.labels) },
       updatedAt,
+      tailId,
     };
     issues.set(issue.externalId, issue);
     return issue;
   }
 
-  function addComment(issueExternalId: string, body: string, author: string): ExternalComment {
-    const now = new Date();
+  function touch(issueExternalId: string, at: Date) {
+    const issue = issues.get(issueExternalId);
+    if (issue) issues.set(issueExternalId, { ...issue, updatedAt: at });
+  }
+
+  function addComment(
+    issueExternalId: string,
+    body: string,
+    author: string,
+    tailId: string | null = null,
+  ): ExternalComment {
+    const now = tick();
     const comment: ExternalComment = {
       externalId: String(nextComment++),
       issueExternalId,
@@ -44,14 +74,25 @@ export function fakeProvider() {
       url: `https://github.example/acme/app/issues/${issueExternalId}#comment`,
       createdAt: now,
       updatedAt: now,
+      tailId,
     };
     comments.set(issueExternalId, [...(comments.get(issueExternalId) ?? []), comment]);
+    touch(issueExternalId, now);
     return comment;
   }
 
   function check() {
     if (failWith) throw failWith;
+    if (repositoryGone) throw new ProviderError('not_found', 'The fake repository is gone.');
   }
+
+  function requireIssue(externalId: string) {
+    if (!issues.has(externalId))
+      throw new ProviderError('not_found', `No fake issue ${externalId}.`);
+  }
+
+  const byUpdate = (a: ExternalIssue, b: ExternalIssue) =>
+    a.updatedAt.getTime() - b.updatedAt.getTime() || a.number - b.number;
 
   const provider: IssueProvider = {
     kind: 'github',
@@ -69,27 +110,48 @@ export function fakeProvider() {
         : { kind: 'issue', externalId: body.issue };
     },
     async getIssue({ externalId }) {
-      check();
-      return issues.get(externalId) ?? null;
+      if (failWith) throw failWith;
+      return repositoryGone ? null : (issues.get(externalId) ?? null);
     },
-    async *listIssuesUpdatedSince({ since }) {
+    async listIssuePage({ since, page, openOnly }) {
       check();
-      for (const issue of issues.values()) {
-        if (!since || issue.updatedAt >= since) yield issue;
+      const matching = [...issues.values()]
+        .filter((issue) => !since || issue.updatedAt >= since)
+        .filter((issue) => !openOnly || issue.fields.state === 'open')
+        .sort(byUpdate);
+      const rows = matching.slice((page - 1) * pageSize, page * pageSize);
+      return {
+        issues: rows,
+        lastUpdatedAt: rows.at(-1)?.updatedAt ?? null,
+        full: rows.length === pageSize,
+      };
+    },
+    async listRecentIssues() {
+      check();
+      return [...issues.values()].sort((a, b) => b.number - a.number).slice(0, 50);
+    },
+    async checkRepository() {
+      if (repositoryGone) {
+        throw new ProviderError('repository_not_found', 'The fake repository was deleted.');
       }
     },
-    async createIssue({ fields }) {
+    async getWebhookStatus() {
       check();
-      const issue = store(nextNumber++, fields, new Date());
+      return webhookStatus;
+    },
+    async createIssue({ fields, tailId }) {
+      check();
+      const issue = store(nextNumber++, fields, tick(), tailId);
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return issue;
     },
     async updateIssue({ externalId, patch }) {
       check();
-      const current = issues.get(externalId);
-      if (!current) throw new Error(`No fake issue ${externalId}`);
+      requireIssue(externalId);
+      const current = issues.get(externalId) as ExternalIssue;
       writes.push({ kind: 'updateIssue', externalId });
-      return store(current.number, { ...current.fields, ...patch }, new Date());
+      const tailId = patch.body === undefined ? current.tailId : null;
+      return store(current.number, { ...current.fields, ...patch }, tick(), tailId);
     },
     async getPullRequest({ externalId }) {
       check();
@@ -104,11 +166,13 @@ export function fakeProvider() {
     },
     async listComments({ issueExternalId }) {
       check();
+      requireIssue(issueExternalId);
       return comments.get(issueExternalId) ?? [];
     },
-    async createComment({ issueExternalId, body }) {
+    async createComment({ issueExternalId, body, tailId }) {
       check();
-      const comment = addComment(issueExternalId, body, 'tail-bot');
+      requireIssue(issueExternalId);
+      const comment = addComment(issueExternalId, body, 'tail-bot', tailId);
       writes.push({ kind: 'createComment', externalId: comment.externalId });
       return comment;
     },
@@ -120,19 +184,27 @@ export function fakeProvider() {
   return {
     provider,
     issues,
+    comments,
     writes,
     /** An issue someone opened on the provider. */
-    open(fields: Partial<SyncedFields> & { title: string }, updatedAt = new Date()) {
+    open(fields: Partial<SyncedFields> & { title: string }, updatedAt?: Date) {
       const full = { body: '', state: 'open' as const, labels: [], ...fields };
-      return store(nextNumber++, full, updatedAt);
+      return store(nextNumber++, full, tick(updatedAt));
     },
-    /** An edit someone made on the provider at `updatedAt`. */
-    edit(externalId: string, patch: Partial<SyncedFields>, updatedAt = new Date()) {
+    /** An edit someone made on the provider. */
+    edit(externalId: string, patch: Partial<SyncedFields>, updatedAt?: Date) {
       const current = issues.get(externalId);
       if (!current) throw new Error(`No fake issue ${externalId}`);
-      return store(current.number, { ...current.fields, ...patch }, updatedAt);
+      const tailId = patch.body === undefined ? current.tailId : null;
+      return store(current.number, { ...current.fields, ...patch }, tick(updatedAt), tailId);
     },
-    comment: addComment,
+    /** Someone deleted or transferred the issue. */
+    remove(externalId: string) {
+      issues.delete(externalId);
+      comments.delete(externalId);
+    },
+    comment: (issueExternalId: string, body: string, author: string) =>
+      addComment(issueExternalId, body, author),
     pullRequests,
     /** A pull request someone opened or changed on the provider; numbers start at 100. */
     pullRequest(number: number, fields: PullRequestInput = {}) {
@@ -144,7 +216,7 @@ export function fakeProvider() {
         state: 'open',
         issueUrlPrefix: 'https://github.example/acme/app/issues/',
         ...current,
-        updatedAt: new Date(),
+        updatedAt: tick(),
         ...fields,
         externalId: String(number),
         number,
@@ -158,6 +230,12 @@ export function fakeProvider() {
     },
     fail(error: ProviderError | null) {
       failWith = error;
+    },
+    deleteRepository() {
+      repositoryGone = true;
+    },
+    setWebhookStatus(status: WebhookStatus) {
+      webhookStatus = status;
     },
   };
 }

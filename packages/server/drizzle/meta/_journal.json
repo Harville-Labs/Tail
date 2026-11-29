@@ -50,6 +50,13 @@
       "when": 1795952987569,
       "tag": "0006_shared_rate_limits_and_notify_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795953774517,
+      "tag": "0007_sync_recovery",
+      "breakpoints": true
     }
   ]
 }

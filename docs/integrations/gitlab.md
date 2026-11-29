@@ -28,9 +28,10 @@ Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/
 - **Project path**: the path after the host, like `group/project` or `group/subgroup/project`.
 - **Project access token**: the token from step 1. Tail encrypts it with `TAIL_SECRET_KEY` before storing it.
 - **GitLab URL**: leave empty for gitlab.com. For self-managed GitLab, use the address you open GitLab at, like `https://gitlab.example.com`, or `https://example.com/gitlab` when GitLab is served under a path. Tail adds `/api/v4` itself.
-- **Create issues made in Tail on GitLab too**: when on, every issue created in Tail is also opened on GitLab. Issues opened on GitLab are always imported.
+- **Import**: which GitLab issues come into Tail. **Open issues only** (the default), **Issues updated since a date**, or **All issues, open and closed**. Issues that are already linked always sync, so an imported issue that is later closed stays in step.
+- **Create issues made in Tail on GitLab too**: when on, every issue created in Tail is also opened on GitLab. Each one carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
 
-Tail checks the project right away and then every 5 minutes. The first check imports every issue in the project, open and closed, with its comments.
+Tail checks the project right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments.
 
 ## 3. Add the webhook on GitLab
 
@@ -41,7 +42,7 @@ Webhooks make changes on GitLab reach Tail within seconds instead of at the next
 - **Trigger**: **Work item events** (called **Issues events** on older GitLab versions), **Comments**, and **Merge request events**. Leave the confidential events off; Tail ignores them.
 - **Enable SSL verification**: on.
 
-Tail answers a delivery it queued with `202`, and one it ignores (a merge request comment, a confidential issue, a system note) with `200`. A wrong secret token gets `401` and an unknown integration id gets `404`. GitLab disables a webhook for a while after four failed deliveries in a row, and for good after forty, so fix a `401` or `404` soon and then re-enable the webhook with **Test**.
+Tail answers a delivery it queued with `202`, and one it ignores (a merge request comment, a confidential issue, a system note) with `200`. A wrong secret token gets `401` and an unknown integration id gets `404`. GitLab disables a webhook for a while after four failed deliveries in a row, and for good after forty, so fix a `401` or `404` soon and then re-enable the webhook with **Test**. Tail notices a disabled webhook from what the poll finds, and, when the token's role is Maintainer or higher, from GitLab's webhook settings, and shows it on the integration settings.
 
 ## What to expect
 
@@ -50,9 +51,11 @@ Tail answers a delivery it queued with `202`, and one it ignores (a merge reques
 - **Edits on both sides** to different fields keep both edits. When both sides change the same field, the later edit wins, and the issue's activity shows a `sync.conflict` event with both values (the description's text is not copied into the event).
 - **Comments** are copied both ways when they are created. Editing a comment after it synced is not carried across, since Tail comments cannot be edited.
 - **Confidential issues** are not imported. An issue made confidential after it synced stops syncing; the Tail copy stays as it was.
-- **Lost edit window**: GitLab has no conditional update, so an edit made on GitLab in the second between Tail reading an issue and writing it can be overwritten without a conflict event. Tail writes only the fields that changed in Tail, so only a same-field edit is at risk.
+- **Edits a second apart**: GitLab has no conditional update. Tail re-reads an issue before and after writing it and merges again if it changed, recording a `sync.conflict` event. Only a same-field edit that lands in the round trip between that re-read and the write can be overwritten without one.
 - **Attachments** can't be uploaded through the GitLab API, so synced bodies and comments link to the file in Tail. Readers on GitLab need a Tail account that can see the issue to open it.
-- **Pausing** stops all sync. Resuming checks the project and pushes issues that changed in Tail while paused.
+- **Pausing** stops all sync. Unpausing checks the project and pushes issues that changed in Tail while paused.
+- **Resync now** runs the check at once; **Full resync** re-reads every issue in the import scope. What happens during outages, and how long until both sides agree again, is in [recovery.md](recovery.md).
+- **Deleted or transferred issues** are unlinked, with a line in the Tail issue's activity. The Tail issue stays.
 - **Removing** the integration deletes its links. Issues and comments stay on both sides.
 
 ## Merge request links
@@ -77,9 +80,12 @@ Each move shows in the issue's activity as the integration's, naming the merge r
 
 The integration's settings show its status and last error.
 
-- **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token; saving restarts sync.
+- **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
 - **"GitLab returned HTTP 404"** on every check: the project path is wrong, or the token's bot or account is not a member of the project.
 - **"GitLab refused to show merge requests"**: merge requests are turned off on the project, or the token's role can't read them. Issues keep syncing.
 - **Webhook deliveries fail with 401**: the secret token on GitLab does not match the webhook secret on Tail's settings page.
 - **Webhook deliveries fail with 404**: the URL's integration id is wrong, or the integration was removed.
-- **Rate limited or GitLab unavailable**: the job is retried; the error clears after the next successful check.
+- **Rate limited**: the job waits until the limit resets, and the error says when sync continues. The settings page shows the requests left. Tail keeps the last tenth of the budget in reserve, and polls use conditional requests, so an idle integration costs almost nothing.
+- **GitLab unavailable**: jobs retry with backoff for about 16 minutes, then the next check catches up.
+- **Stopped, "GitLab has no project …"**: it was deleted, renamed, or moved, or the token lost access. Links are kept. Fix it or save a new token, then press **Resume**.
+- **Webhooks are not arriving**: the settings page says why and lists the fix steps. Tail polls every minute until a delivery arrives.

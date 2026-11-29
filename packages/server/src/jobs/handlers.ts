@@ -1,14 +1,37 @@
+import { webhookHealth } from '@tail/domain';
 import { integrations } from '../db/schema/index.ts';
 import type { Runtime } from '../runtime.ts';
 import { schedulePoll } from '../services/integrations.ts';
+import type { Sync } from '../sync/index.ts';
+import type { JobHandler, JobName } from './index.ts';
 
-/** Registers every job handler with the queue. Sync and notification handlers are added here. */
+export const SYNC_JOBS = [
+  'sync.pull-issue',
+  'sync.push-issue',
+  'sync.link-pull-request',
+  'sync.poll',
+] as const satisfies readonly JobName[];
+export type SyncJobName = (typeof SYNC_JOBS)[number];
+export type SyncJobHandlers = { [N in SyncJobName]: JobHandler<N> };
+
+/** What runs each sync job. The worker and the convergence harness both dispatch through this. */
+export function syncJobHandlers(sync: Sync): SyncJobHandlers {
+  return {
+    'sync.pull-issue': (payload) => sync.pullIssue(payload),
+    'sync.push-issue': (payload) => sync.pushIssue(payload),
+    'sync.link-pull-request': (payload) => sync.linkPullRequest(payload),
+    'sync.poll': (payload) => sync.poll(payload),
+  };
+}
+
+/** Registers every job handler with the queue and schedules each integration's poll. */
 export async function registerHandlers(runtime: Runtime): Promise<void> {
-  const { db, jobs, sync, notify, email } = runtime;
-  await jobs.work('sync.pull-issue', (payload) => sync.pullIssue(payload));
-  await jobs.work('sync.push-issue', (payload) => sync.pushIssue(payload));
-  await jobs.work('sync.link-pull-request', (payload) => sync.linkPullRequest(payload));
-  await jobs.work('sync.poll', (payload) => sync.poll(payload));
+  const { db, jobs, notify, email } = runtime;
+  const sync = syncJobHandlers(runtime.sync);
+  await jobs.work('sync.pull-issue', sync['sync.pull-issue']);
+  await jobs.work('sync.push-issue', sync['sync.push-issue']);
+  await jobs.work('sync.link-pull-request', sync['sync.link-pull-request']);
+  await jobs.work('sync.poll', sync['sync.poll']);
   await jobs.work('notify.issue', (payload) => notify.issue(payload));
   await jobs.work('attachments.cleanup', async () => {
     await runtime.services.attachments.cleanup();
@@ -24,7 +47,15 @@ export async function registerHandlers(runtime: Runtime): Promise<void> {
   } else {
     await jobs.unschedule('email.digest-tick', 'digest');
   }
-  for (const row of await db.select({ id: integrations.id }).from(integrations)) {
-    await schedulePoll(jobs, row.id);
+  const rows = await db
+    .select({
+      id: integrations.id,
+      lastWebhookAt: integrations.lastWebhookAt,
+      webhookMissedAt: integrations.webhookMissedAt,
+      webhookProblem: integrations.webhookProblem,
+    })
+    .from(integrations);
+  for (const row of rows) {
+    await schedulePoll(jobs, row.id, webhookHealth(row).state === 'degraded');
   }
 }

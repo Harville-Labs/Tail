@@ -8,7 +8,10 @@ import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../te
 import { fakeProvider } from './fake-provider.ts';
 import { createSync } from './index.ts';
 
-async function setup(env: TestDb, options: { pushNewIssues?: boolean } = {}) {
+async function setup(
+  env: TestDb,
+  options: { pushNewIssues?: boolean; importScope?: 'open' | 'all' } = {},
+) {
   const owner = await createUser(env.db, { name: 'Owner' });
   const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
   const { integration, webhookSecret } = await env.services.integrations.create(owner, project.id, {
@@ -207,7 +210,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
 
   test('a poll imports what changed and records when it ran', async () => {
     const env = t();
-    const s = await setup(env);
+    const s = await setup(env, { importScope: 'all' });
     s.fake.open({ title: 'One' });
     s.fake.open({ title: 'Two', state: 'closed' });
     await s.sync.poll({ integrationId: s.integration.id });

@@ -1,4 +1,4 @@
-import { IntegrationId } from '@tail/domain';
+import { ImportScope, IntegrationId } from '@tail/domain';
 import { CreateIntegrationInput, parseInput } from '@tail/server/services';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
@@ -22,6 +22,8 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
   };
 };
 
+const NO_VALUES = { provider: '', repo: '', baseUrl: '', importScope: '', importSince: '' };
+
 function integrationId(form: FormData) {
   return IntegrationId.parse(formText(form, 'id'));
 }
@@ -34,6 +36,8 @@ export const actions: Actions = {
       provider: formText(form, 'provider'),
       repo: formText(form, 'repo'),
       baseUrl: formText(form, 'baseUrl'),
+      importScope: formText(form, 'importScope'),
+      importSince: formText(form, 'importSince'),
     };
     const { services } = await runtime();
     try {
@@ -43,6 +47,8 @@ export const actions: Actions = {
         repo: values.repo,
         token: formText(form, 'token'),
         pushNewIssues: formText(form, 'pushNewIssues') === 'on',
+        importScope: parseInput(ImportScope, values.importScope || 'open'),
+        ...(values.importSince && { importSince: values.importSince }),
         ...(values.baseUrl.trim() && { baseUrl: values.baseUrl.trim() }),
       });
     } catch (caught) {
@@ -63,9 +69,35 @@ export const actions: Actions = {
         ...(token && { token }),
       });
     } catch (caught) {
-      return failAction(caught, { provider: '', repo: '', baseUrl: '' });
+      return failAction(caught, NO_VALUES);
     }
     return { updated: true };
+  },
+
+  resume: async ({ locals, request, url }) => {
+    const actor = requireSession(locals, url);
+    const form = await request.formData();
+    const { services } = await runtime();
+    try {
+      await services.integrations.resume(actor, integrationId(form));
+    } catch (caught) {
+      return failAction(caught, NO_VALUES);
+    }
+    return { resumed: true };
+  },
+
+  resync: async ({ locals, request, url }) => {
+    const actor = requireSession(locals, url);
+    const form = await request.formData();
+    const { services } = await runtime();
+    try {
+      await services.integrations.resync(actor, integrationId(form), {
+        full: formText(form, 'full') === 'true',
+      });
+    } catch (caught) {
+      return failAction(caught, NO_VALUES);
+    }
+    return { resynced: true };
   },
 
   remove: async ({ locals, request, url }) => {
@@ -75,7 +107,7 @@ export const actions: Actions = {
     try {
       await services.integrations.remove(actor, integrationId(form));
     } catch (caught) {
-      return failAction(caught, { provider: '', repo: '', baseUrl: '' });
+      return failAction(caught, NO_VALUES);
     }
     return { removed: true };
   },
