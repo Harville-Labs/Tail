@@ -253,18 +253,31 @@ export function findMentions(
 
 export const DigestHour = z.number().int().min(0).max(23);
 
+const SUPPORTED_TIME_ZONES: ReadonlySet<string> = new Set([
+  ...Intl.supportedValuesOf('timeZone'),
+  'UTC',
+]);
+
+/**
+ * Whether a zone is one the runtime lists in `Intl.supportedValuesOf('timeZone')`, directly or
+ * as an alias of a listed zone (browsers and servers can name the same zone differently, like
+ * Europe/Kiev and Europe/Kyiv).
+ */
+export function isSupportedTimeZone(zone: string): boolean {
+  if (SUPPORTED_TIME_ZONES.has(zone)) return true;
+  try {
+    const canonical = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions();
+    return SUPPORTED_TIME_ZONES.has(canonical.timeZone);
+  } catch {
+    return false;
+  }
+}
+
 export const TimeZone = z
   .string()
   .trim()
   .min(1)
-  .refine((zone) => {
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone: zone });
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'must be an IANA time zone, such as Europe/Berlin');
+  .refine(isSupportedTimeZone, 'must be an IANA time zone, such as Europe/Berlin');
 
 /** The local date (YYYY-MM-DD) and hour at `now` in `timeZone`. */
 export function localClock(now: Date, timeZone: string): { date: string; hour: number } {

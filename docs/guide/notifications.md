@@ -34,6 +34,8 @@ The rules that always hold:
 
 Someone who picks **Daily digest** gets one email a day at the hour they choose in their time zone, listing everything since the last digest. The worker checks every 15 minutes, so a digest goes out within 15 minutes of the hour, and one missed while the worker was down goes out when it comes back that day. No digest is sent on a day with nothing to report.
 
+Pick the time zone from the list, which you can search by city or region. Each zone shows its current offset from UTC. Until you save one, the form suggests the zone your browser reports.
+
 ## Chat
 
 Slack channels and Discord webhooks are set per project by maintainers, not per person. See [Slack](../integrations/slack.md) and [Discord](../integrations/discord.md).
