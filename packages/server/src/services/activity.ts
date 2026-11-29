@@ -2,6 +2,7 @@ import {
   type Actor,
   actorRef,
   alertActivity,
+  type BulkActionId,
   type IssueEventId,
   type IssueEventKind,
   type IssueId,
@@ -22,6 +23,11 @@ export type IssueActivity = {
   actor: Actor | SystemActor;
   kind: IssueEventKind;
   payload: Record<string, unknown>;
+  /**
+   * The bulk action this event is part of. Its live update and its fan-out to inboxes and email
+   * happen once for the whole action (`services/bulk.ts`), not once per event.
+   */
+  bulkActionId?: BulkActionId | undefined;
 };
 
 /**
@@ -55,14 +61,23 @@ export async function recordActivity(
   const actor = actorRef(activity.actor);
   const [row] = await tx
     .insert(issueEvents)
-    .values({ issueId: activity.issueId, actor, kind: activity.kind, payload: activity.payload })
+    .values({
+      issueId: activity.issueId,
+      actor,
+      kind: activity.kind,
+      payload: activity.payload,
+      bulkActionId: activity.bulkActionId ?? null,
+    })
     .returning({ id: issueEvents.id });
   if (!row) throw new Error('Inserting the issue event returned no row.');
-  await announceChange(tx, activity.issueId);
-  await announceRelated(tx, activity.issueId);
+  const bulk = activity.bulkActionId !== undefined;
+  if (!bulk) {
+    await announceChange(tx, activity.issueId);
+    await announceRelated(tx, activity.issueId);
+  }
   const chat = chatNotice(activity);
   if (chat) await notifyChat(tx, ctx.jobs, activity.projectId, activity.issueId, chat.event);
-  if (alertActivity({ kind: activity.kind, actor, payload: activity.payload }, null)) {
+  if (!bulk && alertActivity({ kind: activity.kind, actor, payload: activity.payload }, null)) {
     await ctx.jobs.enqueue('issue-event.fan-out', { eventId: row.id }, { tx });
   }
   return row.id;

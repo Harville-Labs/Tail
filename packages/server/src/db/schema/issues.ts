@@ -1,8 +1,10 @@
 import type {
   ActorRef,
+  BulkActionId,
   CommentId,
   CycleId,
   ExternalAuthor,
+  FieldDiff,
   IssueEventId,
   IssueEventKind,
   IssueId,
@@ -151,6 +153,33 @@ export const comments = pgTable(
   (t) => [index('comments_issue_idx').on(t.issueId, t.createdAt)],
 );
 
+/**
+ * One bulk action: who changed which fields on which issues, kept so the fan-out can group its
+ * events and Undo can revert exactly those fields.
+ */
+export const bulkActions = pgTable(
+  'bulk_actions',
+  {
+    id: id().$type<BulkActionId>(),
+    projectId: uuid('project_id')
+      .$type<ProjectId>()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    actor: jsonb('actor').$type<ActorRef>().notNull(),
+    kind: text('kind').$type<'update' | 'delete' | 'undo'>().notNull(),
+    /** What changed, as phrases like "status to Done", for the inbox and email. */
+    phrases: text('phrases').array().notNull(),
+    /** Each changed issue and its field diff, in the order applied. */
+    items: jsonb('items').$type<{ issueId: IssueId; diff: FieldDiff }[]>().notNull(),
+    undoOf: uuid('undo_of')
+      .$type<BulkActionId>()
+      .references((): AnyPgColumn => bulkActions.id, { onDelete: 'set null' }),
+    undoneAt: timestamp('undone_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('bulk_actions_project_idx').on(t.projectId, t.createdAt)],
+);
+
 export const issueEvents = pgTable(
   'issue_events',
   {
@@ -162,7 +191,14 @@ export const issueEvents = pgTable(
     actor: jsonb('actor').$type<ActorRef>().notNull(),
     kind: text('kind').$type<IssueEventKind>().notNull(),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    /** The bulk action this event is part of; its fan-out is grouped with the others. */
+    bulkActionId: uuid('bulk_action_id')
+      .$type<BulkActionId>()
+      .references(() => bulkActions.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
-  (t) => [index('issue_events_issue_idx').on(t.issueId, t.createdAt)],
+  (t) => [
+    index('issue_events_issue_idx').on(t.issueId, t.createdAt),
+    index('issue_events_bulk_idx').on(t.bulkActionId).where(sql`bulk_action_id is not null`),
+  ],
 );

@@ -11,6 +11,7 @@ export const ACTIONS = [
   'issue.edit_own',
   'issue.edit',
   'issue.triage',
+  'view.manage_shared',
   'label.manage',
   'status.manage',
   'milestone.manage',
@@ -37,7 +38,7 @@ export function scopeFor(action: Action): ApiScope {
 
 const VIEWER: readonly Action[] = ['issue.read', 'comment.read'];
 const REPORTER: readonly Action[] = [...VIEWER, 'issue.create', 'comment.create', 'issue.edit_own'];
-const MEMBER: readonly Action[] = [...REPORTER, 'issue.edit', 'issue.triage'];
+const MEMBER: readonly Action[] = [...REPORTER, 'issue.edit', 'issue.triage', 'view.manage_shared'];
 const MAINTAINER: readonly Action[] = [
   ...MEMBER,
   'label.manage',

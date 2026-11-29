@@ -4,26 +4,22 @@ import Search from '@lucide/svelte/icons/search';
 import X from '@lucide/svelte/icons/x';
 import { Button, DropdownMenu, Input } from '@sivir-ui/svelte';
 import {
-  cycleLabel,
-  type IssuePriority,
-  type IssueType,
-  type ProjectStatus,
-  type StatusId,
-} from '@tail/domain';
-import {
   activeFilterCount,
   type CycleFilter,
-  DUE_LABELS,
+  cycleLabel,
   type DueFilter,
   EMPTY_FILTERS,
   filtersToSearch,
   type IssueFilters,
+  type IssuePriority,
   type IssueSort,
   type IssueState,
-  SHAPE_OPTIONS,
+  type IssueType,
+  type ProjectStatus,
   type Shape,
-  toggle,
-} from '#lib/filters.ts';
+  type StatusId,
+} from '@tail/domain';
+import { DUE_LABELS, SHAPE_OPTIONS, toggle } from '#lib/filters.ts';
 import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
@@ -59,7 +55,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 function apply(next: IssueFilters) {
   clearTimeout(timer);
-  void goto(`${page.url.pathname}${filtersToSearch(next)}`, {
+  void goto(`${page.url.pathname}${filtersToSearch(next, page.url.searchParams)}`, {
     replace: true,
     reset: false,
   });

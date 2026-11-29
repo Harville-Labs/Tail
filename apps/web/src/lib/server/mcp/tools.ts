@@ -19,6 +19,7 @@ import {
 import { registerInboxTools } from './inbox-tools.ts';
 import { assigneeId, labelIds, projectByKey, type ToolContext } from './lookup.ts';
 import { registerRelationTools } from './relation-tools.ts';
+import { registerViewTools } from './view-tools.ts';
 
 const projectKey = z.string().min(2).max(10).describe('Project key, like TAIL.');
 const issueKey = z.string().min(3).max(24).describe('Issue key, like TAIL-12.');
@@ -408,17 +409,23 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
 /** Registers the tools this actor may use. A read-only token sees only the read tools. */
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   registerReadTools(server, ctx);
+  const change = {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  };
   if (ctx.actor.scopes.includes('write')) {
     registerWriteTools(server, ctx);
-    registerRelationTools(server, ctx, respond, {
-      change: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      },
-    });
+    registerRelationTools(server, ctx, respond, { change });
   }
+  registerViewTools(
+    server,
+    ctx,
+    respond,
+    { read: READ, change },
+    ctx.actor.scopes.includes('write'),
+  );
   registerAttachmentTools(server, ctx, respond, { read: READ, add: ADD });
   registerInboxTools(server, ctx, respond, { read: READ });
 }

@@ -78,3 +78,13 @@ export function isSetParentKey(event: KeyInput & { shiftKey: boolean }): boolean
     !isTyping(event.target)
   );
 }
+
+/** Selection shortcuts on the issue list. */
+export const LIST_SHORTCUTS: { keys: string[]; label: string }[] = [
+  { keys: ['X'], label: 'Select or deselect the focused issue (on the issue list)' },
+  {
+    keys: ['Shift', 'X'],
+    label: 'Select every issue from the last one you chose to the focused one',
+  },
+  { keys: ['Esc'], label: 'Clear the selection' },
+];

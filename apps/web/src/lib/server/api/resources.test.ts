@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { JobPayload } from '@tail/server';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
-import { IssueDetail, Relations } from './relation-schemas.ts';
+import { IssueDetail } from './relation-schemas.ts';
 import {
   addIssueRepository,
   createComment,

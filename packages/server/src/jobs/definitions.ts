@@ -1,4 +1,5 @@
 import {
+  BulkActionId,
   EmailAlertId,
   IntegrationId,
   IssueEventId,
@@ -18,6 +19,7 @@ export type JobPayloads = {
   'notify.issue': { issueId: IssueId; event?: NotificationEvent | undefined };
   'attachments.cleanup': Record<string, never>;
   'issue-event.fan-out': { eventId: IssueEventId };
+  'bulk-action.fan-out': { bulkActionId: BulkActionId };
   'inbox.cleanup': Record<string, never>;
   'cycles.tick': Record<string, never>;
   'email.deliver': { alertId: EmailAlertId };
@@ -41,6 +43,7 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
   'notify.issue': z.object({ issueId: IssueId, event: NotificationEvent.optional() }),
   'attachments.cleanup': z.strictObject({}),
   'issue-event.fan-out': z.object({ eventId: IssueEventId }),
+  'bulk-action.fan-out': z.object({ bulkActionId: BulkActionId }),
   'inbox.cleanup': z.strictObject({}),
   'cycles.tick': z.strictObject({}),
   'email.deliver': z.object({ alertId: EmailAlertId }),
@@ -68,6 +71,7 @@ export const QUEUE_OPTIONS: Partial<Record<JobName, typeof MAIL_RETRIES>> = {
   'email.digest': MAIL_RETRIES,
   'email.send': MAIL_RETRIES,
   'issue-event.fan-out': { ...MAIL_RETRIES, retryDelay: 5 },
+  'bulk-action.fan-out': { ...MAIL_RETRIES, retryDelay: 5 },
 };
 
 export function isJobName(name: string): name is JobName {

@@ -29,6 +29,15 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 | `PATCH /api/v1/projects/{key}/cycle-settings`          | Turn cycles on or off, or change them. Maintainers and owners.                                                        |
 | `GET /api/v1/projects/{key}/templates`                 | The project's issue templates, in order (below). `?archived=true` adds archived ones.                                 |
 | `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
+| `POST /api/v1/projects/{key}/issues/bulk`              | Change the same fields on many issues (below).                                                                        |
+| `POST /api/v1/bulk-actions/{id}/undo`                  | Undo a bulk edit you made in the last minute (below).                                                                 |
+| `GET /api/v1/projects/{key}/views`                     | Saved views you see on the list, or `?page=board` (below).                                                            |
+| `POST /api/v1/projects/{key}/views`                    | Save a view (below).                                                                                                  |
+| `GET /api/v1/me/views`                                 | Your My issues views.                                                                                                 |
+| `POST /api/v1/me/views`                                | Save a My issues view: `{ "name": "Urgent", "query": "priority=urgent" }`.                                            |
+| `GET /api/v1/views/{id}`                               | One saved view.                                                                                                       |
+| `PATCH /api/v1/views/{id}`                             | Rename a view, replace its `query`, or set `shared`.                                                                  |
+| `DELETE /api/v1/views/{id}`                            | Delete a saved view.                                                                                                  |
 | `GET /api/v1/issues/{key}`                             | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
 | `PATCH /api/v1/issues/{key}`                           | Update an issue. Send the `version` you read.                                                                         |
 | `DELETE /api/v1/issues/{key}`                          | Delete an issue. Owners only.                                                                                         |
@@ -156,6 +165,26 @@ When the project is connected to GitHub or GitLab, `POST /api/v1/projects/{key}/
 ### My issues
 
 `GET /api/v1/me/issues` lists issues across every project you are a member of, most recently updated first. `view` is `assigned` (the default), `reported`, `subscribed` (watched or mentioned), or `recent` (any of those, plus issues you commented on). It takes `state`, `priority`, `type`, `label`, `q`, and `limit` as in [Listing issues](#listing-issues). `nextCursor` is a string here; pass it back as `cursor`.
+
+### Bulk edit
+
+`POST /api/v1/projects/{key}/issues/bulk` takes either `ids` (issue ids) or `query` (a filter query string, as in the list page URL), and `changes`:
+
+```json
+{
+  "query": "state=open&label=bug",
+  "changes": { "status": "Done", "addLabels": ["triaged"], "assigneeId": null },
+  "dryRun": false
+}
+```
+
+`changes` takes `status` (an id or name), `priority`, `type`, `assigneeId`, `addLabels` and `removeLabels` (ids or names), `milestone` (an id or title, or `null`), `dueDate`, `estimate`, and `parentId`. A `query` matching more than 1,000 issues is refused with `422`. The changes apply in one transaction, each issue with the same permission checks as `PATCH`, and without a `version`: a bulk edit overwrites only the fields it names. The answer lists each issue's `outcome` (`changed`, `unchanged`, or `skipped` with a `reason`) and the `diff` of what changed, plus a `message` and a `bulkActionId`. With `"dryRun": true` nothing changes and the answer says what would.
+
+`POST /api/v1/bulk-actions/{id}/undo` reverts that bulk edit: the fields it changed, on the issues it changed, except fields someone changed since. Only its author may undo it, once, within 60 seconds; after that the answer is `409`.
+
+### Saved views
+
+A saved view has a `name`, a `page` (`list`, `board`, or `my-issues`), the page's filter `query` string, and `shared`. Sharing a view, and changing or deleting a shared one, needs the `view.manage_shared` permission (owners, maintainers, members). A `query` value the filters would ignore, like `priority=huge`, is refused with `422`; parameters Tail doesn't know are kept. See [Saved views](guide/views.md).
 
 ### Concurrent edits
 

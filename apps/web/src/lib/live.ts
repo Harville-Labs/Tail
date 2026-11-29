@@ -3,7 +3,12 @@ import { z } from 'zod';
 /** The SSE endpoint that streams issue changes the signed-in user may see. */
 export const LIVE_PATH = '/live';
 
-const Change = z.object({ projectId: z.string(), issueId: z.string().nullable() });
+const Change = z.object({
+  projectId: z.string(),
+  issueId: z.string().nullable(),
+  /** A bulk action's issues; a change with these leaves the project's statuses alone. */
+  issueIds: z.array(z.string()).optional(),
+});
 export type LiveChange = z.infer<typeof Change>;
 
 /** The `depends` key of loads that show a project's issues: list, board, and triage. */
@@ -17,6 +22,7 @@ export const INBOX_KEY = 'tail:inbox';
 
 export function changeKeys(change: LiveChange): string[] {
   const project = projectKey(change.projectId);
+  if (change.issueIds) return [project, ...change.issueIds.map(issueKey)];
   return change.issueId === null
     ? [project, statusesKey(change.projectId)]
     : [project, issueKey(change.issueId)];

@@ -1,7 +1,13 @@
 <script lang="ts">
 import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 import { Button, Input } from '@sivir-ui/svelte';
-import { CATEGORY_LABELS, cycleLabel } from '@tail/domain';
+import {
+  activeFilterCount,
+  CATEGORY_LABELS,
+  cycleLabel,
+  EMPTY_FILTERS,
+  filtersToSearch,
+} from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { issuesByCategory } from '#lib/board.ts';
 import CycleBreakdown from '#lib/components/CycleBreakdown.svelte';
@@ -12,7 +18,6 @@ import FormError from '#lib/components/FormError.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
 import MilestoneProgress from '#lib/components/MilestoneProgress.svelte';
 import { cycleDates, cycleWhen } from '#lib/cycles.ts';
-import { activeFilterCount, EMPTY_FILTERS, filtersToSearch } from '#lib/filters.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
 

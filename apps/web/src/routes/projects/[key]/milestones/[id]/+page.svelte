@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 import { Button, Input, Markdown, Textarea } from '@sivir-ui/svelte';
-import { CATEGORY_LABELS } from '@tail/domain';
+import { CATEGORY_LABELS, EMPTY_FILTERS, filtersToSearch } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import { issuesByCategory } from '#lib/board.ts';
 import ConfirmAction from '#lib/components/ConfirmAction.svelte';
@@ -10,7 +10,6 @@ import EmptyState from '#lib/components/EmptyState.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import IssueRow from '#lib/components/IssueRow.svelte';
 import MilestoneProgress from '#lib/components/MilestoneProgress.svelte';
-import { EMPTY_FILTERS, filtersToSearch } from '#lib/filters.ts';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';

@@ -5,17 +5,21 @@ import {
   type AlertFacts,
   type AlertReason,
   alertActivity,
+  type BulkActionId,
   DEFAULT_ALERT_LEVEL,
+  describeBulkChange,
   findMentions,
+  formatIssueKey,
   type IssueEventId,
   issuePath,
   renderNotification,
   type UserId,
 } from '@tail/domain';
-import { and, eq, isNotNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import type { Executor } from '../db/client.ts';
 import {
   alertPreferences,
+  bulkActions,
   comments,
   integrations,
   issueEvents,
@@ -28,7 +32,7 @@ import {
 } from '../db/schema/index.ts';
 import { issueLinks } from '../services/external-links.ts';
 import { loadIssueViews } from '../services/issue-view.ts';
-import { type AlertItem, alertHeadline } from './render.ts';
+import { type AlertItem, alertHeadline, type BulkIssueLine } from './render.ts';
 
 export const DEFAULT_DELIVERY: AlertDelivery = 'immediate';
 
@@ -165,7 +169,12 @@ async function actorName(db: Executor, context: AlertContext): Promise<string> {
 export async function loadAlertItem(
   db: Executor,
   origin: string,
-  alert: { issueEventId: IssueEventId; userId: UserId; reason: AlertReason },
+  alert: {
+    issueEventId: IssueEventId;
+    userId: UserId;
+    reason: AlertReason;
+    bulkActionId?: BulkActionId | null;
+  },
 ): Promise<AlertItem | null> {
   const context = await loadAlertContext(db, alert.issueEventId);
   if (!context) return null;
@@ -185,6 +194,19 @@ export async function loadAlertItem(
     issueUrl: `${origin}${issuePath({ projectKey: project.key, number: view.number })}`,
     links: await issueLinks(db, view.id),
   });
+  if (alert.bulkActionId) {
+    const bulk = await loadBulkSummary(db, origin, alert.bulkActionId, project.key);
+    if (!bulk) return null;
+    return {
+      issueId: view.id,
+      headline: `${await actorName(db, context)} ${describeBulkChange(bulk.count, bulk.phrases)}`,
+      excerpt: null,
+      message,
+      projectName: project.name,
+      reason: alert.reason,
+      bulk: { count: bulk.count, issues: bulk.issues },
+    };
+  }
   return {
     issueId: view.id,
     headline: alertHeadline(
@@ -198,5 +220,39 @@ export async function loadAlertItem(
     message,
     projectName: project.name,
     reason: alert.reason,
+  };
+}
+
+/** How many issues a bulk alert lists before saying how many more there are. */
+const BULK_ISSUES_SHOWN = 20;
+
+async function loadBulkSummary(
+  db: Executor,
+  origin: string,
+  bulkActionId: BulkActionId,
+  projectKey: (typeof projects.$inferSelect)['key'],
+): Promise<{ count: number; phrases: string[]; issues: BulkIssueLine[] } | null> {
+  const [row] = await db
+    .select({ phrases: bulkActions.phrases, items: bulkActions.items })
+    .from(bulkActions)
+    .where(eq(bulkActions.id, bulkActionId));
+  if (!row) return null;
+  const ids = row.items.slice(0, BULK_ISSUES_SHOWN).map((item) => item.issueId);
+  const rows =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ number: issues.number, title: issues.title })
+          .from(issues)
+          .where(inArray(issues.id, ids))
+          .orderBy(asc(issues.number));
+  return {
+    count: row.items.length,
+    phrases: row.phrases,
+    issues: rows.map((issue) => ({
+      key: formatIssueKey({ projectKey, number: issue.number }),
+      title: issue.title,
+      url: `${origin}${issuePath({ projectKey, number: issue.number })}`,
+    })),
   };
 }

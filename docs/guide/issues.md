@@ -24,7 +24,21 @@ Each issue also has a priority (none, low, medium, high, urgent), a type (bug, f
 
 ## The issue list
 
-A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, cycle, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. More issues load as you scroll.
+A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, cycle, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. Save a set you use often as a [saved view](views.md). More issues load as you scroll.
+
+## Bulk edit
+
+Select issues on the issue list to change them together. Each row has a checkbox, shown when you point at or focus the row and on every row once one is selected.
+
+- Click a checkbox to select one issue. ++shift++-click another to select every issue between them.
+- With a row focused, ++x++ selects or deselects it and ++shift+x++ selects from the last issue you chose to it. ++esc++ clears the selection.
+- **Select all N loaded** selects the issues on the page so far. Then **Select all N matching** selects every issue the filters match, across pages. A bulk action changes at most 1,000 issues; above that, narrow the filters.
+
+The bar at the bottom shows how many are selected and sets **Status**, **Priority**, **Type**, **Assignee**, **Labels** (add or remove), **Milestone**, **Cycle** (when the project uses cycles), **Due date**, **Estimate**, or **Parent** on all of them. Owners also get **Delete**, which asks first and names the count.
+
+A bulk action changes only the field you chose, whatever anyone else changed meanwhile. Each issue gets the same permission checks as a single edit: issues you may not change are left alone, and the result says so, like "Moved 23 issues to Done; 2 skipped: no permission". The result offers **Undo** for 10 seconds while the page is open. Undo puts back exactly the fields the action changed on exactly those issues, except a field someone changed again since. Deleting can't be undone.
+
+Everything happens in one step: if anything fails partway, no issue changes. People who follow the issues get one inbox entry and one email for the whole action, like "Ada changed 23 issues: status to Done", not one per issue.
 
 ## The board
 
@@ -82,15 +96,18 @@ Attach screenshots, GIFs, videos, and other files by pasting them, dropping them
 
 ## Keyboard shortcuts
 
-| Keys                              | Action                                 |
-| --------------------------------- | -------------------------------------- |
-| ++c++                             | New issue, in the current project      |
-| ++slash++                         | Search issues                          |
-| ++g++ then ++i++, ++b++, or ++t++ | Go to the issue list, board, or triage |
-| ++g++ then ++n++ or ++m++         | Go to the inbox or My issues           |
-| ++question++                      | Show the shortcuts                     |
-| ++shift+p++                       | Set the parent, on an issue page       |
-| ++shift+left++ / ++shift+right++  | Move the focused board card one column |
+| Keys                              | Action                                                  |
+| --------------------------------- | ------------------------------------------------------- |
+| ++c++                             | New issue, in the current project                       |
+| ++slash++                         | Search issues                                           |
+| ++g++ then ++i++, ++b++, or ++t++ | Go to the issue list, board, or triage                  |
+| ++g++ then ++n++ or ++m++         | Go to the inbox or My issues                            |
+| ++question++                      | Show the shortcuts                                      |
+| ++shift+p++                       | Set the parent, on an issue page                        |
+| ++shift+left++ / ++shift+right++  | Move the focused board card one column                  |
+| ++x++                             | Select or deselect the focused issue, on the issue list |
+| ++shift+x++                       | Select from the last chosen issue to the focused one    |
+| ++esc++                           | Clear the selection                                     |
 
 Shortcuts are off while you type in a field or a menu is open. The inbox has its own keys; see [Inbox and My issues](inbox.md#inbox).
 

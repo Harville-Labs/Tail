@@ -1,8 +1,10 @@
 import {
   addDays,
   CycleRefInput,
+  DUE_FILTERS,
   DUE_SOON_DAYS,
   DueDate,
+  type DueFilter,
   IssuePriority,
   IssueType,
   type ProjectId,
@@ -38,9 +40,6 @@ import {
 } from '../db/schema/index.ts';
 import { MilestoneInput } from './milestones.ts';
 import { findStatus, StatusInput } from './statuses.ts';
-
-export const DUE_FILTERS = ['overdue', 'soon', 'set', 'none'] as const;
-export type DueFilter = (typeof DUE_FILTERS)[number];
 
 export const ListIssuesInput = z.object({
   /** Status ids or names. */

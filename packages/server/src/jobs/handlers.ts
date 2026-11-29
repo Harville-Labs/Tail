@@ -41,6 +41,7 @@ export async function registerHandlers(runtime: Runtime): Promise<void> {
   });
   await jobs.schedule('attachments.cleanup', '23 * * * *', {}, { key: 'attachments' });
   await jobs.work('issue-event.fan-out', (payload) => runtime.services.inbox.fanOut(payload));
+  await jobs.work('bulk-action.fan-out', (payload) => runtime.services.inbox.fanOutBulk(payload));
   await jobs.work('inbox.cleanup', async () => {
     await runtime.services.inbox.cleanup();
   });

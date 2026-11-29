@@ -35,7 +35,7 @@ export type Handler = (req: ApiRequest, deps: ApiDeps) => Promise<Response>;
 
 const BODY_LIMIT = 256 * 1024;
 
-async function authenticate(request: Request, services: Services): Promise<UserActor> {
+export async function authenticate(request: Request, services: Services): Promise<UserActor> {
   const token = bearerToken(request);
   if (!token) {
     throw new ApiError(
@@ -54,13 +54,13 @@ async function authenticate(request: Request, services: Services): Promise<UserA
   return actor;
 }
 
-function param(req: ApiRequest, name: string): string {
+export function param(req: ApiRequest, name: string): string {
   const value = req.params[name];
   if (value === undefined) throw new Error(`The route has no [${name}] parameter.`);
   return value;
 }
 
-async function project(req: ApiRequest, { services }: ApiDeps) {
+export async function project(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
   return { actor, project: await services.projects.getByKey(actor, param(req, 'key')) };
 }

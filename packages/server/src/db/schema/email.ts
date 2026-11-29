@@ -1,5 +1,6 @@
 import type {
   AlertReason,
+  BulkActionId,
   EmailAlertId,
   IssueEventId,
   IssueId,
@@ -23,7 +24,7 @@ import {
 import { user } from './auth.ts';
 import { createdAt, id, updatedAt } from './columns.ts';
 import { alertDelivery, alertLevel, projectRole } from './enums.ts';
-import { issueEvents, issues } from './issues.ts';
+import { bulkActions, issueEvents, issues } from './issues.ts';
 import { projects } from './projects.ts';
 
 /** A user's email alert settings. No row means the defaults: participating, immediate. */
@@ -97,6 +98,10 @@ export const emailAlerts = pgTable(
       .notNull()
       .references(() => issueEvents.id, { onDelete: 'cascade' }),
     reason: text('reason').$type<AlertReason>().notNull(),
+    /** Set on the one alert a person gets for a whole bulk action. */
+    bulkActionId: uuid('bulk_action_id')
+      .$type<BulkActionId>()
+      .references(() => bulkActions.id, { onDelete: 'cascade' }),
     digest: boolean('digest').notNull(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     createdAt: createdAt(),

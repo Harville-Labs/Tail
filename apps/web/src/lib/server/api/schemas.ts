@@ -16,7 +16,6 @@ import {
   ProjectKey,
   ProjectRole,
   PullRequestState,
-  RelationSide,
   Source,
   StatusCategory,
   StatusId,

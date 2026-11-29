@@ -48,3 +48,7 @@ export const TemplateId = z.uuid().brand('TemplateId');
 export type TemplateId = z.infer<typeof TemplateId>;
 export const CycleId = z.uuid().brand('CycleId');
 export type CycleId = z.infer<typeof CycleId>;
+export const SavedViewId = z.uuid().brand('SavedViewId');
+export type SavedViewId = z.infer<typeof SavedViewId>;
+export const BulkActionId = z.uuid().brand('BulkActionId');
+export type BulkActionId = z.infer<typeof BulkActionId>;

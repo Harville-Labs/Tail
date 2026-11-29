@@ -1,35 +1,9 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import type { UserActor } from '@tail/domain';
 import type { JobPayload } from '@tail/server';
 import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
 import { handleMcpRequest } from './handler.ts';
-
-const URL_ = 'http://tail.test/mcp';
-
-async function tokenFor(env: TestDb, owner: UserActor, scopes: ('read' | 'write')[]) {
-  const { token } = await env.services.apiTokens.create(owner, { name: 'mcp', scopes });
-  return token;
-}
-
-async function connect(env: TestDb, token: string) {
-  const transport = new StreamableHTTPClientTransport(new URL(URL_), {
-    requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    fetch: (input, init) => handleMcpRequest(new Request(input, init), env.services),
-  });
-  const client = new Client({ name: 'tail-test', version: '0.0.0' });
-  await client.connect(transport);
-  return client;
-}
-
-type Result = Awaited<ReturnType<Client['callTool']>>;
-
-function text(result: Result): string {
-  const [first] = result.content as { type: string; text: string }[];
-  return first?.text ?? '';
-}
+import { connect, text, tokenFor, URL_ } from './testing.ts';
 
 async function setup(env: TestDb) {
   const owner = await createUser(env.db, { name: 'Owner' });
@@ -91,6 +65,9 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       set_parent: [false, false],
       add_relation: [false, false],
       remove_relation: [false, false],
+      list_views: [true, undefined],
+      apply_view: [true, undefined],
+      bulk_update_issues: [false, false],
       list_attachments: [true, undefined],
       add_attachment: [false, false],
       list_notifications: [true, undefined],
@@ -415,6 +392,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     const client = await connect(env, await tokenFor(env, owner, ['read']));
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      'apply_view',
       'get_issue',
       'list_attachments',
       'list_cycles',
@@ -424,6 +402,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'list_projects',
       'list_statuses',
       'list_templates',
+      'list_views',
       'my_issues',
       'search_issues',
     ]);

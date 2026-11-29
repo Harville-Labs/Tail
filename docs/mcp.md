@@ -34,6 +34,9 @@ The tools act as you. You see the projects you belong to, and your project role 
 | `set_parent`         | writes          | `key`, `parent` (a key in the same project, or `null`). Loops are refused.                                                                                                                           |
 | `add_relation`       | writes          | `key`, `side` (`blocks`, `blocked_by`, `duplicate_of`, or `duplicated_by`), `other`. `duplicate_of` closes the issue as canceled.                                                                    |
 | `remove_relation`    | writes          | `key`, `side`, `other`. Removing `duplicate_of` reopens the issue in the status it had.                                                                                                              |
+| `list_views`         | reads           | optional `project` (omit for your My issues views), `page` (`list` or `board`). Each view's name, whether it is shared, its id, and its filters.                                                     |
+| `apply_view`         | reads           | `view` (an id from `list_views`), optional `limit`, `cursor`. The issues the view shows, as the page lists them.                                                                                     |
+| `bulk_update_issues` | writes          | `project`, and `keys` or `query`; any of `status`, `priority`, `type`, `assignee`, `add_labels`, `remove_labels`, `milestone`, `cycle`, `due_date`, `estimate`, `parent`; optional `dry_run`         |
 | `list_notifications` | reads           | optional `unread`, `limit` (default 20), `cursor`. Your inbox, newest first. Reading it marks nothing read.                                                                                          |
 | `my_issues`          | reads           | optional `view` (`assigned`, `reported`, `subscribed`, or `recent`), `state`, `priority`, `type`, `text`, `limit` (default 20), `cursor`                                                             |
 
@@ -42,6 +45,8 @@ The tools act as you. You see the projects you belong to, and your project role 
 `milestone` is a milestone title from `list_milestones`; in `search_issues`, `none` finds issues without one. `due_date` is a date like `2026-12-01`, and `estimate` is whole points from 0 to 1000. In `create_issue` and `update_issue`, `null` removes any of the three. `due` in `search_issues` is `overdue` (open and past its date), `soon` (open and due within three days), `set`, or `none`, counted from today in UTC.
 
 `cycle` is `current` (the cycle whose dates contain today in UTC), a cycle number from `list_cycles`, or a cycle id; in `search_issues`, `none` finds issues in no cycle, and in `create_issue` and `update_issue`, `null` takes the issue out of its cycle. Only the current cycle and upcoming ones take issues, and the project must have [cycles](guide/cycles.md) turned on. Putting an issue in a cycle needs the member role or higher.
+
+`bulk_update_issues` changes the same fields on many issues of one project: the issues named by `keys`, or every issue a filter `query` like `priority=high&label=bug` matches, at most 1,000. Issues you may not change are skipped and listed with the reason. With `dry_run` it changes nothing and reports what would change. The result has a bulk action id; undo it within a minute through the [REST API](api.md#bulk-edit).
 
 `update_issue` needs the `version` that `get_issue` returned. If someone changed the issue since, nothing is updated and the error names the current version, so the assistant can read the issue again and retry without overwriting the other edit.
 
