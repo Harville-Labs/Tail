@@ -18,6 +18,8 @@ let {
   ondragend,
   onkeydown,
   onmove,
+  cycles = [],
+  oncycle,
 }: {
   issue: {
     id: string;
@@ -33,6 +35,7 @@ let {
     parent: { key: string; title: string } | null;
     subIssues: { closed: number; total: number };
     blocked: boolean;
+    cycle: { id: string; number: number } | null;
   };
   href: string;
   statuses: readonly ProjectStatus[];
@@ -43,6 +46,9 @@ let {
   ondragend: () => void;
   onkeydown: (event: KeyboardEvent) => void;
   onmove: (status: ProjectStatus) => void;
+  /** The cycles a card can move to; empty hides Move to cycle. */
+  cycles?: readonly { id: string; label: string }[];
+  oncycle?: (cycleId: string | null) => void;
 } = $props();
 </script>
 
@@ -72,7 +78,7 @@ let {
   >
     {issue.title}
   </a>
-  {#if issue.milestone || issue.dueDate || issue.estimate !== null}
+  {#if issue.milestone || issue.cycle || issue.dueDate || issue.estimate !== null}
     <div class="mt-2 flex"><IssuePlanning {issue} /></div>
   {/if}
   {#if issue.labels.length}
@@ -99,6 +105,25 @@ let {
               <DropdownMenu.RadioItem value={status.id}>{status.name}</DropdownMenu.RadioItem>
             {/each}
           </DropdownMenu.RadioGroup>
+          {#if cycles.length && oncycle}
+            <DropdownMenu.Separator />
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger>Move to cycle</DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent>
+                <DropdownMenu.RadioGroup
+                  value={issue.cycle?.id ?? ''}
+                  onValueChange={(v) => {
+                    if (v !== (issue.cycle?.id ?? '')) oncycle(v || null);
+                  }}
+                >
+                  <DropdownMenu.RadioItem value="">No cycle</DropdownMenu.RadioItem>
+                  {#each cycles as cycle (cycle.id)}
+                    <DropdownMenu.RadioItem value={cycle.id}>{cycle.label}</DropdownMenu.RadioItem>
+                  {/each}
+                </DropdownMenu.RadioGroup>
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          {/if}
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     </div>

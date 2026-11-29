@@ -72,6 +72,7 @@ async function more() {
   members={data.members}
   labels={data.labels}
   milestones={data.milestones}
+  cycles={data.cycleSettings.enabled ? data.cycles : []}
   statuses={data.statuses}
 />
 

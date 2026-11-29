@@ -1,4 +1,4 @@
-import { DueDate, Estimate, type ProjectId } from '@tail/domain';
+import { CycleRefInput, DueDate, Estimate, type ProjectId } from '@tail/domain';
 import type { Executor } from '../db/client.ts';
 import { findMilestone, loadMilestones, MilestoneInput, type MilestoneRef } from './milestones.ts';
 
@@ -8,6 +8,8 @@ export const planningFields = {
   milestone: MilestoneInput.nullable().optional(),
   dueDate: DueDate.nullable().optional(),
   estimate: Estimate.nullable().optional(),
+  /** `current`, a cycle number, or a cycle id; null takes the issue out of its cycle. */
+  cycle: CycleRefInput.nullable().optional(),
 };
 
 /** The milestone a caller named, from the project's milestones. */

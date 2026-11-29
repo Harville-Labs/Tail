@@ -112,6 +112,7 @@ describe('alertActivity', () => {
       assignee: { from: null, to: ME },
       milestone: null,
       dueDate: null,
+      cycle: null,
     });
     const retitled = {
       changes: { title: { from: 'a', to: 'b' }, priority: { from: 'low', to: 'high' } },
@@ -143,6 +144,26 @@ describe('alertActivity', () => {
     expect(
       alertActivity({ kind: 'issue.updated', actor: user, payload: estimated }, null),
     ).toBeNull();
+  });
+
+  test('a cycle change alerts with the cycle labels', () => {
+    const moved = alertActivity(
+      {
+        kind: 'issue.updated',
+        actor: { kind: 'system' },
+        payload: {
+          changes: {
+            cycle: {
+              from: { id: uuid(5), number: 3, name: '' },
+              to: { id: uuid(6), number: 4, name: 'Launch' },
+            },
+          },
+          reason: { cycleEnded: true },
+        },
+      },
+      null,
+    );
+    expect(moved).toMatchObject({ cycle: { from: 'Cycle 3', to: 'Cycle 4: Launch' } });
   });
 
   test('a comment alerts and carries its id; sync conflicts do not alert', () => {

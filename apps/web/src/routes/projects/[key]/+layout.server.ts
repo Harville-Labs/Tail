@@ -8,12 +8,15 @@ export const load: LayoutServerLoad = async ({ depends, locals, params, url }) =
   const { services } = await runtime();
   const project = await orHttpError(services.projects.getByKey(actor, params.key));
   depends(statusesKey(project.id));
-  const [labels, statuses, milestones, members, watching] = await Promise.all([
-    orHttpError(services.labels.list(actor, project.id)),
-    orHttpError(services.statuses.list(actor, project.id)),
-    orHttpError(services.milestones.list(actor, project.id)),
-    orHttpError(services.memberships.list(actor, project.id)),
-    orHttpError(services.alertSettings.projectWatching(actor, project.id)),
-  ]);
-  return { project, labels, statuses, milestones, members, watching };
+  const [labels, statuses, milestones, cycleSettings, cycles, members, watching] =
+    await Promise.all([
+      orHttpError(services.labels.list(actor, project.id)),
+      orHttpError(services.statuses.list(actor, project.id)),
+      orHttpError(services.milestones.list(actor, project.id)),
+      orHttpError(services.cycles.settings(actor, project.id)),
+      orHttpError(services.cycles.list(actor, project.id)),
+      orHttpError(services.memberships.list(actor, project.id)),
+      orHttpError(services.alertSettings.projectWatching(actor, project.id)),
+    ]);
+  return { project, labels, statuses, milestones, cycleSettings, cycles, members, watching };
 };

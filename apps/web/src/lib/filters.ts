@@ -42,6 +42,12 @@ export const SHAPE_OPTIONS: { value: Shape; label: string }[] = [
 ];
 const ShapeSchema = z.enum(SHAPES);
 
+/**
+ * `current` follows whichever cycle is running, so a saved link stays useful from one cycle to
+ * the next; `none` means issues in no cycle; a number is that cycle.
+ */
+export type CycleFilter = 'current' | 'none' | number | null;
+
 export type IssueFilters = {
   state: IssueState;
   /** Status ids. */
@@ -51,6 +57,7 @@ export type IssueFilters = {
   assignee: AssigneeFilter;
   label: string | null;
   milestone: MilestoneFilter;
+  cycle: CycleFilter;
   due: DueFilter | null;
   /** Issues that are all of these: a sub-issue, an epic, blocked. */
   shape: Shape[];
@@ -66,6 +73,7 @@ export const EMPTY_FILTERS: IssueFilters = {
   assignee: null,
   label: null,
   milestone: null,
+  cycle: null,
   due: null,
   shape: [],
   q: '',
@@ -83,6 +91,12 @@ function assignee(value: string | null): AssigneeFilter {
   return text === 'none' || UserId.safeParse(text).success ? text : null;
 }
 
+function cycle(value: string | null): CycleFilter {
+  const text = value?.trim();
+  if (text === 'current' || text === 'none') return text;
+  return text && /^[1-9][0-9]{0,8}$/.test(text) ? Number(text) : null;
+}
+
 /** Reads filters from a URL, dropping values that aren't valid rather than failing the page. */
 export function parseFilters(params: URLSearchParams): IssueFilters {
   const state = ISSUE_STATES.find((s) => s === params.get('state')) ?? 'open';
@@ -94,6 +108,7 @@ export function parseFilters(params: URLSearchParams): IssueFilters {
     assignee: assignee(params.get('assignee')),
     label: params.get('label')?.trim() || null,
     milestone: params.get('milestone')?.trim().slice(0, 255) || null,
+    cycle: cycle(params.get('cycle')),
     due: DUE_FILTERS.find((d) => d === params.get('due')) ?? null,
     shape: many(params, 'is', ShapeSchema),
     q: params.get('q')?.trim().slice(0, 200) ?? '',
@@ -110,6 +125,7 @@ export function filtersToSearch(filters: IssueFilters): string {
   if (filters.assignee) params.set('assignee', filters.assignee);
   if (filters.label) params.set('label', filters.label);
   if (filters.milestone) params.set('milestone', filters.milestone);
+  if (filters.cycle !== null) params.set('cycle', String(filters.cycle));
   if (filters.due) params.set('due', filters.due);
   if (filters.shape.length) params.set('is', filters.shape.join(','));
   if (filters.q) params.set('q', filters.q);
@@ -126,6 +142,7 @@ export function activeFilterCount(filters: IssueFilters): number {
     (filters.assignee ? 1 : 0) +
     (filters.label ? 1 : 0) +
     (filters.milestone ? 1 : 0) +
+    (filters.cycle !== null ? 1 : 0) +
     (filters.due ? 1 : 0) +
     filters.shape.length +
     (filters.q ? 1 : 0)
@@ -144,6 +161,7 @@ export type ListInput = {
   assigneeId?: UserId | null;
   label?: string;
   milestone?: string | null;
+  cycle?: 'current' | number | null;
   due?: DueFilter;
   q?: string;
   sort?: 'due';
@@ -164,6 +182,7 @@ export function toListInput(filters: IssueFilters): ListInput {
   }
   if (filters.label) input.label = filters.label;
   if (filters.milestone) input.milestone = filters.milestone === 'none' ? null : filters.milestone;
+  if (filters.cycle !== null) input.cycle = filters.cycle === 'none' ? null : filters.cycle;
   if (filters.due) input.due = filters.due;
   if (filters.q) input.q = filters.q;
   if (filters.sort === 'due') input.sort = 'due';

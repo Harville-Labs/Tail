@@ -1,4 +1,5 @@
 import {
+  CycleId,
   DueDate,
   Estimate,
   IssuePriority,
@@ -24,6 +25,7 @@ export type IssueUpdate = {
   milestone?: MilestoneId | null;
   dueDate?: string | null;
   estimate?: number | null;
+  cycle?: CycleId | null;
 };
 
 export type ParsedUpdate = { ok: true; update: IssueUpdate } | { ok: false; message: string };
@@ -84,6 +86,13 @@ function readIssueFields(form: FormData): ParsedFields {
       return { ok: false, message: 'Choose a milestone from the list.' };
     }
     update.milestone = parsed.success ? parsed.data : null;
+  }
+  const cycle = text(form, 'cycle');
+  if (cycle !== undefined) {
+    const parsed = CycleId.safeParse(cycle);
+    if (cycle !== '' && !parsed.success)
+      return { ok: false, message: 'Choose a cycle from the list.' };
+    update.cycle = parsed.success ? parsed.data : null;
   }
   const dueDate = text(form, 'dueDate')?.trim();
   if (dueDate !== undefined) {

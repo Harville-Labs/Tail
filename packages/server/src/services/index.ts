@@ -4,6 +4,7 @@ import { attachmentService } from './attachments.ts';
 import { chatService } from './chat.ts';
 import { commentService } from './comments.ts';
 import type { ServiceContext } from './context.ts';
+import { cycleService } from './cycles.ts';
 import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
 import { githubAppService } from './github-app.ts';
@@ -48,6 +49,7 @@ export function createServices(ctx: ServiceContext) {
     milestones: milestoneService(ctx),
     templates: templateService(ctx),
     templateImport: templateImportService(ctx),
+    cycles: cycleService(ctx),
     live: liveService(ctx),
     inbox: inboxService(ctx),
     myIssues: myIssueService(ctx),
@@ -74,6 +76,7 @@ export * from './attachments.ts';
 export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
+export * from './cycles.ts';
 export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';

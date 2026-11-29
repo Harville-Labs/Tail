@@ -82,6 +82,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       get_issue: [true, undefined],
       list_labels: [true, undefined],
       list_milestones: [true, undefined],
+      list_cycles: [true, undefined],
       list_statuses: [true, undefined],
       list_templates: [true, undefined],
       create_issue: [false, false],
@@ -324,6 +325,39 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(text(unknown)).toBe('No milestone "v9" in this project. Milestones: v1.0.');
   });
 
+  test('issues join the current cycle or one by number, and list_cycles shows them', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const off = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Early', cycle: 'current' },
+    });
+    expect(text(off)).toBe(
+      'Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.',
+    );
+    await env.services.cycles.updateSettings(owner, project.id, { enabled: true });
+    const created = await client.callTool({
+      name: 'create_issue',
+      arguments: { project: 'TAIL', title: 'Now', cycle: 'current', estimate: 2 },
+    });
+    expect(text(created)).toContain('Cycle: Cycle 1');
+    const { issue } = created.structuredContent as { issue: { version: number } };
+    await client.callTool({
+      name: 'update_issue',
+      arguments: { key: 'TAIL-1', version: issue.version, cycle: 2 },
+    });
+    const found = await client.callTool({
+      name: 'search_issues',
+      arguments: { project: 'TAIL', cycle: 2 },
+    });
+    expect(text(found)).toContain('TAIL-1 [Triage, task] Now (cycle: 2; estimate: 2 pts)');
+    const cycles = await client.callTool({ name: 'list_cycles', arguments: { project: 'TAIL' } });
+    expect(text(cycles)).toMatch(
+      /^TAIL cycles, oldest first:\nCycle 1 \[.+, \d+ days? left\] 0 of 0 issues closed\nCycle 2 \[.+, upcoming\] 0 of 1 issues closed, 0 pts of 2 pts\n/,
+    );
+  });
+
   test('a stale version explains the conflict and names the current version', async () => {
     const env = t();
     const { owner } = await setup(env);
@@ -383,6 +417,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'get_issue',
       'list_attachments',
+      'list_cycles',
       'list_labels',
       'list_milestones',
       'list_notifications',

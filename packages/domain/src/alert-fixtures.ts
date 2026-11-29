@@ -45,6 +45,7 @@ export const ACTIVITIES: Record<string, (assignee: UserId | null) => AlertActivi
     assignee: null,
     milestone: null,
     dueDate: null,
+    cycle: null,
   }),
   'assignee changed': (assignee) => ({
     kind: 'issue.changed',
@@ -52,6 +53,7 @@ export const ACTIVITIES: Record<string, (assignee: UserId | null) => AlertActivi
     assignee: { from: OTHER, to: assignee },
     milestone: null,
     dueDate: null,
+    cycle: null,
   }),
   'comment added': () => ({ kind: 'comment.created', commentId: CommentId.parse(uuid(9)) }),
 };

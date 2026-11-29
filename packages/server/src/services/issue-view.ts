@@ -13,6 +13,7 @@ import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from 'drizz
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../db/client.ts';
 import {
+  cycles,
   issueLabels,
   issueRelations,
   issues,
@@ -22,6 +23,7 @@ import {
   projects,
   user,
 } from '../db/schema/index.ts';
+import type { CycleRef } from './cycles.ts';
 import type { LabelView } from './labels.ts';
 import type { MilestoneRef } from './milestones.ts';
 
@@ -62,6 +64,7 @@ export type IssueView = {
   subIssues: { closed: number; total: number };
   /** Whether an open issue blocks it, in any project. */
   blocked: boolean;
+  cycle: CycleRef | null;
 };
 
 /** Another issue, as an issue names it: enough to link to it. */
@@ -105,6 +108,13 @@ export async function loadIssueViews(
         dueDate: milestones.dueDate,
       },
       parent: { id: parentIssue.id, number: parentIssue.number, title: parentIssue.title },
+      cycle: {
+        id: cycles.id,
+        number: cycles.number,
+        name: cycles.name,
+        startDate: cycles.startDate,
+        endDate: cycles.endDate,
+      },
     })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
@@ -113,6 +123,7 @@ export async function loadIssueViews(
     .leftJoin(reporter, eq(reporter.id, issues.reporterId))
     .leftJoin(milestones, eq(milestones.id, issues.milestoneId))
     .leftJoin(parentIssue, eq(parentIssue.id, issues.parentId))
+    .leftJoin(cycles, eq(cycles.id, issues.cycleId))
     .where(options.where)
     .orderBy(...(options.orderBy ?? [desc(issues.number)]))
     .offset(options.offset ?? 0);
@@ -158,7 +169,7 @@ export async function loadIssueViews(
   const blocked = new Set(blockedRows.map((row) => row.issueId));
 
   return rows.map(
-    ({ issue, projectKey, status, assigneeName, reporterName, milestone, parent }) => ({
+    ({ issue, projectKey, status, assigneeName, reporterName, milestone, parent, cycle }) => ({
       id: issue.id,
       projectId: issue.projectId,
       key: formatIssueKey({ projectKey, number: issue.number }),
@@ -198,6 +209,7 @@ export async function loadIssueViews(
         total: childrenOf.get(issue.id)?.total ?? 0,
       },
       blocked: blocked.has(issue.id),
+      cycle: cycle?.id ? cycle : null,
     }),
   );
 }

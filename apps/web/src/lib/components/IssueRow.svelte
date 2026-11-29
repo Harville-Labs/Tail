@@ -11,6 +11,7 @@ let {
   issue,
   href,
   showMilestone = true,
+  showCycle = true,
 }: {
   issue: {
     key: string;
@@ -26,9 +27,11 @@ let {
     parent: { key: string; title: string } | null;
     subIssues: { closed: number; total: number };
     blocked: boolean;
+    cycle?: { number: number } | null;
   };
   href: string;
   showMilestone?: boolean;
+  showCycle?: boolean;
 } = $props();
 </script>
 
@@ -43,7 +46,7 @@ let {
     <span class="text-foreground-muted sm:hidden">{issue.key}</span>
     {issue.title}
   </span>
-  <span class="hidden shrink-0 sm:flex"><IssuePlanning {issue} {showMilestone} /></span>
+  <span class="hidden shrink-0 sm:flex"><IssuePlanning {issue} {showMilestone} {showCycle} /></span>
   <span class="flex shrink-0 items-center gap-2 text-[length:var(--font-size-meta)] text-foreground-muted">
     <HierarchyBadges {issue} />
   </span>

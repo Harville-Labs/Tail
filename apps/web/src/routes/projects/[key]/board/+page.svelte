@@ -1,6 +1,12 @@
 <script lang="ts">
 import { Button, toast } from '@sivir-ui/svelte';
-import { CATEGORY_LABELS, formatPoints, type ProjectStatus, sumEstimates } from '@tail/domain';
+import {
+  CATEGORY_LABELS,
+  cycleLabel,
+  formatPoints,
+  type ProjectStatus,
+  sumEstimates,
+} from '@tail/domain';
 import { tick, untrack } from 'svelte';
 import { allowed } from '#lib/access.ts';
 import {
@@ -120,6 +126,44 @@ async function move(id: string, status: ProjectStatus, refocus = false) {
   }
 }
 
+const canPlanCycle = $derived(
+  data.cycleSettings.enabled && allowed(data.project.role, 'issue.edit'),
+);
+const cycleChoices = $derived(
+  data.cycles
+    .filter((c) => c.state !== 'past')
+    .map((c) => ({
+      id: c.id,
+      label: `${cycleLabel(c)}${c.state === 'current' ? ' (current)' : ''}`,
+    })),
+);
+
+async function moveToCycle(card: Issue, cycleId: string | null) {
+  const body = new FormData();
+  body.set('id', card.id);
+  body.set('cycle', cycleId ?? '');
+  body.set('version', String(card.version));
+  const choice = cycleChoices.find((c) => c.id === cycleId)?.label ?? 'no cycle';
+  try {
+    const response = await fetch('?/cycle', {
+      method: 'POST',
+      body,
+      headers: { 'x-sveltekit-action': 'true' },
+    });
+    const result = deserialize(await response.text());
+    if (result.type === 'failure') {
+      toast.error(`Couldn't move ${card.key}`, { description: String(result.data?.message) });
+    } else {
+      announcement = `${card.key} moved to ${choice}.`;
+    }
+  } catch {
+    toast.error(`Couldn't move ${card.key}`, {
+      description: 'Tail could not be reached. Check your connection.',
+    });
+  }
+  await invalidateAll();
+}
+
 async function more(status: ProjectStatus) {
   const cursor = cursors[status.id];
   if (cursor == null || loadingColumns.has(status.id)) return;
@@ -158,6 +202,7 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
   members={data.members}
   labels={data.labels}
   milestones={data.milestones}
+  cycles={data.cycleSettings.enabled ? data.cycles : []}
   statuses={data.statuses}
   showState={false}
 />
@@ -232,6 +277,8 @@ function onCardKey(event: KeyboardEvent, id: string, statusId: string) {
                       }}
                       onkeydown={(e) => onCardKey(e, card.id, card.status.id)}
                       onmove={(next) => move(card.id, next, true)}
+                      cycles={canPlanCycle ? cycleChoices : []}
+                      oncycle={(cycleId) => moveToCycle(card, cycleId)}
                     />
                   </li>
                 {/each}

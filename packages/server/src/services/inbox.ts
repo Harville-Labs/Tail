@@ -83,6 +83,8 @@ function actorName(actor: ActorRef, userName: string | null, provider: string | 
       return 'Someone using the feedback form';
     case 'sync':
       return `Someone on ${provider === 'gitlab' ? 'GitLab' : 'GitHub'}`;
+    case 'system':
+      return 'Tail';
   }
 }
 

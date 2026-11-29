@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { registerAttachmentTools } from './attachment-tools.ts';
 import {
   commentOutput,
+  cyclesOutput,
   issueOutput,
   issuesOutput,
   labelsOutput,
@@ -40,14 +41,27 @@ const planning = {
     .describe('A milestone title from list_milestones; null removes it.'),
   due_date: DueDate.nullable().optional().describe('A date like 2026-12-01; null removes it.'),
   estimate: Estimate.nullable().optional().describe('Points, a whole number; null removes it.'),
+  cycle: z
+    .union([z.string().min(1).max(64), z.number().int().positive()])
+    .nullable()
+    .optional()
+    .describe(
+      '"current", a cycle number from list_cycles, or a cycle id; null takes the issue out of its cycle.',
+    ),
 };
 
 function planningInput(args: {
   milestone?: string | null | undefined;
   due_date?: string | null | undefined;
   estimate?: number | null | undefined;
+  cycle?: string | number | null | undefined;
 }) {
-  return { milestone: args.milestone, dueDate: args.due_date, estimate: args.estimate };
+  return {
+    milestone: args.milestone,
+    dueDate: args.due_date,
+    estimate: args.estimate,
+    cycle: args.cycle,
+  };
 }
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
@@ -102,6 +116,10 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
         milestone: milestoneTitle
           .optional()
           .describe('A milestone title, or "none" for issues without a milestone.'),
+        cycle: z
+          .union([z.string().min(1).max(64), z.number().int().positive()])
+          .optional()
+          .describe('"current", a cycle number, or "none" for issues in no cycle.'),
         due: z
           .enum(['overdue', 'soon', 'set', 'none'])
           .optional()
@@ -126,6 +144,7 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
           ...(args.milestone !== undefined && {
             milestone: args.milestone === 'none' ? null : args.milestone,
           }),
+          ...(args.cycle !== undefined && { cycle: args.cycle === 'none' ? null : args.cycle }),
           due: args.due,
           hasParent: args.hasParent,
           epic: args.epic,
@@ -215,6 +234,26 @@ function registerReadTools(server: McpServer, ctx: ToolContext): void {
   );
 
   server.registerTool(
+    'list_cycles',
+    {
+      title: 'List cycles',
+      description:
+        'Lists the cycles of a project, oldest first, with their dates, whether each is past, current, or upcoming, how many of its issues and estimate points are closed, and for ended cycles what was carried over. Use these numbers, or "current", for cycle in search_issues, create_issue, and update_issue.',
+      inputSchema: {
+        project: projectKey,
+        state: z.enum(['past', 'current', 'upcoming']).optional(),
+      },
+      annotations: READ,
+    },
+    (args) =>
+      respond(async () => {
+        const project = await projectByKey(ctx, args.project);
+        const cycles = await services.cycles.list(actor, project.id, { state: args.state });
+        return cyclesOutput(project.key, cycles);
+      }),
+  );
+
+  server.registerTool(
     'list_statuses',
     {
       title: 'List statuses',
@@ -239,7 +278,7 @@ function registerWriteTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Create issue',
       description:
-        'Creates an issue. Setting status, priority, labels, assignee, milestone, due date, or estimate needs a member role or higher; without them it lands in triage.',
+        'Creates an issue. Setting status, priority, labels, assignee, milestone, due date, estimate, or cycle needs a member role or higher; without them it lands in triage.',
       inputSchema: {
         project: projectKey,
         title: z.string().min(1).max(256),

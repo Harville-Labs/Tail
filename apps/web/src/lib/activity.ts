@@ -1,5 +1,6 @@
 import {
   type ActorRef,
+  cycleLabel,
   describeRelated,
   formatDueDate,
   formatPoints,
@@ -35,6 +36,8 @@ function actorName(actor: ActorRef, names: Names): string {
       return 'Feedback form';
     case 'sync':
       return names.integrations?.get(actor.integrationId) ?? 'Sync';
+    case 'system':
+      return 'Tail';
   }
 }
 
@@ -70,8 +73,20 @@ function milestoneTitle(value: unknown): string {
   return typeof title === 'string' ? title : 'a deleted milestone';
 }
 
+function cycleName(value: unknown): string {
+  const cycle = value as { number?: unknown; name?: unknown } | null;
+  return typeof cycle?.number === 'number'
+    ? cycleLabel({ number: cycle.number, name: typeof cycle.name === 'string' ? cycle.name : '' })
+    : 'a cycle';
+}
+
 function describePlanning(field: string, change: Change): string | null {
   const { from, to } = change;
+  if (field === 'cycle') {
+    if (to === null) return `removed this from ${cycleName(from)}`;
+    if (from === null) return `added this to ${cycleName(to)}`;
+    return `moved this from ${cycleName(from)} to ${cycleName(to)}`;
+  }
   if (field === 'milestone') {
     if (to === null) return `removed this from milestone ${milestoneTitle(from)}`;
     if (from === null) return `added this to milestone ${milestoneTitle(to)}`;
@@ -109,11 +124,15 @@ const PULL_REQUEST_DOING: Record<string, string> = {
   closed: 'closed',
 };
 
-/** " because pull request #12 was merged", when sync moved the issue for a pull request. */
+/**
+ * " because pull request #12 was merged", when sync moved the issue for a pull request, or why
+ * Tail moved it out of a cycle that ended.
+ */
 function because(payload: Record<string, unknown>): string {
   const reason = payload.reason as
-    | { pullRequest?: { number?: unknown; state?: unknown } }
+    | { pullRequest?: { number?: unknown; state?: unknown }; cycleEnded?: unknown }
     | undefined;
+  if (reason?.cycleEnded === true) return ' because the cycle ended with it still open';
   const pr = reason?.pullRequest;
   if (!pr || typeof pr.number !== 'number') return '';
   const doing = PULL_REQUEST_DOING[String(pr.state)];

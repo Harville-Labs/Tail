@@ -37,6 +37,7 @@ import {
 } from '@tail/server';
 import { z } from 'zod';
 import 'zod-openapi';
+import { CycleField, CycleQuery, CycleRef } from './cycle-schemas.ts';
 
 const Timestamp = z.iso.datetime();
 
@@ -171,6 +172,7 @@ export const Issue = z
       .object({ closed: z.number().int(), total: z.number().int() })
       .meta({ description: 'How many direct sub-issues it has, and how many are closed.' }),
     blocked: z.boolean().meta({ description: 'Whether an open issue blocks it.' }),
+    cycle: CycleRef.nullable(),
   })
   .meta({ id: 'Issue' });
 
@@ -350,6 +352,7 @@ const MilestoneField = MilestoneInput.nullable()
 export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
   .extend({
     milestone: MilestoneField,
+    cycle: CycleField,
     repositories: RepositoryRefs.optional().meta({
       description:
         'The connected repositories to open the issue in, as paths like `acme/app` or integration ids. `[]` keeps it in Tail only. Omit it to use the repositories selected by default.',
@@ -362,9 +365,12 @@ export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
   .meta({
     id: 'CreateIssue',
     description:
-      'Status, priority, assignee, labels, milestone, due date, and estimate need the triage permission.',
+      'Status, priority, assignee, labels, milestone, due date, and estimate need the triage permission; a cycle needs the edit permission.',
   });
-export const UpdateIssueBody = UpdateIssueInput.extend({ milestone: MilestoneField }).meta({
+export const UpdateIssueBody = UpdateIssueInput.extend({
+  milestone: MilestoneField,
+  cycle: CycleField,
+}).meta({
   id: 'UpdateIssue',
   description: 'Send the `version` you read. A stale version answers 409 and changes nothing.',
 });
@@ -434,12 +440,14 @@ export const ListIssuesQuery = z.object({
   milestone: MilestoneInput.optional()
     .transform((value) => (value === 'none' ? null : value))
     .meta({ description: 'A milestone title or id, or `none` for issues without a milestone.' }),
+  cycle: CycleQuery,
   due: z.enum(['overdue', 'soon', 'set', 'none']).optional().meta({
     description:
       '`overdue`: open and past the due date. `soon`: open and due today or in the next three days. `set` and `none`: has a due date or not.',
   }),
   today: DueDate.optional().meta({
-    description: 'Your calendar date, for `overdue` and `soon`. Defaults to today in UTC.',
+    description:
+      'Your calendar date, for `overdue`, `soon`, and `cycle=current`. Defaults to today in UTC.',
     example: '2026-11-29',
   }),
   sort: z.enum(['number', 'due']).optional().meta({

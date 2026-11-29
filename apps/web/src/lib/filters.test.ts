@@ -87,6 +87,25 @@ describe('issue filters', () => {
     expect(toListInput(filters)).toEqual({ state: 'open', milestone: null });
   });
 
+  test('the current cycle stays a word in the URL, so the link follows each new cycle', () => {
+    const current = { ...EMPTY_FILTERS, cycle: 'current' as const };
+    expect(filtersToSearch(current)).toBe('?cycle=current');
+    expect(parseFilters(new URLSearchParams('cycle=current'))).toEqual(current);
+    expect(toListInput(current)).toEqual({ state: 'open', cycle: 'current' });
+    expect(activeFilterCount(current)).toBe(1);
+  });
+
+  test('a cycle number or none round-trips; anything else drops', () => {
+    expect(parseFilters(new URLSearchParams('cycle=12')).cycle).toBe(12);
+    expect(filtersToSearch({ ...EMPTY_FILTERS, cycle: 12 })).toBe('?cycle=12');
+    expect(toListInput({ ...EMPTY_FILTERS, cycle: 'none' })).toEqual({
+      state: 'open',
+      cycle: null,
+    });
+    expect(parseFilters(new URLSearchParams('cycle=next')).cycle).toBeNull();
+    expect(parseFilters(new URLSearchParams('cycle=0')).cycle).toBeNull();
+  });
+
   test('counts active filters and toggles values', () => {
     expect(activeFilterCount({ ...EMPTY_FILTERS, status: [TODO, DOING], q: 'x' })).toBe(3);
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);

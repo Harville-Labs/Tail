@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ActorRef } from './actor.ts';
+import { cycleLabel } from './cycles.ts';
 import { RelatedPayload } from './hierarchy.ts';
 import { CommentId, UserId } from './ids.ts';
 import { DueDate, formatDueDate } from './planning.ts';
@@ -47,18 +48,23 @@ export type AlertActivity =
       /** Milestone titles. */
       milestone: FromTo<string | null> | null;
       dueDate: FromTo<string | null> | null;
+      /** Cycle labels, like `Cycle 12`. */
+      cycle: FromTo<string | null> | null;
     }
   | { kind: 'comment.created'; commentId: CommentId }
   | { kind: 'issue.related'; related: RelatedPayload };
 
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 const MilestoneSnapshot = z.object({ title: z.string() }).nullable();
+const CycleSnapshot = z.object({ number: z.number().int(), name: z.string() }).nullable();
+const cycleText = (cycle: z.infer<typeof CycleSnapshot>) => (cycle ? cycleLabel(cycle) : null);
 const UpdatedPayload = z.object({
   changes: z.object({
     status: Change(StatusRef).optional(),
     assigneeId: Change(UserId.nullable()).optional(),
     milestone: Change(MilestoneSnapshot).optional(),
     dueDate: Change(DueDate.nullable()).optional(),
+    cycle: Change(CycleSnapshot).optional(),
   }),
 });
 const CommentPayload = z.object({ commentId: CommentId });
@@ -79,8 +85,8 @@ export function alertActivity(
     case 'issue.updated': {
       const parsed = UpdatedPayload.safeParse(event.payload);
       if (!parsed.success) return null;
-      const { status, assigneeId, milestone, dueDate } = parsed.data.changes;
-      if (!status && !assigneeId && !milestone && !dueDate) return null;
+      const { status, assigneeId, milestone, dueDate, cycle } = parsed.data.changes;
+      if (!status && !assigneeId && !milestone && !dueDate && !cycle) return null;
       return {
         kind: 'issue.changed',
         status: status ?? null,
@@ -89,6 +95,7 @@ export function alertActivity(
           ? { from: milestone.from?.title ?? null, to: milestone.to?.title ?? null }
           : null,
         dueDate: dueDate ?? null,
+        cycle: cycle ? { from: cycleText(cycle.from), to: cycleText(cycle.to) } : null,
       };
     }
     case 'issue.related': {
@@ -207,6 +214,12 @@ export function describeIssueChange(
   if (change.dueDate) {
     const { to } = change.dueDate;
     parts.push(to === null ? 'removed the due date' : `set the due date to ${formatDueDate(to)}`);
+  }
+  if (change.cycle) {
+    const { from, to } = change.cycle;
+    if (to === null) parts.push(`removed it from ${from}`);
+    else if (from === null) parts.push(`added it to ${to}`);
+    else parts.push(`moved it from ${from} to ${to}`);
   }
   return parts.join(' and ');
 }

@@ -1,5 +1,6 @@
 import {
   addDays,
+  CycleRefInput,
   DUE_SOON_DAYS,
   DueDate,
   IssuePriority,
@@ -27,6 +28,7 @@ import {
 import { z } from 'zod';
 import type { Executor } from '../db/client.ts';
 import {
+  cycles,
   issueLabels,
   issueRelations,
   issues,
@@ -53,9 +55,11 @@ export const ListIssuesInput = z.object({
   q: z.string().trim().min(1).max(200).optional(),
   /** A milestone id or title; null means issues with no milestone. */
   milestone: MilestoneInput.nullable().optional(),
+  /** `current`, a cycle number, or a cycle id; null means issues in no cycle. */
+  cycle: CycleRefInput.nullable().optional(),
   /** `overdue` and `soon` match open issues only; `set` and `none` match any. */
   due: z.enum(DUE_FILTERS).optional(),
-  /** The caller's date for `due`; today in UTC when omitted. */
+  /** The caller's date for `due` and the current cycle; today in UTC when omitted. */
   today: DueDate.optional(),
   /** `due` sorts by due date, soonest first and undated last; its cursor is an offset. */
   sort: z.enum(['number', 'due']).default('number'),
@@ -90,6 +94,25 @@ function dueCondition(due: DueFilter, today: string): SQL | undefined {
       throw new Error(`Unhandled due filter ${_exhaustive}`);
     }
   }
+}
+
+function cycleCondition(
+  db: Executor,
+  projectId: ProjectId | null,
+  ref: CycleRefInput,
+  today: string,
+): SQL | undefined {
+  const match =
+    ref === 'current'
+      ? and(lte(cycles.startDate, today), gte(cycles.endDate, today))
+      : typeof ref === 'number'
+        ? eq(cycles.number, ref)
+        : sql`${cycles.id}::text = ${ref}`;
+  const named = db
+    .select({ id: cycles.id })
+    .from(cycles)
+    .where(and(projectId ? eq(cycles.projectId, projectId) : undefined, match));
+  return inArray(issues.cycleId, named);
 }
 
 function escapeLike(text: string): string {
@@ -146,9 +169,10 @@ export function listConditions(
       );
     conditions.push(inArray(issues.milestoneId, named));
   }
-  if (f.due) {
-    conditions.push(dueCondition(f.due, f.today ?? new Date().toISOString().slice(0, 10)));
-  }
+  const today = f.today ?? new Date().toISOString().slice(0, 10);
+  if (f.cycle === null) conditions.push(isNull(issues.cycleId));
+  if (f.cycle) conditions.push(cycleCondition(db, projectId, f.cycle, today));
+  if (f.due) conditions.push(dueCondition(f.due, today));
   if (f.hasParent !== undefined) {
     conditions.push(f.hasParent ? isNotNull(issues.parentId) : isNull(issues.parentId));
   }

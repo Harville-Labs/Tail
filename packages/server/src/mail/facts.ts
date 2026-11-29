@@ -138,6 +138,7 @@ export async function loadAlertFacts(
 async function actorName(db: Executor, context: AlertContext): Promise<string> {
   const { actor } = context;
   if (actor.kind === 'intake') return 'Someone using the feedback form';
+  if (actor.kind === 'system') return 'Tail';
   if (actor.kind === 'user') {
     const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, actor.userId));
     return row?.name ?? 'Someone';

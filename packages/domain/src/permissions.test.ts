@@ -24,6 +24,7 @@ const docTable: Record<Action, readonly ProjectRole[]> = {
   'status.manage': ['owner', 'maintainer'],
   'milestone.manage': ['owner', 'maintainer'],
   'template.manage': ['owner', 'maintainer'],
+  'cycle.manage': ['owner', 'maintainer'],
   'intake.manage': ['owner', 'maintainer'],
   'integration.manage': ['owner', 'maintainer'],
   'notification.manage': ['owner', 'maintainer'],

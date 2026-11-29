@@ -3,9 +3,16 @@ import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 import Search from '@lucide/svelte/icons/search';
 import X from '@lucide/svelte/icons/x';
 import { Button, DropdownMenu, Input } from '@sivir-ui/svelte';
-import type { IssuePriority, IssueType, ProjectStatus, StatusId } from '@tail/domain';
+import {
+  cycleLabel,
+  type IssuePriority,
+  type IssueType,
+  type ProjectStatus,
+  type StatusId,
+} from '@tail/domain';
 import {
   activeFilterCount,
+  type CycleFilter,
   DUE_LABELS,
   type DueFilter,
   EMPTY_FILTERS,
@@ -27,6 +34,7 @@ let {
   members,
   labels,
   milestones = [],
+  cycles = [],
   statuses = [],
   showState = true,
   showStatus = true,
@@ -38,6 +46,8 @@ let {
   members: { userId: string; name: string }[];
   labels: { name: string }[];
   milestones?: readonly { title: string }[];
+  /** The project's cycles; empty hides the Cycle filter, as when cycles are off. */
+  cycles?: readonly { number: number; name: string }[];
   showState?: boolean;
   showStatus?: boolean;
   showAssignee?: boolean;
@@ -69,6 +79,13 @@ const milestoneOptions = $derived([
   { value: 'none', label: 'No milestone' },
   ...milestones.map((m) => ({ value: m.title, label: m.title })),
 ]);
+const cycleOptions = $derived([
+  { value: 'current', label: 'Current cycle' },
+  { value: 'none', label: 'No cycle' },
+  ...cycles.map((c) => ({ value: String(c.number), label: cycleLabel(c) })),
+]);
+const cycleValue = (value: string): CycleFilter =>
+  value === 'current' || value === 'none' ? value : Number(value);
 const dueOptions = Object.entries(DUE_LABELS).map(([value, label]) => ({ value, label }));
 const sorts: { value: IssueSort; label: string }[] = [
   { value: 'number', label: 'Newest' },
@@ -161,6 +178,16 @@ const count = $derived(activeFilterCount(filters));
         selected={filters.milestone ? [filters.milestone] : []}
         onchange={(v) => apply({ ...filters, milestone: filters.milestone === v ? null : v })}
       />
+      {#if cycles.length}
+        <FilterMenu
+          label="Cycle"
+          named
+          options={cycleOptions}
+          selected={filters.cycle === null ? [] : [String(filters.cycle)]}
+          onchange={(v) =>
+            apply({ ...filters, cycle: String(filters.cycle) === v ? null : cycleValue(v) })}
+        />
+      {/if}
       <FilterMenu
         label="Due"
         options={dueOptions}
