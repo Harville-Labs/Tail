@@ -20,9 +20,7 @@ export function withAttachmentLinks(registry: ProviderRegistry, origin: string):
   });
 
   const wrap = (p: IssueProvider): IssueProvider => ({
-    kind: p.kind,
-    verifyWebhook: (input) => p.verifyWebhook(input),
-    parseWebhook: (input) => p.parseWebhook(input),
+    ...p,
     async getIssue(input) {
       const issue = await p.getIssue(input);
       return issue && issueIn(issue);

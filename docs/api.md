@@ -14,23 +14,23 @@ Create tokens from a signed-in browser session; a token cannot create other toke
 
 ## Endpoints
 
-| Method and path                      | Does                                                              |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| `GET /api/v1/projects`               | Projects you can see. `?includeArchived=true` adds archived ones. |
-| `GET /api/v1/projects/{key}`         | One project, by key such as `TAIL`.                               |
-| `GET /api/v1/projects/{key}/issues`  | Issues, newest first, filtered and paged (below).                 |
-| `POST /api/v1/projects/{key}/issues` | Create an issue.                                                  |
-| `GET /api/v1/projects/{key}/labels`  | The project's labels.                                             |
-| `GET /api/v1/projects/{key}/members` | Members and their roles.                                          |
-| `GET /api/v1/issues/{key}`           | One issue, by key such as `TAIL-12`, with its `links` (below).    |
-| `PATCH /api/v1/issues/{key}`         | Update an issue. Send the `version` you read.                     |
-| `DELETE /api/v1/issues/{key}`        | Delete an issue. Owners only.                                     |
-| `GET /api/v1/issues/{key}/comments`  | Comments, oldest first.                                           |
-| `POST /api/v1/issues/{key}/comments` | Add a comment.                                                    |
+| Method and path                                     | Does                                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/projects`                              | Projects you can see. `?includeArchived=true` adds archived ones.                                                     |
+| `GET /api/v1/projects/{key}`                        | One project, by key such as `TAIL`.                                                                                   |
+| `GET /api/v1/projects/{key}/issues`                 | Issues, newest first, filtered and paged (below).                                                                     |
+| `POST /api/v1/projects/{key}/issues`                | Create an issue.                                                                                                      |
+| `GET /api/v1/projects/{key}/labels`                 | The project's labels.                                                                                                 |
+| `GET /api/v1/projects/{key}/members`                | Members and their roles.                                                                                              |
+| `GET /api/v1/issues/{key}`                          | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
+| `PATCH /api/v1/issues/{key}`                        | Update an issue. Send the `version` you read.                                                                         |
+| `DELETE /api/v1/issues/{key}`                       | Delete an issue. Owners only.                                                                                         |
+| `GET /api/v1/issues/{key}/comments`                 | Comments, oldest first.                                                                                               |
+| `POST /api/v1/issues/{key}/comments`                | Add a comment.                                                                                                        |
 | `POST /api/v1/projects/{key}/attachments?filename=` | Upload a file as the raw body. Returns its `markdown`; the file is attached once a saved body or comment links to it. |
-| `GET /api/v1/issues/{key}/attachments` | Files attached to the issue and its comments. |
-| `POST /api/v1/intake`                | Public feedback intake (below).                                   |
-| `GET /api/v1/openapi.json`           | The OpenAPI document.                                             |
+| `GET /api/v1/issues/{key}/attachments`              | Files attached to the issue and its comments.                                                                         |
+| `POST /api/v1/intake`                               | Public feedback intake (below).                                                                                       |
+| `GET /api/v1/openapi.json`                          | The OpenAPI document.                                                                                                 |
 
 Request bodies are `application/json`, at most 256 KiB, except uploads, which are the raw file up to `ATTACHMENT_MAX_BYTES` (default 25 MiB). The type is decided from the bytes; see [self-hosting/storage.md](self-hosting/storage.md#what-can-be-uploaded). Fetch an attachment's `url` with the same token.
 
@@ -39,7 +39,7 @@ curl -H "Authorization: Bearer tail_pat_..." --data-binary @screenshot.png \
   "https://tail.example.com/api/v1/projects/TAIL/attachments?filename=screenshot.png"
 ```
 
- Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, or `labelIds` on create needs the triage permission, as in the web UI.
+Keys are case-insensitive. Setting `status`, `priority`, `assigneeId`, or `labelIds` on create needs the triage permission, as in the web UI.
 
 ### Listing issues
 
