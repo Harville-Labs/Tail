@@ -1,4 +1,4 @@
-import { type IssueId, issuePath, type NotificationEvent, renderNotification } from '@tail/domain';
+import { type IssueId, issuePath, renderNotification } from '@tail/domain';
 import { and, eq, sql } from 'drizzle-orm';
 import type { SecretBox } from '../crypto.ts';
 import type { Database } from '../db/client.ts';
