@@ -72,7 +72,7 @@ async function submitDialog(event: SubmitEvent) {
   if (toastFailure(result)) return;
   dialogOpen = false;
   const view = result.type === 'success' ? (result.data?.view as SavedView | undefined) : undefined;
-  if (view) await goto(`${page.url.pathname}${viewSearch(view)}`, { invalidateAll: true });
+  if (view) await goto(`${page.url.pathname}${viewSearch(view)}`, { refreshAll: true });
 }
 
 async function updateFilters() {
@@ -86,7 +86,7 @@ async function remove() {
   const result = await submitAction('?/deleteView', { id: activeView.id });
   confirmDelete = false;
   if (!toastFailure(result, 'The view was not deleted')) {
-    await goto(page.url.pathname, { invalidateAll: true });
+    await goto(page.url.pathname, { refreshAll: true });
   }
 }
 </script>
