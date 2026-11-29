@@ -40,6 +40,7 @@ import {
 import { sourceFor } from './issue-source.ts';
 import { type IssueView, loadIssueViews } from './issue-view.ts';
 import { labelsInProject } from './labels.ts';
+import { assertCanLink, linkIssue, type NewExternalLink } from './sync-links.ts';
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
@@ -137,8 +138,10 @@ export function issueService(ctx: ServiceContext) {
       actor: Actor,
       projectId: ProjectId,
       input: z.input<typeof CreateIssueInput>,
+      options: { link?: NewExternalLink } = {},
     ): Promise<IssueView> {
       const { project, access } = await authorize(db, actor, projectId, 'issue.create');
+      assertCanLink(actor, options.link);
       if (project.archivedAt) throw new ConflictError('This project is archived.');
       const data = parseInput(CreateIssueInput, input);
       const triages = data.status ?? data.priority ?? data.assigneeId ?? data.labelIds;
@@ -199,6 +202,7 @@ export function issueService(ctx: ServiceContext) {
           kind: 'issue.created',
           payload: { source },
         });
+        if (options.link) await linkIssue(tx, jobs, row.id, options.link);
         if (actor.kind !== 'sync' && (await pushesNewIssues(tx, projectId))) {
           await jobs.enqueue('sync.push-issue', { issueId: row.id }, { tx });
         }

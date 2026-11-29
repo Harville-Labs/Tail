@@ -2,6 +2,11 @@ import type { SyncedFields } from '@tail/domain';
 
 export type ProviderKind = 'github' | 'gitlab';
 
+export const DEFAULT_BASE_URLS: Record<ProviderKind, string> = {
+  github: 'https://api.github.com',
+  gitlab: 'https://gitlab.com',
+};
+
 export type ProviderConnection = {
   baseUrl: string;
   repo: string;

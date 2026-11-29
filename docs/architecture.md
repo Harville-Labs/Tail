@@ -43,7 +43,7 @@ type Actor =
 
 The service loads the actor's role in the project and asks `allows(projectAccess(actor, projectId, membership), action)` from `packages/domain`, which applies `can(role, action)`, the token's scopes, and the intake and sync rules. An instance admin acts as `owner` in every project. A user with no access gets the same not-found error as for a missing project. The UI, REST, MCP, intake, sync, and chat all call the same services, so a permission rule lives in one place.
 
-`createServices({ db, jobs })` in `packages/server/src/services/index.ts` returns the services as `services.projects`, `services.issues`, and so on. `startRuntime()` in `packages/server/src/runtime.ts` builds them, with the database pool, the job queue, and auth, for both processes. Services throw `ServiceError` subclasses with a `code` of `not_found`, `forbidden`, `conflict`, or `invalid`, which the UI maps to 404, 403, 409, and 400, and the REST API to 404, 403, 409, and 422.
+`createServices({ db, jobs, secrets })` in `packages/server/src/services/index.ts` returns the services as `services.projects`, `services.issues`, and so on. `startRuntime()` in `packages/server/src/runtime.ts` builds them, with the database pool, the job queue, the secret box, the sync service, and auth, for both processes. Services throw `ServiceError` subclasses with a `code` of `not_found`, `forbidden`, `conflict`, or `invalid`, which the UI maps to 404, 403, 409, and 400, and the REST API to 404, 403, 409, and 422.
 
 ## Data model
 
@@ -110,7 +110,9 @@ per field: changed on one side only → take that side; changed on both to the s
 
 **Outbound.** A service that changes a synced field of a linked issue enqueues `sync.push-issue` in the same transaction (pg-boss shares the database). Issues created in Tail are created on the provider when the integration has `push_new_issues` on.
 
-**Reconciliation.** `sync.poll` runs every 5 minutes per integration and pulls issues updated since `last_polled_at`, which catches webhooks that were missed while Tail was down.
+**Reconciliation.** `sync.poll` runs every 5 minutes per integration (a pg-boss schedule keyed by the integration id) and pulls issues updated since `last_polled_at`, which catches webhooks that were missed while Tail was down. It also pushes linked issues that changed in Tail since then, which covers edits made while the integration was paused. Every sync run for one integration holds a Postgres advisory lock on it, so a webhook pull, a push, and a poll never merge the same link at once, and a pull for an issue Tail is creating waits until the link exists.
+
+**Integrations.** `services.integrations` creates, lists, updates, and removes integrations (`integration.manage`), sealing the token and webhook secret with the secret box. The sync service lives in `packages/server/src/sync/` (`runtime.sync`); providers come from the registry in `packages/server/src/providers/registry.ts`. A token the provider refuses sets the integration's status to `error` until someone saves a new token. Setup for each provider is in `docs/integrations/`.
 
 **Jobs.** Job names and payload schemas live in `packages/server/src/jobs/definitions.ts`: `sync.pull-issue` (`integrationId`, `externalId`), `sync.push-issue` (`issueId`), `sync.poll` (`integrationId`), and `notify.issue` (`issueId`). `jobs.enqueue(name, payload, { tx })` sends a job inside a Drizzle transaction; handlers register in `packages/server/src/jobs/handlers.ts`.
 

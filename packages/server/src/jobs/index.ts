@@ -21,6 +21,13 @@ export type Jobs = {
     options?: EnqueueOptions,
   ): Promise<string | null>;
   work<N extends JobName>(name: N, handler: JobHandler<N>): Promise<string>;
+  schedule<N extends JobName>(
+    name: N,
+    cron: string,
+    payload: JobPayload<N>,
+    options: { key: string },
+  ): Promise<void>;
+  unschedule(name: JobName, key: string, options?: { tx?: Transaction }): Promise<void>;
   stop(): Promise<void>;
 };
 
@@ -55,6 +62,12 @@ export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
           await handler(payload, { id: job.id, retryCount: job.retryCount, signal: job.signal });
         }
       });
+    },
+    async schedule(name, cron, payload, { key }) {
+      await boss.schedule(name, cron, JOBS[name].parse(payload), { key });
+    },
+    async unschedule(name, key, { tx } = {}) {
+      await boss.unschedule(name, key, tx ? { db: fromDrizzle(tx, sql) } : {});
     },
     stop: () => boss.stop({ graceful: true }),
   };

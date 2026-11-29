@@ -13,6 +13,7 @@ import { authorize, issueProjectId, type ServiceContext } from './context.ts';
 import { InvalidInputError, parseInput } from './errors.ts';
 import { sourceFor } from './issue-source.ts';
 import type { UserRef } from './issue-view.ts';
+import { assertCanLink, linkComment, type NewExternalLink } from './sync-links.ts';
 
 export const CreateCommentInput = z.object({
   body: z.string().trim().min(1).max(65536),
@@ -51,8 +52,10 @@ export function commentService(ctx: ServiceContext) {
       actor: Actor,
       issueId: IssueId,
       input: z.input<typeof CreateCommentInput>,
+      options: { link?: NewExternalLink } = {},
     ): Promise<CommentView> {
       await authorize(db, actor, await issueProjectId(db, issueId), 'comment.create');
+      assertCanLink(actor, options.link);
       const data = parseInput(CreateCommentInput, input);
       if (data.externalAuthor !== undefined && actor.kind !== 'sync') {
         throw new InvalidInputError('externalAuthor is only accepted from sync.');
@@ -76,6 +79,7 @@ export function commentService(ctx: ServiceContext) {
           kind: 'comment.created',
           payload: { commentId: inserted.id },
         });
+        if (options.link) await linkComment(tx, inserted.id, options.link);
         const [link] = await tx
           .select({ id: externalLinks.id })
           .from(externalLinks)

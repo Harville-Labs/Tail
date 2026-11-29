@@ -2,15 +2,20 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
 import type { Config } from './config.ts';
+import { createSecretBox, type SecretBox } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
 import { type Jobs, startJobs } from './jobs/index.ts';
+import { createProviders } from './providers/registry.ts';
 import { createServices, type Services } from './services/index.ts';
+import { createSync, type Sync } from './sync/index.ts';
 
 export type Runtime = {
   config: Config;
   db: Database;
   jobs: Jobs;
   services: Services;
+  secrets: SecretBox;
+  sync: Sync;
   auth: Auth;
   healthy(): Promise<boolean>;
   close(): Promise<void>;
@@ -30,15 +35,21 @@ export async function startRuntime(options: {
     role,
     ...(options.onError && { onError: options.onError }),
   });
+  const db = handle.db;
+  const secrets = createSecretBox(config.secretKey);
+  const services = createServices({ db, jobs, secrets });
+  const providers = createProviders({ fetch: globalThis.fetch });
   return {
     config,
-    db: handle.db,
+    db,
     jobs,
-    services: createServices({ db: handle.db, jobs }),
-    auth: createAuth({ config, db: handle.db, plugins: options.authPlugins ?? [] }),
+    services,
+    secrets,
+    sync: createSync({ db, jobs, services, secrets, providers }),
+    auth: createAuth({ config, db, plugins: options.authPlugins ?? [] }),
     async healthy() {
       try {
-        await handle.db.execute(sql`select 1`);
+        await db.execute(sql`select 1`);
         return true;
       } catch {
         return false;

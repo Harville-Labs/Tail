@@ -1,0 +1,52 @@
+export type Exchange = {
+  method: string;
+  path: string;
+  requestBody: unknown;
+  status: number;
+  headers: Record<string, string>;
+  body: unknown;
+};
+
+/**
+ * A `fetch` that answers from recorded exchanges in order and fails on any request it does
+ * not expect, so provider tests never reach the network.
+ */
+export function replayFetch(exchanges: readonly Exchange[]) {
+  const queue = [...exchanges];
+  const sent: {
+    method: string;
+    path: string;
+    body: unknown;
+    authorization: string | null;
+    version: string | null;
+  }[] = [];
+  const replay = async (input: string | URL | Request, init?: RequestInit) => {
+    const request =
+      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+    const url = new URL(request.url);
+    const path = url.pathname + url.search;
+    const next = queue.shift();
+    if (!next || next.method !== request.method || next.path !== path) {
+      throw new Error(
+        `Unexpected ${request.method} ${path}; expected ${next?.method} ${next?.path}`,
+      );
+    }
+    const text = request.body ? await request.text() : '';
+    sent.push({
+      method: request.method,
+      path,
+      body: text ? JSON.parse(text) : null,
+      authorization: request.headers.get('authorization'),
+      version: request.headers.get('x-github-api-version'),
+    });
+    return new Response(next.body === null ? null : JSON.stringify(next.body), {
+      status: next.status,
+      headers: next.headers,
+    });
+  };
+  return {
+    fetch: Object.assign(replay, { preconnect: fetch.preconnect }) as typeof fetch,
+    sent,
+    remaining: () => queue.length,
+  };
+}
