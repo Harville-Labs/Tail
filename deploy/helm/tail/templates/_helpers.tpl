@@ -120,6 +120,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       key: S3_SECRET_ACCESS_KEY
 {{- end }}
 {{- end }}
+{{- end }}
 {{- if .Values.mail.existingSecret }}
 - name: SMTP_URL
   valueFrom:
