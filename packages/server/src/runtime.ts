@@ -1,8 +1,11 @@
 import type { BetterAuthPlugin } from 'better-auth';
 import { sql } from 'drizzle-orm';
 import { type Auth, createAuth } from './auth.ts';
+import { createNotify, type Notify } from './chat/notify.ts';
+import { createSlackApi, type SlackApi } from './chat/slack/client.ts';
+import { slackNotifier } from './chat/slack/notifier.ts';
 import type { Config } from './config.ts';
-import { createSecretBox, type SecretBox } from './crypto.ts';
+import { createSecretBox, createSigner, deriveKey, type SecretBox, type Signer } from './crypto.ts';
 import { connect, type Database } from './db/client.ts';
 import { type Jobs, startJobs } from './jobs/index.ts';
 import { createProviders } from './providers/registry.ts';
@@ -16,6 +19,9 @@ export type Runtime = {
   services: Services;
   secrets: SecretBox;
   sync: Sync;
+  notify: Notify;
+  slack: SlackApi;
+  signer: Signer;
   auth: Auth;
   healthy(): Promise<boolean>;
   close(): Promise<void>;
@@ -40,6 +46,7 @@ export async function startRuntime(options: {
   const auth = createAuth({ config, db, plugins: options.authPlugins ?? [] });
   const services = createServices({ db, jobs, secrets, auth, config });
   const providers = createProviders({ fetch: globalThis.fetch });
+  const slack = createSlackApi({ apiUrl: config.slackApiUrl });
   return {
     config,
     db,
@@ -47,6 +54,14 @@ export async function startRuntime(options: {
     services,
     secrets,
     sync: createSync({ db, jobs, services, secrets, providers }),
+    notify: createNotify({
+      db,
+      secrets,
+      notifiers: { slack: slackNotifier(slack) },
+      origin: config.origin,
+    }),
+    slack,
+    signer: createSigner(deriveKey(config.secretKey, 'signed-links')),
     auth,
     async healthy() {
       try {

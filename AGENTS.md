@@ -65,6 +65,7 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 - Drizzle ORM with the `postgres` driver. pg-boss for jobs. better-auth for sessions, password and OIDC sign-in, and API tokens, with its telemetry off. Don't write auth code that a better-auth plugin already does.
 - SvelteKit 3: config lives in `apps/web/vite.config.ts`, and app code imports `#lib/...ts` (the `imports` field in `apps/web/package.json`), not `$lib`.
 - **Hand-rolled on purpose: the GitLab REST client** (`packages/server/src/providers/gitlab-api.ts`). `@gitbeaker/rest` calls the global `fetch` with no way to inject one, and provider tests replay recorded responses through an injected `fetch`. Tail uses seven GitLab endpoints, each parsed with Zod.
+- **Hand-rolled on purpose: Slack request signatures** (`packages/server/src/chat/slack/verify.ts`). The only maintained verifier ships inside the Bolt framework, which Tail doesn't otherwise need. It is HMAC-SHA256 with `node:crypto`, a constant-time compare, and the five-minute replay window.
 - Bun installs hoisted (`bunfig.toml`), so the web build can leave server dependencies such as pg-boss external instead of bundling them.
 
 ## Things not to do

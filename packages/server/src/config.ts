@@ -53,6 +53,10 @@ const Env = z.object({
   SLACK_SIGNING_SECRET: z.string().min(1).optional(),
   SLACK_CLIENT_ID: z.string().min(1).optional(),
   SLACK_CLIENT_SECRET: z.string().min(1).optional(),
+  SLACK_API_URL: z
+    .url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL ending in /api/' })
+    .refine((value) => value.endsWith('/'), 'must end with a slash, like https://slack.com/api/')
+    .default('https://slack.com/api/'),
   DISCORD_APPLICATION_ID: z.string().min(1).optional(),
   DISCORD_PUBLIC_KEY: z
     .string()
@@ -87,6 +91,7 @@ export type Config = {
   origin: string;
   secretKey: Buffer;
   slack: SlackConfig | null;
+  slackApiUrl: string;
   discord: DiscordConfig | null;
   trustedProxyHeader: string | null;
   auth: AuthConfig;
@@ -165,6 +170,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             clientSecret: e.SLACK_CLIENT_SECRET,
           }
         : null,
+    slackApiUrl: e.SLACK_API_URL,
     discord:
       e.DISCORD_APPLICATION_ID && e.DISCORD_PUBLIC_KEY
         ? {

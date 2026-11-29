@@ -13,6 +13,7 @@ const tabs = $derived(
     ['/labels', 'Labels'],
     ['/intake', 'Intake keys'],
     ['/integrations', 'Integrations'],
+    ['/notifications', 'Notifications'],
   ].map(([suffix, label]) => ({
     href: `${base}${suffix}`,
     label: label ?? '',

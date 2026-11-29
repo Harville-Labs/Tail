@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createSecretBox, deriveKey, randomToken, SecretBoxError } from './crypto.ts';
+import { z } from 'zod';
+import { createSecretBox, createSigner, deriveKey, randomToken, SecretBoxError } from './crypto.ts';
 
 const key = Buffer.alloc(32, 9);
 
@@ -33,5 +34,29 @@ describe('tokens', () => {
   test('derived keys differ by purpose', () => {
     expect(deriveKey(key, 'auth').equals(deriveKey(key, 'other'))).toBe(false);
     expect(deriveKey(key, 'auth').length).toBe(32);
+  });
+});
+
+describe('signer', () => {
+  const signer = createSigner(key);
+  const Data = z.object({ user: z.string() });
+
+  test('verifies its own token for the same purpose until it expires', () => {
+    const token = signer.sign('link', { user: 'U1' }, 1000, 0);
+    expect(signer.verify('link', token, Data, 999)).toEqual({ user: 'U1' });
+    expect(signer.verify('link', token, Data, 1001)).toBeNull();
+    expect(signer.verify('oauth', token, Data, 0)).toBeNull();
+  });
+
+  test('refuses a token from another key, an edited body, or the wrong shape', () => {
+    const token = signer.sign('link', { user: 'U1' }, 1000, 0);
+    expect(createSigner(Buffer.alloc(32, 1)).verify('link', token, Data, 0)).toBeNull();
+    const [, signature] = token.split('.');
+    const forged = Buffer.from(JSON.stringify({ data: { user: 'U2' }, exp: 1000 }));
+    expect(
+      signer.verify('link', `${forged.toString('base64url')}.${signature}`, Data, 0),
+    ).toBeNull();
+    expect(signer.verify('link', signer.sign('link', { id: 1 }, 1000, 0), Data, 0)).toBeNull();
+    expect(signer.verify('link', 'garbage', Data, 0)).toBeNull();
   });
 });

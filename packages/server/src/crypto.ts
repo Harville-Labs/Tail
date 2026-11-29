@@ -1,4 +1,12 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  timingSafeEqual,
+} from 'node:crypto';
+import type { z } from 'zod';
 
 const VERSION = 'v1';
 
@@ -51,4 +59,43 @@ export function deriveKey(key: Buffer, purpose: string): Buffer {
 
 export function randomToken(prefix: string, bytes: number): string {
   return `${prefix}${randomBytes(bytes).toString('base64url')}`;
+}
+
+/** Signs short-lived values that travel through a browser or a third party, like OAuth state. */
+export type Signer = {
+  sign(purpose: string, data: unknown, ttlMs: number, now?: number): string;
+  verify<S extends z.ZodType>(
+    purpose: string,
+    token: string,
+    schema: S,
+    now?: number,
+  ): z.output<S> | null;
+};
+
+export function createSigner(key: Buffer): Signer {
+  const mac = (purpose: string, body: string) =>
+    createHmac('sha256', key).update(`${purpose}\n${body}`).digest();
+  return {
+    sign(purpose, data, ttlMs, now = Date.now()) {
+      const body = Buffer.from(JSON.stringify({ data, exp: now + ttlMs })).toString('base64url');
+      return `${body}.${mac(purpose, body).toString('base64url')}`;
+    },
+    verify(purpose, token, schema, now = Date.now()) {
+      const [body, signature, extra] = token.split('.');
+      if (!body || !signature || extra !== undefined) return null;
+      const expected = mac(purpose, body);
+      const given = Buffer.from(signature, 'base64url');
+      if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      } catch {
+        return null;
+      }
+      const envelope = parsed as { data?: unknown; exp?: unknown };
+      if (typeof envelope.exp !== 'number' || envelope.exp < now) return null;
+      const result = schema.safeParse(envelope.data);
+      return result.success ? result.data : null;
+    },
+  };
 }

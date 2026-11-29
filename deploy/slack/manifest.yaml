@@ -1,0 +1,38 @@
+# Slack app manifest for Tail. Replace tail.example.com with your ORIGIN's host, then create
+# the app at https://api.slack.com/apps with "From a manifest". See docs/integrations/slack.md.
+display_information:
+  name: Tail
+  description: File Tail issues from Slack and follow feedback as it arrives.
+  background_color: "#1f2937"
+features:
+  bot_user:
+    display_name: Tail
+    always_online: false
+  slash_commands:
+    - command: /tail
+      url: https://tail.example.com/integrations/slack/commands
+      description: Create a Tail issue
+      usage_hint: "[title]"
+      should_escape: false
+  shortcuts:
+    - name: Create Tail issue
+      type: message
+      callback_id: create_tail_issue
+      description: Create a Tail issue from this message
+oauth_config:
+  redirect_urls:
+    - https://tail.example.com/integrations/slack/oauth
+  scopes:
+    bot:
+      - commands
+      - chat:write
+      - chat:write.public
+      - users:read
+      - users:read.email
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://tail.example.com/integrations/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

@@ -12,6 +12,16 @@ export const ISSUE_STATUSES = [
 export const IssueStatus = z.enum(ISSUE_STATUSES);
 export type IssueStatus = z.infer<typeof IssueStatus>;
 
+export const STATUS_LABELS: Record<IssueStatus, string> = {
+  triage: 'Triage',
+  backlog: 'Backlog',
+  todo: 'Todo',
+  in_progress: 'In progress',
+  in_review: 'In review',
+  done: 'Done',
+  canceled: 'Canceled',
+};
+
 const CLOSED: ReadonlySet<IssueStatus> = new Set(['done', 'canceled']);
 
 export function isClosed(status: IssueStatus): boolean {
@@ -25,6 +35,13 @@ export type IssuePriority = z.infer<typeof IssuePriority>;
 export const ISSUE_TYPES = ['bug', 'feature', 'task', 'feedback'] as const;
 export const IssueType = z.enum(ISSUE_TYPES);
 export type IssueType = z.infer<typeof IssueType>;
+
+export const TYPE_LABELS: Record<IssueType, string> = {
+  bug: 'Bug',
+  feature: 'Feature',
+  task: 'Task',
+  feedback: 'Feedback',
+};
 
 export const SOURCES = [
   'web',
@@ -58,6 +75,11 @@ export function parseIssueKey(text: string): IssueKey | null {
 
 export function formatIssueKey(key: IssueKey): string {
   return `${key.projectKey}-${key.number}`;
+}
+
+/** The issue's page in the web app, relative to ORIGIN. */
+export function issuePath(key: IssueKey): string {
+  return `/projects/${key.projectKey}/issues/${key.number}`;
 }
 
 export const ISSUE_EVENT_KINDS = [
