@@ -8,7 +8,7 @@ import {
   TemplateBody,
   type TemplateDefaults,
   TemplateDescription,
-  type TemplateId,
+  TemplateId,
   TemplateName,
   TitlePrefix,
 } from '@tail/domain';
@@ -60,7 +60,12 @@ export const UpdateTemplateInput = z.object({
   status: fields.status.optional(),
   archived: z.boolean().optional(),
 });
-export const ReorderTemplateInput = z.object({ index: z.number().int().min(0).max(1000) });
+export const ReorderTemplatesInput = z.object({
+  ids: z
+    .array(TemplateId)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, 'must not repeat a template'),
+});
 
 export type TemplateView = IssueTemplate;
 
@@ -255,24 +260,27 @@ export function templateService(ctx: ServiceContext) {
       }
     },
 
-    /** Moves a template to `index` in the project's order, archived ones included. */
+    /**
+     * Puts the listed templates first, in the order given; the rest keep their order after them.
+     * The settings page sends the active templates, so archived ones stay at the end.
+     */
     async reorder(
       actor: Actor,
-      templateId: TemplateId,
-      input: z.input<typeof ReorderTemplateInput>,
+      projectId: ProjectId,
+      input: z.input<typeof ReorderTemplatesInput>,
     ): Promise<TemplateView[]> {
-      const projectId = await templateProject(db, templateId);
       await authorize(db, actor, projectId, 'template.manage');
-      const { index } = parseInput(ReorderTemplateInput, input);
+      const { ids } = parseInput(ReorderTemplatesInput, input);
       return db.transaction(async (tx) => {
         const all = await listIn(tx, projectId);
-        const moving = all.find((t) => t.id === templateId);
-        if (!moving) throw new NotFoundError('Template not found.');
-        const rest = all.filter((t) => t.id !== templateId);
-        const at = Math.min(index, rest.length);
-        const ordered = [...rest.slice(0, at), moving, ...rest.slice(at)];
+        const byId = new Map(all.map((t) => [t.id, t]));
+        if (ids.some((id) => !byId.has(id))) {
+          throw new InvalidInputError('One or more templates are not in this project.');
+        }
+        const listed = new Set(ids);
+        const ordered = [...ids.map((id) => byId.get(id)), ...all.filter((t) => !listed.has(t.id))];
         for (const [position, template] of ordered.entries()) {
-          if (template.position === position) continue;
+          if (!template || template.position === position) continue;
           await tx
             .update(issueTemplates)
             .set({ position })

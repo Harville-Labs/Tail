@@ -67,7 +67,10 @@ describe.skipIf(!testDatabaseUrl)('issue templates', () => {
       ForbiddenError,
     );
     await templates.update(maintainer, idea.id, { name: 'Idea', status: null });
-    await templates.reorder(maintainer, idea.id, { index: 0 });
+    await expect(templates.reorder(member, project.id, { ids: [idea.id] })).rejects.toThrow(
+      ForbiddenError,
+    );
+    await templates.reorder(maintainer, project.id, { ids: [idea.id] });
     expect((await templates.list(member, project.id)).map((x) => x.name)).toEqual([
       'Idea',
       'Bug report',

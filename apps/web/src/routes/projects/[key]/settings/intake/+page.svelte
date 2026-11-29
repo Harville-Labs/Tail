@@ -1,7 +1,8 @@
 <script lang="ts">
-import { Button, Checkbox, CodeBlock, CopyButton, Input, Textarea } from '@sivir-ui/svelte';
+import { Button, CodeBlock, CopyButton, Input, Textarea } from '@sivir-ui/svelte';
 import ConfirmAction from '#lib/components/ConfirmAction.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import LabelChecklist from '#lib/components/LabelChecklist.svelte';
 import SettingsSection from '#lib/components/SettingsSection.svelte';
 import { intakeSnippet } from '#lib/intake-snippet.ts';
 import { formatDate } from '#lib/issues.ts';
@@ -98,21 +99,7 @@ let creating = $state(false);
       placeholder="https://www.example.com"
       description="One per line. Browsers on other sites are refused. Use https://, or http://localhost while testing."
     />
-    {#if data.labels.length}
-      <fieldset class="flex flex-col gap-2">
-        <legend class="mb-1 font-medium">Default labels</legend>
-        {#each data.labels as label (label.id)}
-          <Checkbox
-            label={label.name}
-            checked={chosen.includes(label.id)}
-            onCheckedChange={(on) => {
-              chosen = on ? [...chosen, label.id] : chosen.filter((id) => id !== label.id);
-            }}
-          />
-        {/each}
-        {#each chosen as id (id)}<input type="hidden" name="labelIds" value={id} />{/each}
-      </fieldset>
-    {/if}
+    <LabelChecklist legend="Default labels" labels={data.labels} bind:chosen />
     <div><Button type="submit" loading={creating}>Create key</Button></div>
   </form>
 </SettingsSection>
