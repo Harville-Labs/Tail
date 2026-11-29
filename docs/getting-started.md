@@ -21,7 +21,7 @@ sed -i.bak \
   .env && rm .env.bak
 ```
 
-Keep `.env`. `TAIL_SECRET_KEY` encrypts stored tokens and signs sessions; changing it later signs everyone out and makes saved integration tokens unreadable. `ORIGIN` is already `http://localhost:3000`, which is right for trying Tail on your own machine.
+Keep `.env`. `TAIL_SECRET_KEY` encrypts stored tokens and the GitHub App's keys and signs sessions; changing it later signs everyone out and makes saved integration tokens and the GitHub App unreadable. `ORIGIN` is already `http://localhost:3000`, which is right for trying Tail on your own machine.
 
 Then build and start the stack:
 
@@ -39,9 +39,18 @@ Open <http://localhost:3000> and choose **Create one** to make an account. The f
 
 Anyone who can reach the page can sign up after you. To limit that, set `AUTH_ALLOWED_EMAIL_DOMAINS`, or turn passwords off and use [single sign-on](self-hosting/sso.md).
 
-## 3. Create a project
+## 3. Run first-run setup
 
-Choose **New project**, give it a name, and check the key. The key prefixes every issue number, so issues in project `WEB` are `WEB-1`, `WEB-2`, and so on. It is 2 to 10 letters.
+As the admin of an empty instance, Tail takes you to **Set up Tail**. It has four steps:
+
+1. **Choose where issues live**: GitHub or GitLab.
+2. **Connect.** For GitHub, create Tail's GitHub App and add it to your account or organization ([GitHub](integrations/github.md)). For GitLab, give Tail a service account and paste its access token; Tail checks the token before going on ([GitLab](integrations/gitlab.md)).
+3. **Pick repositories** to sync.
+4. **Create your first project.** Its name and key come from the first repository you picked. The key prefixes every issue number, so issues in project `WEB` are `WEB-1`, `WEB-2`, and so on. It is 2 to 10 letters.
+
+Each step can be skipped. **Skip setup** takes you to the empty projects page and Tail won't send you to setup again; you can reopen it from **Instance admin → Open first-run setup**. Without setup, choose **New project** to create a project.
+
+On your own machine GitHub and GitLab can't reach `http://localhost:3000`, so changes arrive at the 5-minute poll instead of by webhook. Everything else works.
 
 You are the project's owner. Invite people from **Settings → Members and roles**; [Projects and roles](guide/projects.md) explains what each role can do.
 
@@ -53,7 +62,7 @@ Press ++c++ anywhere in the project, or choose **New issue**. New issues start i
 
 Each of these is optional and independent:
 
-- **Sync with a repository.** [GitHub](integrations/github.md) or [GitLab](integrations/gitlab.md): create a token, connect it in **Settings → Integrations**, then add the webhook.
+- **Sync with more repositories.** A project's **Settings → Integrations** adds the GitHub App to more accounts and connects GitLab projects: [GitHub](integrations/github.md), [GitLab](integrations/gitlab.md).
 - **Take feedback from your site.** Create an intake key and post a form to Tail: [Feedback forms](guide/feedback-forms.md).
 - **Chat.** Announce and file issues in [Slack](integrations/slack.md) or [Discord](integrations/discord.md).
 - **Email.** Set an SMTP server for alerts, invites, and password resets: [Email](self-hosting/email.md).

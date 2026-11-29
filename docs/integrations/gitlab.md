@@ -4,41 +4,44 @@ One integration links one Tail project to one GitLab project, on gitlab.com or o
 
 Tail never copies anything private out of GitLab. It skips confidential issues, internal notes, and system notes (the "changed the title" and "added label" lines GitLab writes itself).
 
-## 1. Create a token
+## 1. Give Tail an account of its own
 
-Tail needs a token with the **`api`** scope and at least the **Planner** role on the project. Planner is the smallest role that can edit other people's issues, close and reopen them, and change their labels. Reporter and higher roles work too. `read_api` is not enough, since Tail writes issues and comments. To link merge requests, the role must also be able to read them; if it can't, issues keep syncing and the integration says why.
+Tail signs in to GitLab with an access token. Make it the token of an account that exists only for Tail, so everything Tail writes on GitLab is labeled as Tail and the token outlives anyone leaving the team. The integrations page has these steps under **How to create a service account**, with links to your GitLab filled in from the GitLab URL you type. Pick one:
 
-Use a **project access token** where you can:
+**A service account** (recommended). GitLab's [service accounts](https://docs.gitlab.com/user/profile/service_accounts/) are users meant for automation.
 
-1. In the GitLab project, open **Settings → Access tokens → Add new token**. You need the Maintainer or Owner role.
-2. **Token name**: `Tail`. GitLab creates a bot user with this name, and every issue and comment Tail writes on GitLab is shown as that bot's.
-3. **Role**: Planner.
-4. **Scopes**: `api` only.
-5. **Expiration date**: GitLab requires one, at most 365 days away by default.
+1. On GitLab.com, an Owner of the top-level group opens the group, then **Settings → Service accounts → Add service account**. On self-managed GitLab, an administrator opens **Admin → Settings → Service accounts → Add service account**. Name it `Tail`.
+2. On the account, open **⋮ → Manage access tokens → Add new token**, with the `api` scope.
+3. Add the account to the project in **Manage → Members** with the **Maintainer** role.
 
-Project access tokens need GitLab.com Premium or Ultimate. Self-managed GitLab has them on every tier. On GitLab.com Free, create a separate GitLab account for Tail, add it to the project with the Planner role, and give Tail a [personal access token](https://gitlab.com/-/user_settings/personal_access_tokens) of that account with the `api` scope. A group access token with the same role and scope also works, but it can reach every project in the group.
+**A regular user**, if your GitLab has no Service accounts page. An administrator adds a user named `tail-bot` (`<gitlab>/admin/users/new`). Signed in as tail-bot, create a [personal access token](https://gitlab.com/-/user_settings/personal_access_tokens) with the `api` scope (`<gitlab>/-/user_settings/personal_access_tokens` on self-managed). Add tail-bot to the project as a **Maintainer**.
 
-When the token expires, the integration stops and shows the error on its settings page until you save a new token.
+**A project or group access token.** In the project's **Settings → Access tokens** (`<gitlab>/<project path>/-/settings/access_tokens`), add a token with the **Maintainer** role and the `api` scope. GitLab creates a bot user, named like `project_123_bot_…`, for it. Project and group access tokens need Premium or Ultimate on GitLab.com; self-managed GitLab has them on every tier. A group access token can reach every project in the group.
+
+**Scope.** `api`. `read_api` is not enough, since Tail writes issues and comments.
+
+**Role.** Maintainer, so Tail can add the project's webhook and check that GitLab still delivers to it. Planner or Reporter is enough to sync issues and comments: Planner is the smallest role that can edit other people's issues, close and reopen them, and change their labels. With those roles you add the webhook yourself (step 3) and Tail can't see whether GitLab disabled it. To link merge requests, the role must also be able to read them; if it can't, issues keep syncing and the integration says why.
+
+**Expiry.** GitLab requires an expiry date by default, at most 365 days away unless an administrator allows longer. Put a reminder in your calendar a week before. When the token expires, the integration stops with the error on its settings page until you save a new token there.
 
 ## 2. Connect the project in Tail
 
-Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/integrations`). You need the owner or maintainer role.
+Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/integrations`), and fill in **Connect a GitLab project**. You need the owner or maintainer role.
 
-- **Provider**: GitLab.
-- **Project path**: the path after the host, like `group/project` or `group/subgroup/project`.
-- **Project access token**: the token from step 1. Tail encrypts it with `TAIL_SECRET_KEY` before storing it.
 - **GitLab URL**: leave empty for gitlab.com. For self-managed GitLab, use the address you open GitLab at, like `https://gitlab.example.com`, or `https://example.com/gitlab` when GitLab is served under a path. Tail adds `/api/v4` itself.
+- **Project path**: the path after the host, like `group/project` or `group/subgroup/project`.
+- **Access token**: the token from step 1. **Check token** signs in with it and shows the account and its role on the project, before anything is saved. Tail encrypts the token with `TAIL_SECRET_KEY` before storing it.
 - **Import**: which GitLab issues come into Tail. **Open issues only** (the default), **Issues updated since a date**, or **All issues, open and closed**. Issues that are already linked always sync, so an imported issue that is later closed stays in step.
 - **Selected by default for new issues**: when on, the new issue form starts with this project checked, and issues made through the API, MCP, Slack, Discord, or a feedback form without a choice go here too. Each issue Tail opens on GitLab carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
 
 Tail checks the project right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments.
 
-## 3. Add the webhook on GitLab
+## 3. The webhook
 
-Webhooks make changes on GitLab reach Tail within seconds instead of at the next 5-minute check. In the GitLab project, open **Settings → Webhooks → Add new webhook**:
+Webhooks make changes on GitLab reach Tail within seconds instead of at the next 5-minute check. When you connect a project, Tail adds its webhook through GitLab's API, which needs the Maintainer role, and says so on the integrations page. If it can't, the page says why, and you add it by hand from the steps under **Webhook** on the integration. In the GitLab project, open **Settings → Webhooks → Add new webhook**:
 
-- **URL**: the webhook URL shown on Tail's integration settings, `https://<tail>/webhooks/gitlab/<integration id>`. GitLab must be able to reach it. A self-managed GitLab blocks webhooks to private addresses unless an administrator allows local network requests.
-- **Secret token**: the webhook secret shown on Tail's integration settings. GitLab sends it in the `X-Gitlab-Token` header. Leave the signing token empty; Tail checks the secret token.
+- **URL**: the webhook URL shown under **Webhook** on Tail's integration, `https://<tail>/webhooks/gitlab/<integration id>`. GitLab must be able to reach it. A self-managed GitLab blocks webhooks to private addresses unless an administrator allows local network requests.
+- **Secret token**: the secret token shown under **Webhook**. GitLab sends it in the `X-Gitlab-Token` header. Leave the signing token empty; Tail checks the secret token.
 - **Trigger**: **Work item events** (called **Issues events** on older GitLab versions), **Comments**, and **Merge request events**. Leave the confidential events off; Tail ignores them.
 - **Enable SSL verification**: on.
 
@@ -98,7 +101,8 @@ Each move shows in the issue's activity as the integration's, naming the merge r
 
 The integration's settings show its status and last error.
 
-- **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
+- **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token under **New token**, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
+- **"Tail could not add the webhook"**: the token's role is below Maintainer. Add the webhook by hand (step 3).
 - **"GitLab returned HTTP 404"** on every check: the project path is wrong, or the token's bot or account is not a member of the project.
 - **"GitLab refused to show merge requests"**: merge requests are turned off on the project, or the token's role can't read them. Issues keep syncing.
 - **Webhook deliveries fail with 401**: the secret token on GitLab does not match the webhook secret on Tail's settings page.

@@ -2,45 +2,64 @@
 
 One integration links one Tail project to one GitHub repository. Tail syncs each issue's title, body, open or closed state, labels (by name), and comments both ways. Assignees and user accounts are not synced. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
 
-## 1. Create a token
+Tail connects to GitHub through a GitHub App that belongs to your Tail instance. An instance admin creates the app once; after that, project owners and maintainers add it to the GitHub accounts and organizations whose repositories they want to sync. Tail never asks for a personal access token.
 
-Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) for the account Tail should act as. A bot account is best, since every issue and comment Tail writes on GitHub is shown as that account's.
+Everything Tail writes on GitHub, issues and comments, shows as the app's bot, like `tail-acme[bot]`.
 
-- **Resource owner**: the user or organization that owns the repository.
-- **Repository access**: Only select repositories, then pick the one repository.
-- **Repository permissions**:
-  - **Issues**: Read and write. Covers issues, comments, and labels.
-  - **Pull requests**: Read-only. Lets Tail link pull requests to issues. Without it, issues still sync and the integration shows that pull requests can't be read.
-  - **Metadata**: Read-only. GitHub adds this one for you.
-- **Webhooks**: Read-only, optional. Lets Tail see whether GitHub turned the webhook off or its deliveries are failing, and say so on the settings page. Without it, Tail still notices missed webhooks from what the poll finds.
-- Nothing else. Tail does not create the webhook for you.
+## Before you start
 
-Pick an expiry you will remember. When the token expires, the integration stops and shows the error on its settings page until you save a new token.
+- GitHub must be able to reach `ORIGIN` ([configuration](../configuration.md)). It sends the app's webhooks to `<ORIGIN>/webhooks/github` and brings people back to Tail after they confirm something on GitHub. Without webhooks, sync still works through the 5-minute poll.
+- GitHub Enterprise Server works the same way. You give its address when creating the app.
 
-A classic token with the `repo` scope also works, but it can reach every repository the account can.
+## 1. Create the GitHub App
 
-## 2. Connect the repository in Tail
+A new instance's first admin is taken through this by first-run setup. Otherwise, open **Instance admin → GitHub App**.
 
-Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/integrations`). You need the owner or maintainer role.
+1. **Who owns the app**: an organization (recommended, so the app outlives anyone's account) and its name, or your personal account. You need to be an owner of the organization.
+2. **GitHub Enterprise Server URL**: leave empty for github.com. For Enterprise Server, the address you open GitHub at, like `https://github.acme.com`.
+3. Choose **Create GitHub App**. Tail sends GitHub a manifest and GitHub shows the app for you to confirm. The name is `Tail (<your host>)` with a short suffix so two instances never ask for the same one; you can change it there.
+4. Confirm on GitHub. GitHub returns you to Tail, which stores the app's id, keys, and secrets, encrypted with `TAIL_SECRET_KEY`.
 
-- **Repository**: `owner/name`.
-- **Fine-grained personal access token**: the token from step 1. Tail encrypts it with `TAIL_SECRET_KEY` before storing it.
-- **API URL**: leave empty for github.com. For GitHub Enterprise Server, use `https://<your-host>/api/v3`.
+The app asks for:
+
+| Permission    | Access       | Why                                               |
+| ------------- | ------------ | ------------------------------------------------- |
+| Issues        | Read & write | Issues, comments, and labels                      |
+| Pull requests | Read         | Linking pull requests to the issues they refer to |
+| Metadata      | Read         | Required by GitHub for every app                  |
+
+It subscribes to the **Issues**, **Issue comment**, and **Pull request** events, and is private to the account that owns it.
+
+An instance has one app. **Instance admin → GitHub App** shows it, the accounts it is installed on, and **Remove from Tail**. Removing it pauses every GitHub integration; the app stays on GitHub until you delete it there.
+
+## 2. Add the app to GitHub
+
+Open the project, then **Settings → Integrations** (`/projects/<KEY>/settings/integrations`). You need the owner or maintainer role. Choose **Add to GitHub**. GitHub asks which account or organization to install the app on and which repositories it may use, then sends you back to the integrations page.
+
+A project can use an installation that was added from it. Instance admins can use every installation. When an installation already exists, Tail can't tell from GitHub's redirect who made it, so someone who is not an instance admin can only use an installation they create from their project or one their project already has.
+
+To give the app more repositories later, choose **Manage on GitHub** next to the account. That opens the installation's settings on GitHub.
+
+## 3. Connect repositories
+
+The integrations page lists the repositories each installation can see. Check the ones to sync and choose **Connect selected**.
+
 - **Import**: which GitHub issues come into Tail. **Open issues only** (the default), **Issues updated since a date**, or **All issues, open and closed**. Issues that are already linked always sync, so an imported issue that is later closed stays in step.
 - **Selected by default for new issues**: when on, the new issue form starts with this repository checked, and issues made through the API, MCP, Slack, Discord, or a feedback form without a choice go here too. Each issue Tail opens on GitHub carries a hidden `<!-- tail:<id> -->` line at the end of its description so a crash can't create it twice ([recovery](recovery.md)).
 
-Tail checks the repository right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments. Pull requests are not imported as issues; they are linked to the issues they refer to (see Pull request links).
+Tail checks the repository right away and then every 5 minutes (every minute while webhooks are not arriving). The first check imports the issues the import setting covers, with their comments. Pull requests are not imported as issues; they are linked to the issues they refer to (see Pull request links). Issues the app itself opened are shown without an imported author.
 
-## 3. Add the webhook on GitHub
+Connecting more repositories from an installation the project already has needs no trip to GitHub.
 
-Webhooks make changes on GitHub reach Tail within seconds instead of at the next 5-minute check. In the repository, open **Settings → Webhooks → Add webhook**:
+## Webhooks
 
-- **Payload URL**: the webhook URL shown on Tail's integration settings, `https://<tail>/webhooks/github/<integration id>`. GitHub must be able to reach it.
-- **Content type**: `application/json`. Tail refuses `application/x-www-form-urlencoded` deliveries with `415` and a message saying to switch.
-- **Secret**: the webhook secret shown on Tail's integration settings.
-- **Which events**: Let me select individual events, then **Issues**, **Issue comments**, and **Pull requests**.
+There is nothing to set up. GitHub sends every installation's events to the app's one webhook, `<ORIGIN>/webhooks/github`, signed with the app's webhook secret. Tail checks the signature and hands each delivery to every integration that syncs its repository, in any project. A wrong signature gets `401`, and a delivery for a repository no project syncs gets `200` with `"outcome": "ignored"`.
 
-GitHub's "ping" delivery gets a `200` with `"outcome": "ignored"`. A delivery with a wrong signature gets `401`.
+Tail also hears when the app loses access, and pauses the affected integrations with a message on the integrations page:
+
+- **The app was uninstalled** from an account: add it to GitHub again and connect the repository, which resumes sync and keeps its links.
+- **The installation was suspended**: unsuspend it in the account's GitHub settings, then press **Resume**.
+- **A repository was taken away** from the installation: grant it again with **Manage on GitHub**, then press **Resume**.
 
 ## What to expect
 
@@ -95,11 +114,11 @@ Each move shows in the issue's activity as the integration's, naming the pull re
 
 The integration's settings show its status and last error.
 
-- **Stopped, "GitHub refused the token"**: the token expired, was revoked, or lacks Issues read and write on this repository. Save a new token, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
-- **"GitHub refused to show pull requests"**: the token lacks Pull requests read access. Issues keep syncing; add the permission to link pull requests.
-- **Webhook deliveries fail with 401**: the secret on GitHub does not match the one on Tail's settings page.
-- **Webhook deliveries fail with 404**: the URL's integration id is wrong, or the integration was removed.
-- **Rate limited**: the job waits until the limit resets, and the error says when sync continues. The settings page shows the requests left. Tail keeps the last tenth of the budget in reserve, and polls use conditional requests, so an idle integration costs almost nothing.
+- **Paused, "The Tail GitHub App was uninstalled", "suspended", or "lost access"**: see Webhooks above for the fix for each.
+- **Stopped, "GitHub refused the Tail GitHub App"**: the installation no longer grants Issues read and write on this repository. Fix it on GitHub, then press **Resume**.
+- **"GitHub refused to show pull requests"**: the installation has not accepted the Pull requests permission. Issues keep syncing; accept the permission on GitHub to link pull requests.
+- **Webhook deliveries fail with 401**: the webhook secret in the app's settings on GitHub was changed. Remove the app from Tail and create it again, or set the secret back.
+- **Rate limited**: each installation has its own GitHub budget. The job waits until it resets, and the error says when sync continues. The settings page shows the requests left. Tail keeps the last tenth of the budget in reserve, and polls use conditional requests, so an idle integration costs almost nothing.
 - **GitHub unavailable**: jobs retry with backoff for about 16 minutes, then the next check catches up.
-- **Stopped, "GitHub has no repository …"**: it was deleted, renamed, or moved, or the token lost access. Links are kept. Fix it or save a new token, then press **Resume**.
-- **Webhooks are not arriving**: the settings page says why and lists the fix steps. Tail polls every minute until a delivery arrives.
+- **Stopped, "GitHub has no repository …"**: it was deleted, renamed, or moved, or removed from the installation. Links are kept. Fix it, then press **Resume**.
+- **Webhooks are not arriving**: the settings page says why and lists the fix steps. Tail polls every minute until a delivery arrives. The app's **Advanced** settings on GitHub list each recent delivery and let you redeliver it.
