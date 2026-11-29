@@ -1,4 +1,4 @@
-import { type Actor, IssueId, ProjectId } from '@tail/domain';
+import { type Actor, IssueId, ProjectId, UserId } from '@tail/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Transaction } from '../db/client.ts';
@@ -22,6 +22,22 @@ export async function announceChange(tx: Transaction, issueId: IssueId): Promise
   await tx.execute(
     sql`select pg_notify(${LIVE_CHANNEL}, json_build_object('projectId', ${issues.projectId}, 'issueId', ${issues.id})::text) from ${issues} where ${issues.id} = ${issueId}`,
   );
+}
+
+/** The Postgres channel that changes to one user's inbox are announced on. */
+export const INBOX_CHANNEL = 'tail_inbox_changes';
+
+/** An inbox announcement: whose inbox changed, never what is in it. */
+export const InboxChange = z.strictObject({ userId: UserId });
+export type InboxChange = z.infer<typeof InboxChange>;
+
+/** Tells each user's open pages that their inbox changed, when `tx` commits. */
+export async function announceInbox(tx: Transaction, userIds: Iterable<UserId>): Promise<void> {
+  for (const userId of new Set(userIds)) {
+    await tx.execute(
+      sql`select pg_notify(${INBOX_CHANNEL}, json_build_object('userId', ${userId}::uuid)::text)`,
+    );
+  }
 }
 
 export function liveService(ctx: ServiceContext) {

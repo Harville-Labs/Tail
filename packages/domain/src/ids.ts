@@ -36,3 +36,5 @@ export const EmailAlertId = z.uuid().brand('EmailAlertId');
 export type EmailAlertId = z.infer<typeof EmailAlertId>;
 export const ProjectInviteId = z.uuid().brand('ProjectInviteId');
 export type ProjectInviteId = z.infer<typeof ProjectInviteId>;
+export const NotificationId = z.uuid().brand('NotificationId');
+export type NotificationId = z.infer<typeof NotificationId>;

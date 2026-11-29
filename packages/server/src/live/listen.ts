@@ -1,10 +1,11 @@
 import postgres from 'postgres';
-import { LIVE_CHANNEL, LiveChange } from '../services/live.ts';
+import type { z } from 'zod';
+import { INBOX_CHANNEL, InboxChange, LIVE_CHANNEL, LiveChange } from '../services/live.ts';
 import type { LiveFeed, LiveFeedHandlers } from './hub.ts';
 
-function parseChange(payload: string): LiveChange | null {
+function parse<T>(schema: z.ZodType<T>, payload: string): T | null {
   try {
-    const parsed = LiveChange.safeParse(JSON.parse(payload));
+    const parsed = schema.safeParse(JSON.parse(payload));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -23,7 +24,7 @@ export async function listenForChanges(url: string, handlers: LiveFeedHandlers):
     await client.listen(
       LIVE_CHANNEL,
       (payload) => {
-        const change = parseChange(payload);
+        const change = parse(LiveChange, payload);
         if (change) handlers.change(change);
       },
       () => {
@@ -31,6 +32,10 @@ export async function listenForChanges(url: string, handlers: LiveFeedHandlers):
         listening = true;
       },
     );
+    await client.listen(INBOX_CHANNEL, (payload) => {
+      const change = parse(InboxChange, payload);
+      if (change) handlers.inbox(change);
+    });
   } catch (error) {
     await client.end({ timeout: 1 });
     throw error;

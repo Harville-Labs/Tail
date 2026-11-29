@@ -120,10 +120,15 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
-type ListFilters = z.output<typeof ListIssuesInput>;
+export type ListFilters = z.output<typeof ListIssuesInput>;
 
-function listConditions(db: Executor, projectId: ProjectId, f: ListFilters): (SQL | undefined)[] {
-  const conditions: (SQL | undefined)[] = [eq(issues.projectId, projectId)];
+/** The filters as conditions, within one project or, with null, across projects. */
+export function listConditions(
+  db: Executor,
+  projectId: ProjectId | null,
+  f: Omit<Partial<ListFilters>, 'cursor'>,
+): (SQL | undefined)[] {
+  const conditions: (SQL | undefined)[] = [projectId ? eq(issues.projectId, projectId) : undefined];
   if (f.status) conditions.push(inArray(issues.status, f.status));
   if (f.state === 'closed') conditions.push(isNotNull(issues.closedAt));
   if (f.state === 'open') conditions.push(isNull(issues.closedAt));
@@ -140,7 +145,7 @@ function listConditions(db: Executor, projectId: ProjectId, f: ListFilters): (SQ
       .select({ issueId: issueLabels.issueId })
       .from(issueLabels)
       .innerJoin(labels, eq(labels.id, issueLabels.labelId))
-      .where(and(eq(labels.projectId, projectId), eq(labels.name, name)));
+      .where(and(projectId ? eq(labels.projectId, projectId) : undefined, eq(labels.name, name)));
     conditions.push(inArray(issues.id, labelled));
   }
   return conditions;

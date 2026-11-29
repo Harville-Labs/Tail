@@ -40,7 +40,7 @@ export type AlertContext = {
   issue: typeof issues.$inferSelect;
 };
 
-/** Loads an issue event as an alert activity, or null when it sends no email or is gone. */
+/** Loads an issue event as an alert activity, or null when it alerts no one or is gone. */
 export async function loadAlertContext(
   db: Executor,
   eventId: IssueEventId,
@@ -68,7 +68,8 @@ async function activityText(db: Executor, context: AlertContext): Promise<string
 }
 
 /**
- * Gathers everything `alertRecipients` decides on, plus each member's delivery choice. Commenters
+ * Gathers everything `alertRecipients` and `inboxRecipients` decide on, plus each member's email
+ * delivery choice. Commenters
  * count from the comments made by the time of the event, so a later comment changes nothing.
  */
 export async function loadAlertFacts(
@@ -124,12 +125,11 @@ export async function loadAlertFacts(
       mentionedIds: findMentions(text, members),
       subscriptions: new Map(subscriptions.map((s) => [s.userId, s.subscribed])),
       projectWatcherIds: new Set(members.filter((m) => m.watching).map((m) => m.userId)),
-      members: members
-        .filter((m) => m.verified)
-        .map((m) => ({
-          userId: m.userId,
-          level: m.projectLevel ?? m.level ?? DEFAULT_ALERT_LEVEL,
-        })),
+      members: members.map((m) => ({
+        userId: m.userId,
+        level: m.projectLevel ?? m.level ?? DEFAULT_ALERT_LEVEL,
+        verifiedEmail: m.verified,
+      })),
     },
     delivery: new Map(members.map((m) => [m.userId, m.delivery ?? DEFAULT_DELIVERY])),
   };

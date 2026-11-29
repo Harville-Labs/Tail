@@ -4,6 +4,7 @@ export * from './auth.ts';
 export * from './chat.ts';
 export * from './email.ts';
 export * from './enums.ts';
+export * from './inbox.ts';
 export * from './issues.ts';
 export * from './leases.ts';
 export * from './projects.ts';

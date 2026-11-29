@@ -49,7 +49,12 @@ function ref(id: UserId | null, name: string | null): UserRef | null {
 
 export async function loadIssueViews(
   db: Executor,
-  options: { where: SQL | undefined; limit?: number; showReporterEmail: boolean },
+  options: {
+    where: SQL | undefined;
+    limit?: number;
+    showReporterEmail: boolean;
+    orderBy?: SQL[];
+  },
 ): Promise<IssueView[]> {
   const query = db
     .select({
@@ -63,7 +68,7 @@ export async function loadIssueViews(
     .leftJoin(assignee, eq(assignee.id, issues.assigneeId))
     .leftJoin(reporter, eq(reporter.id, issues.reporterId))
     .where(options.where)
-    .orderBy(desc(issues.number));
+    .orderBy(...(options.orderBy ?? [desc(issues.number)]));
   const rows = options.limit === undefined ? await query : await query.limit(options.limit);
   if (rows.length === 0) return [];
 

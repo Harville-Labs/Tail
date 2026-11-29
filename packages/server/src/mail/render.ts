@@ -2,9 +2,9 @@ import {
   ALERT_REASON_LABELS,
   type AlertActivity,
   type AlertReason,
+  describeIssueChange,
   type IssueId,
   type NotificationMessage,
-  STATUS_LABELS,
   type UserId,
 } from '@tail/domain';
 
@@ -51,22 +51,8 @@ export function alertHeadline(
       return `${actorName} opened ${key}`;
     case 'comment.created':
       return `${actorName} commented on ${key}`;
-    case 'issue.changed': {
-      const parts: string[] = [];
-      if (activity.status) {
-        const { from, to } = activity.status;
-        parts.push(`changed the status from ${STATUS_LABELS[from]} to ${STATUS_LABELS[to]}`);
-      }
-      if (activity.assignee) {
-        const { to } = activity.assignee;
-        parts.push(
-          to === null
-            ? 'removed the assignee'
-            : `assigned it to ${to === recipient ? 'you' : nameOf(to)}`,
-        );
-      }
-      return `${actorName} ${parts.join(' and ')} on ${key}`;
-    }
+    case 'issue.changed':
+      return `${actorName} ${describeIssueChange(activity, recipient, nameOf)} on ${key}`;
     default: {
       const _exhaustive: never = activity;
       throw new Error(`Unhandled activity ${JSON.stringify(_exhaustive)}`);

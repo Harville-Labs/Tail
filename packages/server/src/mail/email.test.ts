@@ -26,6 +26,7 @@ function harness(env: TestDb, at = new Date('2026-03-10T12:00:00Z'), mailer = re
     config: { origin: 'https://tail.example', secretKey: env.config.secretKey },
     now: () => now,
   });
+  const fanOut = (payload: JobPayload<'issue-event.fan-out'>) => env.services.inbox.fanOut(payload);
   async function take<N extends JobName>(name: N): Promise<JobPayload<N>[]> {
     const jobs = await env.jobs.boss.findJobs(name);
     for (const job of jobs) await env.jobs.boss.deleteJob(name, job.id);
@@ -34,16 +35,16 @@ function harness(env: TestDb, at = new Date('2026-03-10T12:00:00Z'), mailer = re
   /** Runs queued email jobs the way the worker would, until none are left. */
   async function drain() {
     for (;;) {
-      const events = await take('email.issue-event');
+      const events = await take('issue-event.fan-out');
       const deliveries = await take('email.deliver');
       const digests = await take('email.digest');
       if (events.length + deliveries.length + digests.length === 0) return;
-      for (const payload of events) await email.issueEvent(payload);
+      for (const payload of events) await fanOut(payload);
       for (const payload of deliveries) await email.deliver(payload);
       for (const payload of digests) await email.digest(payload);
     }
   }
-  return { mailer, email, drain, take, setNow: (next: Date) => (now = next) };
+  return { mailer, email, fanOut, drain, take, setNow: (next: Date) => (now = next) };
 }
 
 async function project(env: TestDb, owner: Person, people: [Person, ProjectRole][]) {
@@ -171,10 +172,10 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
     await h.drain();
 
     await env.services.comments.create(member, issue.id, { body: 'Reproduced.' });
-    const [event] = await h.take('email.issue-event');
-    if (!event) throw new Error('No email.issue-event job was queued.');
-    await h.email.issueEvent(event);
-    await h.email.issueEvent(event);
+    const [event] = await h.take('issue-event.fan-out');
+    if (!event) throw new Error('No issue-event.fan-out job was queued.');
+    await h.fanOut(event);
+    await h.fanOut(event);
     const deliveries = await h.take('email.deliver');
     expect(deliveries).toHaveLength(1);
     const [delivery] = deliveries;
@@ -208,7 +209,7 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
     };
     const h = harness(env, undefined, slow);
     await env.services.comments.create(member, issue.id, { body: 'Reproduced.' });
-    for (const event of await h.take('email.issue-event')) await h.email.issueEvent(event);
+    for (const event of await h.take('issue-event.fan-out')) await h.fanOut(event);
     const [delivery] = await h.take('email.deliver');
     if (!delivery) throw new Error('No delivery job.');
     await Promise.all([h.email.deliver(delivery), h.email.deliver(delivery)]);
@@ -304,13 +305,19 @@ describe.skipIf(!testDatabaseUrl)('email alerts', () => {
 describe.skipIf(!testDatabaseUrl)('email alerts with SMTP off', () => {
   const t = useTestDatabase();
 
-  test('no email jobs are queued and adding an unknown email still asks for an account', async () => {
+  test('the fan-out records no email alerts and adding an unknown email still asks for an account', async () => {
     const env = t();
     const owner = await person(env, 'Olive Owner');
-    const shop = await project(env, owner, []);
+    const member = await person(env, 'Max Member');
+    const shop = await project(env, owner, [[member, 'member']]);
     const issue = await env.services.issues.create(owner, shop.id, { title: 'Slow search' });
-    await env.services.comments.create(owner, issue.id, { body: 'Note' });
-    expect(await env.jobs.boss.findJobs('email.issue-event')).toEqual([]);
+    await env.services.comments.create(member, issue.id, { body: 'Note' });
+    for (const job of await env.jobs.boss.findJobs('issue-event.fan-out')) {
+      await env.services.inbox.fanOut(job.data as JobPayload<'issue-event.fan-out'>);
+    }
+    expect(await env.db.select().from(emailAlerts)).toEqual([]);
+    expect(await env.jobs.boss.findJobs('email.deliver')).toEqual([]);
+    expect(await env.services.inbox.unreadCount(owner)).toBe(1);
     await expect(
       env.services.invites.addOrInvite(owner, shop.id, { email: 'x@example.test', role: 'member' }),
     ).rejects.toThrow('No one has signed up with x@example.test');
