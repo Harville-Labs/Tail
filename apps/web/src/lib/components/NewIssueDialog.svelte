@@ -2,7 +2,7 @@
 import { Button, Modal } from '@sivir-ui/svelte';
 import type { IssueTemplate, ProjectStatus } from '@tail/domain';
 import type { RepositoryView } from '@tail/server';
-import { draftFor } from '#lib/new-issue.ts';
+import { draftFor, templateById } from '#lib/new-issue.ts';
 import { enhance } from '$app/forms';
 import FormError from './FormError.svelte';
 import FormSelect from './FormSelect.svelte';
@@ -80,8 +80,10 @@ const step = $derived<'loading' | 'choose' | 'write'>(
   !current ? 'loading' : templates.length > 0 && choosing ? 'choose' : 'write',
 );
 
-function choose(next: IssueTemplate | null) {
-  template = next;
+let templateId = $derived(chosen?.id ?? '');
+
+function choose() {
+  template = templateById(templates, templateId);
   choosing = false;
 }
 
@@ -95,7 +97,7 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
       method="POST"
       action="/projects/{key}/issues/new"
       id="new-issue-{id}"
-      class="flex flex-col"
+      class="flex flex-col gap-4"
       use:enhance={() => {
         submitting = true;
         return async ({ result, update }) => {
@@ -118,7 +120,7 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
           <FormSelect label="Project" name="project" {options} bind:value={key} />
         {/if}
         {#if step === 'choose'}
-          <TemplateChoice {templates} selected={chosen?.id ?? ''} onchoose={choose} />
+          <TemplateChoice {templates} bind:value={templateId} oncontinue={choose} />
         {:else if step === 'write' && current}
           {#key `${key}:${draft.templateId}`}
             <NewIssueFields
@@ -137,7 +139,9 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
       </Modal.Body>
       <Modal.Footer class="justify-end">
         <Button type="button" variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-        {#if step === 'write'}
+        {#if step === 'choose'}
+          <Button type="button" onclick={choose}>Continue</Button>
+        {:else if step === 'write'}
           <Button type="submit" form="new-issue-{id}" loading={submitting}>Create issue</Button>
         {/if}
       </Modal.Footer>

@@ -4,7 +4,7 @@ import type { IssueTemplate } from '@tail/domain';
 import FormError from '#lib/components/FormError.svelte';
 import NewIssueFields from '#lib/components/NewIssueFields.svelte';
 import TemplateChoice from '#lib/components/TemplateChoice.svelte';
-import { draftFor } from '#lib/new-issue.ts';
+import { draftFor, templateById } from '#lib/new-issue.ts';
 import type { ActionData, PageData } from './$types';
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -24,8 +24,10 @@ const draft = $derived({
 });
 const step = $derived(data.templates.length > 0 && choosing ? 'choose' : 'write');
 
-function choose(template: IssueTemplate | null) {
-  picked = template;
+let templateId = $derived(picked?.id ?? '');
+
+function choose() {
+  picked = templateById(data.templates, templateId);
   choosing = false;
 }
 </script>
@@ -34,8 +36,9 @@ function choose(template: IssueTemplate | null) {
 
 <h1 class="mb-4 text-title font-semibold">New issue</h1>
 {#if step === 'choose'}
-  <div class="max-w-2xl">
-    <TemplateChoice templates={data.templates} selected={picked?.id ?? ''} onchoose={choose} />
+  <div class="flex max-w-2xl flex-col gap-4">
+    <TemplateChoice templates={data.templates} bind:value={templateId} oncontinue={choose} />
+    <div><Button type="button" onclick={choose}>Continue</Button></div>
   </div>
 {:else}
   <form method="POST" class="flex max-w-2xl flex-col gap-4">

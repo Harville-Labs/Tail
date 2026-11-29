@@ -1,35 +1,27 @@
 <script lang="ts">
-import { Button, RadioGroup } from '@sivir-ui/svelte';
+import { RadioGroup } from '@sivir-ui/svelte';
 import type { IssueTemplate } from '@tail/domain';
 
 let {
   templates,
-  selected = '',
-  onchoose,
+  value = $bindable(''),
+  oncontinue,
 }: {
   templates: readonly IssueTemplate[];
-  selected?: string;
-  onchoose: (template: IssueTemplate | null) => void;
+  /** The chosen template's id, or '' for a blank issue. */
+  value?: string;
+  /** Enter on a choice; the caller places its own Continue button. */
+  oncontinue: () => void;
 } = $props();
-
-let value = $state('');
-$effect.pre(() => {
-  value = selected;
-});
-
-function choose() {
-  onchoose(templates.find((t) => t.id === value) ?? null);
-}
 
 function onkeydown(event: KeyboardEvent) {
   if (event.key !== 'Enter') return;
   event.preventDefault();
-  choose();
+  oncontinue();
 }
 </script>
 
-<div class="flex flex-col gap-4">
-  <fieldset class="flex flex-col gap-3">
+<fieldset class="flex flex-col gap-3">
   <legend class="mb-3 font-medium">Start from</legend>
   <RadioGroup.Root bind:value name="template-choice">
     <RadioGroup.Item value="" label="Blank issue" description="Start with an empty title and description." {onkeydown} />
@@ -42,6 +34,4 @@ function onkeydown(event: KeyboardEvent) {
       />
     {/each}
   </RadioGroup.Root>
-  </fieldset>
-  <div><Button type="button" onclick={choose}>Continue</Button></div>
-</div>
+</fieldset>

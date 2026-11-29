@@ -157,7 +157,7 @@ async function remove() {
 <Modal.Root bind:open={dialogOpen} orientation="vertical">
   <Modal.Content size="sm">
     {#if dialog}
-      <form class="flex flex-col" id="view-dialog-{formId}" onsubmit={submitDialog}>
+      <form class="flex flex-col gap-4" id="view-dialog-{formId}" onsubmit={submitDialog}>
         <Modal.Header>
           <Modal.Title>{dialog.mode === 'save' ? 'Save view' : 'Rename view'}</Modal.Title>
         </Modal.Header>
