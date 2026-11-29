@@ -24,7 +24,7 @@ export type AlertItem = {
 
 const EXCERPT_LIMIT = 4000;
 
-function escape(text: string): string {
+function escapeHtml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -88,18 +88,18 @@ function itemText(item: AlertItem): string {
 function itemHtml(item: AlertItem): string {
   const { message } = item;
   const excerpt = item.excerpt
-    ? `<blockquote style="margin:12px 0;padding:0 12px;border-left:3px solid #d0d7de;white-space:pre-wrap">${escape(clip(item.excerpt))}</blockquote>`
+    ? `<blockquote style="margin:12px 0;padding:0 12px;border-left:3px solid #d0d7de;white-space:pre-wrap">${escapeHtml(clip(item.excerpt))}</blockquote>`
     : '';
   const fields = message.fields
-    .map((f) => `${escape(f.label)}: ${escape(f.value)}`)
+    .map((f) => `${escapeHtml(f.label)}: ${escapeHtml(f.value)}`)
     .join(' &middot; ');
   const links = message.links
-    .map((l) => `<br><a href="${escape(l.url)}">${escape(l.label)}</a>`)
+    .map((l) => `<br><a href="${escapeHtml(l.url)}">${escapeHtml(l.label)}</a>`)
     .join('');
   return [
-    `<p style="margin:0 0 8px"><strong>${escape(item.headline)}</strong></p>`,
+    `<p style="margin:0 0 8px"><strong>${escapeHtml(item.headline)}</strong></p>`,
     excerpt,
-    `<p style="margin:8px 0"><a href="${escape(message.url)}">${escape(message.key)} ${escape(message.title)}</a><br>`,
+    `<p style="margin:8px 0"><a href="${escapeHtml(message.url)}">${escapeHtml(message.key)} ${escapeHtml(message.title)}</a><br>`,
     `<span style="color:#57606a">${fields}</span>${links}</p>`,
   ].join('');
 }
@@ -114,7 +114,7 @@ function footerText(footer: Footer, why: string): string {
 }
 
 function footerHtml(footer: Footer, why: string): string {
-  return `<hr style="border:0;border-top:1px solid #d0d7de;margin:16px 0"><p style="color:#57606a;font-size:12px">${escape(why)}<br><a href="${escape(footer.preferencesUrl)}">Change your email alerts</a> &middot; <a href="${escape(footer.unsubscribeUrl)}">Unsubscribe from all alerts</a></p>`;
+  return `<hr style="border:0;border-top:1px solid #d0d7de;margin:16px 0"><p style="color:#57606a;font-size:12px">${escapeHtml(why)}<br><a href="${escapeHtml(footer.preferencesUrl)}">Change your email alerts</a> &middot; <a href="${escapeHtml(footer.unsubscribeUrl)}">Unsubscribe from all alerts</a></p>`;
 }
 
 function page(body: string): string {
@@ -155,7 +155,7 @@ export function renderAccountEmail(input: {
     subject: input.subject,
     text: `${input.intro}\n\n${input.action}: ${input.url}\n\n${input.outro}\n`,
     html: page(
-      `<p>${escape(input.intro)}</p><p><a href="${escape(input.url)}">${escape(input.action)}</a></p><p style="color:#57606a">${escape(input.outro)}</p>`,
+      `<p>${escapeHtml(input.intro)}</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.action)}</a></p><p style="color:#57606a">${escapeHtml(input.outro)}</p>`,
     ),
   };
 }
