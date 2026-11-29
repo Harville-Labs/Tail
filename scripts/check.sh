@@ -11,10 +11,5 @@ if [ -z "${TEST_DATABASE_URL:-}" ]; then
 fi
 export TEST_DATABASE_URL
 
-bunx biome ci .
-for dir in packages/domain packages/server apps/worker; do
-  (cd "$dir" && ../../node_modules/.bin/tsc -p .)
-done
-(cd apps/web && bun run check)
-bun test
+scripts/check-code.sh
 scripts/check-file-length.sh

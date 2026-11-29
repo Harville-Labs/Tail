@@ -48,4 +48,13 @@ describe.skipIf(!testDatabaseUrl)('auth', () => {
     const [b] = await db.select().from(user).where(eq(user.email, body.email));
     expect(b?.instanceRole ?? 'user').toBe('user');
   });
+
+  test('reads the client address from the trusted proxy header when one is set', async () => {
+    const { db } = t();
+    const headersFor = async (env: Record<string, string>) =>
+      (await createAuth({ config: loadConfig(env), db }).$context).options.advanced?.ipAddress
+        ?.ipAddressHeaders;
+    expect(await headersFor({})).toBeUndefined();
+    expect(await headersFor({ TAIL_TRUSTED_PROXY_HEADER: 'X-Real-IP' })).toEqual(['x-real-ip']);
+  });
 });

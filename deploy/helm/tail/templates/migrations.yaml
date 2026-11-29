@@ -1,0 +1,62 @@
+{{/*
+Once per release, never per pod. A bundled Postgres does not exist until the
+release's own resources are applied, so on install the Job runs after them and
+waits for the server; on upgrade it runs before new pods start.
+*/}}
+{{- $bundled := .Values.postgresql.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "tail.fullname" . }}-migrate
+  labels:
+    {{- include "tail.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    "helm.sh/hook": {{ ternary "post-install,pre-upgrade" "pre-install,pre-upgrade" $bundled }}
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "tail.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      {{- include "tail.podSpecCommon" . | nindent 6 }}
+      restartPolicy: Never
+      {{- if $bundled }}
+      initContainers:
+        - name: wait-for-postgresql
+          image: {{ printf "%s:%s" .Values.postgresql.image.repository .Values.postgresql.image.tag }}
+          imagePullPolicy: {{ .Values.postgresql.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command:
+            - sh
+            - -c
+            - >-
+              timeout 300 sh -c 'until pg_isready -h {{ include "tail.postgresqlHost" . }} -U tail -d tail; do sleep 2; done'
+              || { echo "Postgres did not accept connections within five minutes. Check: kubectl logs {{ include "tail.postgresqlHost" . }}-0" >&2; exit 1; }
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "tail.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            {{- include "tail.env" . | nindent 12 }}
+          {{- with include "tail.envFrom" . }}{{ . | trim | nindent 10 }}{{- end }}
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

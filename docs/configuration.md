@@ -16,3 +16,5 @@ Tail reads its configuration from environment variables once, at startup, in `pa
 | `TEST_DATABASE_URL`                                              | no            | unset                                       | Database for the DB tests. Every table in it is emptied between tests.                                                                                                                                                                    |
 
 In production the web app refuses to start without `DATABASE_URL`, `ORIGIN`, and `TAIL_SECRET_KEY`.
+
+The worker serves `GET /healthz` on port 8080. Self-hosting guides: [Docker Compose](self-hosting/compose.md) and [Helm](self-hosting/helm.md).

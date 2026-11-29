@@ -1,0 +1,117 @@
+{{- define "tail.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "tail.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else if contains (include "tail.name" .) .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name (include "tail.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "tail.labels" -}}
+{{ include "tail.selectorLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
+{{- end -}}
+
+{{- define "tail.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "tail.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "tail.image" -}}
+{{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) -}}
+{{- end -}}
+
+{{- define "tail.generatedSecret" -}}
+{{- printf "%s-generated" (include "tail.fullname" .) -}}
+{{- end -}}
+
+{{- define "tail.postgresqlHost" -}}
+{{- printf "%s-postgresql" (include "tail.fullname" .) -}}
+{{- end -}}
+
+{{- define "tail.origin" -}}
+{{- $origin := required "origin is required: set it to the URL people open Tail at, like https://tail.example.com" .Values.origin -}}
+{{- if not (regexMatch "^https?://[^/]+$" $origin) -}}
+{{- fail (printf "origin must be a URL with no path or trailing slash, like https://tail.example.com (got %q)" $origin) -}}
+{{- end -}}
+{{- $origin -}}
+{{- end -}}
+
+{{- define "tail.validate" -}}
+{{- if and .Values.postgresql.enabled .Values.database.existingSecret -}}
+{{- fail "postgresql.enabled and database.existingSecret are both set. Turn postgresql.enabled off to use your own database, or clear database.existingSecret to use the bundled one." -}}
+{{- end -}}
+{{- if not (or .Values.postgresql.enabled .Values.database.existingSecret) -}}
+{{- fail "No database: set database.existingSecret to a Secret holding a postgres:// URL, or turn postgresql.enabled on." -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Environment shared by web, worker, and migrations. */}}
+{{- define "tail.env" -}}
+{{- include "tail.validate" . -}}
+- name: ORIGIN
+  value: {{ include "tail.origin" . | quote }}
+- name: TAIL_SECRET_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ default (include "tail.generatedSecret" .) .Values.secretKey.existingSecret }}
+      key: {{ ternary .Values.secretKey.key "secret-key" (ne .Values.secretKey.existingSecret "") }}
+{{- if .Values.postgresql.enabled }}
+- name: TAIL_DATABASE_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "tail.generatedSecret" . }}
+      key: postgres-password
+- name: DATABASE_URL
+  value: {{ printf "postgres://tail:$(TAIL_DATABASE_PASSWORD)@%s:5432/tail" (include "tail.postgresqlHost" .) | quote }}
+{{- else }}
+- name: DATABASE_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.existingSecret }}
+      key: {{ .Values.database.urlKey }}
+{{- end }}
+{{- with .Values.trustedProxyHeader }}
+- name: TAIL_TRUSTED_PROXY_HEADER
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.extraEnv }}
+{{ toYaml . }}
+{{- end }}
+{{- end -}}
+
+{{- define "tail.envFrom" -}}
+{{- with .Values.extraEnvFrom }}
+envFrom:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{- define "tail.podSpecCommon" -}}
+automountServiceAccountToken: false
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+securityContext:
+  {{- toYaml .Values.podSecurityContext | nindent 2 }}
+{{- with .Values.nodeSelector }}
+nodeSelector:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.tolerations }}
+tolerations:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- with .Values.affinity }}
+affinity:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end -}}

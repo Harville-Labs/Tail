@@ -1,0 +1,13 @@
+Tail {{ .Chart.AppVersion }} is installing as {{ include "tail.fullname" . }}.
+
+Open {{ include "tail.origin" . }} and create the first account; it becomes the instance admin.
+{{- if not .Values.ingress.enabled }}
+
+No ingress is enabled. To try it from this machine:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "tail.fullname" . }}-web {{ .Values.service.port }}
+{{- end }}
+{{- if not .Values.secretKey.existingSecret }}
+
+Back up the generated TAIL_SECRET_KEY. Without it, stored integration secrets are unreadable:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "tail.generatedSecret" . }} -o jsonpath='{.data.secret-key}' | base64 -d
+{{- end }}

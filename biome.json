@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!**/build", "!**/.svelte-kit", "!packages/server/drizzle"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/build",
+      "!**/.svelte-kit",
+      "!packages/server/drizzle",
+      "!deploy/helm/*/templates"
+    ]
   },
   "formatter": {
     "enabled": true,

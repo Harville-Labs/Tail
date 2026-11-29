@@ -1,0 +1,109 @@
+# Tail on one host. From this directory:
+#
+#   cp .env.example .env    # then fill in TAIL_SECRET_KEY, POSTGRES_PASSWORD, and ORIGIN
+#   docker compose up -d --wait
+#
+# docs/self-hosting/compose.md covers TLS, upgrades, and backups.
+
+name: tail
+
+x-image: &image
+  image: ${TAIL_IMAGE:-ghcr.io/harville-labs/tail:latest}
+  build:
+    context: ../..
+    dockerfile: deploy/images/Dockerfile
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+
+# Compose resolves a bare name from the shell or .env and leaves it unset
+# when neither has it, so optional settings never arrive as empty strings.
+x-app-env: &app-env
+  DATABASE_URL: postgres://tail:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/tail
+  TAIL_SECRET_KEY: ${TAIL_SECRET_KEY:?set TAIL_SECRET_KEY in .env; generate one with openssl rand -base64 32}
+  ORIGIN: ${ORIGIN:?set ORIGIN in .env to the URL people open Tail at}
+  TAIL_TRUSTED_PROXY_HEADER:
+  SLACK_SIGNING_SECRET:
+  SLACK_CLIENT_ID:
+  SLACK_CLIENT_SECRET:
+  DISCORD_APPLICATION_ID:
+  DISCORD_PUBLIC_KEY:
+  DISCORD_BOT_TOKEN:
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: tail
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tail -d tail"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: [*image, *hardening]
+    command: ["migrate"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    <<: [*image, *hardening]
+    command: ["web"]
+    environment: *app-env
+    ports:
+      - "${TAIL_BIND:-127.0.0.1}:${TAIL_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "const r = await fetch('http://127.0.0.1:3000/healthz'); process.exit(r.ok ? 0 : 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    <<: [*image, *hardening]
+    command: ["worker"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "const r = await fetch('http://127.0.0.1:8080/healthz'); process.exit(r.ok ? 0 : 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres:
