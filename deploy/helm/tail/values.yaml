@@ -1,0 +1,125 @@
+# The public URL people open Tail at, like https://tail.example.com. Required.
+origin: ""
+
+image:
+  repository: ghcr.io/harville-labs/tail
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# TAIL_SECRET_KEY encrypts stored integration secrets and signs sessions.
+# Empty existingSecret: the chart generates one on install and keeps it across upgrades.
+# Losing it makes stored secrets unreadable, so back it up (docs/self-hosting/helm.md).
+secretKey:
+  existingSecret: ""
+  key: TAIL_SECRET_KEY
+
+# Your own Postgres 18. Set existingSecret to a Secret holding a postgres:// URL
+# under urlKey, and turn postgresql.enabled off.
+database:
+  existingSecret: ""
+  urlKey: DATABASE_URL
+
+# A single-replica Postgres run by this release, with a generated password.
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 18-alpine
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Settings the chart does not model: Slack, Discord, sign-in providers, and any
+# other variable in docs/configuration.md. Plain values go in extraEnv; put
+# secrets in a Secret you manage and list it in extraEnvFrom.
+#   extraEnv:
+#     - name: DISCORD_APPLICATION_ID
+#       value: "123456789"
+#   extraEnvFrom:
+#     - secretRef:
+#         name: tail-integrations
+extraEnv: []
+extraEnvFrom: []
+
+# The header your ingress writes the client's address into, like x-real-ip for
+# ingress-nginx and Traefik. Rate limits are per client IP; unset, every client
+# looks like the ingress. Set it only when the ingress always sets that header
+# and nothing else can reach the web pods (see networkPolicy.webFrom).
+trustedProxyHeader: ""
+
+web:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+worker:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+
+migrations:
+  backoffLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Defaults to the host in origin.
+  host: ""
+  # A TLS Secret for the host. Empty serves plain HTTP from the ingress.
+  tlsSecretName: ""
+
+networkPolicy:
+  enabled: true
+  # Who may reach the web app on port 3000. Empty allows every pod in the cluster.
+  # Narrow it to your ingress controller, for example:
+  #   - namespaceSelector:
+  #       matchLabels:
+  #         kubernetes.io/metadata.name: ingress-nginx
+  webFrom: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
