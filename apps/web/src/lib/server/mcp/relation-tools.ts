@@ -1,23 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { RelationSide } from '@tail/domain';
-import { z } from 'zod';
 import { relationsOutput, type ToolOutput } from './format.ts';
 import type { ToolContext } from './lookup.ts';
+import { CHANGE, issueKey, respond } from './tool-kit.ts';
 
-type Respond = (work: () => Promise<ToolOutput>) => Promise<CallToolResult>;
-
-const issueKey = z.string().min(3).max(24);
 const side = RelationSide.describe(
   'How the other issue relates to this one: this issue blocks it, is blocked_by it, is a duplicate_of it, or is duplicated_by it.',
 );
 
-export function registerRelationTools(
-  server: McpServer,
-  ctx: ToolContext,
-  respond: Respond,
-  annotations: { change: ToolAnnotations },
-): void {
+/** Registers the relation tools; the caller registers them only for a token that may write. */
+export function registerRelationTools(server: McpServer, ctx: ToolContext): void {
   const { services, actor } = ctx;
 
   async function output(key: string, verb: string): Promise<ToolOutput> {
@@ -34,12 +26,12 @@ export function registerRelationTools(
     {
       title: 'Set parent',
       description:
-        'Makes an issue a sub-issue of another issue in the same project, or a top-level issue when parent is null. An issue with sub-issues is an epic. Loops are refused.',
+        'Makes an issue a sub-issue of another in the same project, or top-level when parent is null. An issue with sub-issues is an epic. Loops are refused. Returns the issue’s parent, sub-issues, and relations.',
       inputSchema: {
         key: issueKey.describe('The sub-issue, like TAIL-12.'),
         parent: issueKey.nullable().describe('The parent, like TAIL-3, or null.'),
       },
-      annotations: annotations.change,
+      annotations: CHANGE,
     },
     (args) =>
       respond(async () => {
@@ -60,13 +52,13 @@ export function registerRelationTools(
     {
       title: 'Add relation',
       description:
-        'Relates two issues, in any projects you can read. Marking an issue a duplicate_of another closes it as canceled; remove_relation reopens it in the status it had.',
+        'Relates two issues in any projects you can read: key blocks, is blocked_by, is a duplicate_of, or is duplicated_by other. duplicate_of closes key as canceled (not planned). Returns key’s relations.',
       inputSchema: {
         key: issueKey.describe('The issue to change, like TAIL-12.'),
         side,
         other: issueKey.describe('The other issue, like OPS-4.'),
       },
-      annotations: annotations.change,
+      annotations: CHANGE,
     },
     (args) =>
       respond(async () => {
@@ -82,9 +74,13 @@ export function registerRelationTools(
     {
       title: 'Remove relation',
       description:
-        'Removes a relation add_relation made. Removing duplicate_of reopens the duplicate in the status it had, unless someone moved it since.',
-      inputSchema: { key: issueKey, side, other: issueKey },
-      annotations: annotations.change,
+        'Removes a relation add_relation made, named the same way. Removing duplicate_of reopens the duplicate in the status it had, unless someone moved it since. Returns key’s relations.',
+      inputSchema: {
+        key: issueKey,
+        side,
+        other: issueKey.describe('The other issue, like OPS-4.'),
+      },
+      annotations: CHANGE,
     },
     (args) =>
       respond(async () => {

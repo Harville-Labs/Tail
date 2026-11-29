@@ -65,6 +65,8 @@ describe.skipIf(!testDatabaseUrl)('get_report', () => {
       arguments: { project: 'TAIL', report: 'milestone', milestone: 'Beta' },
     });
     expect(bad.isError).toBe(true);
-    expect(text(bad)).toBe('No milestone "Beta" in this project. Milestones: Launch.');
+    expect(text(bad)).toBe(
+      'Invalid input: No milestone "Beta" in this project. Milestones: Launch.',
+    );
   });
 });
