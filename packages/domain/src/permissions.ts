@@ -9,6 +9,7 @@ export const ACTIONS = [
   'issue.create',
   'comment.create',
   'issue.edit_own',
+  'comment.edit_own',
   'issue.edit',
   'issue.triage',
   'view.manage_shared',
@@ -20,7 +21,9 @@ export const ACTIONS = [
   'intake.manage',
   'integration.manage',
   'notification.manage',
+  'comment.delete',
   'issue.delete',
+  'comment.edit',
   'member.manage',
   'project.manage',
 ] as const;
@@ -37,7 +40,13 @@ export function scopeFor(action: Action): ApiScope {
 }
 
 const VIEWER: readonly Action[] = ['issue.read', 'comment.read'];
-const REPORTER: readonly Action[] = [...VIEWER, 'issue.create', 'comment.create', 'issue.edit_own'];
+const REPORTER: readonly Action[] = [
+  ...VIEWER,
+  'issue.create',
+  'comment.create',
+  'issue.edit_own',
+  'comment.edit_own',
+];
 const MEMBER: readonly Action[] = [...REPORTER, 'issue.edit', 'issue.triage', 'view.manage_shared'];
 const MAINTAINER: readonly Action[] = [
   ...MEMBER,
@@ -49,6 +58,7 @@ const MAINTAINER: readonly Action[] = [
   'intake.manage',
   'integration.manage',
   'notification.manage',
+  'comment.delete',
 ];
 const OWNER: readonly Action[] = [...MAINTAINER, 'issue.delete', 'member.manage', 'project.manage'];
 
@@ -69,6 +79,9 @@ export const SYNC_ACTIONS: ReadonlySet<Action> = new Set([
   'issue.triage',
   'comment.read',
   'comment.create',
+  'issue.delete',
+  'comment.edit',
+  'comment.delete',
   'label.manage',
   'milestone.manage',
 ]);

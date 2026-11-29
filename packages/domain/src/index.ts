@@ -3,6 +3,7 @@ export * from './alerts.ts';
 export * from './attachment.ts';
 export * from './bulk.ts';
 export * from './chat.ts';
+export * from './comment-sync.ts';
 export * from './cycles.ts';
 export * from './hierarchy.ts';
 export * from './ids.ts';

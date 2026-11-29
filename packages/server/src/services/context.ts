@@ -107,6 +107,7 @@ const DESCRIPTIONS: Record<Action, string> = {
   'issue.create': 'create issues in this project',
   'comment.create': 'comment in this project',
   'issue.edit_own': 'edit issues you reported',
+  'comment.edit_own': 'edit or delete your comments',
   'issue.edit': 'edit issues in this project',
   'issue.triage': 'triage issues in this project',
   'view.manage_shared': 'manage shared views in this project',
@@ -118,7 +119,9 @@ const DESCRIPTIONS: Record<Action, string> = {
   'intake.manage': 'manage intake keys in this project',
   'integration.manage': 'manage integrations in this project',
   'notification.manage': 'manage chat notifications in this project',
+  'comment.delete': "delete other people's comments in this project",
   'issue.delete': 'delete issues in this project',
+  'comment.edit': "edit other people's comments in this project",
   'member.manage': 'manage members of this project',
   'project.manage': 'manage this project',
 };

@@ -92,6 +92,23 @@ describe('activity', () => {
     expect(entry?.text).toBe(
       'unlinked this issue: its copy #12 was deleted, moved, or made private on the provider',
     );
+    const [moved] = describeEvents(
+      [event('sync.unlinked', { externalNumber: 12, reason: 'transferred' })],
+      names,
+    );
+    expect(moved?.text).toBe(
+      'unlinked this issue: its copy #12 was moved to a repository this project does not sync',
+    );
+  });
+
+  test('comment edits and deletes, and a followed transfer, read as sentences', () => {
+    const text = (kind: Parameters<typeof event>[0], payload: Record<string, unknown> = {}) =>
+      describeEvents([event(kind, payload)], names)[0]?.text;
+    expect(text('comment.edited')).toBe('edited a comment');
+    expect(text('comment.deleted')).toBe('deleted a comment');
+    expect(text('sync.transferred', { repo: 'acme/b', externalNumber: 5 })).toBe(
+      'followed its copy, moved to acme/b#5',
+    );
   });
 
   test('milestone, due date, and estimate changes read as sentences', () => {
