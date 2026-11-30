@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { accountLinks, integrations } from '../db/schema/index.ts';
+import { eq } from 'drizzle-orm';
+import { accountLinks, externalLinks, integrations } from '../db/schema/index.ts';
 import {
   connectGitHubRepository,
   createUser,
@@ -199,5 +200,43 @@ describe.skipIf(!testDatabaseUrl)('account links', () => {
     await expect(s.service.remove(s.alice, link.id)).rejects.toThrow('Linked account not found.');
     await s.service.remove(s.admin, link.id);
     expect(await s.service.listFor(s.admin, s.bob.userId)).toEqual([]);
+  });
+
+  test('names the synced providers where a member has no linked account', async () => {
+    const s = await setup(t());
+    const env = t();
+    const [project] = await env.services.projects.list(s.admin);
+    if (!project) throw new Error('No project.');
+    await env.services.memberships.add(s.admin, project.id, {
+      email: s.alice.email,
+      role: 'member',
+    });
+    const issue = await env.services.issues.create(s.admin, project.id, { title: 'Crash' });
+    const [github] = await env.db
+      .select()
+      .from(integrations)
+      .where(eq(integrations.provider, 'github'));
+    if (!github) throw new Error('No GitHub integration.');
+    await env.db.insert(externalLinks).values({
+      integrationId: github.id,
+      kind: 'issue',
+      issueId: issue.id,
+      externalId: '1',
+      externalNumber: 1,
+      externalUrl: 'https://github.com/acme/app/issues/1',
+    });
+    expect(await s.service.unlinkedProviders(s.admin, issue.id)).toEqual({
+      [s.admin.userId]: ['github'],
+      [s.alice.userId]: ['github'],
+    });
+    await s.service.setByAdmin(s.admin, {
+      userId: s.alice.userId,
+      provider: 'github',
+      baseUrl: 'https://api.github.com',
+      login: 'alice',
+    });
+    expect(await s.service.unlinkedProviders(s.admin, issue.id)).toEqual({
+      [s.admin.userId]: ['github'],
+    });
   });
 });

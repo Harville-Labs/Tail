@@ -4,12 +4,19 @@ import {
   AccountLogin,
   type AccountVerification,
   type Actor,
+  type IssueId,
   UserId,
 } from '@tail/domain';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSigner, deriveKey, randomToken } from '../crypto.ts';
-import { accountLinks, githubApps, integrations } from '../db/schema/index.ts';
+import {
+  accountLinks,
+  externalLinks,
+  githubApps,
+  integrations,
+  memberships,
+} from '../db/schema/index.ts';
 import {
   githubAuthorizeUrl,
   githubUserFromCode,
@@ -18,7 +25,14 @@ import {
 import { ACCOUNT_ROUTES } from '../providers/github-app-manifest.ts';
 import { ProviderError, type ProviderKind } from '../providers/types.ts';
 import { saveAccountLink, webUrlOf } from './account-link-queries.ts';
-import { requireAdmin, requireUser, requireWriteScope, type ServiceContext } from './context.ts';
+import {
+  authorize,
+  issueProjectId,
+  requireAdmin,
+  requireUser,
+  requireWriteScope,
+  type ServiceContext,
+} from './context.ts';
 import {
   ConflictError,
   ForbiddenError,
@@ -185,6 +199,54 @@ export function accountLinkService(ctx: ServiceContext) {
       const data = parseInput(AdminLinkInput, input);
       await requireLinkable(data.provider, data.baseUrl);
       await save({ ...data, externalUserId: null, verifiedVia: 'admin' });
+    },
+
+    /**
+     * For each project member, the providers this issue is synced with where they have no
+     * linked account, so the provider can't show them as its assignee.
+     */
+    async unlinkedProviders(
+      actor: Actor,
+      issueId: IssueId,
+    ): Promise<Record<UserId, ProviderKind[]>> {
+      const projectId = await issueProjectId(db, issueId);
+      await authorize(db, actor, projectId, 'issue.read');
+      const synced = await db
+        .selectDistinct({ provider: integrations.provider, baseUrl: integrations.baseUrl })
+        .from(externalLinks)
+        .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
+        .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+      const members = await db
+        .select({ userId: memberships.userId })
+        .from(memberships)
+        .where(eq(memberships.projectId, projectId));
+      const ids = members.map((member) => member.userId);
+      const links =
+        synced.length === 0 || ids.length === 0
+          ? []
+          : await db
+              .select({
+                userId: accountLinks.userId,
+                provider: accountLinks.provider,
+                baseUrl: accountLinks.baseUrl,
+              })
+              .from(accountLinks)
+              .where(inArray(accountLinks.userId, ids));
+      const hints: Record<UserId, ProviderKind[]> = {};
+      for (const userId of ids) {
+        const missing = synced.filter(
+          (target) =>
+            !links.some(
+              (link) =>
+                link.userId === userId &&
+                link.provider === target.provider &&
+                link.baseUrl === target.baseUrl,
+            ),
+        );
+        const kinds = [...new Set(missing.map((target) => target.provider))];
+        if (kinds.length > 0) hints[userId] = kinds;
+      }
+      return hints;
     },
 
     /** Where to send the browser to sign in on GitHub, with a state that names the user. */
