@@ -4,6 +4,18 @@ import { type IssueGone, type IssueProvider, ProviderError } from './types.ts';
 
 const DELETE_REFUSED =
   'GitLab refused to delete the issue (HTTP 403). Deleting an issue takes the Planner or Owner role.';
+const COMMENT_DELETE_REFUSED =
+  "GitLab refused to delete the comment (HTTP 403). Changing another person's comment takes the Maintainer role or higher.";
+
+async function refusable(work: () => Promise<void>): Promise<'deleted' | 'refused'> {
+  try {
+    await work();
+    return 'deleted';
+  } catch (error) {
+    if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
+    throw error;
+  }
+}
 
 /**
  * Deleting issues and notes, and telling a deleted issue from a moved or confidential one. A
@@ -26,18 +38,18 @@ export function gitlabDeleteMethods(api: ProjectApi) {
 
     async deleteIssue({ connection, signal, externalId }) {
       const path = iidPath(externalId);
-      try {
-        await unlessGone(() => api(connection, signal).delete(path, { forbidden: DELETE_REFUSED }));
-        return 'deleted';
-      } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
-        throw error;
-      }
+      return refusable(() =>
+        unlessGone(() => api(connection, signal).delete(path, { forbidden: DELETE_REFUSED })),
+      );
     },
 
     async deleteComment({ connection, signal, issueExternalId, externalId }) {
       const path = notePath(issueExternalId, externalId);
-      await unlessGone(() => api(connection, signal).delete(path));
+      return refusable(() =>
+        unlessGone(() =>
+          api(connection, signal).delete(path, { forbidden: COMMENT_DELETE_REFUSED }),
+        ),
+      );
     },
   } satisfies Partial<IssueProvider>;
 }

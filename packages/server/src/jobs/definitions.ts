@@ -27,6 +27,9 @@ export type JobPayloads = {
     integrationId: IntegrationId;
     issueExternalId: string;
     externalId: string;
+    externalUrl: string;
+    /** Like `Comment on TAIL-12 Fix crash`, for the sync audit when the provider refuses. */
+    subject: string;
   };
   'sync.push-milestone': { milestoneId: MilestoneId };
   'sync.delete-milestone': { integrationId: IntegrationId; externalId: string };
@@ -65,6 +68,8 @@ export const JOBS: { [N in JobName]: z.ZodType<JobPayloads[N]> } = {
     integrationId: IntegrationId,
     issueExternalId: z.string().min(1),
     externalId: z.string().min(1),
+    externalUrl: z.string().min(1),
+    subject: z.string().min(1),
   }),
   'sync.push-milestone': z.object({ milestoneId: MilestoneId }),
   'sync.delete-milestone': z.object({

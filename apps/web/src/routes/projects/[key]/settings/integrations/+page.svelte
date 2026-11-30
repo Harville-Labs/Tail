@@ -36,6 +36,7 @@ const AUDIT = {
   'issue.deleted': 'Issue deleted',
   'issue.transferred': 'Issue transferred',
   'issue.delete_refused': 'Issue closed instead of deleted',
+  'comment.delete_refused': 'Comment left in place, no longer synced',
   'milestone.deleted': 'Milestone deleted',
   'label.deleted': 'Label deleted',
 } as const;

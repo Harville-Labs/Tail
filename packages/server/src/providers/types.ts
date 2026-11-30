@@ -305,8 +305,10 @@ export interface IssueProvider {
   updateComment(
     input: Call & { issueExternalId: string; externalId: string; body: string },
   ): Promise<ExternalComment>;
-  /** Deletes the comment; one already gone counts as deleted. */
-  deleteComment(input: Call & { issueExternalId: string; externalId: string }): Promise<void>;
+  /** Deletes the comment; one already gone counts as deleted. `refused` when not allowed to. */
+  deleteComment(
+    input: Call & { issueExternalId: string; externalId: string },
+  ): Promise<'deleted' | 'refused'>;
   /**
    * The repository's issue template files: `.github/ISSUE_TEMPLATE` on GitHub, and
    * `.gitlab/issue_templates` on GitLab. None when the folder is missing.

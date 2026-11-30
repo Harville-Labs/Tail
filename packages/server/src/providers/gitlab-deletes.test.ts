@@ -84,13 +84,17 @@ describe('GitLab issue deletion and moves', () => {
     expect(await remove()).toBe('refused');
   });
 
-  test('deletes a note, and a note already gone counts as deleted', async () => {
+  test('deletes a note, a note already gone counts as deleted, and a 403 is a refusal', async () => {
     const { gitlab, remaining } = replaying([
       reply('DELETE', `${project}/issues/17/notes/1241`, 204),
       reply('DELETE', `${project}/issues/17/notes/1242`, 404, { message: '404 Not found' }),
+      reply('DELETE', `${project}/issues/17/notes/1243`, 403, { message: '403 Forbidden' }),
     ]);
-    await gitlab.deleteComment({ connection, issueExternalId: '17', externalId: '1241' });
-    await gitlab.deleteComment({ connection, issueExternalId: '17', externalId: '1242' });
+    const remove = (externalId: string) =>
+      gitlab.deleteComment({ connection, issueExternalId: '17', externalId });
+    expect(await remove('1241')).toBe('deleted');
+    expect(await remove('1242')).toBe('deleted');
+    expect(await remove('1243')).toBe('refused');
     expect(remaining()).toBe(0);
   });
 });

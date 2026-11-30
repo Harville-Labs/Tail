@@ -9,7 +9,15 @@ import {
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Transaction } from '../db/client.ts';
-import { attachments, comments, externalLinks, user } from '../db/schema/index.ts';
+import {
+  attachments,
+  comments,
+  commentTombstones,
+  externalLinks,
+  issues,
+  projects,
+  user,
+} from '../db/schema/index.ts';
 import type { Jobs } from '../jobs/index.ts';
 import { recordActivity } from './activity.ts';
 import { claimAttachments } from './attachments.ts';
@@ -41,8 +49,9 @@ export type CommentView = {
 type CommentRow = typeof comments.$inferSelect;
 
 /**
- * Queues the deletion of the comment's copy in each repository it was synced to. The links
- * cascade with the comment, so they are read first, each with its issue's id there.
+ * Queues the deletion of the comment's copy in each repository it was synced to, and tombstones
+ * each copy so a pull never imports it again. The links cascade with the comment, so they are
+ * read first, each with its issue's id there.
  */
 async function queueRemoteDeletes(
   tx: Transaction,
@@ -50,7 +59,11 @@ async function queueRemoteDeletes(
   comment: CommentRow,
 ): Promise<void> {
   const copies = await tx
-    .select({ integrationId: externalLinks.integrationId, externalId: externalLinks.externalId })
+    .select({
+      integrationId: externalLinks.integrationId,
+      externalId: externalLinks.externalId,
+      externalUrl: externalLinks.externalUrl,
+    })
     .from(externalLinks)
     .where(and(eq(externalLinks.commentId, comment.id), eq(externalLinks.kind, 'comment')));
   if (copies.length === 0) return;
@@ -58,12 +71,22 @@ async function queueRemoteDeletes(
     .select({ integrationId: externalLinks.integrationId, externalId: externalLinks.externalId })
     .from(externalLinks)
     .where(and(eq(externalLinks.issueId, comment.issueId), eq(externalLinks.kind, 'issue')));
+  const [issue] = await tx
+    .select({ number: issues.number, title: issues.title, projectKey: projects.key })
+    .from(issues)
+    .innerJoin(projects, eq(projects.id, issues.projectId))
+    .where(eq(issues.id, comment.issueId));
+  const subject = `Comment on ${issue ? `${issue.projectKey}-${issue.number} ${issue.title}` : 'a deleted issue'}`;
   for (const copy of copies) {
-    const issue = issueCopies.find((link) => link.integrationId === copy.integrationId);
-    if (!issue) continue;
+    const issueCopy = issueCopies.find((link) => link.integrationId === copy.integrationId);
+    if (!issueCopy) continue;
+    await tx
+      .insert(commentTombstones)
+      .values({ integrationId: copy.integrationId, externalId: copy.externalId })
+      .onConflictDoNothing();
     await jobs.enqueue(
       'sync.delete-comment',
-      { ...copy, issueExternalId: issue.externalId },
+      { ...copy, issueExternalId: issueCopy.externalId, subject },
       { tx },
     );
   }

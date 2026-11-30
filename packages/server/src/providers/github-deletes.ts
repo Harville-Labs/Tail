@@ -17,6 +17,8 @@ const DELETE_ISSUE = `mutation($id: ID!) {
 }`;
 
 const DELETE_REFUSED = 'GitHub does not let the Tail GitHub App delete issues in this repository.';
+const COMMENT_DELETE_REFUSED =
+  'GitHub does not let the Tail GitHub App delete this comment in this repository.';
 
 /** `owner/name` and the number of a GitHub issue's web URL, or null for another URL. */
 function issueAt(url: string): { repo: string; number: string } | null {
@@ -102,11 +104,15 @@ export function githubDeleteMethods(client: RepositoryClient) {
     async deleteComment({ connection, signal, externalId }) {
       const { octokit, owner, repo } = await client(connection, signal);
       try {
-        await call(() =>
-          octokit.rest.issues.deleteComment({ owner, repo, comment_id: Number(externalId) }),
+        await call(
+          () => octokit.rest.issues.deleteComment({ owner, repo, comment_id: Number(externalId) }),
+          COMMENT_DELETE_REFUSED,
         );
+        return 'deleted';
       } catch (error) {
-        if (!isGone(error)) throw error;
+        if (isGone(error)) return 'deleted';
+        if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
+        throw error;
       }
     },
   } satisfies Partial<IssueProvider>;

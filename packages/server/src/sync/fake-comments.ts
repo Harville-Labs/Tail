@@ -8,11 +8,12 @@ import type { FakeParts } from './fake-milestones.ts';
 export function fakeComments(
   parts: Pick<FakeParts, 'tick' | 'check' | 'record'> & {
     web: string;
+    refusesDeletes: () => boolean;
     requireIssue: (externalId: string) => void;
     touch: (issueExternalId: string, at: Date) => void;
   },
 ) {
-  const { web, tick, check, record, requireIssue, touch } = parts;
+  const { web, tick, check, record, requireIssue, touch, refusesDeletes } = parts;
   const comments = new Map<string, ExternalComment[]>();
   let next = 1000;
 
@@ -93,7 +94,9 @@ export function fakeComments(
     },
     async deleteComment({ externalId }) {
       check();
+      if (refusesDeletes()) return 'refused';
       if (remove(externalId)) record('deleteComment', externalId);
+      return 'deleted';
     },
   } satisfies Partial<IssueProvider>;
 

@@ -10,6 +10,7 @@ import { integrations, issues, labels, milestoneLinks } from '../db/schema/index
 import { type JobPayload, RetryLater } from '../jobs/index.ts';
 import { ProviderError, type ProviderKind, type WebhookRequest } from '../providers/types.ts';
 import { schedulePoll } from '../services/integrations.ts';
+import { deleteRemoteComment } from './comments.ts';
 import {
   type IntegrationRow,
   loadIntegration,
@@ -243,15 +244,12 @@ export function createSync(deps: SyncDeps) {
     deleteIssue: (payload: JobPayload<'sync.delete-issue'>) =>
       deleting(payload.integrationId, (env) => deleteRemoteIssue(env, payload)),
 
-    /** Deletes a deleted Tail comment's copy in one repository; one already gone is done. */
+    /**
+     * Deletes a deleted Tail comment's copy in one repository; one already gone is done, and
+     * one the provider refuses to delete stays there.
+     */
     deleteComment: (payload: JobPayload<'sync.delete-comment'>) =>
-      deleting(payload.integrationId, (env) =>
-        env.provider.deleteComment({
-          connection: env.connection,
-          issueExternalId: payload.issueExternalId,
-          externalId: payload.externalId,
-        }),
-      ),
+      deleting(payload.integrationId, (env) => deleteRemoteComment(env, payload)),
 
     /** Deletes a deleted Tail label's copy in one repository; one already gone is done. */
     deleteLabel: (payload: { integrationId: IntegrationId; externalId: string; name: string }) =>

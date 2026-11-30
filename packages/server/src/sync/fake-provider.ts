@@ -219,7 +219,15 @@ export function fakeProvider(
       throw new ProviderError('not_found', `No fake issue ${externalId}.`);
   }
 
-  const commentParts = fakeComments({ web, tick, check, record, requireIssue, touch });
+  const commentParts = fakeComments({
+    web,
+    tick,
+    check,
+    record,
+    requireIssue,
+    touch,
+    refusesDeletes: () => refusesDeletes,
+  });
   const people = fakePeople({ ...(options.types && { types: options.types }) });
 
   /** Takes the issue away, saying why for `issueGone`. */
@@ -425,7 +433,7 @@ export function fakeProvider(
     hide(externalId: string) {
       take(externalId, { kind: 'hidden' });
     },
-    /** Answers `deleteIssue` with a refusal, like GitHub for an app without admin rights. */
+    /** Answers `deleteIssue` and `deleteComment` with a refusal, like a GitLab Reporter token. */
     refuseDeletes(refuses = true) {
       refusesDeletes = refuses;
     },

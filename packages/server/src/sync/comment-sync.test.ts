@@ -133,11 +133,43 @@ describe.skipIf(!testDatabaseUrl)('comment edits and deletes', () => {
     const s = await setup(env);
 
     await env.services.comments.remove(s.owner, (await s.localOf('From GitHub')).id);
+    await s.pull();
+    expect(await s.localComments()).toEqual(['From Tail']);
     await s.drain();
     await s.pull();
 
     expect(s.remoteComments()).toEqual(['From Tail']);
     expect(await s.localComments()).toEqual(['From Tail']);
+  });
+
+  test('a comment the provider refuses to delete stays there, unlinked, and never comes back', async () => {
+    const env = t();
+    const s = await setup(env);
+    s.fake().refuseDeletes();
+    const theirs = s.remoteOf(undefined, 'From GitHub');
+
+    await env.services.comments.remove(s.owner, (await s.localOf('From GitHub')).id);
+    await s.drain();
+    await s.sync.deleteComment({
+      integrationId: s.id(),
+      issueExternalId: theirs.issueExternalId,
+      externalId: theirs.externalId,
+      externalUrl: theirs.url,
+      subject: 'Comment on TAIL-1 Crash on start',
+    });
+    await s.pull();
+    s.fake().editComment(theirs.externalId, 'Edited on GitHub after the delete');
+    await s.pull();
+
+    expect(s.remoteComments()).toEqual(['From Tail', 'Edited on GitHub after the delete']);
+    expect(await s.localComments()).toEqual(['From Tail']);
+    expect(await env.services.syncAudit.list(s.owner, s.id())).toMatchObject([
+      {
+        kind: 'comment.delete_refused',
+        subject: 'Comment on TAIL-1 Crash on start',
+        externalUrl: theirs.url,
+      },
+    ]);
   });
 
   test('a comment listing that fails deletes nothing', async () => {

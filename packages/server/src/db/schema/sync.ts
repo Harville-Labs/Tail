@@ -198,6 +198,24 @@ export const labelLinks = pgTable(
 );
 
 /**
+ * A provider comment whose Tail comment was deleted, so sync never imports it again: while its
+ * deletion waits, and for good when the provider refuses it.
+ */
+export const commentTombstones = pgTable(
+  'comment_tombstones',
+  {
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .notNull()
+      .references(() => integrations.id, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    refused: boolean('refused').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.integrationId, t.externalId] })],
+);
+
+/**
  * What sync deleted in Tail, or refused to delete, because of a change on a provider. Rows outlive
  * the issue, label, or milestone they name and the integration that caused them.
  */

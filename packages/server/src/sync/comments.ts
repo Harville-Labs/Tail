@@ -1,8 +1,10 @@
 import { CommentFields, type CommentId, type IssueId, mergeComment } from '@tail/domain';
 import { and, eq, inArray } from 'drizzle-orm';
-import { externalLinks } from '../db/schema/index.ts';
+import { commentTombstones, externalLinks } from '../db/schema/index.ts';
+import type { JobPayload } from '../jobs/index.ts';
 import type { ExternalComment } from '../providers/types.ts';
 import type { CommentView, NewExternalLink } from '../services/index.ts';
+import { recordSyncAudit } from '../services/sync-audit.ts';
 import { linkComment } from '../services/sync-links.ts';
 import type { SyncEnv } from './context.ts';
 
@@ -99,9 +101,27 @@ export async function syncComments(
               inArray(externalLinks.commentId, ids),
             ),
           );
+  const buried =
+    remote.length === 0
+      ? []
+      : await env.db
+          .select({ externalId: commentTombstones.externalId })
+          .from(commentTombstones)
+          .where(
+            and(
+              eq(commentTombstones.integrationId, env.integration.id),
+              inArray(
+                commentTombstones.externalId,
+                remote.map((comment) => comment.externalId),
+              ),
+            ),
+          );
   const remoteById = new Map(remote.map((comment) => [comment.externalId, comment]));
   const localById = new Map(local.map((comment) => [comment.id, comment]));
-  const remoteLinked = new Set(links.map((link) => link.externalId));
+  const remoteLinked = new Set([
+    ...links.map((link) => link.externalId),
+    ...buried.map((row) => row.externalId),
+  ]);
   const localLinked = new Set<CommentId | null>(links.map((link) => link.commentId));
   const localIds = new Set<string>(ids);
 
@@ -146,4 +166,38 @@ export async function syncComments(
     await env.db.transaction((tx) => linkComment(tx, comment.id, linkFor(env, created)));
   }
   return changed;
+}
+
+/**
+ * Deletes a deleted Tail comment's copy in one repository. A copy the provider refuses to delete,
+ * such as another person's GitLab note under a role that can't delete it, stays there; its
+ * tombstone keeps sync from importing it again, and the first refusal is audited.
+ */
+export async function deleteRemoteComment(
+  env: SyncEnv,
+  payload: JobPayload<'sync.delete-comment'>,
+): Promise<void> {
+  const result = await env.provider.deleteComment({
+    connection: env.connection,
+    issueExternalId: payload.issueExternalId,
+    externalId: payload.externalId,
+  });
+  if (result === 'deleted') return;
+  const [first] = await env.db
+    .insert(commentTombstones)
+    .values({ integrationId: env.integration.id, externalId: payload.externalId, refused: true })
+    .onConflictDoUpdate({
+      target: [commentTombstones.integrationId, commentTombstones.externalId],
+      set: { refused: true },
+      setWhere: eq(commentTombstones.refused, false),
+    })
+    .returning();
+  if (!first) return;
+  await recordSyncAudit(env.db, {
+    projectId: env.projectId,
+    integrationId: env.integration.id,
+    kind: 'comment.delete_refused',
+    subject: payload.subject,
+    externalUrl: payload.externalUrl,
+  });
 }

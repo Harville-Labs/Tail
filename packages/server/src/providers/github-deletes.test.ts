@@ -164,13 +164,19 @@ describe('GitHub issue deletion and transfer', () => {
     );
   });
 
-  test('deletes a comment, and a comment already gone counts as deleted', async () => {
+  test('deletes a comment, a comment already gone counts as deleted, and a 403 is a refusal', async () => {
     const { github, remaining } = replaying([
       reply('DELETE', '/repos/acme/app/issues/comments/77', 204),
       reply('DELETE', '/repos/acme/app/issues/comments/78', 404, { message: 'Not Found' }),
+      reply('DELETE', '/repos/acme/app/issues/comments/79', 403, {
+        message: 'Resource not accessible by integration',
+      }),
     ]);
-    await github.deleteComment({ connection, issueExternalId: '12', externalId: '77' });
-    await github.deleteComment({ connection, issueExternalId: '12', externalId: '78' });
+    const remove = (externalId: string) =>
+      github.deleteComment({ connection, issueExternalId: '12', externalId });
+    expect(await remove('77')).toBe('deleted');
+    expect(await remove('78')).toBe('deleted');
+    expect(await remove('79')).toBe('refused');
     expect(remaining()).toBe(0);
   });
 });

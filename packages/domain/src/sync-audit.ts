@@ -3,6 +3,7 @@ export const SYNC_AUDIT_KINDS = [
   'issue.deleted',
   'issue.transferred',
   'issue.delete_refused',
+  'comment.delete_refused',
   'milestone.deleted',
   'label.deleted',
 ] as const;
