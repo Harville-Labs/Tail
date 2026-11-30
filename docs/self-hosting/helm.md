@@ -108,6 +108,8 @@ helm upgrade tail oci://ghcr.io/harville-labs/charts/tail -n tail --version 0.2.
 
 The migration Job runs before the new pods roll out. If it fails, the upgrade stops and the old pods keep serving; `kubectl -n tail logs job/tail-migrate` says why.
 
+After upgrading, open **Instance admin → GitHub App**. When the GitHub App needs changes that only GitHub can make, it lists them; see [Updating an older app](../integrations/github.md#updating-an-older-app).
+
 ## Back up
 
 Keep a copy of `TAIL_SECRET_KEY`; without it, stored integration secrets can't be decrypted:

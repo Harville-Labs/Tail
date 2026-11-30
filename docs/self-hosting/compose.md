@@ -63,6 +63,8 @@ docker compose up -d --wait
 
 The `migrate` service runs before the new web app and worker start, and they don't start if it fails. `docker compose logs migrate` says why.
 
+After upgrading, open **Instance admin → GitHub App**. When the GitHub App needs changes that only GitHub can make, it lists them; see [Updating an older app](../integrations/github.md#updating-an-older-app).
+
 ## Back up
 
 Three things hold your data: the database, the `attachments` volume (or your bucket, see [storage.md](storage.md#back-up)), and `TAIL_SECRET_KEY`. Without the key, stored GitHub, GitLab, Slack, and Discord secrets can't be decrypted. Keep a copy of `.env` somewhere safe.

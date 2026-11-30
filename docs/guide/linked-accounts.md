@@ -2,6 +2,20 @@
 
 Link your GitHub and GitLab accounts so that issues assigned to you in Tail are assigned to you there, and the reverse. Sync maps people only through accounts they have proved are theirs, or that an instance admin linked. It never matches people by email or name. Tail keeps only your username and, for GitHub, your account's id.
 
+## When Tail asks you to link
+
+After you sign in, with a password or your organization's single sign-on, Tail checks whether a project you belong to syncs with a GitHub or GitLab you haven't linked. If so, it shows **Link your accounts** once, before the page you were going to. Joining a project from an invite and finishing first-run setup end on the same step.
+
+- **Link with GitHub** or **Link with GitLab** links the account there and brings you back to the step, which shows **Linked as @username**.
+- **Continue** appears once everything listed is linked, and takes you where you were going, such as the issue a link pointed to.
+- **Skip for now** takes you there without linking. Tail doesn't ask again until a GitHub or GitLab you haven't linked starts to matter to you, for example when you join a project that syncs with another GitLab.
+
+Linking is never required to use Tail. You can link or unlink at any time from **Linked accounts**.
+
+When an issue is assigned on GitHub or GitLab to someone Tail can't match and you haven't linked that provider, the issue shows **Link your GitHub account to see if this is you** under the assignee. **Dismiss** hides that hint on every issue.
+
+## Where to link
+
 Choose **Linked accounts** in the user menu (`/settings/account`). The page offers GitHub when the instance has a [GitHub App](../integrations/github.md), and each GitLab that a project's integration uses. With neither, there is nothing to link.
 
 ## Link your GitHub account
@@ -12,7 +26,7 @@ Choose **Linked accounts** in the user menu (`/settings/account`). The page offe
 
 Tail reads your GitHub username and id once and discards GitHub's sign-in token. **Link a different GitHub account** replaces the link.
 
-If GitHub shows an error about the redirect URI instead of the sign-in page, the instance's GitHub App lacks Tail's callback URL. An instance admin adds it; see [Updating an older app](../integrations/github.md#updating-an-older-app).
+If the page says **Your admin needs to finish setting up the GitHub App**, the instance's GitHub App doesn't have Tail's redirect URI yet, and GitHub would refuse the sign-in. Instance admins see what to change instead of the button; see [Updating an older app](../integrations/github.md#updating-an-older-app).
 
 ## Link your GitLab account
 
