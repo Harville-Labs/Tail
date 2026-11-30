@@ -18,6 +18,7 @@ export * from './label-sync.ts';
 export * from './milestone-sync.ts';
 export * from './my-issues.ts';
 export * from './notification.ts';
+export * from './people-search.ts';
 export * from './permissions.ts';
 export * from './planning.ts';
 export * from './pull-request.ts';

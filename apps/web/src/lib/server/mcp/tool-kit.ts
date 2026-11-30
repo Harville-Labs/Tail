@@ -86,6 +86,7 @@ const ERROR_LABELS: Record<ServiceErrorCode, string> = {
   conflict: 'Conflict',
   invalid: 'Invalid input',
   payload_too_large: 'Too large',
+  rate_limited: 'Too many requests',
 };
 
 const ERROR_HINTS: Partial<Record<ServiceErrorCode, string>> = {

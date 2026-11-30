@@ -12,6 +12,7 @@ import { uploadFrom } from '../attachments.ts';
 import { bearerToken } from '../bearer.ts';
 import { ListCyclesQuery, UpdateCycleBody, UpdateCycleSettingsBody } from './cycle-schemas.ts';
 import { ApiError, readJson } from './http.ts';
+import { MemberCandidatesQuery } from './member-schemas.ts';
 import { AddRelationBody, RelationParams, SetParentBody } from './relation-schemas.ts';
 import {
   AddRepositoryBody,
@@ -286,6 +287,14 @@ export const updateCycleSettings: Handler = async (req, deps) => {
 export const listMembers: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
   return Response.json({ members: await deps.services.memberships.list(actor, p.id) });
+};
+
+export const listMemberCandidates: Handler = async (req, deps) => {
+  const { actor, project: p } = await project(req, deps);
+  const { q } = parseInput(MemberCandidatesQuery, queryObject(req.url));
+  return Response.json({
+    candidates: await deps.services.users.searchCandidates(actor, p.id, q),
+  });
 };
 
 export const uploadAttachment: Handler = async (req, deps) => {

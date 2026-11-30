@@ -1,4 +1,9 @@
-import { InvalidInputError, ServiceError, type ServiceErrorCode } from '@tail/server';
+import {
+  InvalidInputError,
+  RateLimitedError,
+  ServiceError,
+  type ServiceErrorCode,
+} from '@tail/server';
 
 export type ApiErrorCode =
   | ServiceErrorCode
@@ -30,6 +35,7 @@ const SERVICE_STATUS: Record<ServiceErrorCode, number> = {
   conflict: 409,
   invalid: 422,
   payload_too_large: 413,
+  rate_limited: 429,
 };
 
 function errorBody(code: ApiErrorCode, message: string, issues?: readonly ErrorIssue[]) {
@@ -46,8 +52,11 @@ export function errorResponse(caught: unknown): Response {
   }
   if (caught instanceof ServiceError) {
     const issues = caught instanceof InvalidInputError ? caught.issues : undefined;
+    const headers: Record<string, string> =
+      caught instanceof RateLimitedError ? { 'retry-after': String(caught.retryAfterSeconds) } : {};
     return Response.json(errorBody(caught.code, caught.message, issues), {
       status: SERVICE_STATUS[caught.code],
+      headers,
     });
   }
   console.error('api: unexpected error:', describeError(caught));

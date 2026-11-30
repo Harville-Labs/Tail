@@ -38,6 +38,7 @@ import {
   milestones,
   projectStatuses,
 } from '../db/schema/index.ts';
+import { escapeLike } from './like.ts';
 import { MilestoneInput } from './milestones.ts';
 import { findStatus, StatusInput } from './statuses.ts';
 
@@ -112,10 +113,6 @@ function cycleCondition(
     .from(cycles)
     .where(and(projectId ? eq(cycles.projectId, projectId) : undefined, match));
   return inArray(issues.cycleId, named);
-}
-
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**
