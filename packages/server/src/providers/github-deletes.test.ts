@@ -40,13 +40,22 @@ const nodeLookup = (issueNode: { id: string } | null) =>
   reply('POST', '/graphql', 200, { data: { repository: { issue: issueNode } } });
 
 describe('GitHub issue deletion and transfer', () => {
-  test('a 410 or a 404 for the issue reads as deleted', async () => {
+  test('a 410 reads as deleted, and a 404 as hidden because it may be a transfer out of reach', async () => {
     const { github } = replaying([
       reply('GET', '/repos/acme/app/issues/12', 410, { message: 'This issue was deleted' }),
       reply('GET', '/repos/acme/app/issues/13', 404, { message: 'Not Found' }),
     ]);
     expect(await github.issueGone({ connection, externalId: '12' })).toEqual({ kind: 'deleted' });
-    expect(await github.issueGone({ connection, externalId: '13' })).toEqual({ kind: 'deleted' });
+    expect(await github.issueGone({ connection, externalId: '13' })).toEqual({ kind: 'hidden' });
+  });
+
+  test('a server error while reading why an issue is gone throws instead of deleting', async () => {
+    const { github } = replaying([
+      reply('GET', '/repos/acme/app/issues/12', 502, { message: 'Bad Gateway' }),
+    ]);
+    await expect(github.issueGone({ connection, externalId: '12' })).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
   });
 
   test('an issue answered from another repository reads as transferred there', async () => {

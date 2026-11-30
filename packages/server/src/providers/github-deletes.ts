@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { call, parse, toProviderError } from './github-client.ts';
+import { call, httpStatus, parse, toProviderError } from './github-client.ts';
 import type { RepositoryClient } from './github-labels.ts';
 import { type IssueGone, type IssueProvider, ProviderError } from './types.ts';
 
@@ -49,7 +49,9 @@ async function graphql<T>(work: () => Promise<unknown>, schema: z.ZodType<T>): P
 }
 
 /**
- * Deleting issues and comments, and telling a deleted issue from a moved one. GitHub has no REST
+ * Deleting issues and comments, and telling a deleted issue from a moved one. A deleted issue
+ * answers 410 to a reader with access; 404 also covers an issue transferred to a repository the
+ * app can't see, so it reads as hidden and the Tail issue is kept. GitHub has no REST
  * endpoint that deletes an issue, so it is the GraphQL `deleteIssue` mutation, which GitHub lets
  * only repository admins run and documents no app permission for; a refusal is `refused`.
  */
@@ -57,21 +59,26 @@ export function githubDeleteMethods(client: RepositoryClient) {
   return {
     async issueGone({ connection, signal, externalId }): Promise<IssueGone | null> {
       const { octokit, owner, repo } = await client(connection, signal);
+      let data: unknown;
       try {
-        const { data } = await call(() =>
-          octokit.rest.issues.get({ owner, repo, issue_number: Number(externalId) }),
-        );
-        const issue = parse(IssueRead, data);
-        if (issue.pull_request !== undefined) return { kind: 'hidden' };
-        const at = issueAt(issue.html_url);
-        if (at && at.repo.toLowerCase() !== connection.repo.toLowerCase()) {
-          return { kind: 'transferred', repo: at.repo, externalId: at.number };
-        }
-        return null;
+        ({ data } = await octokit.rest.issues.get({
+          owner,
+          repo,
+          issue_number: Number(externalId),
+        }));
       } catch (error) {
-        if (isGone(error)) return { kind: 'deleted' };
-        throw error;
+        const status = httpStatus(error);
+        if (status === 410) return { kind: 'deleted' };
+        if (status === 404) return { kind: 'hidden' };
+        throw toProviderError(error);
       }
+      const issue = parse(IssueRead, data);
+      if (issue.pull_request !== undefined) return { kind: 'hidden' };
+      const at = issueAt(issue.html_url);
+      if (at && at.repo.toLowerCase() !== connection.repo.toLowerCase()) {
+        return { kind: 'transferred', repo: at.repo, externalId: at.number };
+      }
+      return null;
     },
 
     async deleteIssue({ connection, signal, externalId }) {
