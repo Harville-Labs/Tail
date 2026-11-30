@@ -50,6 +50,18 @@ export function bulkActions(projectOf: (event: RequestEvent) => Promise<ProjectI
         return failAction(caught, {});
       }
     },
+    deletePlan: async (event: RequestEvent) => {
+      const actor = requireSession(event.locals, event.url);
+      const form = await event.request.formData();
+      const { services } = await runtime();
+      try {
+        return {
+          plan: await services.bulk.deletePlan(actor, await projectOf(event), target(form)),
+        };
+      } catch (caught) {
+        return failAction(caught, {});
+      }
+    },
     undo: async (event: RequestEvent) => {
       const actor = requireSession(event.locals, event.url);
       const id = BulkActionId.safeParse(formText(await event.request.formData(), 'id'));

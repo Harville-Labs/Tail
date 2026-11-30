@@ -22,6 +22,17 @@ export type EventInput = {
 
 export type ActivityEntry = { id: string; actor: string; text: string; at: Date };
 
+/** A comment as the issue timeline shows it. */
+export type TimelineComment = {
+  id: string;
+  author: { id: string; name: string } | null;
+  externalAuthor: string | null;
+  body: string;
+  source: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Names the activity feed needs: users by id, and integrations by id. */
 export type Names = {
   users: ReadonlyMap<string, string>;

@@ -7,7 +7,7 @@ import {
   filtersToSearch,
   VIEW_PARAM,
 } from '@tail/domain';
-import type { BulkResult } from '@tail/server';
+import type { BulkResult, DeletePlan } from '@tail/server';
 import { onDestroy } from 'svelte';
 import { allowed } from '#lib/access.ts';
 import BulkBar from '#lib/components/BulkBar.svelte';
@@ -133,6 +133,11 @@ async function apply(changes: BulkChanges) {
   chosen = EMPTY_SELECTION;
   await invalidateAll();
   report(result.data?.bulk as BulkResult, true);
+}
+
+async function deletePlan() {
+  const result = await submitAction('?/deletePlan', targetFields());
+  return result.type === 'success' ? (result.data?.plan as DeletePlan) : null;
 }
 
 async function remove() {
@@ -277,6 +282,7 @@ async function more() {
     parentCandidates={issues[0] ? `${base}/issues/${issues[0].number}/candidates?scope=project` : null}
     canDelete={allowed(data.project.role, 'issue.delete')}
     onapply={apply}
+    loadDeletePlan={deletePlan}
     ondelete={remove}
     onclear={() => (chosen = EMPTY_SELECTION)}
   />

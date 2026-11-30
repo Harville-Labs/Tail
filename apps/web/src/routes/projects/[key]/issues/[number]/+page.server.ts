@@ -1,5 +1,5 @@
-import { error, fail } from '@sveltejs/kit';
-import { IssueId, RelationSide } from '@tail/domain';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { CommentId, IssueId, RelationSide } from '@tail/domain';
 import { parseWatchChoice } from '#lib/alerts.ts';
 import { parseIssueUpdate } from '#lib/issue-form.ts';
 import { issueKey as liveKey } from '#lib/live.ts';
@@ -19,17 +19,29 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
   depends(liveKey(issue.id));
-  const [comments, events, links, repositories, attachments, watch, relations] = await Promise.all([
-    orHttpError(services.comments.list(actor, issue.id)),
-    orHttpError(services.events.list(actor, issue.id)),
-    orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
-    orHttpError(services.repositories.listForIssue(actor, issue.id)),
-    orHttpError(services.attachments.list(actor, issue.id)),
-    orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
-    orHttpError(services.relations.forIssue(actor, issue.id)),
-    services.externalLinks.requestPull(actor, issue.id),
-  ]);
-  return { issue, comments, events, links, repositories, attachments, watch, relations };
+  const [comments, events, links, repositories, attachments, watch, relations, deletePlan] =
+    await Promise.all([
+      orHttpError(services.comments.list(actor, issue.id)),
+      orHttpError(services.events.list(actor, issue.id)),
+      orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
+      orHttpError(services.repositories.listForIssue(actor, issue.id)),
+      orHttpError(services.attachments.list(actor, issue.id)),
+      orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
+      orHttpError(services.relations.forIssue(actor, issue.id)),
+      orHttpError(services.externalLinks.deletePlan(actor, issue.id)),
+      services.externalLinks.requestPull(actor, issue.id),
+    ]);
+  return {
+    issue,
+    comments,
+    events,
+    links,
+    repositories,
+    attachments,
+    watch,
+    relations,
+    deletePlan,
+  };
 };
 
 /** An issue id from a form field, or a 400 the page shows. */
@@ -39,6 +51,7 @@ function issueIdField(form: FormData, name: string) {
 }
 
 const PICK_AN_ISSUE = { message: 'Pick an issue from the list.', values: {} };
+const NO_COMMENT = { message: 'That comment is gone. Reload the page.', values: {} };
 
 export const actions: Actions = {
   comment: async ({ locals, params, request, url }) => {
@@ -52,6 +65,43 @@ export const actions: Actions = {
       return failAction(caught, { body });
     }
     return { commented: true };
+  },
+  editComment: async ({ locals, request, url }) => {
+    const actor = requireSession(locals, url);
+    const form = await request.formData();
+    const id = CommentId.safeParse(formText(form, 'commentId'));
+    const body = formText(form, 'body');
+    if (!id.success) return fail(400, NO_COMMENT);
+    const { services } = await runtime();
+    try {
+      await services.comments.update(actor, id.data, { body });
+    } catch (caught) {
+      return failAction(caught, { body });
+    }
+    return { commentEdited: true };
+  },
+  deleteComment: async ({ locals, request, url }) => {
+    const actor = requireSession(locals, url);
+    const id = CommentId.safeParse(formText(await request.formData(), 'commentId'));
+    if (!id.success) return fail(400, NO_COMMENT);
+    const { services } = await runtime();
+    try {
+      await services.comments.remove(actor, id.data);
+    } catch (caught) {
+      return failAction(caught, {});
+    }
+    return { commentDeleted: true };
+  },
+  delete: async ({ locals, params, url }) => {
+    const actor = requireSession(locals, url);
+    const { services } = await runtime();
+    try {
+      const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
+      await services.issues.remove(actor, issue.id);
+    } catch (caught) {
+      return failAction(caught, {});
+    }
+    redirect(303, `/projects/${params.key}`);
   },
   update: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
