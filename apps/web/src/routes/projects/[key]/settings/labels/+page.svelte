@@ -55,7 +55,7 @@ let color = $state('#1e78e6');
             </form>
           {:else}
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              <LabelChip name={label.name} color={label.color} />
+              <LabelChip name={label.name} color={label.color} class="max-w-full" />
               {#if label.description}
                 <span class="truncate text-sm text-foreground-muted">{label.description}</span>
               {/if}

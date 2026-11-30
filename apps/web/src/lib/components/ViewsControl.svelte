@@ -4,6 +4,7 @@ import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import { AlertDialog, Badge, Button, Checkbox, DropdownMenu, Input, Modal } from '@sivir-ui/svelte';
 import { VIEW_PARAM, viewModified, viewSearch } from '@tail/domain';
 import type { SavedView } from '@tail/server';
+import { MENU_SCROLL } from '#lib/menu-class.ts';
 import { submitAction } from '#lib/post-action.ts';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { goto, invalidateAll } from '$app/navigation';
@@ -93,12 +94,12 @@ async function remove() {
 
 <div class="flex min-w-0 flex-wrap items-center gap-2">
   <DropdownMenu.Root>
-    <DropdownMenu.Trigger variant={activeView ? 'secondary' : 'ghost'} size="sm" class="gap-1">
+    <DropdownMenu.Trigger variant={activeView ? 'secondary' : 'ghost'} class="gap-1">
       <Bookmark size={14} aria-hidden="true" />
       Views
       <ChevronDown size={14} aria-hidden="true" />
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content>
+    <DropdownMenu.Content class={MENU_SCROLL}>
       {#if personal.length}
         <DropdownMenu.Label>Your views</DropdownMenu.Label>
         {#each personal as view (view.id)}

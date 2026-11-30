@@ -2,9 +2,10 @@
 import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
 import { DropdownMenu } from '@sivir-ui/svelte';
 import type { IssuePriority, ProjectStatus, StatusCategory } from '@tail/domain';
+import { MENU_SCROLL } from '#lib/menu-class.ts';
 import HierarchyBadges from './HierarchyBadges.svelte';
 import IssuePlanning from './IssuePlanning.svelte';
-import LabelChip from './LabelChip.svelte';
+import LabelChips from './LabelChips.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
 
 let {
@@ -74,7 +75,7 @@ let {
     data-card={issue.id}
     {onkeydown}
     aria-keyshortcuts={movable ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
-    class="block rounded-sm pr-6 leading-snug after:absolute after:inset-0 after:content-['']"
+    class="block rounded-sm pr-6 leading-snug [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
   >
     {issue.title}
   </a>
@@ -83,7 +84,7 @@ let {
   {/if}
   {#if issue.labels.length}
     <div class="mt-2 flex flex-wrap gap-1">
-      {#each issue.labels as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
+      <LabelChips labels={issue.labels} />
     </div>
   {/if}
   {#if movable}
@@ -92,7 +93,7 @@ let {
         <DropdownMenu.Trigger variant="ghost" size="icon" aria-label="Move {issue.key}" class="size-7">
           <MoreHorizontal size={14} aria-hidden="true" />
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content>
+        <DropdownMenu.Content class={MENU_SCROLL}>
           <DropdownMenu.Label>Move to</DropdownMenu.Label>
           <DropdownMenu.RadioGroup
             value={issue.status.id}
@@ -109,7 +110,7 @@ let {
             <DropdownMenu.Separator />
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger>Move to cycle</DropdownMenu.SubTrigger>
-              <DropdownMenu.SubContent>
+              <DropdownMenu.SubContent class={MENU_SCROLL}>
                 <DropdownMenu.RadioGroup
                   value={issue.cycle?.id ?? ''}
                   onValueChange={(v) => {

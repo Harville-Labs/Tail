@@ -73,9 +73,9 @@ $effect.pre(() => {
   />
   <div class="grid gap-4 md:grid-cols-2">
     <Textarea label="Body" name="body" rows={10} autoresize bind:value={body} description="Markdown is supported." />
-    <section aria-label="Preview" class="flex min-w-0 flex-col gap-1.5">
-      <span class="font-medium">Preview</span>
-      <div class="min-h-40 rounded-[var(--radius-md)] p-3 shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+    <section aria-label="Preview" class="flex min-w-0 flex-col gap-1">
+      <span class="[font-size:var(--font-size-label)] [font-weight:var(--font-weight-label)] [letter-spacing:var(--tracking-label)]">Preview</span>
+      <div class="min-h-40 flex-1 rounded-[var(--radius-md)] p-3 shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
         {#if body.trim()}
           <Markdown content={body} />
         {:else}
