@@ -84,7 +84,7 @@ let {
   {/if}
   {#if issue.labels.length}
     <div class="mt-2 flex flex-wrap gap-1">
-      <LabelChips labels={issue.labels} />
+      <LabelChips labels={issue.labels} max={2} />
     </div>
   {/if}
   {#if movable}
