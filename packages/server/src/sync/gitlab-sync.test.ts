@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { externalLinks } from '../db/schema/index.ts';
+import { externalLinks, milestoneLinks } from '../db/schema/index.ts';
 import recorded from '../providers/fixtures/gitlab.json';
 import { createGitLabProvider } from '../providers/gitlab.ts';
 import { providerRegistry } from '../providers/registry.ts';
@@ -205,5 +205,43 @@ describe.skipIf(!testDatabaseUrl)('sync with the GitLab provider', () => {
     expect(await s.sync.receiveWebhook({ ...base, request: request(secret) })).toBe('queued');
     const pulls = (await env.jobs.boss.findJobs('sync.pull-issue')).map((j) => j.data);
     expect(pulls).toEqual([{ integrationId: integration.id, externalId: n }]);
+  });
+
+  test('a GitLab milestone event deletes in Tail a milestone deleted on GitLab', async () => {
+    const env = t();
+    const s = await setup(env, [reply('GET', `${project}/milestones?per_page=100&page=1`, [])]);
+    const milestone = await env.services.milestones.create(s.owner, s.integration.projectId, {
+      title: 'v1',
+    });
+    await env.db.insert(milestoneLinks).values({
+      integrationId: s.integration.id,
+      milestoneId: milestone.id,
+      externalId: '41',
+      externalUrl: 'https://gitlab.com/acme/app/-/milestones/3',
+      baseSnapshot: { title: 'v1', description: '', dueDate: null, state: 'open' },
+      externalUpdatedAt: new Date('2026-11-29T10:00:00Z'),
+    });
+    const secret = (await env.services.integrations.webhookSecret(s.owner, s.integration.id)) ?? '';
+    const queued = await s.sync.receiveWebhook({
+      provider: 'gitlab',
+      integrationId: s.integration.id,
+      request: {
+        headers: new Headers({ 'x-gitlab-event': 'Milestone Hook', 'x-gitlab-token': secret }),
+        rawBody: JSON.stringify({
+          object_kind: 'milestone',
+          action: 'delete',
+          object_attributes: { id: 41, iid: 3, title: 'v1' },
+        }),
+      },
+    });
+    expect(queued).toBe('queued');
+    const [job] = await env.jobs.boss.findJobs('sync.milestones');
+    await s.sync.milestones(job?.data as { integrationId: typeof s.integration.id });
+
+    expect(await env.services.milestones.list(s.owner, s.integration.projectId)).toEqual([]);
+    expect(await env.services.syncAudit.list(s.owner, s.integration.id)).toMatchObject([
+      { kind: 'milestone.deleted', subject: 'v1' },
+    ]);
+    expect(s.replay.remaining()).toBe(0);
   });
 });
