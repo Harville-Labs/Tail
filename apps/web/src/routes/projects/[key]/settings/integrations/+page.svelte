@@ -61,6 +61,11 @@ const chosenAccess = $derived(account?.projects.find((p) => p.path === gitlabPat
 <PageHeader title="Integrations" subtitle={data.project.name} />
 
 <div class="flex max-w-3xl flex-col gap-6">
+  {#if data.appNeedsUpdate}
+    <p class="text-sm text-foreground-muted" data-app-needs-update>
+      The GitHub App needs a few changes on GitHub. <a class="text-primary underline-offset-2 hover:underline" href="/admin/github">See what to update</a>
+    </p>
+  {/if}
   {#if form && 'connected' in form && form.connected}
     <Alert.Root variant="success">
       <Alert.Description>Connected {form.connected.join(', ')}. Tail is importing its issues now.</Alert.Description>

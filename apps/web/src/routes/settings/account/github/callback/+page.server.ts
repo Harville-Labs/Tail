@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { ServiceError } from '@tail/server';
 import { requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
+import { linkedReturn } from '#lib/welcome.ts';
 import type { PageServerLoad } from './$types';
 
 /** GitHub sends the browser here after the user signs in to link their account. */
@@ -17,11 +18,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     };
   }
   const { services } = await runtime();
+  let returnTo: string;
   try {
-    await services.accountLinks.finishGitHub(actor, { code, state });
+    ({ returnTo } = await services.accountLinks.finishGitHub(actor, { code, state }));
   } catch (caught) {
     if (caught instanceof ServiceError) return { message: caught.message };
     throw caught;
   }
-  redirect(303, '/settings/account?linked=github');
+  redirect(303, linkedReturn(returnTo, url.origin));
 };

@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { failAction, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
+import { welcomePath } from '#lib/welcome.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -27,6 +28,6 @@ export const actions: Actions = {
     } catch (caught) {
       return failAction(caught, {});
     }
-    redirect(303, `/projects/${projectKey}`);
+    redirect(303, welcomePath(`/projects/${projectKey}`));
   },
 };

@@ -1,11 +1,12 @@
 import { redirect } from '@sveltejs/kit';
-import { authAction, safeNext, ssoAction, ssoErrorMessage } from '#lib/server/auth-form.ts';
+import { afterSignIn, authAction, ssoAction, ssoErrorMessage } from '#lib/server/auth-form.ts';
 import { formText } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
+import { welcomeNext } from '#lib/welcome.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-  if (locals.session) redirect(303, safeNext(url));
+  if (locals.session) redirect(303, welcomeNext(url));
   const { config, services } = await runtime();
   return {
     methods: services.signInMethods.options(),
@@ -23,7 +24,7 @@ export const actions: Actions = {
     const { auth } = await runtime();
     return authAction(url, { email }, () =>
       auth.api.signInEmail({
-        body: { email, password, callbackURL: safeNext(url) },
+        body: { email, password, callbackURL: afterSignIn(url) },
         headers: request.headers,
       }),
     );

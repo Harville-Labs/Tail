@@ -1,15 +1,21 @@
 <script lang="ts">
 import type { ExternalLinkView } from '@tail/server';
+import { welcomeStepPath } from '#lib/welcome.ts';
+import { enhance } from '$app/forms';
+import { page } from '$app/state';
 
 let {
   links,
   assignee,
   unlinked,
+  hint,
 }: {
   links: ExternalLinkView[];
   assignee: { name: string } | null;
   /** The providers this issue syncs with where the assignee has no linked account. */
   unlinked: readonly ('github' | 'gitlab')[];
+  /** Providers with an assignee Tail can't map, where the viewer has no linked account. */
+  hint: readonly ('github' | 'gitlab')[];
 } = $props();
 
 const NAMES = { github: 'GitHub', gitlab: 'GitLab' } as const;
@@ -29,6 +35,19 @@ const missing = $derived(unlinked.map((provider) => NAMES[provider]).join(' or '
       {/each}
       {#if links.filter((other) => other.kind === 'issue').length > 1}<span> in {link.repo}</span>{/if}
     </p>
+  </div>
+{/each}
+{#each hint as provider (provider)}
+  <div class="grid grid-cols-[6rem_1fr] items-start gap-2" data-account-hint>
+    <span></span>
+    <form method="POST" action="?/dismissAccountHint" use:enhance class="flex flex-wrap items-baseline gap-x-2 px-1 text-sm text-foreground-muted">
+      <a
+        class="text-primary underline-offset-2 hover:underline"
+        href={welcomeStepPath(page.url.pathname + page.url.search)}
+      >Link your {NAMES[provider]} account</a>
+      <span>to see if this is you.</span>
+      <button type="submit" class="underline-offset-2 hover:text-foreground hover:underline">Dismiss</button>
+    </form>
   </div>
 {/each}
 {#if assignee && missing}

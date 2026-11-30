@@ -251,6 +251,7 @@ function onkeydown(event: KeyboardEvent) {
       links={synced}
       assignee={issue.assignee}
       unlinked={issue.assignee ? (data.unlinkedProviders[issue.assignee.id] ?? []) : []}
+      hint={data.accountHint}
     />
     <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
     <FieldSelect

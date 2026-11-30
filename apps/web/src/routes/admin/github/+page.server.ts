@@ -1,3 +1,4 @@
+import { confirmRedirectUri, openChecklist } from '#lib/server/account-link-actions.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -9,6 +10,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return {
     app,
     installations: app ? await orHttpError(services.githubApp.installations(actor, null)) : [],
+    checklist: app ? await orHttpError(openChecklist(locals)) : null,
     origin: config.origin,
     created: url.searchParams.has('created'),
   };
@@ -33,6 +35,8 @@ export const actions: Actions = {
       return failAction(caught, {});
     }
   },
+
+  confirmRedirectUri,
 
   remove: async ({ locals, url }) => {
     const actor = requireSession(locals, url);
