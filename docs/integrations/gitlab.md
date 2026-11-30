@@ -107,7 +107,7 @@ Each Tail label is linked to one GitLab label in each connected project, by GitL
 
 - **The first link** between a Tail label and a GitLab label with the same name takes GitLab's color and description.
 - **A label on one side only** is created on the other, as a project label. Every Tail label is created in every GitLab project the Tail project connects.
-- **Group labels** show in a project's labels but only the group can change them. Their Tail copies follow GitLab: an edit made in Tail is undone at the next poll, and a group label deleted in Tail comes back at the next poll.
+- **Group labels** show in a project's labels but only the group can change them. Their Tail copies follow GitLab: an edit made in Tail is undone at the next poll. Tail refuses to delete a group label's copy and says why, because it would come back at the next poll and the deletion would take the label off the project's GitLab issues meanwhile. Delete the label in the group's labels on GitLab, and Tail deletes its copy at the next poll.
 - **Descriptions** are at most 100 characters in Tail, to match GitHub. A longer GitLab description is read as its first 100 characters.
 - **Providers keep no edit time for labels**, so Tail wins a field both sides changed.
 - **Deleting a label** on GitLab deletes it in Tail, takes it off every Tail issue, and deletes its copies in the project's other repositories. Deleting it in Tail deletes it on GitLab. The integration's **Deleted by sync** list records each label sync deleted in Tail.

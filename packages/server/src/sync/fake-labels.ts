@@ -22,11 +22,11 @@ export function fakeLabels(
   const named = (name: string) =>
     [...labels.values()].find((l) => l.fields.name.toLowerCase() === name.toLowerCase());
 
-  function add(fields: LabelFields): ExternalLabel {
+  function add(fields: LabelFields, readOnly = false): ExternalLabel {
     if (named(fields.name)) {
       throw new ProviderError('invalid', `A fake label named "${fields.name}" already exists.`);
     }
-    const label = { externalId: String(next++), fields };
+    const label = { externalId: String(next++), fields, ...(readOnly && { readOnly }) };
     labels.set(label.externalId, label);
     return label;
   }
@@ -64,6 +64,7 @@ export function fakeLabels(
       check();
       const label = named(name);
       if (!label) throw new ProviderError('not_found', `No fake label "${name}".`);
+      if (label.readOnly) throw new ProviderError('forbidden', `"${name}" is a group label.`);
       record('updateLabel', label.externalId);
       return change(label, patch);
     },
@@ -71,6 +72,7 @@ export function fakeLabels(
       check();
       const label = named(name);
       if (!label) return;
+      if (label.readOnly) throw new ProviderError('forbidden', `"${name}" is a group label.`);
       record('deleteLabel', label.externalId);
       remove(label);
     },
@@ -91,9 +93,9 @@ export function fakeLabels(
         if (!named(name)) add({ name, color: DEFAULT_COLOR, description: '' });
       }
     },
-    /** A label someone made on the provider. */
-    label: (fields: Partial<LabelFields> & { name: string }) =>
-      add({ color: DEFAULT_COLOR, description: '', ...fields }),
+    /** A label someone made on the provider; a read-only one is like a GitLab group label. */
+    label: ({ readOnly, ...fields }: Partial<LabelFields> & { name: string; readOnly?: boolean }) =>
+      add({ color: DEFAULT_COLOR, description: '', ...fields }, readOnly),
     /** An edit someone made to a label on the provider. */
     editLabel: (externalId: string, patch: Partial<LabelFields>) =>
       change(existing(externalId), patch),

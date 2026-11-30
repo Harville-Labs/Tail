@@ -186,6 +186,8 @@ export const labelLinks = pgTable(
       .references(() => labels.id, { onDelete: 'cascade' }),
     externalId: text('external_id').notNull(),
     baseSnapshot: jsonb('base_snapshot').$type<unknown>().notNull(),
+    /** The repository uses the label but can't change it, like a GitLab group label. */
+    readOnly: boolean('read_only').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

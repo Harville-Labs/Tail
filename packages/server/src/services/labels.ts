@@ -64,6 +64,18 @@ function duplicateName(name: string, cause: unknown): ConflictError {
  * Queues a merge of the label with every repository the project syncs. A change sync made is
  * not sent back to the repository it came from, only to the others.
  */
+async function readOnlyMessage(
+  tx: Transaction,
+  link: typeof labelLinks.$inferSelect,
+): Promise<string> {
+  const { name } = LabelFields.parse(link.baseSnapshot);
+  const [row] = await tx
+    .select({ repo: integrations.repo })
+    .from(integrations)
+    .where(eq(integrations.id, link.integrationId));
+  return `"${name}" is a group label in ${row?.repo ?? 'a synced repository'}, and only the group that owns it can delete it. Tail would bring it back at the next sync. Delete it in the group's labels on GitLab, and Tail deletes its copy.`;
+}
+
 async function pushIfSynced(
   tx: Transaction,
   jobs: Pick<Jobs, 'enqueue'>,
@@ -168,17 +180,25 @@ export function labelService(ctx: ServiceContext) {
       );
     },
 
-    /** Deletes a label, and queues the deletion of its copy in every repository that has one. */
+    /**
+     * Deletes a label, and queues the deletion of its copy in every repository that can change
+     * it. People can't delete a label a repository only reads, like a GitLab group label: sync
+     * would bring it back, and the next issue merges would take it off the provider's issues.
+     */
     async remove(actor: Actor, projectId: ProjectId, labelId: LabelId): Promise<void> {
       await authorize(db, actor, projectId, 'label.manage');
       await db.transaction(async (tx) => {
         const links = await tx.select().from(labelLinks).where(eq(labelLinks.labelId, labelId));
+        const readOnly = links.find((link) => link.readOnly);
+        if (readOnly && actor.kind !== 'sync') {
+          throw new ConflictError(await readOnlyMessage(tx, readOnly));
+        }
         const deleted = await tx
           .delete(labels)
           .where(and(eq(labels.id, labelId), eq(labels.projectId, projectId)))
           .returning({ id: labels.id });
         if (deleted.length === 0) throw new NotFoundError('Label not found.');
-        for (const link of links) {
+        for (const link of links.filter((row) => !row.readOnly)) {
           const { name } = LabelFields.parse(link.baseSnapshot);
           await jobs.enqueue(
             'sync.delete-label',

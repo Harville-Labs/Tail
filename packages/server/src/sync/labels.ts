@@ -27,8 +27,16 @@ function difference(from: LabelFields, to: LabelFields): Partial<LabelFields> {
   );
 }
 
-async function saveBase(env: SyncEnv, linkId: LabelLinkRow['id'], base: LabelFields) {
-  await env.db.update(labelLinks).set({ baseSnapshot: base }).where(eq(labelLinks.id, linkId));
+async function saveBase(
+  env: SyncEnv,
+  linkId: LabelLinkRow['id'],
+  base: LabelFields,
+  remote: ExternalLabel,
+) {
+  await env.db
+    .update(labelLinks)
+    .set({ baseSnapshot: base, readOnly: remote.readOnly === true })
+    .where(eq(labelLinks.id, linkId));
 }
 
 /**
@@ -103,7 +111,7 @@ async function reconcile(
     const base = isEmpty(patch)
       ? remote.fields
       : await applyLocal(env, local, patch, remote.fields);
-    await saveBase(env, link.id, base);
+    await saveBase(env, link.id, base, remote);
     return;
   }
   const result = mergeLabel(
@@ -119,7 +127,7 @@ async function reconcile(
   ) {
     return;
   }
-  await saveBase(env, link.id, base);
+  await saveBase(env, link.id, base, remote);
 }
 
 async function linkOf(env: SyncEnv, where: { externalId: string }) {
@@ -153,6 +161,7 @@ async function link(
       labelId: local.id,
       externalId: remote.externalId,
       baseSnapshot: fieldsOf(local),
+      readOnly: remote.readOnly === true,
     })
     .onConflictDoNothing()
     .returning();

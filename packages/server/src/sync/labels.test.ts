@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { externalLinks, labelLinks } from '../db/schema/index.ts';
 import { providerRegistry } from '../providers/registry.ts';
 import { ProviderError } from '../providers/types.ts';
-import { InvalidInputError } from '../services/errors.ts';
+import { ConflictError, InvalidInputError } from '../services/errors.ts';
 import {
   connectGitHubRepository,
   createUser,
@@ -282,5 +282,27 @@ describe.skipIf(!testDatabaseUrl)('label sync', () => {
 
     expect(s.remoteLabels()).toEqual([]);
     expect(writesOf(s.fake(), 'deleteLabel')).toHaveLength(1);
+  });
+
+  test('a read-only provider label is not deleted in Tail by a person, and sync never writes it', async () => {
+    const env = t();
+    const s = await setup(env);
+    const group = s.fake().label({ name: 'ops', color: '#00aa00', readOnly: true });
+    await s.labelEvent();
+    const [copy] = await s.tailLabels();
+    if (!copy) throw new Error('The group label was not imported.');
+
+    const refused = env.services.labels.remove(s.owner, s.project.id, copy.id);
+    await expect(refused).rejects.toBeInstanceOf(ConflictError);
+    await expect(refused).rejects.toThrow('only the group that owns it can delete it');
+    expect(await s.tailLabels()).toHaveLength(1);
+    expect(await env.jobs.boss.findJobs('sync.delete-label')).toEqual([]);
+
+    s.fake().removeLabel(group.externalId);
+    await s.labelEvent();
+    await s.drain();
+    expect(await s.tailLabels()).toEqual([]);
+    expect(await env.jobs.boss.findJobs('sync.delete-label')).toEqual([]);
+    expect(writesOf(s.fake(), 'deleteLabel')).toEqual([]);
   });
 });
