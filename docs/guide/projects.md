@@ -21,13 +21,15 @@ Change someone's role from the menu beside their name. A project always keeps at
 
 From most to least access:
 
-| Role           | Can                                                                                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Owner**      | Everything a maintainer can, plus delete issues (one at a time or in bulk), manage members, and change the project's name and description.       |
-| **Maintainer** | Everything a member can, plus manage labels, statuses, milestones, cycles, issue templates, intake keys, integrations, and chat notifications.   |
-| **Member**     | Everything a reporter can, plus edit any field of any issue, put issues in cycles, triage, bulk edit, and manage shared [saved views](views.md). |
-| **Reporter**   | Read, file issues, comment, and edit the title and description of issues they filed.                                                             |
-| **Viewer**     | Read issues and comments.                                                                                                                        |
+| Role           | Can                                                                                                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Owner**      | Everything a maintainer can, plus delete issues (one at a time or in bulk), manage members, and change the project's name and description.                                   |
+| **Maintainer** | Everything a member can, plus delete anyone's comments, and manage labels, statuses, milestones, cycles, issue templates, intake keys, integrations, and chat notifications. |
+| **Member**     | Everything a reporter can, plus edit any field of any issue, put issues in cycles, triage, bulk edit, and manage shared [saved views](views.md).                             |
+| **Reporter**   | Read, file issues, comment, edit and delete their own comments, and edit the title and description of issues they filed.                                                     |
+| **Viewer**     | Read issues and comments.                                                                                                                                                    |
+
+Deleting an issue or a comment in a synced project deletes its copies on GitHub and GitLab too, and the confirm dialog lists each copy and what will happen to it. Nobody edits another person's comment.
 
 Roles apply everywhere: the web app, the [API](../api.md), [MCP](../mcp.md), and chat commands. An API token can be read-only, which limits it to reading whatever the role allows. The full permission table is in [Architecture](../architecture.md#roles).
 

@@ -48,8 +48,10 @@ Each result has a short text summary and the same data as `structuredContent`. A
 | `get_issue`                | anyone   | Fields, description, comments, parent and sub-issues, relations, repositories, pull requests, and the `version` `update_issue` needs.                              |
 | `create_issue`             | reporter | Creates an issue, optionally from a `template`, under a `parent`, and in `repositories` like `["acme/app"]` (`[]` keeps it in Tail).                               |
 | `update_issue`             | member   | Changes fields. Needs `version`; if the issue changed since, nothing is saved and the error names the current version. A reporter may change their own issues.     |
-| `delete_issue`             | owner    | Deletes an issue for good.                                                                                                                                         |
+| `delete_issue`             | owner    | Deletes an issue for good, and its synced copies (closed as not planned where the provider refuses).                                                               |
 | `add_comment`              | reporter | Adds a Markdown comment.                                                                                                                                           |
+| `edit_comment`             | reporter | Replaces the text of your own comment, named by issue key and its number in `get_issue`. Synced copies get the new text.                                           |
+| `delete_comment`           | reporter | Deletes your own comment, or anyone's as a maintainer or owner, and its synced copies.                                                                             |
 | `list_issue_activity`      | anyone   | The timeline: who changed what, and when.                                                                                                                          |
 | `watch_issue`              | anyone   | `watch`, `mute`, or `default`.                                                                                                                                     |
 | `open_issue_in_repository` | member   | Also opens the issue in another connected repository.                                                                                                              |
@@ -108,7 +110,7 @@ What a person can do in Tail, and where. "UI" means the web app only. Instance a
 | List members                                                 | `GET /projects/{key}/members`      | `list_members`                                                           |
 | Search, read, create, update issues                          | yes                                | `search_issues`, `get_issue`, `create_issue`, `update_issue`             |
 | Delete an issue                                              | `DELETE /issues/{key}`             | `delete_issue`                                                           |
-| Comments                                                     | list, add                          | `get_issue`, `add_comment`                                               |
+| Comments                                                     | list, add, edit, delete            | `get_issue`, `add_comment`, `edit_comment`, `delete_comment`             |
 | Activity timeline                                            | UI                                 | `list_issue_activity`                                                    |
 | Sub-issues and relations                                     | yes                                | `set_parent`, `add_relation`, `remove_relation`                          |
 | Also open in another repository                              | `/issues/{key}/repositories`       | `get_issue`, `open_issue_in_repository`                                  |
@@ -131,7 +133,6 @@ What a person can do in Tail, and where. "UI" means the web app only. Instance a
 | Create or revoke intake keys                                 | UI                                 | Excluded: a key lets anyone file issues; keep a person in the loop.      |
 | Email alert settings                                         | UI                                 | Excluded: account settings, like API tokens and passwords.               |
 | API tokens                                                   | UI                                 | Excluded: a token must not mint tokens.                                  |
-| Edit or delete a comment                                     | no                                 | Not in Tail yet.                                                         |
 
 ## Example: plan a release with an agent
 
