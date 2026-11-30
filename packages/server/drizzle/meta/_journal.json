@@ -162,6 +162,13 @@
       "when": 1795993869588,
       "tag": "0022_labels_as_objects",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795997574266,
+      "tag": "0023_account_links",
+      "breakpoints": true
     }
   ]
 }

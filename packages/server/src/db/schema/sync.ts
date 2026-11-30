@@ -122,6 +122,8 @@ export const externalLinks = pgTable(
     title: text('title'),
     pullRequestState: pullRequestState('pull_request_state'),
     closesIssue: boolean('closes_issue'),
+    /** Issue links only: provider assignees that are not the Tail assignee, lowercased. */
+    unmatchedAssignees: text('unmatched_assignees').array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

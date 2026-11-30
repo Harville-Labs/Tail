@@ -10,6 +10,9 @@ export const GITHUB_APP_ROUTES = {
   setup: '/integrations/github/setup',
 } as const;
 
+/** Where GitHub sends a user back after they sign in to link their account. */
+export const ACCOUNT_ROUTES = { githubCallback: '/settings/account/github/callback' } as const;
+
 /** The REST API root for a GitHub web URL: api.github.com, or `/api/v3` on Enterprise Server. */
 export function githubApiUrl(webUrl: string): string {
   const web = webUrl.replace(/\/+$/, '');
@@ -24,6 +27,7 @@ export type AppManifest = {
   redirect_url: string;
   setup_url: string;
   setup_on_update: boolean;
+  callback_urls: string[];
   public: boolean;
   default_permissions: Record<string, 'read' | 'write'>;
   default_events: string[];
@@ -46,6 +50,7 @@ export function appManifest(input: { origin: string; suffix: string }): AppManif
     redirect_url: `${origin}${GITHUB_APP_ROUTES.manifest}`,
     setup_url: `${origin}${GITHUB_APP_ROUTES.setup}`,
     setup_on_update: true,
+    callback_urls: [`${origin}${ACCOUNT_ROUTES.githubCallback}`],
     public: false,
     default_permissions: {
       issues: 'write',

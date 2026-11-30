@@ -1,3 +1,4 @@
+import { accountLinkService } from './account-links.ts';
 import { alertSettingsService } from './alert-settings.ts';
 import { apiTokenService } from './api-tokens.ts';
 import { attachmentService } from './attachments.ts';
@@ -71,6 +72,7 @@ export function createServices(ctx: ServiceContext) {
     repositories: repositoryService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
+    accountLinks: accountLinkService(ctx),
     chat: chatService(ctx),
     notificationChannels: notificationChannelService(ctx),
   };
@@ -78,6 +80,7 @@ export function createServices(ctx: ServiceContext) {
 
 export type Services = ReturnType<typeof createServices>;
 
+export * from './account-links.ts';
 export * from './alert-settings.ts';
 export * from './api-tokens.ts';
 export * from './attachments.ts';

@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_VERIFICATIONS,
   ALERT_DELIVERIES,
   ALERT_LEVELS,
   CHAT_PROVIDERS,
@@ -35,3 +36,4 @@ export const importScope = pgEnum('import_scope', IMPORT_SCOPES);
 export const relationKind = pgEnum('relation_kind', RELATION_KINDS);
 export const viewPage = pgEnum('view_page', VIEW_PAGES);
 export const syncAuditKind = pgEnum('sync_audit_kind', SYNC_AUDIT_KINDS);
+export const accountVerification = pgEnum('account_verification', ACCOUNT_VERIFICATIONS);
