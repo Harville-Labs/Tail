@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { accountLinks, externalLinks, integrations } from '../db/schema/index.ts';
+import { accountLinks, externalLinks, githubApps, integrations } from '../db/schema/index.ts';
 import {
   connectGitHubRepository,
   createUser,
@@ -90,11 +90,12 @@ describe.skipIf(!testDatabaseUrl)('account links', () => {
     );
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
 
-    const login = await s.service.finishGitHub(s.alice, {
+    const { login, returnTo } = await s.service.finishGitHub(s.alice, {
       code: 'the-code',
       state: url.searchParams.get('state') ?? '',
     });
     expect(login).toBe('alice');
+    expect(returnTo).toBe('/settings/account');
     const exchange = JSON.parse(s.calls[0]?.body ?? '{}');
     expect(exchange).toMatchObject({ client_id: 'Iv1.test', client_secret: 'client-secret' });
     expect(createHash('sha256').update(exchange.code_verifier).digest('base64url')).toBe(
@@ -106,6 +107,37 @@ describe.skipIf(!testDatabaseUrl)('account links', () => {
     const rows = await t().db.select().from(accountLinks);
     expect(JSON.stringify(rows)).not.toContain('ghu_secret');
     expect(rows[0]?.externalUserId).toBe('42');
+  });
+
+  test('GitHub’s return goes back to the path the link started from, deep link included', async () => {
+    const s = await setup(t(), githubRoutes());
+    const back = '/welcome/accounts?next=%2Fprojects%2FTAIL%2Fissues%2F7';
+    const state = (returnTo: string) =>
+      s.service
+        .githubLinkUrl(s.alice, { returnTo })
+        .then((url) => new URL(url).searchParams.get('state') ?? '');
+    expect(
+      (await s.service.finishGitHub(s.alice, { code: 'c', state: await state(back) })).returnTo,
+    ).toBe(back);
+    expect(
+      (
+        await s.service.finishGitHub(s.alice, {
+          code: 'c',
+          state: await state('https://evil.example/'),
+        })
+      ).returnTo,
+    ).toBe('/settings/account');
+  });
+
+  test('a successful GitHub link marks the app’s redirect URI as confirmed', async () => {
+    const s = await setup(t(), githubRoutes());
+    const [before] = await t().db.select().from(githubApps);
+    expect(before?.callbackConfirmedAt).toBeNull();
+    expect(before?.manifestVersion).toBe(1);
+    const state = new URL(await s.service.githubLinkUrl(s.alice)).searchParams.get('state') ?? '';
+    await s.service.finishGitHub(s.alice, { code: 'c', state });
+    const [after] = await t().db.select().from(githubApps);
+    expect(after?.callbackConfirmedAt).toBeInstanceOf(Date);
   });
 
   test('a GitHub return with another user’s state or a forged one links nothing', async () => {

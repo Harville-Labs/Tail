@@ -13,10 +13,50 @@ export const GITHUB_APP_ROUTES = {
 /** Where GitHub sends a user back after they sign in to link their account. */
 export const ACCOUNT_ROUTES = { githubCallback: '/settings/account/github/callback' } as const;
 
+/** The redirect URI the app must have for account links, on Tail's origin. */
+export const accountRedirectUri = (origin: string) =>
+  `${origin.replace(/\/+$/, '')}${ACCOUNT_ROUTES.githubCallback}`;
+
 /** The REST API root for a GitHub web URL: api.github.com, or `/api/v3` on Enterprise Server. */
 export function githubApiUrl(webUrl: string): string {
   const web = webUrl.replace(/\/+$/, '');
   return web === GITHUB_WEB_URL ? 'https://api.github.com' : `${web}/api/v3`;
+}
+
+/**
+ * Bumped when `appManifest` changes what GitHub registers. GitHub has no API to change an
+ * existing app's redirect URIs or events, so an admin updates older apps by hand.
+ */
+export const MANIFEST_VERSION = 2;
+
+/** The webhook events Tail's sync reads. */
+export const APP_EVENTS = [
+  'issues',
+  'issue_comment',
+  'label',
+  'milestone',
+  'pull_request',
+  'sub_issues',
+  'issue_dependencies',
+] as const;
+
+/** The events Tail needs that the app on GitHub isn't subscribed to, in `APP_EVENTS` order. */
+export function missingEvents(subscribed: readonly string[]): string[] {
+  const have = new Set(subscribed);
+  return APP_EVENTS.filter((event) => !have.has(event));
+}
+
+/** The app's own settings on GitHub, which only its owner can open. */
+export function appSettingsUrl(input: {
+  webUrl: string;
+  slug: string;
+  owner: { login: string; type: string };
+}): string {
+  const web = input.webUrl.replace(/\/+$/, '');
+  const slug = encodeURIComponent(input.slug);
+  return input.owner.type === 'Organization'
+    ? `${web}/organizations/${encodeURIComponent(input.owner.login)}/settings/apps/${slug}`
+    : `${web}/settings/apps/${slug}`;
 }
 
 export type AppManifest = {
@@ -50,7 +90,7 @@ export function appManifest(input: { origin: string; suffix: string }): AppManif
     redirect_url: `${origin}${GITHUB_APP_ROUTES.manifest}`,
     setup_url: `${origin}${GITHUB_APP_ROUTES.setup}`,
     setup_on_update: true,
-    callback_urls: [`${origin}${ACCOUNT_ROUTES.githubCallback}`],
+    callback_urls: [accountRedirectUri(origin)],
     public: false,
     default_permissions: {
       issues: 'write',
@@ -58,15 +98,7 @@ export function appManifest(input: { origin: string; suffix: string }): AppManif
       contents: 'read',
       metadata: 'read',
     },
-    default_events: [
-      'issues',
-      'issue_comment',
-      'label',
-      'milestone',
-      'pull_request',
-      'sub_issues',
-      'issue_dependencies',
-    ],
+    default_events: [...APP_EVENTS],
   };
 }
 

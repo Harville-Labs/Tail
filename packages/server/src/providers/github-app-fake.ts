@@ -1,4 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
+import { APP_EVENTS } from './github-app-manifest.ts';
 
 /** An RSA key in the PEM form GitHub hands out, for signing app JWTs in tests. */
 export const testPrivateKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
@@ -9,8 +10,8 @@ type Installation = { id: number; account: string; createdAt: string; repos: str
 
 /**
  * The GitHub endpoints the app uses, answered in memory with the shapes GitHub documents:
- * manifest conversion, installations, installation tokens, the installation's repositories, and
- * the app's webhook. Tests read `calls` to see what Tail sent.
+ * manifest conversion, the app itself, installations, installation tokens, the installation's
+ * repositories, and the app's webhook. Tests read `calls` to see what Tail sent.
  */
 export function fakeGitHubApp(options: { appId?: number; now?: () => Date } = {}) {
   const appId = options.appId ?? 4242;
@@ -19,6 +20,7 @@ export function fakeGitHubApp(options: { appId?: number; now?: () => Date } = {}
   const calls: { method: string; path: string; authorization: string | null }[] = [];
   let minted = 0;
   let hookUrl: string | null = null;
+  let events: string[] = [...APP_EVENTS];
 
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -95,6 +97,15 @@ export function fakeGitHubApp(options: { appId?: number; now?: () => Date } = {}
         })),
       });
     }
+    if (path === '/app' && request.method === 'GET') {
+      return json({
+        id: appId,
+        slug: 'tail-example',
+        owner: { login: 'acme', type: 'Organization' },
+        name: 'Tail (tail.example) abcd',
+        events,
+      });
+    }
     if (path === '/app/hook/config') return json({ url: hookUrl, content_type: 'json' });
     if (path === '/app/hook/deliveries') return json([]);
     return json({ message: `Not Found ${path}` }, 404);
@@ -119,6 +130,10 @@ export function fakeGitHubApp(options: { appId?: number; now?: () => Date } = {}
     },
     setHookUrl(url: string | null) {
       hookUrl = url;
+    },
+    /** The webhook events GitHub reports the app subscribed to. */
+    setEvents(next: string[]) {
+      events = next;
     },
   };
 }

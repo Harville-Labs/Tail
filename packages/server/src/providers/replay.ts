@@ -1,4 +1,5 @@
 import type { GitHubAppClient } from './github-app.ts';
+import { APP_EVENTS } from './github-app-manifest.ts';
 
 export type Exchange = {
   method: string;
@@ -81,6 +82,7 @@ export function stubGitHubApp(
     cachedToken: () => options.token ?? 'ghs_installation',
     installation: async () => null,
     repositories: async () => [],
+    app: async () => ({ slug: 'tail-test', owner: null, events: [...APP_EVENTS] }),
     webhook: async () => options.webhook ?? { url: null, lastStatus: null },
   };
 }

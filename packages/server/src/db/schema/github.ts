@@ -30,6 +30,10 @@ export const githubApps = pgTable(
     clientSecretCiphertext: text('client_secret_ciphertext').notNull(),
     privateKeyCiphertext: text('private_key_ciphertext').notNull(),
     webhookSecretCiphertext: text('webhook_secret_ciphertext').notNull(),
+    /** The `appManifest` version the app was registered from; apps from before versions began are 1. */
+    manifestVersion: integer('manifest_version').notNull().default(1),
+    /** When the account-link callback URL was known to work: an admin said so, or a link succeeded. */
+    callbackConfirmedAt: timestamp('callback_confirmed_at', { withTimezone: true }),
     createdBy: uuid('created_by')
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),

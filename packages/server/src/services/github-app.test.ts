@@ -52,6 +52,7 @@ describe.skipIf(!testDatabaseUrl)('the GitHub App', () => {
       expect(sealed).not.toContain('BEGIN');
     }
     expect(env.secrets.open(row?.webhookSecretCiphertext ?? '')).toBe('webhook-secret-value');
+    expect(row?.manifestVersion).toBe(2);
     await expect(env.services.githubApp.startManifest(admin, {})).rejects.toThrow(ConflictError);
   });
 

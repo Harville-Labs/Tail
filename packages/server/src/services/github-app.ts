@@ -14,6 +14,7 @@ import {
   GITHUB_WEB_URL,
   githubApiUrl,
   installUrl,
+  MANIFEST_VERSION,
   manifestFormUrl,
 } from '../providers/github-app-manifest.ts';
 import { ProviderError } from '../providers/types.ts';
@@ -188,6 +189,7 @@ export function githubAppService(ctx: ServiceContext) {
           clientSecretCiphertext: secrets.seal(app.client_secret),
           privateKeyCiphertext: secrets.seal(app.pem),
           webhookSecretCiphertext: secrets.seal(app.webhook_secret),
+          manifestVersion: MANIFEST_VERSION,
           createdBy: admin.userId,
         })
         .onConflictDoNothing()
