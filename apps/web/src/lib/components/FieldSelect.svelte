@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Select } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import IssueForm from './IssueForm.svelte';
+import OptionSelect from './OptionSelect.svelte';
 
 let {
   label,
@@ -32,23 +32,18 @@ let current = $derived(value);
   {:else}
     <IssueForm {version} bind:form>
       <input type="hidden" {name} value={current} />
-      <Select.Root
+      <OptionSelect
+        {label}
+        {options}
+        {display}
+        variant="ghost"
+        class="w-full justify-start"
         value={current}
-        onValueChange={(next) => {
-          if (next === current) return;
+        onchange={(next) => {
           current = next;
           queueMicrotask(() => form?.requestSubmit());
         }}
-      >
-        <Select.Trigger aria-label={label} variant="ghost" class="w-full justify-start">
-          {#if display}{@render display()}{:else}{options.find((o) => o.value === current)?.label}{/if}
-        </Select.Trigger>
-        <Select.Content>
-          {#each options as option (option.value)}
-            <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
+      />
     </IssueForm>
   {/if}
 </div>

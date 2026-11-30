@@ -1,6 +1,7 @@
 <script lang="ts">
-import { Combobox } from '@sivir-ui/svelte';
+import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import { onMount } from 'svelte';
+import OptionPopover from './OptionPopover.svelte';
 
 export type PickedIssue = { id: string; key: string; title: string };
 
@@ -24,8 +25,8 @@ let {
 } = $props();
 
 let issues = $state<PickedIssue[] | null>(null);
-let value = $state('');
 const shown = $derived((issues ?? []).filter((issue) => !exclude.includes(issue.id)));
+const options = $derived(shown.map((i) => ({ value: i.id, label: `${i.key} ${i.title}` })));
 
 async function load() {
   const response = await fetch(url);
@@ -41,26 +42,23 @@ $effect(() => {
 });
 </script>
 
-<Combobox.Root
+<OptionPopover
   bind:open
-  bind:value
-  onValueChange={(id) => {
+  label={placeholder}
+  triggerLabel={placeholder}
+  {options}
+  selected={[]}
+  {size}
+  searchable
+  class="justify-between gap-2 text-foreground-muted {triggerClass}"
+  empty={issues === null ? 'Loading issues…' : 'No issues to pick.'}
+  onpick={(id) => {
     const issue = shown.find((candidate) => candidate.id === id);
-    value = '';
     if (issue) onpick(issue);
   }}
 >
-  <Combobox.Trigger {placeholder} aria-label={placeholder} searchPlacement="menu" variant="ghost" {size} class="text-foreground-muted {triggerClass}" />
-  <Combobox.Content class="w-96 max-w-[calc(100vw-2rem)]">
-    <Combobox.Results>
-      {#if issues === null}
-        <Combobox.Label>Loading issues…</Combobox.Label>
-      {:else if shown.length === 0}
-        <Combobox.Label>No issues to pick.</Combobox.Label>
-      {/if}
-      {#each shown as issue (issue.id)}
-        <Combobox.Item value={issue.id} label="{issue.key} {issue.title}" class="whitespace-nowrap" />
-      {/each}
-    </Combobox.Results>
-  </Combobox.Content>
-</Combobox.Root>
+  {#snippet trigger()}
+    <span class="min-w-0 truncate">{placeholder}</span>
+    <ChevronDown size={16} class="shrink-0" aria-hidden="true" />
+  {/snippet}
+</OptionPopover>

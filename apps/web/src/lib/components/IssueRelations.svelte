@@ -3,6 +3,7 @@ import X from '@lucide/svelte/icons/x';
 import { Button, Select } from '@sivir-ui/svelte';
 import { RELATION_SIDE_LABELS, RELATION_SIDES, type RelationSide } from '@tail/domain';
 import type { RelatedIssue } from '@tail/server';
+import { MENU_SCROLL } from '#lib/menu-class.ts';
 import { postAction } from '#lib/post-action.ts';
 import IssuePicker from './IssuePicker.svelte';
 import RelatedIssueLink from './RelatedIssueLink.svelte';
@@ -75,7 +76,7 @@ const relate = (otherId: string, remove: boolean) =>
           <Select.Trigger aria-label="Relation" variant="outline" size="sm" class="w-40">
             {RELATION_SIDE_LABELS[side]}
           </Select.Trigger>
-          <Select.Content>
+          <Select.Content class={MENU_SCROLL}>
             {#each RELATION_SIDES as option (option)}
               <Select.Item value={option} label={RELATION_SIDE_LABELS[option]}>{RELATION_SIDE_LABELS[option]}</Select.Item>
             {/each}

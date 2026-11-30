@@ -1,29 +1,30 @@
 <script lang="ts">
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import { DropdownMenu } from '@sivir-ui/svelte';
+import OptionPopover from './OptionPopover.svelte';
 
 let {
   label,
   options,
   onpick,
+  menuLabel = label,
 }: {
   label: string;
   options: readonly { value: string; label: string }[];
   onpick: (value: string) => void;
+  menuLabel?: string;
 } = $props();
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger variant="ghost" size="sm" class="gap-1">
+<OptionPopover
+  label={menuLabel}
+  {options}
+  selected={[]}
+  class="gap-1"
+  empty="None in this project yet."
+  {onpick}
+>
+  {#snippet trigger()}
     {label}
     <ChevronDown size={14} aria-hidden="true" />
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content>
-    <DropdownMenu.Label>{label}</DropdownMenu.Label>
-    {#each options as option (option.value)}
-      <DropdownMenu.Item callback={() => onpick(option.value)}>{option.label}</DropdownMenu.Item>
-    {:else}
-      <DropdownMenu.Label>None in this project yet</DropdownMenu.Label>
-    {/each}
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
+  {/snippet}
+</OptionPopover>

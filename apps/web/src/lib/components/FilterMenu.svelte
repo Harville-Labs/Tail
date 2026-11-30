@@ -1,6 +1,6 @@
 <script lang="ts">
 import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import { DropdownMenu } from '@sivir-ui/svelte';
+import OptionPopover from './OptionPopover.svelte';
 
 let {
   label,
@@ -21,24 +21,19 @@ const chosen = $derived(
 );
 </script>
 
-<DropdownMenu.Root>
-  <DropdownMenu.Trigger variant={selected.length ? 'secondary' : 'ghost'} size="sm" class="gap-1">
+<OptionPopover
+  {label}
+  {options}
+  {selected}
+  multiple
+  variant={selected.length ? 'secondary' : 'ghost'}
+  class="gap-1"
+  empty="Nothing to filter by yet."
+  onpick={onchange}
+>
+  {#snippet trigger()}
     {label}
-    {#if chosen}<span class="text-foreground-muted">{chosen}</span>{:else if selected.length}<span class="tabular-nums text-foreground-muted">{selected.length}</span>{/if}
+    {#if chosen}<span class="max-w-32 truncate text-foreground-muted">{chosen}</span>{:else if selected.length}<span class="tabular-nums text-foreground-muted">{selected.length}</span>{/if}
     <ChevronDown size={14} aria-hidden="true" />
-  </DropdownMenu.Trigger>
-  <DropdownMenu.Content>
-    {#each options as option (option.value)}
-      <DropdownMenu.CheckboxItem
-        class="justify-start"
-        checked={selected.includes(option.value)}
-        onclick={(e) => e.preventDefault()}
-        onCheckedChange={() => onchange(option.value)}
-      >
-        {option.label}
-      </DropdownMenu.CheckboxItem>
-    {:else}
-      <DropdownMenu.Label>Nothing to filter by yet</DropdownMenu.Label>
-    {/each}
-  </DropdownMenu.Content>
-</DropdownMenu.Root>
+  {/snippet}
+</OptionPopover>

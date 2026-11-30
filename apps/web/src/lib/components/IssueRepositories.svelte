@@ -1,9 +1,9 @@
 <script lang="ts">
-import { DropdownMenu } from '@sivir-ui/svelte';
 import type { ExternalLinkView, IssueRepositoryView } from '@tail/server';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { enhance } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
+import OptionPopover from './OptionPopover.svelte';
 import ProviderIcon from './ProviderIcon.svelte';
 
 let {
@@ -65,16 +65,15 @@ function add(id: string) {
           }}
       >
         <input type="hidden" name="repository" bind:this={chosen} />
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger variant="ghost" size="sm" class="text-foreground-muted">
-            Also open in…
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content>
-            {#each available as repository (repository.id)}
-              <DropdownMenu.Item callback={() => add(repository.id)}>{repository.repo}</DropdownMenu.Item>
-            {/each}
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
+        <OptionPopover
+          label="Repositories"
+          options={available.map((r) => ({ value: r.id, label: r.repo }))}
+          selected={[]}
+          class="text-foreground-muted"
+          onpick={add}
+        >
+          {#snippet trigger()}Also open in…{/snippet}
+        </OptionPopover>
       </form>
     {/if}
   </div>
