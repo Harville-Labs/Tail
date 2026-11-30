@@ -13,6 +13,8 @@ import { type DeletePlan, planDeletes } from './delete-plan.ts';
 export type ExternalLinkView = NotificationLink & {
   title: string | null;
   closesIssue: boolean | null;
+  /** On an issue link: the provider's other assignees, shown read-only. */
+  externalAssignees: string[];
 };
 
 /** The external records linked to an issue, oldest first. No permission check. */
@@ -24,6 +26,7 @@ export function issueLinks(db: Executor, issueId: IssueId): Promise<ExternalLink
       state: sql<string | null>`${externalLinks.pullRequestState}::text`,
       title: externalLinks.title,
       closesIssue: externalLinks.closesIssue,
+      externalAssignees: externalLinks.unmatchedAssignees,
       repo: integrations.repo,
       externalNumber: externalLinks.externalNumber,
       externalUrl: externalLinks.externalUrl,

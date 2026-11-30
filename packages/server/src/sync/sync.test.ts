@@ -169,8 +169,13 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
       milestone: null,
       dueDate: null,
       estimate: null,
+      assignees: [],
+      type: null,
     });
-    expect(after.link.baseSnapshot).toEqual(s.fake.issues.get(remote.externalId)?.fields);
+    expect(after.link.baseSnapshot).toEqual({
+      ...s.fake.issues.get(remote.externalId)?.fields,
+      type: 'task',
+    });
     const events = await env.services.events.list(s.owner, issue.id);
     const conflicts = events.filter((e) => e.kind === 'sync.conflict').map((e) => e.payload);
     expect(conflicts).toEqual([

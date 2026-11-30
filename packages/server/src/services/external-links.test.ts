@@ -54,6 +54,7 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
         externalUrl: 'https://github.com/acme/app/issues/7',
         title: null,
         closesIssue: null,
+        externalAssignees: [],
       },
       {
         provider: 'github',
@@ -64,6 +65,7 @@ describe.skipIf(!testDatabaseUrl)('external links', () => {
         externalUrl: 'https://github.com/acme/app/pull/12',
         title: 'Fix the crash',
         closesIssue: true,
+        externalAssignees: [],
       },
     ]);
     await expect(env.services.externalLinks.listForIssue(stranger, issue.id)).rejects.toThrow(

@@ -43,7 +43,7 @@ export type SyncEnv = SyncDeps & {
   importRule: ImportRule;
   now: () => Date;
   /** Work one run does at most once, however many issues it merges. */
-  memo: { labelsSynced: boolean };
+  memo: { labelsSynced: boolean; assignable: Map<string, boolean> };
 };
 
 export async function loadIntegration(
@@ -67,7 +67,7 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
     },
     importRule: { scope: integration.importScope, since: integration.importSince },
     now: deps.now ?? (() => new Date()),
-    memo: { labelsSynced: false },
+    memo: { labelsSynced: false, assignable: new Map() },
   };
 }
 
