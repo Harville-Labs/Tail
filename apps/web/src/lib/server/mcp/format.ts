@@ -95,7 +95,11 @@ const KIND_NAMES: Record<string, string> = {
 
 function linkLine(link: ExternalLinkView): string {
   const kind = KIND_NAMES[link.kind];
-  if (!kind) return `Synced with ${link.provider} ${link.repo}: ${link.externalUrl}`;
+  if (!kind) {
+    const also = link.externalAssignees.map((login) => `@${login}`).join(', ');
+    const assigned = also ? `; also assigned there to ${also}` : '';
+    return `Synced with ${link.provider} ${link.repo}: ${link.externalUrl}${assigned}`;
+  }
   const closes = link.closesIssue ? ', closes this issue' : '';
   return `${kind} ${link.repo}#${link.externalNumber} (${link.state}${closes}): ${link.title} ${link.externalUrl}`;
 }

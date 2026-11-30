@@ -187,6 +187,9 @@ export const ExternalLink = z
     closesIssue: z.boolean().nullable().meta({
       description: 'Whether the pull or merge request closes this issue when merged.',
     }),
+    externalAssignees: z.array(z.string()).meta({
+      description: "The provider issue's assignees other than the Tail assignee, read-only.",
+    }),
   })
   .meta({
     id: 'ExternalLink',

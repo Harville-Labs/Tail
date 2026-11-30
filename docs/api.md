@@ -180,7 +180,7 @@ curl -H "Authorization: Bearer tail_pat_..." \
 
 ### Linked issues and pull requests
 
-`GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. See [integrations/github.md](integrations/github.md#pull-request-links).
+`GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. An issue link's `externalAssignees` lists the logins assigned on the provider other than the Tail `assignee`, such as people with no linked account; they are read-only and empty on other links. See [integrations/github.md](integrations/github.md#pull-request-links).
 
 ### Parents and relations
 
