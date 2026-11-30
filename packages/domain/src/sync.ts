@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { normalizeLogins } from './assignee-sync.ts';
+import { IssueType } from './issue.ts';
 import { DueDate, Estimate } from './planning.ts';
 
 export const SYNC_STATES = ['open', 'closed'] as const;
@@ -29,15 +31,32 @@ export const SyncedFields = z.object({
   milestone: z.string().nullable().default(null),
   dueDate: DueDate.nullable().default(null),
   estimate: Estimate.nullable().default(null),
+  /**
+   * Provider logins, lowercased and sorted. Missing from a base saved before assignees synced,
+   * which the merge then takes from Tail's side.
+   */
+  assignees: z.array(z.string()).transform(normalizeLogins).optional(),
+  /**
+   * Tail's issue type. From a provider, null means the issue has no type Tail knows, which never
+   * counts as a change. Missing from an older base, which the merge then takes from Tail's side.
+   */
+  type: IssueType.nullable().optional(),
 });
 export type SyncedFields = z.infer<typeof SyncedFields>;
 export type SyncedField = keyof SyncedFields;
 
 /**
  * Fields a provider may not have. A provider leaves out a field it doesn't carry: GitHub issues
- * have no due date or estimate, and GitLab has no close reason, and weight only on paid tiers.
+ * have no due date or estimate, GitLab has no close reason, weight only on paid tiers, and no
+ * issue type Tail maps to.
  */
-export const OPTIONAL_SYNCED_FIELDS = ['closeReason', 'dueDate', 'estimate'] as const;
+export const OPTIONAL_SYNCED_FIELDS = [
+  'closeReason',
+  'dueDate',
+  'estimate',
+  'assignees',
+  'type',
+] as const;
 export const OptionalSyncedField = z.enum(OPTIONAL_SYNCED_FIELDS);
 export type OptionalSyncedField = z.infer<typeof OptionalSyncedField>;
 
@@ -49,7 +68,7 @@ export type SyncSide = { fields: SyncedFields; updatedAt: Date };
 export type RemoteSide = { fields: RemoteFields; updatedAt: Date };
 
 export type FieldConflict<T> = {
-  [F in keyof T]: { field: F; local: T[F]; remote: T[F]; winner: 'local' | 'remote' };
+  [F in keyof T]-?: { field: F; local: T[F]; remote: T[F]; winner: 'local' | 'remote' };
 }[keyof T];
 
 export type SyncConflict = FieldConflict<SyncedFields>;
@@ -92,6 +111,11 @@ export type FieldEquality<T> = { [F in keyof T]: (a: T[F], b: T[F]) => boolean }
 export const sameValue = <T>(a: T, b: T): boolean => a === b;
 const sameLabels = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((name, i) => name === b[i]);
+const sameLogins = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  sameLabels(a ?? [], b ?? []);
+/** A provider issue with no type Tail knows says nothing about Tail's type. */
+const sameType = (a: IssueType | null | undefined, b: IssueType | null | undefined) =>
+  a === b || a === null || b === null;
 
 /**
  * Three-way merge of one record, field by field (ADR 0002). A field changed on one side takes
@@ -149,10 +173,33 @@ const ISSUE_EQUALITY: FieldEquality<SyncedFields> = {
   milestone: sameValue,
   dueDate: sameValue,
   estimate: sameValue,
+  assignees: sameLogins,
+  type: sameType,
 };
 
-function sortedLabels<T extends { labels: readonly string[] }>(fields: T): T {
-  return { ...fields, labels: normalizeLabels(fields.labels) };
+function sortedLabels<T extends { labels: readonly string[]; assignees?: readonly string[] }>(
+  fields: T,
+): T {
+  return {
+    ...fields,
+    labels: normalizeLabels(fields.labels),
+    ...(fields.assignees !== undefined && { assignees: normalizeLogins(fields.assignees) }),
+  };
+}
+
+/**
+ * A base saved before assignees and types synced has neither; taking Tail's values as the base
+ * means the first merge after an upgrade reads the provider's as its change and writes nothing
+ * to the provider.
+ */
+function knownBase(base: SyncedFields, local: SyncedFields): SyncedFields {
+  return {
+    ...base,
+    ...(base.assignees === undefined &&
+      local.assignees !== undefined && { assignees: local.assignees }),
+    ...((base.type === undefined || base.type === null) &&
+      local.type != null && { type: local.type }),
+  };
 }
 
 /**
@@ -162,7 +209,7 @@ function sortedLabels<T extends { labels: readonly string[] }>(fields: T): T {
 export function merge(base: SyncedFields, local: SyncSide, remote: RemoteSide): MergeResult {
   const result = mergeRecord(
     ISSUE_EQUALITY,
-    sortedLabels(base),
+    sortedLabels(knownBase(base, local.fields)),
     { fields: sortedLabels(local.fields), updatedAt: local.updatedAt },
     { fields: sortedLabels(remote.fields), updatedAt: remote.updatedAt },
   );

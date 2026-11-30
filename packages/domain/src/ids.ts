@@ -56,3 +56,5 @@ export const SavedViewId = z.uuid().brand('SavedViewId');
 export type SavedViewId = z.infer<typeof SavedViewId>;
 export const BulkActionId = z.uuid().brand('BulkActionId');
 export type BulkActionId = z.infer<typeof BulkActionId>;
+export const AccountLinkId = z.uuid().brand('AccountLinkId');
+export type AccountLinkId = z.infer<typeof AccountLinkId>;
