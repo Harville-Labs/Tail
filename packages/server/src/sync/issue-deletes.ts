@@ -11,9 +11,9 @@ export function refusedDeleteComment(env: SyncEnv): string {
 }
 
 /**
- * Deletes a deleted Tail issue's copy in one repository. When the provider refuses, which GitHub
- * does unless the app may administer the repository, Tail remembers it, stops trying there, and
- * closes the copy as not planned with a comment saying why, once. A copy already gone is done.
+ * Deletes a deleted Tail issue's copy in one repository. When the provider refuses, Tail
+ * remembers it, stops trying there, and closes the copy as not planned with a comment saying why,
+ * once. GitHub documents no app permission that allows `deleteIssue`. A copy already gone is done.
  */
 export async function deleteRemoteIssue(
   env: SyncEnv,
