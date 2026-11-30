@@ -1,6 +1,7 @@
 import {
   type MilestoneFields,
   normalizeLabels,
+  normalizeLogins,
   readDescription,
   type SyncedFields,
 } from '@tail/domain';
@@ -23,6 +24,7 @@ export const Issue = z.object({
   /** Set once the issue was moved to another project; GitLab keeps the old one, closed. */
   moved_to_id: z.number().int().nullish(),
   author: z.object({ username: z.string(), web_url: z.string() }).nullish(),
+  assignees: z.array(z.object({ username: z.string() })).nullish(),
   milestone: z.object({ id: z.number().int(), title: z.string() }).nullish(),
   due_date: z.string().nullish(),
   /** Only paid tiers return `weight`; it is absent on GitLab Free. */
@@ -97,6 +99,9 @@ export function toIssue(issue: Issue): ExternalIssue {
       milestone: issue.milestone?.title ?? null,
       dueDate: issue.due_date ?? null,
       ...(issue.weight !== undefined && { estimate: issue.weight }),
+      ...(issue.assignees != null && {
+        assignees: normalizeLogins(issue.assignees.map((user) => user.username)),
+      }),
     },
     milestoneId: issue.milestone ? String(issue.milestone.id) : null,
     stateReason: null,

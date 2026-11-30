@@ -1,20 +1,14 @@
-import {
-  type ClosingSyntax,
-  type PullRequestState,
-  readMarker,
-  withMarker,
-  writeDescription,
-} from '@tail/domain';
+import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from '@tail/domain';
 import { z } from 'zod';
 import type { GitHubAppClient } from './github-app.ts';
 import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
 import { call, octokit, parse, repoParts } from './github-client.ts';
 import { githubDeleteMethods } from './github-deletes.ts';
+import { githubIssueWriteMethods } from './github-issue-writes.ts';
 import { githubLabelMethods } from './github-labels.ts';
 import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
 import {
   blockersOf,
-  duplicateClose,
   githubRelationSupport,
   type IssueRelationFields,
   writeRelations,
@@ -287,64 +281,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       return `${web}/${repo}/issues/`;
     },
 
-    async createIssue({ connection, signal, fields, tailId, copies, milestoneId }) {
-      const { octokit, owner, repo, bot } = await client(connection, signal);
-      const { data } = await call(() =>
-        octokit.rest.issues.create({
-          owner,
-          repo,
-          title: fields.title,
-          body: writeDescription(fields.body, { copies, tailId }),
-          labels: fields.labels,
-          ...(milestoneId !== null && { milestone: Number(milestoneId) }),
-        }),
-      );
-      const created = toIssue(data, bot);
-      if (fields.state === 'open') return created;
-      const { data: closed } = await call(() =>
-        octokit.rest.issues.update({
-          owner,
-          repo,
-          issue_number: created.number,
-          state: 'closed',
-          state_reason: fields.closeReason ?? 'completed',
-        }),
-      );
-      return toIssue(closed, bot);
-    },
-
-    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId, duplicateOf }) {
-      const { octokit, owner, repo, bot } = await client(connection, signal);
-      const issue_number = Number(externalId);
-      const reason = patch.closeReason ?? null;
-      if (patch.state === undefined && reason !== null) {
-        // GitHub ignores state_reason unless the state changes, so a new reason on a closed
-        // issue needs a reopen first.
-        await call(() => octokit.rest.issues.update({ owner, repo, issue_number, state: 'open' }));
-      }
-      const closes = patch.state === 'closed' || (patch.state === undefined && reason !== null);
-      const duplicate =
-        patch.state === 'closed' && duplicateOf && githubRelationSupport(connection.baseUrl).parent
-          ? await duplicateClose(octokit, duplicateOf)
-          : {};
-      const { data } = await call(() =>
-        octokit.rest.issues.update({
-          owner,
-          repo,
-          issue_number,
-          ...(patch.title !== undefined && { title: patch.title }),
-          ...(patch.body !== undefined && { body: writeDescription(patch.body, { copies }) }),
-          ...(patch.state === 'open' && { state: 'open' as const }),
-          ...(closes && { state: 'closed' as const, state_reason: reason ?? 'completed' }),
-          ...(closes && duplicate),
-          ...(patch.labels !== undefined && { labels: patch.labels }),
-          ...(patch.milestone !== undefined && {
-            milestone: milestoneId ? Number(milestoneId) : null,
-          }),
-        }),
-      );
-      return toIssue(data, bot);
-    },
+    ...githubIssueWriteMethods(client),
 
     async listMilestones({ connection, signal }) {
       const { octokit, owner, repo } = await client(connection, signal);

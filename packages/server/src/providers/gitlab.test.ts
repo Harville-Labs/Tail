@@ -122,6 +122,7 @@ describe('GitLab provider against recorded responses', () => {
       milestone: null,
       dueDate: null,
       labels: ['bug', 'ui'],
+      assignees: [],
     });
   });
 

@@ -1,7 +1,9 @@
 import {
   type ExternalAuthor,
+  type IssueType,
   issueRef,
   normalizeLabels,
+  normalizeLogins,
   normalizeRefs,
   OPTIONAL_SYNCED_FIELDS,
   type OptionalSyncedField,
@@ -21,6 +23,7 @@ import {
 import { fakeComments } from './fake-comments.ts';
 import { fakeLabels } from './fake-labels.ts';
 import { fakeMilestones } from './fake-milestones.ts';
+import { fakePeople } from './fake-people.ts';
 
 export { fakeRepositories } from './fake-repositories.ts';
 
@@ -48,7 +51,14 @@ type Write =
   | 'updateLabel'
   | 'deleteLabel';
 
-const EMPTY_PLANNING = { closeReason: null, milestone: null, dueDate: null, estimate: null };
+const EMPTY_PLANNING = {
+  closeReason: null,
+  milestone: null,
+  dueDate: null,
+  estimate: null,
+  assignees: [] as string[],
+  type: null,
+};
 
 /** GitHub's relations: sub-issues under the same owner, and blockers. */
 export const GITHUB_LIKE: RelationSupport = { parent: 'owner', blockedBy: 'instance' };
@@ -69,6 +79,8 @@ export function fakeProvider(
     relations?: RelationSupport;
     /** Refuses blocking links like a GitLab tier without them. */
     refuseBlocking?: boolean;
+    /** The Tail issue types the repository has; every one by default. */
+    types?: readonly IssueType[];
   } = {},
 ) {
   const pageSize = options.pageSize ?? 100;
@@ -103,6 +115,7 @@ export function fakeProvider(
       ...EMPTY_PLANNING,
       ...fields,
       labels: normalizeLabels(fields.labels),
+      assignees: normalizeLogins(fields.assignees ?? []),
     };
     if (out.state === 'open') out.closeReason = null;
     for (const field of OPTIONAL_SYNCED_FIELDS) {
@@ -207,6 +220,7 @@ export function fakeProvider(
   }
 
   const commentParts = fakeComments({ web, tick, check, record, requireIssue, touch });
+  const people = fakePeople({ ...(options.types && { types: options.types }) });
 
   /** Takes the issue away, saying why for `issueGone`. */
   function take(externalId: string, why: IssueGone) {
@@ -287,7 +301,14 @@ export function fakeProvider(
       check();
       planning.assert(fields.milestone, milestoneId);
       const kept = Object.fromEntries([...ignores].map((field) => [field, EMPTY_PLANNING[field]]));
-      const issue = store(nextNumber++, { ...fields, ...kept }, tick(), tailId, FAKE_BOT, copies);
+      const issue = store(
+        nextNumber++,
+        people.accept({ ...fields, ...kept }),
+        tick(),
+        tailId,
+        FAKE_BOT,
+        copies,
+      );
       writes.push({ kind: 'createIssue', externalId: issue.externalId });
       return { ...issue, fields: carried(issue.fields, ignores) };
     },
@@ -309,7 +330,7 @@ export function fakeProvider(
       );
       const issue = store(
         current.number,
-        { ...current.fields, ...accepted },
+        { ...current.fields, ...people.accept(accepted) },
         tick(),
         body ? null : current.tailId,
         current.author,
@@ -319,6 +340,7 @@ export function fakeProvider(
     },
     ...planning.methods,
     ...labelParts.methods,
+    ...people.methods,
     relationSupport: () => support,
     async updateRelations({ externalId, patch }) {
       check();
@@ -374,6 +396,8 @@ export function fakeProvider(
       const tailId = patch.body === undefined ? current.tailId : null;
       return store(current.number, { ...current.fields, ...patch }, tick(updatedAt), tailId);
     },
+    /** Logins `canAssign` allows, lowercased. */
+    assignable: people.assignable,
     milestones: planning.milestones,
     milestone: planning.milestone,
     editMilestone: planning.editMilestone,

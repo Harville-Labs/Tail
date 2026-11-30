@@ -284,6 +284,8 @@ export interface IssueProvider {
   ): Promise<ExternalLabel>;
   /** Deletes the label by id or current name; one already gone counts as deleted. */
   deleteLabel(input: Call & { externalId: string; name: string }): Promise<void>;
+  /** Whether `login` may be assigned issues in this repository. */
+  canAssign(input: Call & { login: string }): Promise<boolean>;
   /** What relations this provider syncs for the connection. */
   relationSupport(connection: ProviderConnection): RelationSupport;
   /**

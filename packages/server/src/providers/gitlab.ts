@@ -1,19 +1,13 @@
-import {
-  type ClosingSyntax,
-  type PullRequestState,
-  readMarker,
-  withMarker,
-  writeDescription,
-} from '@tail/domain';
+import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
 import { gitlabDeleteMethods } from './gitlab-deletes.ts';
+import { gitlabIssueWriteMethods } from './gitlab-issue-writes.ts';
 import { gitlabLabelMethods } from './gitlab-labels.ts';
 import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
 import {
   Issue,
   iidPath,
-  issueBody,
   milestoneBody,
   milestonePath,
   notePath,
@@ -21,7 +15,6 @@ import {
   syncable,
   toIssue,
   toMilestone,
-  writeIssue,
 } from './gitlab-records.ts';
 import { listGitLabTemplateFiles } from './gitlab-templates.ts';
 import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
@@ -266,41 +259,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
 
-    async createIssue({ connection, signal, fields, tailId, copies, milestoneId }) {
-      const client = api(connection, signal);
-      const { state, closeReason: _reason, milestone, dueDate, estimate, ...open } = fields;
-      const created = await writeIssue(
-        (body) => client.post('/issues', body),
-        issueBody(
-          {
-            ...open,
-            body: writeDescription(open.body, { copies, tailId }),
-            ...(milestone !== null && { milestone }),
-            ...(dueDate !== null && { dueDate }),
-            ...(estimate !== null && { estimate }),
-          },
-          milestoneId,
-        ),
-      );
-      if (state === 'open') return created;
-      const { data: closed } = await client.put(iidPath(created.externalId), {
-        state_event: 'close',
-      });
-      return toIssue(parse(Issue, closed));
-    },
-
-    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId }) {
-      const client = api(connection, signal);
-      const { closeReason: _reason, ...carried } = patch;
-      const fields =
-        carried.body === undefined
-          ? carried
-          : { ...carried, body: writeDescription(carried.body, { copies }) };
-      return writeIssue(
-        (body) => client.put(iidPath(externalId), body),
-        issueBody(fields, milestoneId),
-      );
-    },
+    ...gitlabIssueWriteMethods(options.fetch, api),
 
     async listMilestones({ connection, signal }) {
       const milestones: ExternalMilestone[] = [];
