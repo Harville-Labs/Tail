@@ -23,6 +23,7 @@ nav = [
     "guide/templates.md",
     "guide/feedback-forms.md",
     "guide/notifications.md",
+    "guide/linked-accounts.md",
   ] },
   { "Install and run" = [
     "self-hosting/compose.md",

@@ -41,17 +41,17 @@ The first account on an instance is its admin. Admins see and manage every proje
 
 Maintainers and owners see **Settings**:
 
-| Tab                   | What it holds                                                                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **General**           | Name and description.                                                                                                                        |
-| **Members and roles** | Members, roles, and pending invites.                                                                                                         |
-| **Labels**            | Label names and colors. Labels sync with GitHub and GitLab by name.                                                                          |
-| **Statuses**          | The project's workflow statuses, grouped by category. See [Statuses](#statuses).                                                             |
-| **Cycles**            | Whether the project runs cycles, their length, start day, how many are kept ahead, and the cooldown. See [Cycles](cycles.md).                |
-| **Templates**         | Issue templates that prefill new issues, and importing them from GitHub or GitLab. See [Issue templates](templates.md).                      |
-| **Intake keys**       | Public keys for website feedback forms. See [Feedback forms](feedback-forms.md).                                                             |
-| **Integrations**      | GitHub and GitLab sync. See [GitHub](../integrations/github.md) and [GitLab](../integrations/gitlab.md).                                     |
-| **Notifications**     | Slack channels and Discord webhooks that hear about issues. See [Slack](../integrations/slack.md) and [Discord](../integrations/discord.md). |
+| Tab                   | What it holds                                                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **General**           | Name and description.                                                                                                                                                                                |
+| **Members and roles** | Members, roles, and pending invites.                                                                                                                                                                 |
+| **Labels**            | Label names, colors, and descriptions. Labels sync with GitHub and GitLab, including renames and deletions ([GitHub](../integrations/github.md#labels), [GitLab](../integrations/gitlab.md#labels)). |
+| **Statuses**          | The project's workflow statuses, grouped by category. See [Statuses](#statuses).                                                                                                                     |
+| **Cycles**            | Whether the project runs cycles, their length, start day, how many are kept ahead, and the cooldown. See [Cycles](cycles.md).                                                                        |
+| **Templates**         | Issue templates that prefill new issues, and importing them from GitHub or GitLab. See [Issue templates](templates.md).                                                                              |
+| **Intake keys**       | Public keys for website feedback forms. See [Feedback forms](feedback-forms.md).                                                                                                                     |
+| **Integrations**      | GitHub and GitLab sync. See [GitHub](../integrations/github.md) and [GitLab](../integrations/gitlab.md).                                                                                             |
+| **Notifications**     | Slack channels and Discord webhooks that hear about issues. See [Slack](../integrations/slack.md) and [Discord](../integrations/discord.md).                                                         |
 
 ## Statuses
 
