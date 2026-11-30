@@ -200,7 +200,7 @@ When the project is connected to GitHub or GitLab, `POST /api/v1/projects/{key}/
 
 ### Inbox
 
-Deleting an issue deletes its copies on GitHub and GitLab too. Where the provider refuses, as GitHub does unless the Tail GitHub App may administer the repository, Tail closes the copy instead (as not planned on GitHub) and leaves a comment saying why. A copy in a repository whose sync is paused or stopped is handled once sync resumes. Editing or deleting a synced comment changes or deletes its copies the same way, and edits and deletions made on GitHub or GitLab reach Tail.
+Deleting an issue deletes its copies on GitHub and GitLab too. Where the provider refuses, Tail closes the copy instead (as not planned on GitHub) and leaves a comment saying why. Expect GitHub to refuse: it documents no GitHub App permission for deleting issues. A copy in a repository whose sync is paused or stopped is handled within 15 minutes of sync resuming. See [Deletions and transfers](integrations/recovery.md#deletions-and-transfers). Editing or deleting a synced comment changes or deletes its copies the same way, and edits and deletions made on GitHub or GitLab reach Tail.
 
 `GET /api/v1/notifications` lists the token owner's inbox entries, newest first: `{ "notifications": [...], "nextCursor": "..." }`. Each has its `id`, `reason` (`mentioned`, `assigned`, `reported`, `commented`, or `watching`), `readAt`, `createdAt`, `actor` (a display name), `summary` (such as `assigned it to you`), and the `issue` it is about. `?unread=true` lists only unread entries; `limit` (1 to 200, default 50) and `cursor` page as for issues. Archived entries and entries from projects you have left aren't listed. See [guide/inbox.md](guide/inbox.md) for who gets an entry.
 

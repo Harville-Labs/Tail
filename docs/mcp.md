@@ -48,7 +48,7 @@ Each result has a short text summary and the same data as `structuredContent`. A
 | `get_issue`                | anyone   | Fields, description, comments, parent and sub-issues, relations, repositories and who else is assigned there, pull requests, and the `version` `update_issue` needs. |
 | `create_issue`             | reporter | Creates an issue, optionally from a `template`, under a `parent`, and in `repositories` like `["acme/app"]` (`[]` keeps it in Tail).                                 |
 | `update_issue`             | member   | Changes fields. Needs `version`; if the issue changed since, nothing is saved and the error names the current version. A reporter may change their own issues.       |
-| `delete_issue`             | owner    | Deletes an issue for good, and its synced copies (closed as not planned where the provider refuses).                                                                 |
+| `delete_issue`             | owner    | Deletes an issue for good, and its synced copies (closed instead, as not planned on GitHub, where the provider refuses).                                             |
 | `add_comment`              | reporter | Adds a Markdown comment.                                                                                                                                             |
 | `edit_comment`             | reporter | Replaces the text of your own comment, named by issue key and its number in `get_issue`. Synced copies get the new text.                                             |
 | `delete_comment`           | reporter | Deletes your own comment, or anyone's as a maintainer or owner, and its synced copies.                                                                               |
