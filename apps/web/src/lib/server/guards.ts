@@ -15,6 +15,7 @@ const STATUS = {
   conflict: 409,
   invalid: 400,
   payload_too_large: 413,
+  rate_limited: 429,
 } as const;
 
 /** Turns a service error into the matching HTTP error page; anything else is rethrown. */

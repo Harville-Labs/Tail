@@ -10,10 +10,13 @@ Any signed-in user can choose **New project** and becomes the project's owner. T
 
 ## Members
 
-Owners manage members in **Settings → Members and roles**. **Add a member** takes an email address and a role:
+Owners manage members in **Settings → Members and roles**. Under **Add a member**, pick a person and a role, then choose **Add member**:
 
-- If the address has a Tail account, that person joins at once.
-- If it doesn't and the instance has [email](../self-hosting/email.md) set up, Tail emails an invite link. The invite shows under **Pending invites** until it is accepted, and you can revoke it there.
+- Click the **Person** field to see the most recently active people who have a Tail account and aren't in the project yet. Type to search their names and emails. The search ignores case and matches loosely, so `ada lv` finds Ada Lovelace. Use the arrow keys and Enter, or click.
+- People with a pending invite to the project are marked **Invited**.
+- To add someone who has no account, type their full email and choose **Invite** by email. Tail emails them an invite link if the instance has [email](../self-hosting/email.md) set up. Without email, the picker says so, and they need to sign up first. The invite shows under **Pending invites** until it is accepted, and you can revoke it there.
+
+Only people who can manage members can see the list of the instance's users.
 
 Change someone's role from the menu beside their name. A project always keeps at least one owner, so the last owner can't be demoted or removed.
 

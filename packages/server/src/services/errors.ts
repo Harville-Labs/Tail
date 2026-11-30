@@ -5,7 +5,8 @@ export type ServiceErrorCode =
   | 'forbidden'
   | 'conflict'
   | 'invalid'
-  | 'payload_too_large';
+  | 'payload_too_large'
+  | 'rate_limited';
 
 export class ServiceError extends Error {
   override name = 'ServiceError';
@@ -53,6 +54,16 @@ export class PayloadTooLargeError extends ServiceError {
   override name = 'PayloadTooLargeError';
   constructor(message: string) {
     super('payload_too_large', message);
+  }
+}
+
+export class RateLimitedError extends ServiceError {
+  override name = 'RateLimitedError';
+  constructor(
+    message: string,
+    readonly retryAfterSeconds: number,
+  ) {
+    super('rate_limited', message);
   }
 }
 

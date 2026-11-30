@@ -1,6 +1,7 @@
 <script lang="ts">
 import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 import { DropdownMenu } from '@sivir-ui/svelte';
+import { initials } from '#lib/initials.ts';
 import { isDark, parseTheme, THEME_STORAGE_KEY, type Theme } from '#lib/theme.ts';
 
 let {
@@ -10,14 +11,7 @@ let {
 
 let theme = $state<Theme>('system');
 let signOut: HTMLFormElement | undefined = $state();
-const initials = $derived(
-  user.name
-    .split(/\s+/)
-    .map((part) => part[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase(),
-);
+const userInitials = $derived(initials(user.name));
 
 $effect(() => {
   try {
@@ -48,7 +42,7 @@ function choose(value: string) {
   <DropdownMenu.Trigger variant="ghost" class="h-auto w-full justify-start gap-2 px-2 py-1.5">
     <span
       class="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium"
-      aria-hidden="true">{initials}</span
+      aria-hidden="true">{userInitials}</span
     >
     <span class="flex min-w-0 flex-1 flex-col items-start text-left">
       <span class="w-full truncate font-medium">{user.name}</span>

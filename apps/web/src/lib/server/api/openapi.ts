@@ -13,6 +13,7 @@ import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
 import { accountPaths } from './openapi-accounts.ts';
 import { commentPaths } from './openapi-comments.ts';
 import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
+import { memberPaths } from './openapi-members.ts';
 import { reportPaths } from './openapi-reports.ts';
 import { viewPaths } from './openapi-views.ts';
 import {
@@ -44,7 +45,6 @@ import {
   ListTemplatesQuery,
   MarkedRead,
   MarkNotificationsReadBody,
-  MemberList,
   Milestone,
   MilestoneIdParam,
   MilestoneList,
@@ -223,14 +223,7 @@ export const paths = {
       responses: { ...ok(CycleSettings), ...errors(...WRITE) },
     },
   },
-  '/api/v1/projects/{key}/members': {
-    get: {
-      operationId: 'listMembers',
-      summary: 'List a project’s members and their roles',
-      requestParams: { path: KeyParam },
-      responses: { ...ok(MemberList), ...errors(...READ) },
-    },
-  },
+  ...memberPaths,
   '/api/v1/issues/{key}': {
     get: {
       operationId: 'getIssue',
