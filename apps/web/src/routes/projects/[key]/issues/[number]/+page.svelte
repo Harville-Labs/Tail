@@ -10,6 +10,7 @@ import BodyEditor from '#lib/components/BodyEditor.svelte';
 import DeleteIssueDialog from '#lib/components/DeleteIssueDialog.svelte';
 import DueDateField from '#lib/components/DueDateField.svelte';
 import EstimateField from '#lib/components/EstimateField.svelte';
+import ExternalAssignees from '#lib/components/ExternalAssignees.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import IssueParent from '#lib/components/IssueParent.svelte';
@@ -246,6 +247,11 @@ function onkeydown(event: KeyboardEvent) {
         <span class={issue.assignee ? '' : 'text-foreground-muted'}>{issue.assignee?.name ?? 'Nobody'}</span>
       {/snippet}
     </FieldSelect>
+    <ExternalAssignees
+      links={synced}
+      assignee={issue.assignee}
+      unlinked={issue.assignee ? (data.unlinkedProviders[issue.assignee.id] ?? []) : []}
+    />
     <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
     <FieldSelect
       label="Milestone"

@@ -19,18 +19,28 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     services.issues.getByKey(actor, issueKey(params.key, params.number)),
   );
   depends(liveKey(issue.id));
-  const [comments, events, links, repositories, attachments, watch, relations, deletePlan] =
-    await Promise.all([
-      orHttpError(services.comments.list(actor, issue.id)),
-      orHttpError(services.events.list(actor, issue.id)),
-      orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
-      orHttpError(services.repositories.listForIssue(actor, issue.id)),
-      orHttpError(services.attachments.list(actor, issue.id)),
-      orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
-      orHttpError(services.relations.forIssue(actor, issue.id)),
-      orHttpError(services.externalLinks.deletePlan(actor, issue.id)),
-      services.externalLinks.requestPull(actor, issue.id),
-    ]);
+  const [
+    comments,
+    events,
+    links,
+    repositories,
+    attachments,
+    watch,
+    relations,
+    deletePlan,
+    unlinkedProviders,
+  ] = await Promise.all([
+    orHttpError(services.comments.list(actor, issue.id)),
+    orHttpError(services.events.list(actor, issue.id)),
+    orHttpError(services.externalLinks.listForIssue(actor, issue.id)),
+    orHttpError(services.repositories.listForIssue(actor, issue.id)),
+    orHttpError(services.attachments.list(actor, issue.id)),
+    orHttpError(services.alertSettings.issueWatch(actor, issue.id)),
+    orHttpError(services.relations.forIssue(actor, issue.id)),
+    orHttpError(services.externalLinks.deletePlan(actor, issue.id)),
+    orHttpError(services.accountLinks.unlinkedProviders(actor, issue.id)),
+    services.externalLinks.requestPull(actor, issue.id),
+  ]);
   return {
     issue,
     comments,
@@ -41,6 +51,7 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     watch,
     relations,
     deletePlan,
+    unlinkedProviders,
   };
 };
 

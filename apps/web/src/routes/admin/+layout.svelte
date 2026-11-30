@@ -6,7 +6,11 @@ import { page } from '$app/state';
 
 let { children }: { children: Snippet } = $props();
 const tabs = $derived([
-  { href: '/admin', label: 'Users', active: page.url.pathname === '/admin' },
+  {
+    href: '/admin',
+    label: 'Users',
+    active: page.url.pathname === '/admin' || page.url.pathname.startsWith('/admin/users/'),
+  },
   { href: '/admin/sign-in', label: 'Sign-in', active: page.url.pathname === '/admin/sign-in' },
   { href: '/admin/github', label: 'GitHub App', active: page.url.pathname === '/admin/github' },
 ]);
