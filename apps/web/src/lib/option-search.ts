@@ -1,3 +1,5 @@
+import { highlightRuns } from '@tail/domain';
+
 export type PickOption = { value: string; label: string; color?: string };
 
 /** The list length above which a picker shows a search field. */
@@ -45,19 +47,13 @@ export function matchRuns(label: string, query: string): Run[] {
   const words = tokens(query);
   const text = fold(label);
   if (words.length === 0 || text.length !== label.length) return [{ text: label, hit: false }];
-  const marked = new Array<boolean>(label.length).fill(false);
+  const positions = new Set<number>();
   for (const word of words) {
     const at = text.indexOf(word);
-    if (at !== -1) marked.fill(true, at, at + word.length);
+    if (at === -1) continue;
+    for (let i = at; i < at + word.length; i++) positions.add(i);
   }
-  const runs: Run[] = [];
-  for (let i = 0; i < label.length; i++) {
-    const hit = marked[i] ?? false;
-    const last = runs.at(-1);
-    if (last && last.hit === hit) last.text += label.charAt(i);
-    else runs.push({ text: label.charAt(i), hit });
-  }
-  return runs;
+  return highlightRuns(label, [...positions]);
 }
 
 /** The first `max` items to show as chips and how many more the trigger counts as "+N". */

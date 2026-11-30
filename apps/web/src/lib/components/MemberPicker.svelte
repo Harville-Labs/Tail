@@ -11,6 +11,7 @@ import {
   type MemberOption,
   memberChoices,
 } from '#lib/member-options.ts';
+import HighlightedText from './HighlightedText.svelte';
 
 let {
   url,
@@ -130,9 +131,6 @@ function personRuns(candidate: Candidate) {
   </Avatar.Root>
 {/snippet}
 
-{#snippet runs(parts: { text: string; hit: boolean }[])}
-  {#each parts as part, index (index)}{#if part.hit}<mark class="bg-transparent font-semibold text-primary">{part.text}</mark>{:else}{part.text}{/if}{/each}
-{/snippet}
 
 <div class="relative flex flex-col gap-1.5">
   <Label for={`${id}-input`}>Person</Label>
@@ -236,8 +234,8 @@ function personRuns(candidate: Candidate) {
                 {@const parts = personRuns(option.candidate)}
                 {@render avatar(option.candidate)}
                 <span class="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span class="truncate">{@render runs(parts.name)}</span>
-                  <span class="truncate text-xs text-foreground-muted">{@render runs(parts.email)}</span>
+                  <span class="truncate"><HighlightedText runs={parts.name} /></span>
+                  <span class="truncate text-xs text-foreground-muted"><HighlightedText runs={parts.email} /></span>
                 </span>
                 {#if option.candidate.invited}<Badge variant="secondary">Invited</Badge>{/if}
               {:else}

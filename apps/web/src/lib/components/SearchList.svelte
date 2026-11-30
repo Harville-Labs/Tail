@@ -8,6 +8,7 @@ import {
   SEARCH_THRESHOLD,
   stepIndex,
 } from '#lib/option-search.ts';
+import HighlightedText from './HighlightedText.svelte';
 
 let {
   options,
@@ -119,7 +120,7 @@ function keydown(event: KeyboardEvent) {
           <span class="size-2 shrink-0 rounded-full" style:background-color={option.color} aria-hidden="true"></span>
         {/if}
         <span class="min-w-0 flex-1 truncate" title={option.label}>
-          {#each matchRuns(option.label, query) as run, i (i)}{#if run.hit}<mark class="bg-transparent font-semibold text-primary">{run.text}</mark>{:else}{run.text}{/if}{/each}
+          <HighlightedText runs={matchRuns(option.label, query)} />
         </span>
         {#if !multiple && on}<Check size={16} class="shrink-0 text-foreground-muted" aria-hidden="true" />{/if}
       </div>
