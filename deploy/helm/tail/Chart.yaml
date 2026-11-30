@@ -2,8 +2,8 @@ apiVersion: v2
 name: tail
 description: Self-hosted issue tracker with two-way GitHub and GitLab sync
 type: application
-version: 0.1.10
-appVersion: "0.1.10"
+version: 0.1.11
+appVersion: "0.1.11"
 home: https://github.com/Harville-Labs/Tail
 sources:
   - https://github.com/Harville-Labs/Tail
