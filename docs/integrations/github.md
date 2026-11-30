@@ -157,7 +157,7 @@ Tail maps people only through accounts they [linked and proved](../guide/linked-
 
 1. Closes the GitHub issue as not planned.
 2. Adds the comment "This issue was deleted in Tail. GitHub did not let Tail delete it, so Tail closed it instead."
-3. Remembers the refusal for that repository and doesn't try to delete there again.
+3. Remembers the refusal for that repository and doesn't try to delete there again until the app's permissions change on GitHub or you resume sync.
 4. Adds the issue to **Deleted by sync** as one it could not delete.
 
 The delete dialog lists each synced copy and what will happen to it. Before any refusal it says "Deletes acme/app#12 on GitHub. If GitHub refuses the Tail app, Tail closes it as not planned with a comment instead." After a refusal it says "GitHub does not let the Tail app delete issues, so acme/app#12 will be closed as not planned with a comment."

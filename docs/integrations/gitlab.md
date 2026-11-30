@@ -130,7 +130,7 @@ Tail maps people only through accounts they [linked and proved](../guide/linked-
 
 1. Closes the GitLab issue.
 2. Adds the comment "This issue was deleted in Tail. GitLab did not let Tail delete it, so Tail closed it instead."
-3. Remembers the refusal for that project and doesn't try to delete there again.
+3. Remembers the refusal for that project and doesn't try to delete there again until you save a new token or resume sync.
 4. Adds the issue to **Deleted by sync** as one it could not delete.
 
 The delete dialog lists each synced copy and what will happen to it. Before any refusal it says "Deletes group/app#12 on GitLab. If GitLab refuses Tail's token, Tail closes it with a comment instead." After a refusal it says "GitLab does not let Tail's token delete issues, so group/app#12 will be closed with a comment."
@@ -206,7 +206,7 @@ The integration's settings show its status and last error.
 
 - **Stopped, "GitLab refused the token"**: the token expired, was revoked, lacks the `api` scope, or its role is below Planner. Save a new token under **New token**, which restarts sync, or press **Resume** once the token works again. Saving other settings does not restart a stopped integration.
 - **"Tail could not add the webhook"**: the token's role is below Maintainer. Add the webhook by hand (step 3).
-- **Deleted issues are closed on GitLab instead**: the token's role can't delete them. See **Deleting issues** in [step 1](#1-give-tail-an-account-of-its-own). Tail stops trying in that project once refused.
+- **Deleted issues are closed on GitLab instead**: the token's role can't delete them. See **Deleting issues** in [step 1](#1-give-tail-an-account-of-its-own). Tail stops trying in that project once refused, and tries again after you save a new token or resume sync.
 - **"GitLab returned HTTP 404"** on every check: the project path is wrong, or the token's bot or account is not a member of the project.
 - **"GitLab refused to show merge requests"**: merge requests are turned off on the project, or the token's role can't read them. Issues keep syncing.
 - **Webhook deliveries fail with 401**: the secret token on GitLab does not match the webhook secret on Tail's settings page.

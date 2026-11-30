@@ -106,7 +106,7 @@ Owners delete an issue from **Delete issue** on its page, or several with **Dele
 When the issue is synced, the confirm dialog lists each copy on GitHub or GitLab and what will happen to it:
 
 - "Deletes acme/app#12 on GitHub. If GitHub refuses the Tail app, Tail closes it as not planned with a comment instead." GitLab copies say the same with "Tail's token" and without "as not planned".
-- "GitHub does not let the Tail app delete issues, so acme/app#12 will be closed as not planned with a comment." Tail says this once GitHub or GitLab has refused a deletion in that repository.
+- "GitHub does not let the Tail app delete issues, so acme/app#12 will be closed as not planned with a comment." Tail says this once GitHub or GitLab has refused a deletion in that repository, until the GitHub App's permissions change, a new GitLab token is saved, or sync is resumed.
 - "Sync with acme/app is paused or stopped, so this happens once it resumes." This is added to a copy whose sync is paused or stopped.
 
 An issue deleted on GitHub or GitLab is deleted in Tail too. Details are in [GitHub](../integrations/github.md#deleting-and-transferring-issues), [GitLab](../integrations/gitlab.md#deleting-and-moving-issues), and [recovery](../integrations/recovery.md#deletions-and-transfers).
