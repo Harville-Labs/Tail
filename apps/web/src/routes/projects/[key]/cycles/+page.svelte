@@ -28,7 +28,7 @@ const inCooldown = $derived(!data.list.some((c) => c.state === 'current'));
 
 <svelte:head><title>Cycles · {data.project.name} · Tail</title></svelte:head>
 
-<div class="flex max-w-4xl flex-col gap-6">
+<div class="flex flex-col gap-6">
   {#if inCooldown}
     <div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
       <EmptyState
@@ -44,12 +44,12 @@ const inCooldown = $derived(!data.list.some((c) => c.state === 'current'));
       <h2 id="cycles-{group.state}" class="font-medium text-foreground-muted">
         {group.title} <span class="tabular-nums">{group.cycles.length}</span>
       </h2>
-      <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-3">
         {#each group.cycles as cycle (cycle.id)}
-          <li>
+          <li class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
             <a
               href="{base}/{cycle.number}"
-              class="grid gap-3 px-4 py-3 transition-colors duration-[var(--motion-duration-hover)] hover:bg-secondary/60 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
+              class="flex h-full flex-col gap-3 p-4 transition-colors duration-[var(--motion-duration-hover)] hover:bg-secondary/60"
             >
               <span class="flex min-w-0 flex-col gap-1">
                 <span class="truncate font-medium">{cycleLabel(cycle)}</span>

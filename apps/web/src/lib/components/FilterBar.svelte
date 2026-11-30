@@ -125,7 +125,7 @@ const count = $derived(activeFilterCount(filters));
           <button
             type="button"
             aria-pressed={filters.state === state.value}
-            class="rounded-[var(--radius-sm)] px-2.5 py-[5px] transition-colors duration-[var(--motion-duration-hover)] active:scale-[0.97] {filters.state ===
+            class="rounded-[var(--radius-sm)] px-2.5 py-[4.5px] transition-colors duration-[var(--motion-duration-hover)] active:scale-[0.97] {filters.state ===
             state.value
               ? 'bg-card text-foreground shadow-[var(--elevation-1)]'
               : 'text-foreground-muted hover:text-foreground'}"

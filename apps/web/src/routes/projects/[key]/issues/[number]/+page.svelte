@@ -257,6 +257,7 @@ function onkeydown(event: KeyboardEvent) {
     <FieldSelect
       label="Milestone"
       name="milestone"
+      link={issue.milestone ? { href: `/projects/${data.project.key}/milestones/${issue.milestone.id}`, label: `Open milestone ${issue.milestone.title}` } : null}
       value={issue.milestone?.id ?? ''}
       options={milestoneOptions}
       version={issue.version}
@@ -264,7 +265,7 @@ function onkeydown(event: KeyboardEvent) {
     >
       {#snippet display()}
         {#if issue.milestone}
-          <a href="/projects/{data.project.key}/milestones/{issue.milestone.id}" class="underline-offset-2 hover:underline">{issue.milestone.title}</a>
+          {issue.milestone.title}
         {:else}
           <span class="text-foreground-muted">None</span>
         {/if}
@@ -274,6 +275,7 @@ function onkeydown(event: KeyboardEvent) {
       <FieldSelect
         label="Cycle"
         name="cycle"
+        link={issue.cycle ? { href: `/projects/${data.project.key}/cycles/${issue.cycle.number}`, label: `Open ${cycleLabel(issue.cycle)}` } : null}
         value={issue.cycle?.id ?? ''}
         options={cycleOptions}
         version={issue.version}
@@ -281,7 +283,7 @@ function onkeydown(event: KeyboardEvent) {
       >
         {#snippet display()}
           {#if issue.cycle}
-            <a href="/projects/{data.project.key}/cycles/{issue.cycle.number}" class="underline-offset-2 hover:underline">{cycleLabel(issue.cycle)}</a>
+            {cycleLabel(issue.cycle)}
           {:else}
             <span class="text-foreground-muted">None</span>
           {/if}
