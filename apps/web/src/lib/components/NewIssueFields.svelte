@@ -19,16 +19,19 @@ let {
   templateName = null,
   onchangetemplate,
   rows = 8,
+  autoresize = true,
 }: {
   draft: IssueDraft;
   projectKey: string;
-  labels: readonly { id: string; name: string }[];
+  labels: readonly { id: string; name: string; color?: string }[];
   statuses: readonly ProjectStatus[];
   canTriage: boolean;
   repositories: RepositoryView[];
   templateName?: string | null;
   onchangetemplate?: () => void;
   rows?: number;
+  /** Grow the description with its text; the dialog sets it false so the field scrolls instead. */
+  autoresize?: boolean;
 } = $props();
 
 let type = $state('');
@@ -61,14 +64,18 @@ function focusTitle(node: HTMLElement) {
   <Input label="Title" name="title" required maxlength={256} autocomplete="off" value={draft.title} />
 </div>
 <AttachmentDropzone {projectKey}>
-  <Textarea label="Description" name="body" {rows} autoresize description="Markdown is supported." value={draft.body} />
+  <Textarea label="Description" name="body" {rows} {autoresize} class="max-h-[40vh]" description="Markdown is supported." value={draft.body} />
 </AttachmentDropzone>
 {#if canTriage}
-  <div class="grid gap-4 sm:grid-cols-3">
+  <div class="grid grid-cols-2 gap-x-3 gap-y-4">
     <FormSelect label="Type" name="type" options={TYPE_OPTIONS} bind:value={type} />
     <FormSelect label="Priority" name="priority" options={PRIORITY_OPTIONS} bind:value={priority} />
-    <FormSelect label="Status" name="status" options={statusOptions(statuses)} bind:value={status} />
+    <div class="col-span-2">
+      <FormSelect label="Status" name="status" options={statusOptions(statuses)} bind:value={status} />
+    </div>
+    <div class="col-span-2">
+      <LabelChecklist legend="Labels" {labels} bind:chosen />
+    </div>
   </div>
-  <LabelChecklist legend="Labels" {labels} bind:chosen />
 {/if}
 <RepositoryPicker {repositories} />

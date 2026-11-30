@@ -117,3 +117,8 @@
     outline-offset: 2px;
   }
 }
+
+/* Unlayered so it beats Sivir's md:top utility, which lifts dialogs 3rem above center but sizes them to the whole viewport. */
+[data-ui="modal-panel"] {
+  top: var(--sivir-viewport-center);
+}

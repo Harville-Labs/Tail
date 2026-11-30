@@ -26,7 +26,7 @@ let repositories = $state<{ key: string; list: RepositoryView[] } | null>(null);
 
 type ProjectSetup = {
   templates: IssueTemplate[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; name: string; color: string }[];
   statuses: ProjectStatus[];
   canTriage: boolean;
 };
@@ -91,13 +91,13 @@ const id = $props.id();
 const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` })));
 </script>
 
-<Modal.Root bind:open orientation="vertical">
-  <Modal.Content size="lg">
+<Modal.Root bind:open orientation="horizontal">
+  <Modal.Content size="lg" surfaceClass="overflow-hidden">
     <form
       method="POST"
       action="/projects/{key}/issues/new"
       id="new-issue-{id}"
-      class="flex flex-col gap-4"
+      class="flex min-h-0 flex-1 flex-col gap-4"
       use:enhance={() => {
         submitting = true;
         return async ({ result, update }) => {
@@ -114,7 +114,7 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
       <Modal.Header>
         <Modal.Title>New issue</Modal.Title>
       </Modal.Header>
-      <Modal.Body class="flex flex-col gap-4">
+      <Modal.Body class="-mx-5 min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain px-5 py-1">
         <FormError {message} />
         {#if projects.length > 1}
           <FormSelect label="Project" name="project" {options} bind:value={key} />
@@ -130,7 +130,8 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
               statuses={current.statuses}
               canTriage={current.canTriage}
               repositories={shown}
-              rows={6}
+              rows={5}
+              autoresize={false}
               templateName={chosen?.name ?? null}
               onchangetemplate={templates.length > 0 ? () => (choosing = true) : undefined}
             />
