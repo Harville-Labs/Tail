@@ -1,3 +1,4 @@
+import { accountLinkService } from './account-links.ts';
 import { alertSettingsService } from './alert-settings.ts';
 import { apiTokenService } from './api-tokens.ts';
 import { attachmentService } from './attachments.ts';
@@ -27,6 +28,7 @@ import { repositoryService } from './repositories.ts';
 import { setupService } from './setup.ts';
 import { signInMethodService } from './sign-in-methods.ts';
 import { statusService } from './statuses.ts';
+import { syncAuditService } from './sync-audit.ts';
 import { templateImportService } from './template-import.ts';
 import { templateService } from './templates.ts';
 import { userService } from './users.ts';
@@ -64,11 +66,13 @@ export function createServices(ctx: ServiceContext) {
     apiTokens: apiTokenService(ctx),
     intakeKeys: intakeKeyService(ctx),
     integrations,
+    syncAudit: syncAuditService(ctx),
     githubApp,
     setup: setupService(ctx, { projects, integrations, githubApp }),
     repositories: repositoryService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
+    accountLinks: accountLinkService(ctx),
     chat: chatService(ctx),
     notificationChannels: notificationChannelService(ctx),
   };
@@ -76,6 +80,7 @@ export function createServices(ctx: ServiceContext) {
 
 export type Services = ReturnType<typeof createServices>;
 
+export * from './account-links.ts';
 export * from './alert-settings.ts';
 export * from './api-tokens.ts';
 export * from './attachments.ts';
@@ -84,6 +89,7 @@ export * from './chat.ts';
 export * from './comments.ts';
 export type { ServiceContext } from './context.ts';
 export * from './cycles.ts';
+export type { DeletePlan, DeletePlanCopy } from './delete-plan.ts';
 export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';
@@ -108,6 +114,7 @@ export * from './repositories.ts';
 export * from './setup.ts';
 export * from './sign-in-methods.ts';
 export * from './statuses.ts';
+export * from './sync-audit.ts';
 export type { NewExternalLink } from './sync-links.ts';
 export * from './template-import.ts';
 export * from './templates.ts';

@@ -55,6 +55,8 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       delete_issue: [false, true],
       list_issue_activity: [true, undefined],
       add_comment: [false, false],
+      edit_comment: [false, false],
+      delete_comment: [false, true],
       watch_issue: [false, false],
       open_issue_in_repository: [false, false],
       list_labels: [true, undefined],

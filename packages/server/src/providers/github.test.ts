@@ -112,6 +112,8 @@ describe('GitHub provider against recorded responses', () => {
       closeReason: 'completed',
       milestone: null,
       labels: ['bug', 'ui'],
+      assignees: [],
+      type: null,
     });
   });
 

@@ -118,6 +118,19 @@ describe.skipIf(!testDatabaseUrl)('the GitHub App webhook', () => {
     expect(await env.db.select().from(githubInstallations)).toEqual([]);
   });
 
+  test('accepting new permissions lets sync try deleting issues again', async () => {
+    const env = t();
+    const s = await setup(env);
+    await env.db
+      .update(integrations)
+      .set({ unsupportedFields: ['issue.delete', 'estimate'] })
+      .where(eq(integrations.githubInstallationId, installation.id));
+    const event = delivery('installation', { action: 'new_permissions_accepted', installation });
+    expect(await s.sync.receiveAppWebhook({ request: event })).toBe('queued');
+    expect((await s.row(s.a.integrationId))?.unsupportedFields).toEqual(['estimate']);
+    expect((await s.row(s.other.integrationId))?.unsupportedFields).toEqual(['estimate']);
+  });
+
   test('a suspended installation pauses its integrations', async () => {
     const env = t();
     const s = await setup(env);

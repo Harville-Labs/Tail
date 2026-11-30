@@ -155,6 +155,34 @@
       "when": 1795979015400,
       "tag": "0021_saved_views_bulk_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795993869588,
+      "tag": "0022_labels_as_objects",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795997574266,
+      "tag": "0023_account_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796000367138,
+      "tag": "0024_label_links_read_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796000527375,
+      "tag": "0025_comment_tombstones",
+      "breakpoints": true
     }
   ]
 }

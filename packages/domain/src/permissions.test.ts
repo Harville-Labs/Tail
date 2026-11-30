@@ -18,6 +18,7 @@ const docTable: Record<Action, readonly ProjectRole[]> = {
   'issue.create': ['owner', 'maintainer', 'member', 'reporter'],
   'comment.create': ['owner', 'maintainer', 'member', 'reporter'],
   'issue.edit_own': ['owner', 'maintainer', 'member', 'reporter'],
+  'comment.edit_own': ['owner', 'maintainer', 'member', 'reporter'],
   'issue.edit': ['owner', 'maintainer', 'member'],
   'issue.triage': ['owner', 'maintainer', 'member'],
   'view.manage_shared': ['owner', 'maintainer', 'member'],
@@ -29,7 +30,9 @@ const docTable: Record<Action, readonly ProjectRole[]> = {
   'intake.manage': ['owner', 'maintainer'],
   'integration.manage': ['owner', 'maintainer'],
   'notification.manage': ['owner', 'maintainer'],
+  'comment.delete': ['owner', 'maintainer'],
   'issue.delete': ['owner'],
+  'comment.edit': [],
   'member.manage': ['owner'],
   'project.manage': ['owner'],
 };
@@ -88,13 +91,16 @@ describe('projectAccess and allows', () => {
     for (const action of ACTIONS) expect(allows(other, action)).toBe(false);
   });
 
-  test('a sync actor may read, create, and edit issues and comments in its own project only', () => {
+  test('a sync actor may read, create, edit, and delete issues and comments in its own project only', () => {
     const own = projectAccess(sync, projectId, null);
     expect(allows(own, 'issue.create')).toBe(true);
     expect(allows(own, 'issue.edit')).toBe(true);
     expect(allows(own, 'comment.create')).toBe(true);
     expect(allows(own, 'milestone.manage')).toBe(true);
-    expect(allows(own, 'issue.delete')).toBe(false);
+    expect(allows(own, 'issue.delete')).toBe(true);
+    expect(allows(own, 'comment.edit')).toBe(true);
+    expect(allows(own, 'comment.delete')).toBe(true);
+    expect(allows(own, 'comment.edit_own')).toBe(false);
     expect(allows(own, 'member.manage')).toBe(false);
     expect(allows(projectAccess(sync, otherProject, null), 'issue.read')).toBe(false);
   });

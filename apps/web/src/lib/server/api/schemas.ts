@@ -187,6 +187,9 @@ export const ExternalLink = z
     closesIssue: z.boolean().nullable().meta({
       description: 'Whether the pull or merge request closes this issue when merged.',
     }),
+    externalAssignees: z.array(z.string()).meta({
+      description: "The provider issue's assignees other than the Tail assignee, read-only.",
+    }),
   })
   .meta({
     id: 'ExternalLink',
@@ -274,7 +277,9 @@ export const MyIssuePage = z.object({
   }),
 });
 export const CommentList = z.object({ comments: z.array(Comment) });
-export const LabelList = z.object({ labels: z.array(Label) });
+export const LabelList = z.object({
+  labels: z.array(Label.extend({ description: z.string() }).meta({ id: 'LabelWithDescription' })),
+});
 export const StatusList = z.object({
   statuses: z.array(Status).meta({ description: 'In board order: by category, then position.' }),
 });

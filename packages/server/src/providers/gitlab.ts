@@ -1,23 +1,21 @@
-import {
-  type ClosingSyntax,
-  type PullRequestState,
-  readMarker,
-  withMarker,
-  writeDescription,
-} from '@tail/domain';
+import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from '@tail/domain';
 import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
+import { gitlabDeleteMethods } from './gitlab-deletes.ts';
+import { gitlabHookMethods } from './gitlab-hooks.ts';
+import { gitlabIssueWriteMethods } from './gitlab-issue-writes.ts';
+import { gitlabLabelMethods } from './gitlab-labels.ts';
 import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
 import {
   Issue,
   iidPath,
-  issueBody,
   milestoneBody,
   milestonePath,
+  notePath,
   parse,
+  syncable,
   toIssue,
   toMilestone,
-  writeIssue,
 } from './gitlab-records.ts';
 import { listGitLabTemplateFiles } from './gitlab-templates.ts';
 import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
@@ -91,15 +89,8 @@ const Note = z.object({
 });
 type Note = z.infer<typeof Note>;
 
-const Hook = z.object({
-  url: z.string(),
-  alert_status: z.string().nullish(),
-  disabled_until: z.string().nullish(),
-});
-
 const PAGE_SIZE = 100;
 const RECENT_ISSUES = 50;
-const UNREADABLE = new Set<string>(['auth', 'forbidden', 'not_found']);
 
 const isSynced = (note: Note) => !note.system && !note.internal && !note.confidential;
 
@@ -144,7 +135,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         const client = api(connection, signal);
         const { data } = await client.get(iidPath(externalId));
         const issue = parse(Issue, data);
-        if (issue.confidential) return null;
+        if (!syncable(issue)) return null;
         if (!gitlabRelationSupport(connection.unsupported).blockedBy) return toIssue(issue);
         const relations = await readBlockers(client, connection.baseUrl, externalId);
         return { ...toIssue(issue), relations };
@@ -172,7 +163,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       const rows = data.map((row) => parse(Issue, row));
       const last = rows.at(-1);
       return {
-        issues: rows.filter((issue) => !issue.confidential).map(toIssue),
+        issues: rows.filter(syncable).map(toIssue),
         lastUpdatedAt: last ? new Date(last.updated_at) : null,
         full: rows.length === PAGE_SIZE,
       };
@@ -192,7 +183,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       }
       return data
         .map((row) => parse(Issue, row))
-        .filter((issue) => !issue.confidential)
+        .filter(syncable)
         .map(toIssue);
     },
 
@@ -209,91 +200,15 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       }
     },
 
-    async getWebhookStatus({ connection, signal, url }) {
-      let hooks: unknown;
-      try {
-        ({ data: hooks } = await api(connection, signal).get('/hooks'));
-      } catch (error) {
-        if (error instanceof ProviderError && UNREADABLE.has(error.kind))
-          return { state: 'unknown' };
-        throw error;
-      }
-      if (!Array.isArray(hooks)) return { state: 'unknown' };
-      const hook = hooks.map((row) => parse(Hook, row)).find((h) => h.url === url);
-      if (!hook) return { state: 'problem', detail: `No webhook on GitLab points at ${url}.` };
-      const until = hook.disabled_until ? new Date(hook.disabled_until) : null;
-      if (hook.alert_status === 'disabled') {
-        return {
-          state: 'problem',
-          detail: 'GitLab disabled the webhook after repeated failed deliveries.',
-        };
-      }
-      if (hook.alert_status === 'temporarily_disabled' || (until && until > new Date())) {
-        return {
-          state: 'problem',
-          detail: `GitLab paused the webhook after failed deliveries${until ? ` until ${until.toISOString()}` : ''}.`,
-        };
-      }
-      return { state: 'ok' };
-    },
+    ...gitlabDeleteMethods(api),
+
+    ...gitlabHookMethods(api),
 
     webhookUrl: ({ origin, integrationId }) => `${origin}/webhooks/gitlab/${integrationId}`,
 
-    async ensureWebhook({ connection, signal, url, secret }) {
-      const client = api(connection, signal);
-      const { data: hooks } = await client.get('/hooks');
-      if (Array.isArray(hooks) && hooks.some((row) => parse(Hook, row).url === url)) {
-        return 'exists';
-      }
-      await client.post('/hooks', {
-        url,
-        token: secret,
-        issues_events: true,
-        note_events: true,
-        merge_requests_events: true,
-        push_events: false,
-        enable_ssl_verification: url.startsWith('https://'),
-      });
-      return 'created';
-    },
-
     issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
 
-    async createIssue({ connection, signal, fields, tailId, copies, milestoneId }) {
-      const client = api(connection, signal);
-      const { state, closeReason: _reason, milestone, dueDate, estimate, ...open } = fields;
-      const created = await writeIssue(
-        (body) => client.post('/issues', body),
-        issueBody(
-          {
-            ...open,
-            body: writeDescription(open.body, { copies, tailId }),
-            ...(milestone !== null && { milestone }),
-            ...(dueDate !== null && { dueDate }),
-            ...(estimate !== null && { estimate }),
-          },
-          milestoneId,
-        ),
-      );
-      if (state === 'open') return created;
-      const { data: closed } = await client.put(iidPath(created.externalId), {
-        state_event: 'close',
-      });
-      return toIssue(parse(Issue, closed));
-    },
-
-    async updateIssue({ connection, signal, externalId, patch, copies, milestoneId }) {
-      const client = api(connection, signal);
-      const { closeReason: _reason, ...carried } = patch;
-      const fields =
-        carried.body === undefined
-          ? carried
-          : { ...carried, body: writeDescription(carried.body, { copies }) };
-      return writeIssue(
-        (body) => client.put(iidPath(externalId), body),
-        issueBody(fields, milestoneId),
-      );
-    },
+    ...gitlabIssueWriteMethods(options.fetch, api),
 
     async listMilestones({ connection, signal }) {
       const milestones: ExternalMilestone[] = [];
@@ -322,6 +237,8 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
       );
       return toMilestone(data);
     },
+
+    ...gitlabLabelMethods(api),
 
     relationSupport: (connection) => gitlabRelationSupport(connection.unsupported),
 
@@ -385,13 +302,9 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     },
 
     async updateComment({ connection, signal, issueExternalId, externalId, body }) {
-      if (!/^\d+$/.test(externalId)) {
-        throw new ProviderError('invalid', `"${externalId}" is not a GitLab note id.`);
-      }
-      const { data } = await api(connection, signal).put(
-        `${iidPath(issueExternalId)}/notes/${externalId}`,
-        { body },
-      );
+      const { data } = await api(connection, signal).put(notePath(issueExternalId, externalId), {
+        body,
+      });
       return toComment(connection, issueExternalId, parse(Note, data));
     },
 

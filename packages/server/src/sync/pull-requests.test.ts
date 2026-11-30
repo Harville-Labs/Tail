@@ -100,6 +100,7 @@ describe.skipIf(!testDatabaseUrl)('pull request links', () => {
       externalUrl: 'https://github.example/acme/app/pull/100',
       title: 'Fix the crash',
       closesIssue: true,
+      externalAssignees: [],
     });
     expect(await s.reasons()).toMatchObject([
       [

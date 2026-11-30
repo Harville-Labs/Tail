@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createUser, testDatabaseUrl, useTestDatabase } from '../testing.ts';
-import { ConflictError, ForbiddenError, InvalidInputError } from './errors.ts';
+import { ConflictError, ForbiddenError, InvalidInputError, NotFoundError } from './errors.ts';
 
 describe.skipIf(!testDatabaseUrl)('comments', () => {
   const t = useTestDatabase();
@@ -27,6 +27,80 @@ describe.skipIf(!testDatabaseUrl)('comments', () => {
     ).rejects.toThrow(InvalidInputError);
     const events = await services.events.list(viewer, issue.id);
     expect(events.filter((e) => e.kind === 'comment.created').length).toBe(2);
+  });
+});
+
+describe.skipIf(!testDatabaseUrl)('editing and deleting comments', () => {
+  const t = useTestDatabase();
+
+  async function setup(env: ReturnType<typeof t>) {
+    const { db, services } = env;
+    const owner = await createUser(db, { name: 'Owner' });
+    const project = await services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
+    const join = async (role: 'maintainer' | 'member' | 'reporter' | 'viewer') => {
+      const user = await createUser(db, { name: role });
+      await services.memberships.add(owner, project.id, { email: user.email, role });
+      return user;
+    };
+    const issue = await services.issues.create(owner, project.id, { title: 'Talk' });
+    return { owner, project, issue, join };
+  }
+
+  test('a reporter edits their own comment, which records an event and bumps its update time', async () => {
+    const env = t();
+    const s = await setup(env);
+    const reporter = await s.join('reporter');
+    const comment = await env.services.comments.create(reporter, s.issue.id, { body: 'Typo' });
+
+    const edited = await env.services.comments.update(reporter, comment.id, { body: 'Fixed' });
+
+    expect(edited.body).toBe('Fixed');
+    expect(edited.author?.name).toBe('reporter');
+    expect(edited.updatedAt.getTime()).toBeGreaterThan(comment.updatedAt.getTime());
+    const events = await env.services.events.list(s.owner, s.issue.id);
+    expect(events.filter((e) => e.kind === 'comment.edited')).toHaveLength(1);
+  });
+
+  test('saving the same text changes nothing and records nothing', async () => {
+    const env = t();
+    const s = await setup(env);
+    const comment = await env.services.comments.create(s.owner, s.issue.id, { body: 'Same' });
+    await env.services.comments.update(s.owner, comment.id, { body: 'Same' });
+    const events = await env.services.events.list(s.owner, s.issue.id);
+    expect(events.filter((e) => e.kind === 'comment.edited')).toEqual([]);
+  });
+
+  test("no one edits another person's comment, not even an owner", async () => {
+    const env = t();
+    const s = await setup(env);
+    const member = await s.join('member');
+    const comment = await env.services.comments.create(member, s.issue.id, { body: 'Mine' });
+    await expect(
+      env.services.comments.update(s.owner, comment.id, { body: 'Theirs now' }),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(env.services.comments.update(member, comment.id, { body: ' ' })).rejects.toThrow(
+      InvalidInputError,
+    );
+  });
+
+  test('authors delete their own comments and maintainers delete anyone’s; others may not', async () => {
+    const env = t();
+    const s = await setup(env);
+    const maintainer = await s.join('maintainer');
+    const member = await s.join('member');
+    const viewer = await s.join('viewer');
+    const own = await env.services.comments.create(member, s.issue.id, { body: 'Own' });
+    const other = await env.services.comments.create(s.owner, s.issue.id, { body: 'Other' });
+
+    await expect(env.services.comments.remove(member, other.id)).rejects.toThrow(ForbiddenError);
+    await expect(env.services.comments.remove(viewer, own.id)).rejects.toThrow(ForbiddenError);
+    await env.services.comments.remove(member, own.id);
+    await env.services.comments.remove(maintainer, other.id);
+
+    expect(await env.services.comments.list(s.owner, s.issue.id)).toEqual([]);
+    const events = await env.services.events.list(s.owner, s.issue.id);
+    expect(events.filter((e) => e.kind === 'comment.deleted')).toHaveLength(2);
+    await expect(env.services.comments.remove(s.owner, own.id)).rejects.toThrow(NotFoundError);
   });
 });
 

@@ -1,4 +1,11 @@
-import { type MilestoneFields, normalizeLabels, readDescription } from '@tail/domain';
+import {
+  ISSUE_TYPES,
+  type IssueType,
+  type MilestoneFields,
+  normalizeLabels,
+  normalizeLogins,
+  readDescription,
+} from '@tail/domain';
 import { z } from 'zod';
 import { parse } from './github-client.ts';
 import { IssueRelationFields, parentOf } from './github-relations.ts';
@@ -23,7 +30,19 @@ export const Issue = IssueRelationFields.extend({
   user: z.object({ login: z.string(), html_url: z.string() }).nullish(),
   updated_at: z.string(),
   pull_request: z.unknown().optional(),
+  assignees: z.array(z.object({ login: z.string() })).nullish(),
+  type: z.object({ name: z.string() }).nullish(),
 });
+
+/**
+ * The issue's type as a Tail type, or null for none or one Tail doesn't have. GitHub Enterprise
+ * Server versions without issue types leave the field out, so it isn't carried there.
+ */
+function typeOf(issue: z.infer<typeof Issue>): IssueType | null | undefined {
+  if (issue.type === undefined) return undefined;
+  const name = issue.type?.name.toLowerCase();
+  return ISSUE_TYPES.find((type) => type === name) ?? null;
+}
 
 const Milestone = z.object({
   number: z.number().int(),
@@ -101,6 +120,10 @@ export function toIssue(data: unknown, bot: string | null): ExternalIssue {
         stateReason === null ? null : stateReason === 'completed' ? 'completed' : 'not_planned',
       labels: normalizeLabels(names),
       milestone: issue.milestone?.title ?? null,
+      ...(issue.assignees != null && {
+        assignees: normalizeLogins(issue.assignees.map((user) => user.login)),
+      }),
+      ...(typeOf(issue) !== undefined && { type: typeOf(issue) }),
     },
     milestoneId: issue.milestone ? String(issue.milestone.number) : null,
     stateReason,

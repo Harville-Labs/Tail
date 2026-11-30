@@ -7,8 +7,10 @@ import { describeEvents } from '#lib/activity.ts';
 import { BACK_STORAGE_KEY, type BackTarget, backTarget } from '#lib/back-to-list.ts';
 import AttachmentDropzone from '#lib/components/AttachmentDropzone.svelte';
 import BodyEditor from '#lib/components/BodyEditor.svelte';
+import DeleteIssueDialog from '#lib/components/DeleteIssueDialog.svelte';
 import DueDateField from '#lib/components/DueDateField.svelte';
 import EstimateField from '#lib/components/EstimateField.svelte';
+import ExternalAssignees from '#lib/components/ExternalAssignees.svelte';
 import FieldSelect from '#lib/components/FieldSelect.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import IssueParent from '#lib/components/IssueParent.svelte';
@@ -44,6 +46,12 @@ const canEditText = $derived(
     (allowed(role, 'issue.edit_own') && issue.reporter?.id === data.user?.id),
 );
 const canComment = $derived(allowed(role, 'comment.create'));
+const ownComment = (comment: { author: { id: string } | null }) =>
+  comment.author !== null && comment.author.id === data.user?.id;
+const canEditComment = (comment: { author: { id: string } | null }) =>
+  ownComment(comment) && allowed(role, 'comment.edit_own');
+const canDeleteComment = (comment: { author: { id: string } | null }) =>
+  canEditComment(comment) || allowed(role, 'comment.delete');
 const names = $derived({ users: new Map(data.members.map((m) => [m.userId, m.name])) });
 const activity = $derived(
   describeEvents(
@@ -186,7 +194,14 @@ function onkeydown(event: KeyboardEvent) {
 
     <section aria-labelledby="activity" class="flex flex-col gap-4 border-t border-border pt-6">
       <h2 id="activity" class="font-medium">Activity</h2>
-      <Timeline comments={data.comments} {activity} attachments={data.attachments} />
+      <Timeline
+        comments={data.comments}
+        {activity}
+        attachments={data.attachments}
+        canEdit={canEditComment}
+        canDelete={canDeleteComment}
+        synced={synced.length > 0}
+      />
       {#if canComment}
         <form
           method="POST"
@@ -232,6 +247,11 @@ function onkeydown(event: KeyboardEvent) {
         <span class={issue.assignee ? '' : 'text-foreground-muted'}>{issue.assignee?.name ?? 'Nobody'}</span>
       {/snippet}
     </FieldSelect>
+    <ExternalAssignees
+      links={synced}
+      assignee={issue.assignee}
+      unlinked={issue.assignee ? (data.unlinkedProviders[issue.assignee.id] ?? []) : []}
+    />
     <LabelPicker labels={data.labels} selected={issue.labels} version={issue.version} disabled={!canTriage} />
     <FieldSelect
       label="Milestone"
@@ -308,6 +328,11 @@ function onkeydown(event: KeyboardEvent) {
             </li>
           {/each}
         </ul>
+      </div>
+    {/if}
+    {#if allowed(role, 'issue.delete')}
+      <div class="mt-3 flex flex-col border-t border-border pt-4">
+        <DeleteIssueDialog issueKey={issue.key} plan={data.deletePlan} />
       </div>
     {/if}
   </aside>

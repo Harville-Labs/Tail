@@ -19,6 +19,8 @@ export type NewExternalLink = {
   externalUrl: string;
   baseSnapshot: unknown;
   externalUpdatedAt: Date | null;
+  /** Provider assignees that are not the Tail assignee. */
+  unmatchedAssignees?: string[];
 };
 
 export function assertCanLink(actor: Actor, link: NewExternalLink | undefined): void {

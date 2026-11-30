@@ -67,14 +67,17 @@ describe.skipIf(!testDatabaseUrl)('MCP projects, people, labels, and statuses', 
     const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
     const labels = await client.callTool({
       name: 'create_label',
-      arguments: { project: 'TAIL', name: 'ui', color: '#6E56CF' },
+      arguments: { project: 'TAIL', name: 'ui', color: '#6E56CF', description: 'Screens' },
     });
     expect(text(labels)).toBe('TAIL labels: bug, ui');
     const renamed = await client.callTool({
       name: 'update_label',
-      arguments: { project: 'TAIL', label: 'UI', name: 'design' },
+      arguments: { project: 'TAIL', label: 'UI', name: 'design', description: 'Design work' },
     });
     expect(text(renamed)).toBe('TAIL labels: bug, design');
+    expect(renamed.structuredContent).toMatchObject({
+      labels: [{ name: 'bug' }, { name: 'design', color: '#6e56cf', description: 'Design work' }],
+    });
     const deleted = await client.callTool({
       name: 'delete_label',
       arguments: { project: 'TAIL', label: 'bug' },

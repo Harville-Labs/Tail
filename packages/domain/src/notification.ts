@@ -54,7 +54,8 @@ const SOURCE_LABELS: Record<Source, string> = {
   gitlab: 'from GitLab',
 };
 
-const PROVIDER_LABELS: Record<NotificationLink['provider'], string> = {
+/** GitHub and GitLab by name, as people read them. */
+export const PROVIDER_LABELS: Record<NotificationLink['provider'], string> = {
   github: 'GitHub',
   gitlab: 'GitLab',
 };

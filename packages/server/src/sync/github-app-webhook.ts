@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { githubApps, githubInstallations, integrations } from '../db/schema/index.ts';
 import type { WebhookRequest } from '../providers/types.ts';
+import { forgetRefusedDeletes } from '../services/integrations.ts';
 import type { IntegrationRow, SyncDeps } from './context.ts';
 
 const Account = z.object({ login: z.string(), type: z.string() }).nullish();
@@ -95,7 +96,8 @@ async function pause(
 
 /**
  * Applies an installation event: a removed or suspended installation, or a repository taken
- * away from it, pauses the integrations it served with a message saying how to fix it. Each
+ * away from it, pauses the integrations it served with a message saying how to fix it. Accepted
+ * new permissions let its integrations try deleting issues again. Each
  * outcome is a state, so a redelivered event changes nothing more.
  */
 export async function applyInstallationEvent(
@@ -144,6 +146,13 @@ export async function applyInstallationEvent(
       .update(githubInstallations)
       .set({ suspendedAt: null })
       .where(eq(githubInstallations.installationId, installation.id));
+    return 'queued';
+  }
+  if (action === 'new_permissions_accepted') {
+    await deps.db
+      .update(integrations)
+      .set(forgetRefusedDeletes)
+      .where(and(eq(integrations.provider, 'github'), byInstallation));
     return 'queued';
   }
   if (action === 'created' && installation.account) {

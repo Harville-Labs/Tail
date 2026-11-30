@@ -141,6 +141,31 @@ describe.skipIf(!testDatabaseUrl)('integrations', () => {
     expect(await env.jobs.boss.findJobs('sync.poll')).toHaveLength(1);
   });
 
+  test('resuming or saving a new token lets sync try deleting issues again', async () => {
+    const env = t();
+    const { owner, project } = await setup(env);
+    const { integration } = await env.services.integrations.create(owner, project.id, gitlab);
+    const refused = async () => {
+      await env.db
+        .update(integrations)
+        .set({ unsupportedFields: ['estimate', 'issue.delete'] })
+        .where(eq(integrations.id, integration.id));
+    };
+    const remembered = async () =>
+      (await env.db.select().from(integrations).where(eq(integrations.id, integration.id)))[0]
+        ?.unsupportedFields;
+
+    await refused();
+    await env.services.integrations.resume(owner, integration.id);
+    expect(await remembered()).toEqual(['estimate']);
+
+    await refused();
+    await env.services.integrations.update(owner, integration.id, { pushNewIssues: true });
+    expect(await remembered()).toEqual(['estimate', 'issue.delete']);
+    await env.services.integrations.update(owner, integration.id, { token: 'glpat-planner' });
+    expect(await remembered()).toEqual(['estimate']);
+  });
+
   test('a full resync restarts the walk from the import scope; a plain one keeps the cursor', async () => {
     const env = t();
     const { owner, project, member } = await setup(env);

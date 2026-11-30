@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     });
     expect(issue.source).toBe('gitlab');
     expect(issue.labels.map((l) => l.name)).toEqual(['bug']);
-    expect(link.baseSnapshot).toEqual(remote.fields);
+    expect(link.baseSnapshot).toEqual({ ...remote.fields, type: 'task' });
     const comments = await env.services.comments.list(s.owner, issue.id);
     expect(comments.map((c) => [c.body, c.externalAuthor])).toEqual([['Me too', 'octocat']]);
     expect(await jobsNamed(env, 'notify.issue')).toEqual([
@@ -169,8 +169,13 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
       milestone: null,
       dueDate: null,
       estimate: null,
+      assignees: [],
+      type: null,
     });
-    expect(after.link.baseSnapshot).toEqual(s.fake.issues.get(remote.externalId)?.fields);
+    expect(after.link.baseSnapshot).toEqual({
+      ...s.fake.issues.get(remote.externalId)?.fields,
+      type: 'task',
+    });
     const events = await env.services.events.list(s.owner, issue.id);
     const conflicts = events.filter((e) => e.kind === 'sync.conflict').map((e) => e.payload);
     expect(conflicts).toEqual([
@@ -232,6 +237,27 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     );
     const pulls = (await env.jobs.boss.findJobs('sync.pull-issue')).map((j) => j.data);
     expect(pulls).toEqual([{ integrationId: s.integration.id, externalId: '7' }]);
+  });
+
+  test('label and milestone webhooks queue a merge of the whole repository', async () => {
+    const env = t();
+    const s = await setup(env);
+    const deliver = (event: string) =>
+      s.sync.receiveWebhook({
+        provider: 'gitlab',
+        integrationId: s.integration.id,
+        request: {
+          headers: new Headers({ 'x-signature': s.webhookSecret }),
+          rawBody: JSON.stringify({ event }),
+        },
+      });
+
+    expect(await deliver('labels')).toBe('queued');
+    expect(await deliver('milestones')).toBe('queued');
+
+    const payload = { integrationId: s.integration.id };
+    expect((await env.jobs.boss.findJobs('sync.labels')).map((j) => j.data)).toEqual([payload]);
+    expect((await env.jobs.boss.findJobs('sync.milestones')).map((j) => j.data)).toEqual([payload]);
   });
 
   test('a poll imports what changed and records when it ran', async () => {

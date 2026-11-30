@@ -1,8 +1,10 @@
 import {
   closeReasonOf,
   IssueId,
+  localAssignees,
   merge,
   mergeRelations,
+  normalizeLabels,
   type RelationConflict,
   type SyncConflict,
   SyncedFields,
@@ -13,16 +15,20 @@ import {
   statusForSyncState,
   syncStateOf,
   toWorkflow,
+  type UserId,
 } from '@tail/domain';
-import { and, asc, eq, inArray, ne, not } from 'drizzle-orm';
-import { comments, externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
+import { and, asc, eq, ne, not } from 'drizzle-orm';
+import { externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
 import type { ExternalIssue } from '../providers/types.ts';
 import { recordActivity } from '../services/activity.ts';
 import type { IssueView, NewExternalLink } from '../services/index.ts';
-import { issueLinkCount, linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
+import { linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
+import { assignableLogin, mapAssignees } from './assignees.ts';
 import { carriedFields, creatableFields, rememberUnsupported } from './carried.ts';
 import { syncComments } from './comments.ts';
 import type { SyncEnv } from './context.ts';
+import { settleGone } from './issue-gone.ts';
+import { syncLabelsOnce } from './labels.ts';
 import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
 import {
   applyLocalRelations,
@@ -39,7 +45,8 @@ type LinkRow = typeof externalLinks.$inferSelect;
 /** How many times one sync re-merges when the provider changed under it. */
 const MAX_REMERGES = 2;
 
-function localSide(issue: IssueView): SyncSide {
+/** Tail's side of the merge. `assignees` is what this repository should list: see `localAssignees`. */
+function localSide(issue: IssueView, assignees: string[]): SyncSide {
   return {
     fields: {
       title: issue.title,
@@ -50,6 +57,8 @@ function localSide(issue: IssueView): SyncSide {
       milestone: issue.milestone?.title ?? null,
       dueDate: issue.dueDate,
       estimate: issue.estimate,
+      assignees,
+      type: issue.type,
     },
     updatedAt: issue.updatedAt,
   };
@@ -112,6 +121,7 @@ async function applyLocal(
   issue: IssueView,
   remote: ExternalIssue,
   patch: Partial<SyncedFields>,
+  assigneeId: UserId | null | undefined,
 ) {
   const closing = patch.state !== undefined || patch.closeReason !== undefined;
   const status = closing
@@ -130,6 +140,8 @@ async function applyLocal(
     version: issue.version,
     ...(patch.title !== undefined && { title: patch.title }),
     ...(patch.body !== undefined && { body: patch.body }),
+    ...(patch.type != null && { type: patch.type }),
+    ...(assigneeId !== undefined && { assigneeId }),
     ...(status && { status: status.id }),
     ...(patch.labels !== undefined && { labelIds: await labelIds(env, patch.labels) }),
     ...(milestone !== undefined && { milestone }),
@@ -168,6 +180,9 @@ async function recordConflicts(
 
 const isEmpty = (patch: object) => Object.keys(patch).length === 0;
 
+const sameLabels = (base: readonly string[], ...sides: (readonly string[])[]) =>
+  sides.every((side) => normalizeLabels(side).join('\n') === normalizeLabels(base).join('\n'));
+
 const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
   a.updatedAt.getTime() === b.updatedAt.getTime() &&
   JSON.stringify(a.fields) === JSON.stringify(b.fields) &&
@@ -175,47 +190,6 @@ const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
 
 const reread = (env: SyncEnv, externalId: string) =>
   env.provider.getIssue({ connection: env.connection, externalId });
-
-/**
- * Removes the link to an issue the provider no longer has (deleted, transferred, or made
- * private) and says so on the Tail issue. The repository is checked first: when it is the
- * repository that is gone, this throws and sync stops instead of unlinking everything.
- */
-async function unlinkGone(env: SyncEnv, link: LinkRow): Promise<void> {
-  await env.provider.checkRepository({ connection: env.connection });
-  const issueId = link.issueId;
-  if (!issueId) return;
-  await env.db.transaction(async (tx) => {
-    const issueComments = tx
-      .select({ id: comments.id })
-      .from(comments)
-      .where(eq(comments.issueId, issueId));
-    await tx
-      .delete(externalLinks)
-      .where(
-        and(
-          eq(externalLinks.integrationId, env.integration.id),
-          eq(externalLinks.kind, 'comment'),
-          inArray(externalLinks.commentId, issueComments),
-        ),
-      );
-    await tx.delete(externalLinks).where(eq(externalLinks.id, link.id));
-    if ((await issueLinkCount(tx, issueId)) > 0) {
-      await env.jobs.enqueue('sync.push-issue', { issueId }, { tx });
-    }
-    await recordActivity(tx, env, {
-      projectId: env.projectId,
-      issueId,
-      actor: env.actor,
-      kind: 'sync.unlinked',
-      payload: {
-        integrationId: env.integration.id,
-        externalUrl: link.externalUrl,
-        externalNumber: link.externalNumber,
-      },
-    });
-  });
-}
 
 /**
  * Merges a linked pair against its base and writes each side only what it is missing. Before
@@ -240,15 +214,26 @@ async function reconcile(
   if (fields.milestone !== null && fields.milestone !== base.milestone) {
     await localMilestoneFor(env, remote.milestoneId, fields.milestone);
   }
-  const issue = await env.services.issues.get(env.actor, link.issueId);
-  const result = merge(base, localSide(issue), { fields, updatedAt: remote.updatedAt });
+  let issue = await env.services.issues.get(env.actor, link.issueId);
+  const labelsMoved = !sameLabels(
+    base.labels,
+    issue.labels.map((label) => label.name),
+    fields.labels,
+  );
+  if (labelsMoved && (await syncLabelsOnce(env))) {
+    issue = await env.services.issues.get(env.actor, link.issueId);
+  }
+  const current = { assigneeId: issue.assignee?.id ?? null, login: null as string | null };
+  current.login = await assignableLogin(env, current.assigneeId);
+  const local = localSide(issue, localAssignees(current.login, link.unmatchedAssignees));
+  const result = merge(base, local, { fields, updatedAt: remote.updatedAt });
   const support = relationSupportFor(env);
   const relationBase = SyncedRelations.parse(link.baseSnapshot);
-  const local = await localRelations(env, issue.id, support);
+  const localRead = await localRelations(env, issue.id, support);
   const remoteRead = await remoteRelations(env, remote, support);
   const relations = mergeRelations(
     relationBase,
-    { relations: local, updatedAt: issue.updatedAt },
+    { relations: localRead, updatedAt: issue.updatedAt },
     { relations: remoteRead, updatedAt: remote.updatedAt },
   );
   const copies = await copiesOf(env, issue.id);
@@ -260,7 +245,7 @@ async function reconcile(
   if (writes && !options.fresh) {
     const current = await reread(env, remote.externalId);
     if (!current) {
-      await unlinkGone(env, link);
+      await settleGone(env, link);
       return true;
     }
     if (!sameRemote(current, remote)) {
@@ -282,9 +267,15 @@ async function reconcile(
     await rememberUnsupported(env, toRemote, latest.fields);
   }
   const relationNext = await writeRelations(env, remote, remoteRead, relations, relationBase);
-  if (!isEmpty(result.toLocal)) await applyLocal(env, issue, remote, result.toLocal);
+  const settled = fields.assignees === undefined ? undefined : result.nextBase.assignees;
+  const people = settled === undefined ? null : await mapAssignees(env, settled, current);
+  const assigneeId =
+    people && people.assigneeId !== current.assigneeId ? people.assigneeId : undefined;
+  if (!isEmpty(result.toLocal) || assigneeId !== undefined) {
+    await applyLocal(env, issue, remote, result.toLocal, assigneeId);
+  }
   if (!isEmpty(relations.toLocal)) {
-    await applyLocalRelations(env, issue.id, local, relations.toLocal);
+    await applyLocalRelations(env, issue.id, localRead, relations.toLocal);
   }
   if (remote.author && !issue.externalAuthor && issue.source === env.integration.provider) {
     await env.services.issues.attributeExternal(env.actor, issue.id, remote.author);
@@ -300,10 +291,15 @@ async function reconcile(
       },
       externalUrl: latest.url,
       externalUpdatedAt: latest.updatedAt,
+      ...(people && { unmatchedAssignees: people.unmatched }),
     })
     .where(eq(externalLinks.id, link.id));
   const imported = await syncComments(env, issue.id, remote.externalId);
-  const changed = !isEmpty(result.toLocal) || !isEmpty(relations.toLocal) || imported > 0;
+  const changed =
+    !isEmpty(result.toLocal) ||
+    assigneeId !== undefined ||
+    !isEmpty(relations.toLocal) ||
+    imported > 0;
   if (!writes || remerges >= MAX_REMERGES) return changed;
   const after = await reread(env, remote.externalId);
   if (!after || sameRemote(after, latest)) return changed;
@@ -325,9 +321,17 @@ async function markedIssue(env: SyncEnv, remote: ExternalIssue): Promise<IssueId
   return row.id;
 }
 
-/** Links an existing pair, then merges it, so Tail edits made since the create are pushed. */
+/**
+ * Links an existing pair, then merges it, so Tail edits made since the create are pushed. The
+ * provider's assignees other than Tail's are kept, so the merge doesn't read them as removed.
+ */
 async function adopt(env: SyncEnv, issueId: IssueId, remote: ExternalIssue): Promise<boolean> {
-  await env.db.transaction((tx) => linkIssue(tx, env.jobs, issueId, linkFor(env, remote)));
+  const issue = await env.services.issues.get(env.actor, issueId);
+  const login = await assignableLogin(env, issue.assignee?.id ?? null);
+  const unmatchedAssignees = (remote.fields.assignees ?? []).filter((name) => name !== login);
+  await env.db.transaction((tx) =>
+    linkIssue(tx, env.jobs, issueId, { ...linkFor(env, remote), unmatchedAssignees }),
+  );
   const link = await findLink(env, { issueId });
   if (!link) throw new Error(`Linking issue ${issueId} left no link.`);
   return reconcile(env, link, remote, { fresh: true });
@@ -350,6 +354,10 @@ export async function syncRemoteIssue(
   if (!shouldImport(env.importRule, scope)) return false;
   const statuses = await workflow(env);
   const fields = carriedFields(env, remote.fields);
+  const people =
+    fields.assignees === undefined
+      ? null
+      : await mapAssignees(env, fields.assignees, { assigneeId: null, login: null });
   const issue = await env.services.issues.create(
     env.actor,
     env.projectId,
@@ -368,15 +376,32 @@ export async function syncRemoteIssue(
       }),
       ...(fields.dueDate != null && { dueDate: fields.dueDate }),
       ...(fields.estimate != null && { estimate: fields.estimate }),
+      ...(fields.type != null && { type: fields.type }),
+      ...(people?.assigneeId && { assigneeId: people.assigneeId }),
       ...(remote.author && { externalAuthor: remote.author }),
     },
-    { link: linkFor(env, remote) },
+    { link: { ...linkFor(env, remote), unmatchedAssignees: people?.unmatched ?? [] } },
   );
+  if (remote.fields.type === null) await agreeOnImportedType(env, issue);
   await syncComments(env, issue.id, remote.externalId);
   return true;
 }
 
-/** Pulls the issue a webhook named; unlinks it when the provider no longer has it. */
+/**
+ * A provider issue with no type Tail knows gets Tail's default type, which stays in Tail: the
+ * base takes it, so the provider issue isn't given a type nobody chose, and a later Tail change
+ * of type reads as a change and is pushed. A base of no type would match any Tail type.
+ */
+async function agreeOnImportedType(env: SyncEnv, issue: IssueView): Promise<void> {
+  const link = await findLink(env, { issueId: issue.id });
+  if (!link) return;
+  await env.db
+    .update(externalLinks)
+    .set({ baseSnapshot: { ...(link.baseSnapshot as object), type: issue.type } })
+    .where(eq(externalLinks.id, link.id));
+}
+
+/** Pulls the issue a webhook named, or settles its link when the provider no longer has it. */
 export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise<void> {
   const remote = await reread(env, externalId);
   if (remote) {
@@ -384,7 +409,7 @@ export async function pullRemoteIssue(env: SyncEnv, externalId: string): Promise
     return;
   }
   const link = await findLink(env, { externalId });
-  if (link) await unlinkGone(env, link);
+  if (link) await settleGone(env, link);
 }
 
 /**
@@ -416,7 +441,7 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
   if (link) {
     const remote = await reread(env, link.externalId);
     if (remote) await reconcile(env, link, remote, { fresh: true });
-    else await unlinkGone(env, link);
+    else await settleGone(env, link);
     return;
   }
   if (!(await isTarget(env, issueId))) return;
@@ -428,7 +453,8 @@ export async function pushLocalIssue(env: SyncEnv, issueId: IssueId): Promise<vo
     return;
   }
   const issue = await env.services.issues.get(env.actor, issueId);
-  const fields = creatableFields(env, localSide(issue).fields);
+  const login = await assignableLogin(env, issue.assignee?.id ?? null);
+  const fields = creatableFields(env, localSide(issue, localAssignees(login, [])).fields);
   const remote = await env.provider.createIssue({
     connection: env.connection,
     fields,

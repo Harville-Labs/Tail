@@ -21,8 +21,11 @@ export const SyncedRelations = z.object({
 export type SyncedRelations = z.infer<typeof SyncedRelations>;
 export type SyncedRelation = keyof SyncedRelations;
 
-/** What an integration can remember a provider refused: an optional field or a relation. */
-export type UnsupportedField = OptionalSyncedField | SyncedRelation;
+/**
+ * What an integration can remember a provider refused: an optional field, a relation, or
+ * deleting issues.
+ */
+export type UnsupportedField = OptionalSyncedField | SyncedRelation | 'issue.delete';
 
 /**
  * One side's relations. A relation that side couldn't read, or that the provider doesn't

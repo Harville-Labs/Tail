@@ -3,10 +3,13 @@ import type {
   ExternalLinkId,
   IntegrationId,
   IssueId,
+  LabelId,
+  LabelLinkId,
   MilestoneId,
   MilestoneLinkId,
   PollCursor,
   ProjectId,
+  SyncAuditId,
   UnsupportedField,
 } from '@tail/domain';
 import { sql } from 'drizzle-orm';
@@ -14,6 +17,7 @@ import {
   bigint,
   boolean,
   check,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -31,9 +35,10 @@ import {
   integrationStatus,
   provider,
   pullRequestState,
+  syncAuditKind,
 } from './enums.ts';
 import { githubInstallations } from './github.ts';
-import { comments, issues } from './issues.ts';
+import { comments, issues, labels } from './issues.ts';
 import { milestones } from './milestones.ts';
 import { projects } from './projects.ts';
 
@@ -117,6 +122,8 @@ export const externalLinks = pgTable(
     title: text('title'),
     pullRequestState: pullRequestState('pull_request_state'),
     closesIssue: boolean('closes_issue'),
+    /** Issue links only: provider assignees that are not the Tail assignee, lowercased. */
+    unmatchedAssignees: text('unmatched_assignees').array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -162,6 +169,73 @@ export const milestoneLinks = pgTable(
     unique('milestone_links_milestone_unique').on(t.integrationId, t.milestoneId),
     unique('milestone_links_external_unique').on(t.integrationId, t.externalId),
   ],
+);
+
+/** A Tail label's copy in one repository, with the fields both sides last agreed on. */
+export const labelLinks = pgTable(
+  'label_links',
+  {
+    id: id().$type<LabelLinkId>(),
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .notNull()
+      .references(() => integrations.id, { onDelete: 'cascade' }),
+    labelId: uuid('label_id')
+      .$type<LabelId>()
+      .notNull()
+      .references(() => labels.id, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    baseSnapshot: jsonb('base_snapshot').$type<unknown>().notNull(),
+    /** The repository uses the label but can't change it, like a GitLab group label. */
+    readOnly: boolean('read_only').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique('label_links_label_unique').on(t.integrationId, t.labelId),
+    unique('label_links_external_unique').on(t.integrationId, t.externalId),
+  ],
+);
+
+/**
+ * A provider comment whose Tail comment was deleted, so sync never imports it again: while its
+ * deletion waits, and for good when the provider refuses it.
+ */
+export const commentTombstones = pgTable(
+  'comment_tombstones',
+  {
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .notNull()
+      .references(() => integrations.id, { onDelete: 'cascade' }),
+    externalId: text('external_id').notNull(),
+    refused: boolean('refused').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.integrationId, t.externalId] })],
+);
+
+/**
+ * What sync deleted in Tail, or refused to delete, because of a change on a provider. Rows outlive
+ * the issue, label, or milestone they name and the integration that caused them.
+ */
+export const syncAudit = pgTable(
+  'sync_audit',
+  {
+    id: id().$type<SyncAuditId>(),
+    projectId: uuid('project_id')
+      .$type<ProjectId>()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    integrationId: uuid('integration_id')
+      .$type<IntegrationId>()
+      .references(() => integrations.id, { onDelete: 'set null' }),
+    kind: syncAuditKind('kind').notNull(),
+    subject: text('subject').notNull(),
+    externalUrl: text('external_url'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sync_audit_integration_idx').on(t.integrationId, t.createdAt)],
 );
 
 /**

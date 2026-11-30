@@ -43,6 +43,7 @@ const synced: ExternalLinkView = {
   externalUrl: 'https://github.com/acme/app/issues/5',
   title: null,
   closesIssue: null,
+  externalAssignees: [],
 };
 
 describe('issueOutput', () => {
@@ -85,6 +86,13 @@ describe('issueOutput', () => {
         { kind: 'merge_request', state: 'merged' },
       ],
     });
+  });
+
+  test('names the provider assignees Tail keeps without mapping', () => {
+    const output = issueOutput(issue, [], [{ ...synced, externalAssignees: ['carol', 'dave'] }]);
+    expect(output.text).toContain(
+      'Synced with github acme/app: https://github.com/acme/app/issues/5; also assigned there to @carol, @dave',
+    );
   });
 });
 

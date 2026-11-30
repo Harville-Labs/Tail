@@ -175,6 +175,13 @@ describe('alertActivity', () => {
     ).toEqual({ kind: 'comment.created', commentId });
     expect(alertActivity({ kind: 'sync.conflict', actor: user, payload: {} }, null)).toBeNull();
   });
+
+  test('editing or deleting a comment, and sync moving an issue, alert no one', () => {
+    const payload = { commentId: CommentId.parse(uuid(7)) };
+    for (const kind of ['comment.edited', 'comment.deleted', 'sync.transferred']) {
+      expect(alertActivity({ kind, actor: user, payload }, null)).toBeNull();
+    }
+  });
 });
 
 describe('relation events', () => {

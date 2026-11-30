@@ -31,13 +31,18 @@ export function carriedFields(env: SyncEnv, fields: RemoteFields): RemoteFields 
 /** The fields to create a provider issue with, empty where this integration takes none. */
 export function creatableFields(env: SyncEnv, fields: SyncedFields): SyncedFields {
   const created = { ...fields };
-  for (const field of optionalFields(env)) created[field] = null;
+  for (const field of optionalFields(env)) {
+    if (field === 'assignees' || field === 'type') delete created[field];
+    else created[field] = null;
+  }
   return created;
 }
 
 /**
  * Remembers the optional fields Tail sent that the provider's answer left out: it ignored or
- * refused them, like GitLab Free with weight. Sync stops sending them to this integration.
+ * refused them, like GitLab Free with weight. Sync stops sending them to this integration. The
+ * issue type is never remembered: GitHub answers no type for a Tail type the repository lacks,
+ * and it may gain that type later.
  */
 export async function rememberUnsupported(
   env: SyncEnv,
@@ -46,6 +51,7 @@ export async function rememberUnsupported(
 ): Promise<void> {
   const missing = OPTIONAL_SYNCED_FIELDS.filter(
     (field) =>
+      field !== 'type' &&
       sent[field] !== undefined &&
       sent[field] !== null &&
       answer[field] === undefined &&

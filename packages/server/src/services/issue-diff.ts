@@ -8,7 +8,15 @@ import { statusRef } from './statuses.ts';
 type Change = { from: unknown; to: unknown } | { edited: true };
 
 /** Changes to these fields are pushed to linked provider issues. */
-export const SYNCED_CHANGES = ['title', 'body', 'milestone', 'dueDate', 'estimate'] as const;
+export const SYNCED_CHANGES = [
+  'title',
+  'body',
+  'type',
+  'assigneeId',
+  'milestone',
+  'dueDate',
+  'estimate',
+] as const;
 
 export function diff(
   current: IssueView,

@@ -32,6 +32,14 @@ const STATUS = {
   error: { label: 'Stopped', variant: 'error' },
 } as const;
 const NAMES = { github: 'GitHub', gitlab: 'GitLab' } as const;
+const AUDIT = {
+  'issue.deleted': 'Issue deleted',
+  'issue.transferred': 'Issue transferred',
+  'issue.delete_refused': 'Issue closed instead of deleted',
+  'comment.delete_refused': 'Comment left in place, no longer synced',
+  'milestone.deleted': 'Milestone deleted',
+  'label.deleted': 'Label deleted',
+} as const;
 
 const installationOf = (id: number | null) =>
   data.installations.find((installation) => installation.installationId === id);
@@ -66,11 +74,24 @@ const chosenAccess = $derived(account?.projects.find((p) => p.path === gitlabPat
           Tail could not add the webhook ({form.webhook.failed}) Add it by hand with the steps under Webhook below.
         {:else if form.webhook.result === 'created'}
           Tail added its webhook on GitLab.
+        {:else if form.webhook.result === 'updated'}
+          The project already had Tail’s webhook, and Tail turned on the triggers it lacked.
         {:else}
           The project already had Tail’s webhook.
         {/if}
       </Alert.Description>
     </Alert.Root>
+  {/if}
+  {#if form && 'webhook' in form && form.webhook && !('created' in form)}
+    {#if 'failed' in form.webhook}
+      <Alert.Root variant="warning">
+        <Alert.Description>Tail could not check its webhook on GitLab ({form.webhook.failed}) Check its triggers by hand with the steps under Webhook below.</Alert.Description>
+      </Alert.Root>
+    {:else if form.webhook.result === 'updated' || form.webhook.result === 'created'}
+      <Alert.Root variant="success">
+        <Alert.Description>Tail {form.webhook.result === 'created' ? 'added its webhook' : 'turned on the webhook triggers it needs'} on GitLab.</Alert.Description>
+      </Alert.Root>
+    {/if}
   {/if}
   <FormError message={form && 'message' in form ? form.message : undefined} />
 
@@ -137,7 +158,7 @@ const chosenAccess = $derived(account?.projects.find((p) => p.path === gitlabPat
               <div class="flex flex-col gap-3 pt-3">
                 <p class="text-sm text-foreground-muted">
                   To add it by hand: on GitLab, open the project’s Settings → Webhooks → Add new webhook, paste the URL and
-                  the secret token below, and tick Issues events, Comments, and Merge request events.
+                  the secret token below, and tick Issues events, Comments, Merge request events, and Milestone events.
                 </p>
                 <div class="flex items-end gap-2">
                   <Input class="flex-1" label="Webhook URL" readonly value={integration.webhookUrl} />
@@ -148,6 +169,30 @@ const chosenAccess = $derived(account?.projects.find((p) => p.path === gitlabPat
                   <CopyButton text={integration.webhookSecret} label="Copy secret token" />
                 </div>
               </div>
+            </Collapsible.Content>
+          </Collapsible.Root>
+        {/if}
+        {#if integration.deletedBySync.length > 0}
+          <Collapsible.Root>
+            <Collapsible.Trigger class="text-left text-sm font-medium">Deleted by sync</Collapsible.Trigger>
+            <Collapsible.Content>
+              <p class="pt-3 text-sm text-foreground-muted">
+                What sync deleted in Tail because it was deleted on {NAMES[integration.provider]}, or could not
+                delete there, newest first.
+              </p>
+              <ul class="flex flex-col gap-1 pt-2 text-sm">
+                {#each integration.deletedBySync as entry (entry.id)}
+                  <li class="flex flex-wrap gap-x-2">
+                    <span class="text-foreground-muted">{formatDate(entry.createdAt)}</span>
+                    <span>{AUDIT[entry.kind]}:</span>
+                    {#if entry.externalUrl}
+                      <a class="underline" href={entry.externalUrl} target="_blank" rel="noreferrer">{entry.subject}</a>
+                    {:else}
+                      <span>{entry.subject}</span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
             </Collapsible.Content>
           </Collapsible.Root>
         {/if}

@@ -1,18 +1,9 @@
 <script lang="ts">
-import { Markdown } from '@sivir-ui/svelte';
 import type { ComponentProps } from 'svelte';
-import type { ActivityEntry } from '#lib/activity.ts';
+import type { ActivityEntry, TimelineComment as Comment } from '#lib/activity.ts';
 import AttachmentList from '#lib/components/AttachmentList.svelte';
+import CommentCard from '#lib/components/CommentCard.svelte';
 import { formatDate, formatRelative } from '#lib/issues.ts';
-
-type Comment = {
-  id: string;
-  author: { name: string } | null;
-  externalAuthor: string | null;
-  body: string;
-  source: string;
-  createdAt: Date;
-};
 
 type Attached = ComponentProps<typeof AttachmentList>['attachments'][number] & {
   commentId: string | null;
@@ -22,7 +13,17 @@ let {
   comments,
   activity,
   attachments,
-}: { comments: Comment[]; activity: ActivityEntry[]; attachments: Attached[] } = $props();
+  canEdit = () => false,
+  canDelete = () => false,
+  synced = false,
+}: {
+  comments: Comment[];
+  activity: ActivityEntry[];
+  attachments: Attached[];
+  canEdit?: (comment: Comment) => boolean;
+  canDelete?: (comment: Comment) => boolean;
+  synced?: boolean;
+} = $props();
 
 type Item =
   | { kind: 'comment'; at: Date; comment: Comment }
@@ -48,15 +49,14 @@ const now = new Date();
           aria-hidden="true"
           class="absolute top-5 left-[6px] size-[13px] rounded-full bg-primary ring-4 ring-card"
         ></span>
-        <div class="rounded-[var(--radius-lg)] bg-card p-4 shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
-          <p class="mb-2 flex flex-wrap items-baseline gap-x-2 text-foreground-muted">
-            <span class="font-medium text-foreground">{c.author?.name ?? c.externalAuthor ?? 'Someone'}</span>
-            {#if c.source === 'github' || c.source === 'gitlab'}<span>via {c.source === 'github' ? 'GitHub' : 'GitLab'}</span>{/if}
-            <time datetime={c.createdAt.toISOString()} title={formatDate(c.createdAt)}>{formatRelative(c.createdAt, now)}</time>
-          </p>
-          <Markdown content={c.body} />
-          <AttachmentList attachments={attachments.filter((a) => a.commentId === c.id)} />
-        </div>
+        <CommentCard
+          comment={c}
+          attachments={attachments.filter((a) => a.commentId === c.id)}
+          {now}
+          editable={canEdit(c)}
+          deletable={canDelete(c)}
+          {synced}
+        />
       </li>
     {:else}
       <li class="relative pl-8 text-foreground-muted">

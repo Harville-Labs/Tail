@@ -34,7 +34,7 @@ Select issues on the issue list to change them together. Each row has a checkbox
 - With a row focused, ++x++ selects or deselects it and ++shift+x++ selects from the last issue you chose to it. ++esc++ clears the selection.
 - **Select all N loaded** selects the issues on the page so far. Then **Select all N matching** selects every issue the filters match, across pages. A bulk action changes at most 1,000 issues; above that, narrow the filters.
 
-The bar at the bottom shows how many are selected and sets **Status**, **Priority**, **Type**, **Assignee**, **Labels** (add or remove), **Milestone**, **Cycle** (when the project uses cycles), **Due date**, **Estimate**, or **Parent** on all of them. Owners also get **Delete**, which asks first and names the count.
+The bar at the bottom shows how many are selected and sets **Status**, **Priority**, **Type**, **Assignee**, **Labels** (add or remove), **Milestone**, **Cycle** (when the project uses cycles), **Due date**, **Estimate**, or **Parent** on all of them. Owners also get **Delete**, which asks first, names the count, and lists what happens to the issues' synced copies ([Deleting an issue](#deleting-an-issue)).
 
 A bulk action changes only the field you chose, whatever anyone else changed meanwhile. Each issue gets the same permission checks as a single edit: issues you may not change are left alone, and the result says so, like "Moved 23 issues to Done; 2 skipped: no permission". The result offers **Undo** for 10 seconds while the page is open. Undo puts back exactly the fields the action changed on exactly those issues, except a field someone changed again since. Deleting can't be undone.
 
@@ -54,8 +54,10 @@ The header says where the issue came from: the web app, the API, MCP, Slack, Dis
 
 - Click the title or description to edit it.
 - Status, priority, type, assignee, labels, milestone, due date, and estimate save as you pick them. An overdue or soon-due date is marked.
-- Comments and the activity history are below the description.
+- Comments and the activity history are below the description. [Comments](#comments) says who can edit and delete them.
 - Linked GitHub or GitLab issues and pull or merge requests are listed with their state.
+- Under the assignee, "Assigned on GitHub to @login" lists people the synced copy has as assignees besides the Tail assignee. It is read-only; see [Assignees on GitHub and GitLab](#assignees-on-github-and-gitlab).
+- **Delete issue**, for owners, is described in [Deleting an issue](#deleting-an-issue).
 - **Also open in…** opens the issue in another repository the project connects. It needs the member role or higher.
 - **Parent**, **Sub-issues**, and **Relations** are described in [Sub-issues, epics, and relations](#sub-issues-epics-and-relations).
 - **Email** switches between **Default**, **Watch**, and **Mute** to control whether the issue sends you [email](notifications.md). Under **Default**, it says whether you are participating.
@@ -87,6 +89,49 @@ When an issue is in more than one repository, each copy's description ends with 
 The list, board, triage, and issue pages update on their own when someone changes an issue or comments, whether in Tail, through the API, or by sync. An epic's page updates when one of its sub-issues changes, and a blocked issue's page when its blocker does. Every project page also updates when someone changes the project's statuses. Text you are typing, an open menu, and issues you loaded by scrolling are kept.
 
 Opening an issue page also checks its linked GitHub or GitLab issue, at most every 30 seconds, so a change made there shows even if its webhook was lost.
+
+## Comments
+
+Anyone with the reporter role or higher can comment. Comments are Markdown, like descriptions.
+
+- **Edit** your own comment from its **Edit** button. An edited comment says "edited", with the time on hover. You need the reporter role or higher. Nobody can edit someone else's comment.
+- **Delete** your own comment, or, as a maintainer or owner, anyone's. Tail asks first. Deleting can't be undone.
+
+In a synced project, an edit or deletion reaches the comment's copies on GitHub and GitLab, and edits and deletions made there reach Tail. When the same comment changes on both sides, the later edit wins. A comment written on GitHub or GitLab shows the person's GitHub or GitLab name and has no Tail author, so nobody can edit it in Tail and only maintainers and owners can delete it. GitLab sends no event when a comment is deleted there, so that deletion reaches Tail the next time Tail reads the issue ([GitLab](../integrations/gitlab.md#when-gitlab-sends-no-event)). If GitHub or GitLab refuses to delete a copy, as GitLab does for another person's comment when Tail's token has a role below Maintainer, the copy stays there, Tail stops syncing it and never imports it again, and the integration's **Deleted by sync** list names it.
+
+## Deleting an issue
+
+Owners delete an issue from **Delete issue** on its page, or several with **Delete** on the [bulk edit](#bulk-edit) bar. Deleting removes the issue with its comments and attachments, and can't be undone.
+
+When the issue is synced, the confirm dialog lists each copy on GitHub or GitLab and what will happen to it:
+
+- "Deletes acme/app#12 on GitHub. If GitHub refuses the Tail app, Tail closes it as not planned with a comment instead." GitLab copies say the same with "Tail's token" and without "as not planned".
+- "GitHub does not let the Tail app delete issues, so acme/app#12 will be closed as not planned with a comment." Tail says this once GitHub or GitLab has refused a deletion in that repository, until the GitHub App's permissions change, a new GitLab token is saved, or sync is resumed.
+- "Sync with acme/app is paused or stopped, so this happens once it resumes." This is added to a copy whose sync is paused or stopped.
+
+An issue deleted on GitHub or GitLab is deleted in Tail too. Details are in [GitHub](../integrations/github.md#deleting-and-transferring-issues), [GitLab](../integrations/gitlab.md#deleting-and-moving-issues), and [recovery](../integrations/recovery.md#deletions-and-transfers).
+
+## Assignees on GitHub and GitLab
+
+An issue has one assignee in Tail. In a synced project, the assignee syncs through [linked accounts](linked-accounts.md): assigning someone in Tail assigns their linked GitHub or GitLab account, and assigning a linked account there assigns its Tail user. When the assignee has no linked account for a provider the issue syncs with, the issue page says so, and that provider doesn't show them as assignee.
+
+GitHub and GitLab can assign several people. Tail keeps one of them as its assignee and lists the rest as "Assigned on GitHub to @login" or "Assigned on GitLab to @username" under the assignee. These rows are read-only: change those assignments on GitHub or GitLab. Changing the Tail assignee leaves them alone.
+
+## Fields that stay in Tail
+
+Some fields have nowhere to go on GitHub or GitLab, so sync never sends or clears them:
+
+| Field                              | Why it stays in Tail                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Priority                           | GitHub and GitLab issues have no priority field.                                                                          |
+| Status                             | GitHub and GitLab issues are only open or closed. The status's [category](#statuses) decides which, and the close reason. |
+| Cycle                              | GitHub keeps iterations on Projects boards, and GitLab's need a paid tier. See [Cycles](cycles.md).                       |
+| Due date, with GitHub              | GitHub issues have no due date. GitLab's sync.                                                                            |
+| Estimate, with GitHub              | GitHub issues have no estimate. GitLab's weight syncs on Premium and Ultimate.                                            |
+| Type, with GitLab                  | GitLab's issue types don't match Tail's. GitHub's organization issue types sync by name.                                  |
+| Parent and duplicates, with GitLab | GitLab's REST API can't set either. Blockers sync on Premium and Ultimate.                                                |
+
+The full lists are in [What syncs with GitHub](../integrations/github.md#what-syncs) and [What syncs with GitLab](../integrations/gitlab.md#what-syncs).
 
 ## Writing descriptions and comments
 

@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_VERIFICATIONS,
   ALERT_DELIVERIES,
   ALERT_LEVELS,
   CHAT_PROVIDERS,
@@ -12,6 +13,7 @@ import {
   RELATION_KINDS,
   SOURCES,
   STATUS_CATEGORIES,
+  SYNC_AUDIT_KINDS,
   VIEW_PAGES,
 } from '@tail/domain';
 import { pgEnum } from 'drizzle-orm/pg-core';
@@ -33,3 +35,5 @@ export const milestoneState = pgEnum('milestone_state', MILESTONE_STATES);
 export const importScope = pgEnum('import_scope', IMPORT_SCOPES);
 export const relationKind = pgEnum('relation_kind', RELATION_KINDS);
 export const viewPage = pgEnum('view_page', VIEW_PAGES);
+export const syncAuditKind = pgEnum('sync_audit_kind', SYNC_AUDIT_KINDS);
+export const accountVerification = pgEnum('account_verification', ACCOUNT_VERIFICATIONS);

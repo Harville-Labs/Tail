@@ -95,7 +95,11 @@ const KIND_NAMES: Record<string, string> = {
 
 function linkLine(link: ExternalLinkView): string {
   const kind = KIND_NAMES[link.kind];
-  if (!kind) return `Synced with ${link.provider} ${link.repo}: ${link.externalUrl}`;
+  if (!kind) {
+    const also = link.externalAssignees.map((login) => `@${login}`).join(', ');
+    const assigned = also ? `; also assigned there to ${also}` : '';
+    return `Synced with ${link.provider} ${link.repo}: ${link.externalUrl}${assigned}`;
+  }
   const closes = link.closesIssue ? ', closes this issue' : '';
   return `${kind} ${link.repo}#${link.externalNumber} (${link.state}${closes}): ${link.title} ${link.externalUrl}`;
 }
@@ -167,8 +171,8 @@ export function issueOutput(
   ];
   const body = issue.body.trim() === '' ? '(no description)' : issue.body;
   const thread = comments.map(
-    (c) =>
-      `--- ${c.author?.name ?? c.externalAuthor ?? 'Someone'}, ${c.createdAt.toISOString()}\n${c.body}`,
+    (c, i) =>
+      `--- #${i + 1} ${c.author?.name ?? c.externalAuthor ?? 'Someone'}, ${c.createdAt.toISOString()}\n${c.body}`,
   );
   const text = [
     header.join('\n'),
@@ -186,7 +190,8 @@ export function issueOutput(
         source: issue.source,
         createdAt: issue.createdAt.toISOString(),
         closedAt: issue.closedAt?.toISOString() ?? null,
-        comments: comments.map((c) => ({
+        comments: comments.map((c, i) => ({
+          number: i + 1,
           author: c.author?.name ?? c.externalAuthor,
           body: c.body,
           source: c.source,
@@ -205,9 +210,13 @@ export function issueOutput(
   };
 }
 
-export function commentOutput(issueKey: string, comment: CommentView): ToolOutput {
+export function commentOutput(
+  issueKey: string,
+  comment: CommentView,
+  text = `Commented on ${issueKey}.`,
+): ToolOutput {
   return {
-    text: `Commented on ${issueKey}.`,
+    text,
     data: {
       issueKey,
       comment: {
@@ -233,7 +242,9 @@ export function labelsOutput(projectKey: string, labels: LabelView[]): ToolOutpu
       labels.length === 0
         ? `${projectKey} has no labels.`
         : `${projectKey} labels: ${labels.map((l) => l.name).join(', ')}`,
-    data: { labels: labels.map(({ name, color }) => ({ name, color })) },
+    data: {
+      labels: labels.map(({ name, color, description }) => ({ name, color, description })),
+    },
   };
 }
 

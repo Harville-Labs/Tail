@@ -71,8 +71,17 @@ function relationEvent(event: string, json: unknown): WebhookEvent {
     : { kind: 'ignored', reason: 'The blocked issue is in another repository.' };
 }
 
+/** https://docs.github.com/en/webhooks/webhook-events-and-payloads#label and #milestone */
+const LabelPayload = z.object({ action: z.string(), label: z.object({ id: z.number().int() }) });
+const MilestonePayload = z.object({
+  action: z.string(),
+  milestone: z.object({ number: z.number().int() }),
+});
+
 const EVENTS = new Set([
   'issues',
+  'label',
+  'milestone',
   'issue_comment',
   'pull_request',
   'sub_issues',
@@ -91,6 +100,16 @@ export function parseGitHubWebhook(request: WebhookRequest): WebhookEvent {
     return { kind: 'ignored', reason: 'The payload is not JSON.' };
   }
   if (event === 'sub_issues' || event === 'issue_dependencies') return relationEvent(event, json);
+  if (event === 'label') {
+    return LabelPayload.safeParse(json).success
+      ? { kind: 'labels' }
+      : { kind: 'ignored', reason: 'The label payload has no label.' };
+  }
+  if (event === 'milestone') {
+    return MilestonePayload.safeParse(json).success
+      ? { kind: 'milestones' }
+      : { kind: 'ignored', reason: 'The milestone payload has no milestone.' };
+  }
   if (event === 'pull_request') {
     const payload = PullRequestPayload.safeParse(json);
     if (!payload.success) {

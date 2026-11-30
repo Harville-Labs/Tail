@@ -82,6 +82,6 @@ DB tests read `TEST_DATABASE_URL` and skip with a message when it is unset. `scr
 ## Things not to do
 
 - Don't add telemetry, analytics, or any call home.
-- Don't sync assignees or user identities between systems.
+- Don't sync assignees or user identities except through verified account links (`account_links`, [ADR 0009](docs/adr/0009-sync-assignees-through-verified-account-links.md)). Never match people by email or name, and never store or log a token from the account-link flow.
 - Don't log issue bodies, comment bodies, tokens, or reporter emails at `info` or above.
 - Don't put the intake reporter's email in an email, and don't add tracking pixels or rewritten links to email.

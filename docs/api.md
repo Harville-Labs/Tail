@@ -41,7 +41,7 @@ Create tokens on **API tokens** in your settings (your name, then **API tokens**
 | `DELETE /api/v1/views/{id}`                            | Delete a saved view.                                                                                                  |
 | `GET /api/v1/issues/{key}`                             | One issue, by key such as `TAIL-12`, with its `links` (below).                                                        |
 | `PATCH /api/v1/issues/{key}`                           | Update an issue. Send the `version` you read.                                                                         |
-| `DELETE /api/v1/issues/{key}`                          | Delete an issue. Owners only.                                                                                         |
+| `DELETE /api/v1/issues/{key}`                          | Delete an issue and its synced copies (below). Owners only.                                                           |
 | `GET /api/v1/milestones/{id}`                          | One milestone, by id.                                                                                                 |
 | `GET /api/v1/templates/{id}`                           | One issue template, by id.                                                                                            |
 | `PATCH /api/v1/milestones/{id}`                        | Update, close, or reopen a milestone. Maintainers and owners.                                                         |
@@ -50,6 +50,8 @@ Create tokens on **API tokens** in your settings (your name, then **API tokens**
 | `PATCH /api/v1/cycles/{id}`                            | Name a cycle: `{ "name": "Launch prep" }`. Maintainers and owners.                                                    |
 | `GET /api/v1/issues/{key}/comments`                    | Comments, oldest first.                                                                                               |
 | `POST /api/v1/issues/{key}/comments`                   | Add a comment.                                                                                                        |
+| `PATCH /api/v1/comments/{id}`                          | Edit your comment: `{ "body": "..." }`.                                                                               |
+| `DELETE /api/v1/comments/{id}`                         | Delete your comment, or anyone's as a maintainer or owner.                                                            |
 | `GET /api/v1/issues/{key}/repositories`                | The project's connected repositories and whether the issue is in each (below).                                        |
 | `POST /api/v1/issues/{key}/repositories`               | Open the issue in another connected repository: `{ "repository": "acme/app" }`.                                       |
 | `PUT /api/v1/issues/{key}/parent`                      | Set the parent: `{ "parent": "TAIL-3" }`, or `null` for none (below).                                                 |
@@ -178,7 +180,7 @@ curl -H "Authorization: Bearer tail_pat_..." \
 
 ### Linked issues and pull requests
 
-`GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. See [integrations/github.md](integrations/github.md#pull-request-links).
+`GET /api/v1/issues/{key}` adds `links`: the GitHub or GitLab issue it syncs with (`kind: "issue"`), and each linked pull request (`kind: "pull_request"`) or merge request (`kind: "merge_request"`) with its `title`, `state` (`open`, `draft`, `merged`, or `closed`), and `closesIssue`. An issue link's `externalAssignees` lists the logins assigned on the provider other than the Tail `assignee`, such as people with no linked account; they are read-only and empty on other links. See [integrations/github.md](integrations/github.md#pull-request-links).
 
 ### Parents and relations
 
@@ -197,6 +199,8 @@ When the project is connected to GitHub or GitLab, `POST /api/v1/projects/{key}/
 `GET /api/v1/issues/{key}/repositories` lists each connected repository with its `state`: `linked` (with its `externalUrl`), `pending` while sync creates the copy, or `available`. `POST` to the same path with `{ "repository": "acme/app" }` opens the issue there too and answers the same list. It needs the member role or higher, and adding a repository the issue is already in changes nothing. See [integrations/github.md](integrations/github.md#several-repositories-in-one-project).
 
 ### Inbox
+
+Deleting an issue deletes its copies on GitHub and GitLab too. Where the provider refuses, Tail closes the copy instead (as not planned on GitHub) and leaves a comment saying why. Expect GitHub to refuse: it documents no GitHub App permission for deleting issues. A copy in a repository whose sync is paused or stopped is handled within 15 minutes of sync resuming. See [Deletions and transfers](integrations/recovery.md#deletions-and-transfers). Editing or deleting a synced comment changes or deletes its copies the same way, and edits and deletions made on GitHub or GitLab reach Tail.
 
 `GET /api/v1/notifications` lists the token owner's inbox entries, newest first: `{ "notifications": [...], "nextCursor": "..." }`. Each has its `id`, `reason` (`mentioned`, `assigned`, `reported`, `commented`, or `watching`), `readAt`, `createdAt`, `actor` (a display name), `summary` (such as `assigned it to you`), and the `issue` it is about. `?unread=true` lists only unread entries; `limit` (1 to 200, default 50) and `cursor` page as for issues. Archived entries and entries from projects you have left aren't listed. See [guide/inbox.md](guide/inbox.md) for who gets an entry.
 

@@ -24,7 +24,7 @@ import {
   user,
 } from '../db/schema/index.ts';
 import type { CycleRef } from './cycles.ts';
-import type { LabelView } from './labels.ts';
+import type { LabelRef } from './labels.ts';
 import type { MilestoneRef } from './milestones.ts';
 
 export type UserRef = { id: UserId; name: string };
@@ -52,7 +52,7 @@ export type IssueView = {
   createdAt: Date;
   updatedAt: Date;
   closedAt: Date | null;
-  labels: LabelView[];
+  labels: LabelRef[];
   milestone: MilestoneRef | null;
   /** A calendar date, like `2026-12-01`. */
   dueDate: string | null;

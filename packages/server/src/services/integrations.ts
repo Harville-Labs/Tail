@@ -9,7 +9,7 @@ import {
   type WebhookHealth,
   webhookHealth,
 } from '@tail/domain';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { randomToken, type SecretBox } from '../crypto.ts';
 import { integrations, type RateLimitSnapshot } from '../db/schema/index.ts';
@@ -71,6 +71,14 @@ export const CreateIntegrationInput = z
     ...ImportFields,
   })
   .refine(sinceNeedsDate.check, sinceNeedsDate.params);
+
+/**
+ * Forgets that the provider refused to delete issues, so the next delete tries again. A new
+ * token, a resume, or new GitHub App permissions may be what lets it.
+ */
+export const forgetRefusedDeletes = {
+  unsupportedFields: sql<string[]>`array_remove(${integrations.unsupportedFields}, 'issue.delete')`,
+};
 
 export const CheckGitLabInput = z.object({ baseUrl: BaseUrl.optional(), token: Token });
 
@@ -337,6 +345,7 @@ export function integrationService(ctx: ServiceContext) {
             ...(data.pushNewIssues !== undefined && { pushNewIssues: data.pushNewIssues }),
             ...(data.status === 'paused' && { status: 'paused' as const }),
             ...((restarts || unpauses) && { status: 'active' as const, lastError: null }),
+            ...(data.token !== undefined && forgetRefusedDeletes),
           })
           .where(eq(integrations.id, integrationId))
           .returning(columns);
@@ -352,7 +361,7 @@ export function integrationService(ctx: ServiceContext) {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .update(integrations)
-          .set({ status: 'active', lastError: null })
+          .set({ status: 'active', lastError: null, ...forgetRefusedDeletes })
           .where(eq(integrations.id, integrationId))
           .returning(columns);
         if (!row) throw new NotFoundError('Integration not found.');

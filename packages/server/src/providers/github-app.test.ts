@@ -4,7 +4,7 @@ import { fakeGitHubApp, testPrivateKey } from './github-app-fake.ts';
 import { appManifest, githubApiUrl, installUrl, manifestFormUrl } from './github-app-manifest.ts';
 
 describe('GitHub App manifest', () => {
-  test('asks for issues write, pull requests and metadata read, and the three sync events', () => {
+  test('asks for issues write, pull requests and metadata read, the sync events, and the account-link callback', () => {
     const manifest = appManifest({ origin: 'https://tail.example.com/', suffix: 'k3x9' });
     expect(manifest).toMatchObject({
       name: 'Tail (tail.example.com) k3x9',
@@ -13,6 +13,7 @@ describe('GitHub App manifest', () => {
       redirect_url: 'https://tail.example.com/integrations/github/manifest',
       setup_url: 'https://tail.example.com/integrations/github/setup',
       setup_on_update: true,
+      callback_urls: ['https://tail.example.com/settings/account/github/callback'],
       public: false,
       default_permissions: {
         issues: 'write',
@@ -23,6 +24,8 @@ describe('GitHub App manifest', () => {
       default_events: [
         'issues',
         'issue_comment',
+        'label',
+        'milestone',
         'pull_request',
         'sub_issues',
         'issue_dependencies',

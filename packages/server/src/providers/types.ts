@@ -2,6 +2,7 @@ import {
   type ClosingSyntax,
   ExternalAuthor,
   type IssueRef,
+  type LabelFields,
   type MilestoneFields,
   type PullRequestState,
   type RemoteFields,
@@ -49,8 +50,8 @@ export type RelationsPatch = {
   blockedBy?: { add: IssueRef[]; remove: IssueRef[] };
 };
 
-/** What `ensureWebhook` did: added one, found one, or nothing because the provider routes them itself. */
-export type WebhookSetup = 'created' | 'exists' | 'managed';
+/** What `ensureWebhook` did: added one, turned on triggers an older one lacked, found one, or nothing because the provider routes them itself. */
+export type WebhookSetup = 'created' | 'updated' | 'exists' | 'managed';
 
 /** How the provider says a closed issue closed. GitHub only; GitLab has no close reason. */
 export type ProviderCloseReason = 'completed' | 'not_planned' | 'duplicate';
@@ -95,6 +96,26 @@ export type ExternalMilestone = {
   fields: MilestoneFields;
   updatedAt: Date;
 };
+
+/**
+ * A repository's label. `readOnly` marks one the repository uses but can't change, like a GitLab
+ * group label seen from a project.
+ */
+export type ExternalLabel = {
+  externalId: string;
+  fields: LabelFields;
+  readOnly?: boolean;
+};
+
+/**
+ * Why `getIssue` found nothing to sync: the issue was deleted, moved to another repository (named
+ * when the provider says where, as `owner/name` and the issue's id there), or is still there but
+ * not synced, like a confidential GitLab issue.
+ */
+export type IssueGone =
+  | { kind: 'deleted' }
+  | { kind: 'transferred'; repo: string | null; externalId: string | null }
+  | { kind: 'hidden' };
 
 /** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
 export type IssuePage = {
@@ -143,6 +164,8 @@ export type WebhookEvent =
   | { kind: 'issue'; externalId: string }
   | { kind: 'comment'; issueExternalId: string; externalId: string }
   | { kind: 'pull_request'; externalId: string }
+  | { kind: 'labels' }
+  | { kind: 'milestones' }
   | { kind: 'ignored'; reason: string };
 
 /**
@@ -194,6 +217,16 @@ export interface IssueProvider {
   ): Promise<IssuePage>;
   /** The most recently created issues, newest first: one page, for finding a marker. */
   listRecentIssues(input: Call): Promise<ExternalIssue[]>;
+  /**
+   * Reads why the issue is gone, for a caller that has just checked the repository. Null when the
+   * issue is there after all. A failed read throws; it is never taken as a deletion.
+   */
+  issueGone(input: Call & { externalId: string }): Promise<IssueGone | null>;
+  /**
+   * Deletes the issue; one already gone counts as deleted. `refused` when the provider does not
+   * let Tail delete issues in this repository.
+   */
+  deleteIssue(input: Call & { externalId: string }): Promise<'deleted' | 'refused'>;
   /** Throws `repository_not_found` when the repository is gone or the token cannot see it. */
   checkRepository(input: Call): Promise<void>;
   getWebhookStatus(input: Call & { url: string }): Promise<WebhookStatus>;
@@ -237,6 +270,22 @@ export interface IssueProvider {
   updateMilestone(
     input: Call & { externalId: string; patch: Partial<MilestoneFields> },
   ): Promise<ExternalMilestone>;
+  /** Deletes the milestone; one already gone counts as deleted. */
+  deleteMilestone(input: Call & { externalId: string }): Promise<void>;
+  /** Every label of the repository. A failed listing throws; it is never partial. */
+  listLabels(input: Call): Promise<ExternalLabel[]>;
+  createLabel(input: Call & { fields: LabelFields }): Promise<ExternalLabel>;
+  /**
+   * Changes the label. `name` is its current name on the provider, which GitHub addresses it by.
+   * A new name another label has throws `invalid`.
+   */
+  updateLabel(
+    input: Call & { externalId: string; name: string; patch: Partial<LabelFields> },
+  ): Promise<ExternalLabel>;
+  /** Deletes the label by id or current name; one already gone counts as deleted. */
+  deleteLabel(input: Call & { externalId: string; name: string }): Promise<void>;
+  /** Whether `login` may be assigned issues in this repository. */
+  canAssign(input: Call & { login: string }): Promise<boolean>;
   /** What relations this provider syncs for the connection. */
   relationSupport(connection: ProviderConnection): RelationSupport;
   /**
@@ -256,6 +305,10 @@ export interface IssueProvider {
   updateComment(
     input: Call & { issueExternalId: string; externalId: string; body: string },
   ): Promise<ExternalComment>;
+  /** Deletes the comment; one already gone counts as deleted. `refused` when not allowed to. */
+  deleteComment(
+    input: Call & { issueExternalId: string; externalId: string },
+  ): Promise<'deleted' | 'refused'>;
   /**
    * The repository's issue template files: `.github/ISSUE_TEMPLATE` on GitHub, and
    * `.gitlab/issue_templates` on GitLab. None when the folder is missing.

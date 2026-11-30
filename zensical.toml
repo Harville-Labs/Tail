@@ -23,6 +23,7 @@ nav = [
     "guide/templates.md",
     "guide/feedback-forms.md",
     "guide/notifications.md",
+    "guide/linked-accounts.md",
   ] },
   { "Install and run" = [
     "self-hosting/compose.md",
@@ -57,6 +58,7 @@ nav = [
       "adr/0006-form-origin-check-in-hooks.md",
       "adr/0007-github-through-a-github-app.md",
       "adr/0008-status-categories.md",
+      "adr/0009-sync-assignees-through-verified-account-links.md",
     ] },
   ] },
 ]

@@ -15,7 +15,7 @@ const roles = [
 
 <PageHeader
   title="Users"
-  subtitle="Admins manage users and act as owner in every project. Users see only projects they belong to."
+  subtitle="Admins manage users and act as owner in every project. Users see only projects they belong to. Open a user to manage their linked GitHub and GitLab accounts."
 />
 
 <div class="overflow-x-auto rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
@@ -31,7 +31,9 @@ const roles = [
     <tbody class="divide-y divide-border">
       {#each data.users as user (user.id)}
         <tr>
-          <td class="px-4 py-2 font-medium">{user.name}{user.id === data.user?.id ? ' (you)' : ''}</td>
+          <td class="px-4 py-2 font-medium">
+            <a href="/admin/users/{user.id}" class="underline-offset-2 hover:underline">{user.name}</a>{user.id === data.user?.id ? ' (you)' : ''}
+          </td>
           <td class="max-w-64 truncate px-4 py-2 text-foreground-muted">{user.email}</td>
           <td class="px-4 py-2 text-right text-foreground-muted tabular-nums">{formatDate(user.createdAt)}</td>
           <td class="px-4 py-2">

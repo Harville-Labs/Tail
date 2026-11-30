@@ -256,7 +256,7 @@ export function registerIssueTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Delete issue',
       description:
-        'Permanently deletes an issue with its comments and attachments; it cannot be undone. Needs the owner role. Prefer closing it with a canceled status.',
+        'Permanently deletes an issue with its comments and attachments, and its synced copies on GitHub and GitLab, which are closed as not planned where the provider refuses. It cannot be undone. Needs the owner role. Prefer closing it with a canceled status.',
       inputSchema: { key: issueKey },
       annotations: REMOVE,
     },

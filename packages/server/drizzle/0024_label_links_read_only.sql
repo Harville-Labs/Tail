@@ -1,0 +1,1 @@
+ALTER TABLE "label_links" ADD COLUMN "read_only" boolean DEFAULT false NOT NULL;

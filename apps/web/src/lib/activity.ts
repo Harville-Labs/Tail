@@ -22,6 +22,17 @@ export type EventInput = {
 
 export type ActivityEntry = { id: string; actor: string; text: string; at: Date };
 
+/** A comment as the issue timeline shows it. */
+export type TimelineComment = {
+  id: string;
+  author: { id: string; name: string } | null;
+  externalAuthor: string | null;
+  body: string;
+  source: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 /** Names the activity feed needs: users by id, and integrations by id. */
 export type Names = {
   users: ReadonlyMap<string, string>;
@@ -149,19 +160,28 @@ export function describeEvents(events: readonly EventInput[], names: Names): Act
         return [{ id: event.id, actor, text: 'opened this issue', at }];
       case 'comment.created':
         return [{ id: event.id, actor, text: 'commented', at }];
+      case 'comment.edited':
+        return [{ id: event.id, actor, text: 'edited a comment', at }];
+      case 'comment.deleted':
+        return [{ id: event.id, actor, text: 'deleted a comment', at }];
+      case 'sync.transferred': {
+        const { repo, externalNumber } = event.payload;
+        const where =
+          typeof repo === 'string' && typeof externalNumber === 'number'
+            ? ` ${repo}#${externalNumber}`
+            : '';
+        return [{ id: event.id, actor, text: `followed its copy, moved to${where}`, at }];
+      }
       case 'sync.conflict':
         return [{ id: event.id, actor, text: 'resolved a sync conflict', at }];
       case 'sync.unlinked': {
         const number = event.payload.externalNumber;
         const which = typeof number === 'number' ? ` #${number}` : '';
-        return [
-          {
-            id: event.id,
-            actor,
-            text: `unlinked this issue: its copy${which} was deleted, moved, or made private on the provider`,
-            at,
-          },
-        ];
+        const text =
+          event.payload.reason === 'transferred'
+            ? `unlinked this issue: its copy${which} was moved to a repository this project does not sync`
+            : `unlinked this issue: its copy${which} was deleted, moved, or made private on the provider`;
+        return [{ id: event.id, actor, text, at }];
       }
       case 'issue.related': {
         const payload = RelatedPayload.safeParse(event.payload);

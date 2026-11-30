@@ -175,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)('sync with several repositories', () => {
     });
     await s.drainPushes();
     const first = only(s.fakeA);
-    s.fakeA.remove(first.externalId);
+    s.fakeA.hide(first.externalId);
     await s.sync.pushIssue({ issueId: issue.id });
     await s.sync.poll({ integrationId: s.a.id });
     expect(s.fakeA.issues.size).toBe(0);

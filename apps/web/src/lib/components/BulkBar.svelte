@@ -3,9 +3,11 @@ import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import X from '@lucide/svelte/icons/x';
 import { AlertDialog, Button, DropdownMenu } from '@sivir-ui/svelte';
 import { type BulkChanges, cycleLabel, type ProjectStatus } from '@tail/domain';
+import type { ComponentProps } from 'svelte';
 import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
 import BulkMenu from './BulkMenu.svelte';
 import BulkValue from './BulkValue.svelte';
+import DeletePlanList from './DeletePlanList.svelte';
 import IssuePicker from './IssuePicker.svelte';
 
 let {
@@ -17,6 +19,7 @@ let {
   cycles,
   parentCandidates,
   canDelete,
+  loadDeletePlan,
   onapply,
   ondelete,
   onclear,
@@ -31,6 +34,8 @@ let {
   /** The candidates route the parent picker searches, or null to leave it out. */
   parentCandidates: string | null;
   canDelete: boolean;
+  /** What deleting the selection does to its synced copies; null when that couldn't be read. */
+  loadDeletePlan: () => Promise<Plan | null>;
   onapply: (changes: BulkChanges) => void;
   ondelete: () => void;
   onclear: () => void;
@@ -49,7 +54,19 @@ const cycleOptions = $derived([
   { value: 'none', label: 'No cycle' },
   ...cycles.map((c) => ({ value: c.id, label: cycleLabel(c) })),
 ]);
+type Plan = NonNullable<ComponentProps<typeof DeletePlanList>['plan']>;
 let confirming = $state(false);
+let plan = $state<Plan | null>(null);
+let planFailed = $state(false);
+
+async function confirmDelete() {
+  confirming = true;
+  plan = null;
+  planFailed = false;
+  const loaded = await loadDeletePlan();
+  if (loaded) plan = loaded;
+  else planFailed = true;
+}
 let picking = $state(false);
 const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
 </script>
@@ -118,7 +135,7 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
     />
   {/if}
   {#if canDelete}
-    <Button variant="ghost" size="sm" class="text-[var(--color-error)]" onclick={() => (confirming = true)}>
+    <Button variant="ghost" size="sm" class="text-[var(--color-error)]" onclick={confirmDelete}>
       Delete
     </Button>
   {/if}
@@ -135,6 +152,14 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
         This deletes {issues} with their comments and attachments. It can’t be undone.
       </AlertDialog.Description>
     </AlertDialog.Header>
+    {#if planFailed}
+      <p class="text-foreground-muted">
+        Tail couldn’t check for synced copies. Any copies on GitHub and GitLab are deleted too, or
+        closed with a comment where the provider refuses.
+      </p>
+    {:else}
+      <DeletePlanList {plan} withKeys={count > 1} />
+    {/if}
     <AlertDialog.Footer>
       <AlertDialog.Exit variant="ghost">Keep them</AlertDialog.Exit>
       <AlertDialog.Confirm
