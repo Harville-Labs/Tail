@@ -2,7 +2,7 @@
 
 Link your GitHub and GitLab accounts so that issues assigned to you in Tail are assigned to you there, and the reverse. Sync maps people only through accounts they have proved are theirs, or that an instance admin linked. It never matches people by email or name. Tail keeps only your username and, for GitHub, your account's id.
 
-Open **Linked accounts** in your settings (`/settings/account`). From the user menu, choose **Email alerts** or **API tokens**, then the **Linked accounts** tab. The page offers GitHub when the instance has a [GitHub App](../integrations/github.md), and each GitLab that a project's integration uses. With neither, there is nothing to link.
+Choose **Linked accounts** in the user menu (`/settings/account`). The page offers GitHub when the instance has a [GitHub App](../integrations/github.md), and each GitLab that a project's integration uses. With neither, there is nothing to link.
 
 ## Link your GitHub account
 

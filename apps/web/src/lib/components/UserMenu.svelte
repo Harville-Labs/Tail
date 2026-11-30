@@ -57,6 +57,7 @@ function choose(value: string) {
     <ChevronsUpDown size={14} class="shrink-0 text-foreground-muted" aria-hidden="true" />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content>
+    <DropdownMenu.Item href="/settings/account">Linked accounts</DropdownMenu.Item>
     <DropdownMenu.Item href="/settings/notifications">Email alerts</DropdownMenu.Item>
     <DropdownMenu.Item href="/settings/tokens">API tokens</DropdownMenu.Item>
     {#if user.isAdmin}
