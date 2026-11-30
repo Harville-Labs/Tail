@@ -1,13 +1,15 @@
 <script lang="ts">
-import { Button, Input } from '@sivir-ui/svelte';
+import { Button, toast } from '@sivir-ui/svelte';
 import { PROJECT_ROLES } from '@tail/domain';
 import { allowed } from '#lib/access.ts';
 import AutoSubmitSelect from '#lib/components/AutoSubmitSelect.svelte';
 import ConfirmAction from '#lib/components/ConfirmAction.svelte';
 import FormError from '#lib/components/FormError.svelte';
 import FormSelect from '#lib/components/FormSelect.svelte';
+import MemberPicker from '#lib/components/MemberPicker.svelte';
 import SettingsSection from '#lib/components/SettingsSection.svelte';
 import { formatDate } from '#lib/issues.ts';
+import type { MemberOption } from '#lib/member-options.ts';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '#lib/roles.ts';
 import { enhance } from '$app/forms';
 import type { ActionData, PageData } from './$types';
@@ -17,13 +19,8 @@ const manage = $derived(allowed(data.project.role, 'member.manage'));
 const roleOptions = PROJECT_ROLES.map((value) => ({ value, label: ROLE_LABELS[value] }));
 let role = $state('member');
 let adding = $state(false);
-const outcome = $derived(
-  form && 'invited' in form
-    ? `Invite sent to ${form.invited}.`
-    : form && 'added' in form
-      ? `Added ${form.added}.`
-      : '',
-);
+let picked = $state<MemberOption | null>(null);
+const invitedEmails = $derived(data.invites.map((invite) => invite.email));
 </script>
 
 <svelte:head><title>Members · {data.project.name} · Tail</title></svelte:head>
@@ -88,8 +85,8 @@ const outcome = $derived(
   <SettingsSection
     title="Add a member"
     description={data.mailEnabled
-      ? "If they don't have a Tail account yet, Tail emails them an invite link."
-      : 'They need a Tail account on this instance first.'}
+      ? 'Search people who have a Tail account, or type a full email to invite someone new.'
+      : 'Search people who have a Tail account on this instance.'}
   >
     <form
       method="POST"
@@ -97,20 +94,39 @@ const outcome = $derived(
       class="flex max-w-xl flex-col gap-4"
       use:enhance={() => {
         adding = true;
-        return async ({ update }) => {
+        const chosen = picked;
+        const roleLabel = ROLE_LABELS[role as keyof typeof ROLE_LABELS];
+        return async ({ result, update }) => {
           adding = false;
-          await update();
+          await update({ reset: false });
+          if (result.type !== 'success' || !chosen) return;
+          picked = null;
+          if (result.data && 'invited' in result.data) {
+            toast.success(`Invite sent to ${chosen.email}`, {
+              description: `They join as ${roleLabel} when they accept.`,
+            });
+          } else {
+            const who = chosen.kind === 'person' ? chosen.candidate.name : chosen.email;
+            toast.success(`Added ${who}`, { description: `${roleLabel} in ${data.project.name}.` });
+          }
         };
       }}
     >
       <FormError message={form?.message} />
-      <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">
-        <Input label="Email" name="email" type="email" required autocomplete="off" value={form?.values && "email" in form.values ? form.values.email : ''} />
+      <div class="grid items-start gap-4 sm:grid-cols-[1fr_12rem]">
+        <MemberPicker
+          url="/projects/{data.project.key}/settings/members/candidates"
+          name="email"
+          mailEnabled={data.mailEnabled}
+          {invitedEmails}
+          bind:picked
+        />
         <FormSelect label="Role" name="role" options={roleOptions} bind:value={role} />
       </div>
-      <div class="flex items-center gap-3">
-        <Button type="submit" loading={adding}>Add member</Button>
-        <span aria-live="polite" class="text-foreground-muted">{outcome}</span>
+      <div>
+        <Button type="submit" loading={adding} disabled={!picked}>
+          {picked?.kind === 'invite' ? 'Send invite' : 'Add member'}
+        </Button>
       </div>
     </form>
   </SettingsSection>
