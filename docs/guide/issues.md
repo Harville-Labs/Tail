@@ -22,6 +22,10 @@ When a synced issue closes on GitHub as **not planned** (or as a duplicate), Tai
 
 Each issue also has a priority (none, low, medium, high, urgent), a type (bug, feature, task, feedback), an assignee, labels, and optionally a milestone, a due date, and an estimate. Those three are covered in [Milestones and planning](milestones.md). A project that runs [cycles](cycles.md) also puts issues in a cycle.
 
+## Picking from long lists
+
+Any list of more than eight choices, such as labels, statuses, milestones, assignees, cycles, repositories, or the issues you can pick as a parent, has a search field. Type to narrow the list and see the matching letters in bold. Use ++up++ and ++down++ to move, ++enter++ to choose, and ++esc++ to close. The list scrolls and stays inside the window. Fields that take several choices, like **Labels**, show them as chips and count the extra ones as "+3"; open the field to change them.
+
 ## The issue list
 
 A project opens on its issue list, newest first. Filter by open or closed, status, priority, type, assignee, label, milestone, cycle, due date, text, or **Hierarchy** (issues with a parent, epics, or blocked issues), and sort by number or by due date. Filters live in the URL, so you can bookmark or share a filtered view. Save a set you use often as a [saved view](views.md). More issues load as you scroll.
@@ -34,7 +38,7 @@ Select issues on the issue list to change them together. Each row has a checkbox
 - With a row focused, ++x++ selects or deselects it and ++shift+x++ selects from the last issue you chose to it. ++esc++ clears the selection.
 - **Select all N loaded** selects the issues on the page so far. Then **Select all N matching** selects every issue the filters match, across pages. A bulk action changes at most 1,000 issues; above that, narrow the filters.
 
-The bar at the bottom shows how many are selected and sets **Status**, **Priority**, **Type**, **Assignee**, **Labels** (add or remove), **Milestone**, **Cycle** (when the project uses cycles), **Due date**, **Estimate**, or **Parent** on all of them. Owners also get **Delete**, which asks first, names the count, and lists what happens to the issues' synced copies ([Deleting an issue](#deleting-an-issue)).
+The bar at the bottom shows how many are selected and sets **Status**, **Priority**, **Type**, **Assignee**, **Add label** and **Remove label**, **Milestone**, **Cycle** (when the project uses cycles), **Due date**, **Estimate**, or **Parent** on all of them. Owners also get **Delete**, which asks first, names the count, and lists what happens to the issues' synced copies ([Deleting an issue](#deleting-an-issue)).
 
 A bulk action changes only the field you chose, whatever anyone else changed meanwhile. Each issue gets the same permission checks as a single edit: issues you may not change are left alone, and the result says so, like "Moved 23 issues to Done; 2 skipped: no permission". The result offers **Undo** for 10 seconds while the page is open. Undo puts back exactly the fields the action changed on exactly those issues, except a field someone changed again since. Deleting can't be undone.
 
@@ -80,7 +84,7 @@ With GitHub, parents sync as sub-issues and blockers as issue dependencies; with
 
 ## Choosing repositories
 
-When a project is connected to GitHub or GitLab, the new issue form lists each connected repository with a checkbox. The ones marked **Selected by default for new issues** in the integration settings start checked. Sync opens the issue in each checked repository; with none checked, it stays in Tail. An issue imported from a repository stays there and is not copied into the others.
+When a project is connected to GitHub or GitLab, the new issue form has a **Repositories** field that lists each connected repository. The ones marked **Selected by default for new issues** in the integration settings start chosen. Sync opens the issue in each chosen repository; with none chosen, it stays in Tail. An issue imported from a repository stays there and is not copied into the others.
 
 When an issue is in more than one repository, each copy's description ends with a line listing the other copies, so people on GitHub or GitLab can find them. Tail keeps that line up to date and leaves it out of the description you see in Tail. Details are in [GitHub](../integrations/github.md#several-repositories-in-one-project) and [GitLab](../integrations/gitlab.md#several-repositories-in-one-project).
 
