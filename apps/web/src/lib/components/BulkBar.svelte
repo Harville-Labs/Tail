@@ -1,7 +1,6 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
 import X from '@lucide/svelte/icons/x';
-import { AlertDialog, Button, DropdownMenu } from '@sivir-ui/svelte';
+import { AlertDialog, Button } from '@sivir-ui/svelte';
 import { type BulkChanges, cycleLabel, type ProjectStatus } from '@tail/domain';
 import type { ComponentProps } from 'svelte';
 import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
@@ -74,7 +73,7 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
 <div
   role="toolbar"
   aria-label="Bulk actions"
-  class="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] flex-wrap items-center gap-0.5 rounded-[var(--radius-lg)] bg-card px-3 py-2 shadow-[var(--elevation-3),inset_0_0_0_var(--border-size)_var(--color-border)]"
+  class="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-0.5 overflow-x-auto overscroll-x-contain [&>*]:shrink-0 rounded-[var(--radius-lg)] bg-card px-3 py-2 shadow-[var(--elevation-3),inset_0_0_0_var(--border-size)_var(--color-border)]"
 >
   <p class="mr-2 font-medium tabular-nums" aria-live="polite">{count} selected</p>
   <BulkMenu label="Status" options={statusOptions(statuses)} onpick={(status) => onapply({ status })} />
@@ -89,27 +88,8 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
     options={assignees}
     onpick={(v) => onapply({ assigneeId: v === 'none' ? null : (v as BulkChanges['assigneeId']) })}
   />
-  <DropdownMenu.Root>
-    <DropdownMenu.Trigger variant="ghost" size="sm" class="gap-1">
-      Labels
-      <ChevronDown size={14} aria-hidden="true" />
-    </DropdownMenu.Trigger>
-    <DropdownMenu.Content>
-      {#each [{ heading: 'Add', add: true }, { heading: 'Remove', add: false }] as group (group.heading)}
-        <DropdownMenu.Label>{group.heading}</DropdownMenu.Label>
-        {#each labelOptions as option (option.value)}
-          <DropdownMenu.Item
-            aria-label="{group.heading} {option.label}"
-            callback={() => onapply(group.add ? { addLabels: [option.value] } : { removeLabels: [option.value] })}
-          >
-            {option.label}
-          </DropdownMenu.Item>
-        {:else}
-          <DropdownMenu.Label>No labels in this project yet</DropdownMenu.Label>
-        {/each}
-      {/each}
-    </DropdownMenu.Content>
-  </DropdownMenu.Root>
+  <BulkMenu label="Add label" options={labelOptions} onpick={(v) => onapply({ addLabels: [v] })} />
+  <BulkMenu label="Remove label" options={labelOptions} onpick={(v) => onapply({ removeLabels: [v] })} />
   <BulkMenu
     label="Milestone"
     options={milestoneOptions}
@@ -129,7 +109,7 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
     <IssuePicker
       url={parentCandidates}
       placeholder="Parent"
-      triggerClass="w-28"
+      triggerClass="justify-center gap-1 text-[var(--color-button-foreground)]"
       bind:open={picking}
       onpick={(issue) => onapply({ parentId: issue.id as BulkChanges['parentId'] })}
     />

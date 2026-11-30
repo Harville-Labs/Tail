@@ -1,6 +1,7 @@
 <script lang="ts">
-import { Badge, Checkbox } from '@sivir-ui/svelte';
+import { Label } from '@sivir-ui/svelte';
 import type { RepositoryView } from '@tail/server';
+import MultiSelectField from './MultiSelectField.svelte';
 
 let { repositories }: { repositories: RepositoryView[] } = $props();
 
@@ -11,31 +12,21 @@ $effect.pre(() => {
 });
 
 const PROVIDERS = { github: 'GitHub', gitlab: 'GitLab' } as const;
+const options = $derived(
+  repositories.map((r) => ({ value: r.id, label: `${r.repo} (${PROVIDERS[r.provider]})` })),
+);
 </script>
 
 {#if repositories.length}
-  <fieldset class="flex flex-col gap-2" data-repository-picker>
-    <legend class="mb-1 font-medium">Repositories</legend>
+  <div class="flex min-w-0 flex-col gap-1.5" data-repository-picker>
+    <Label>Repositories</Label>
     <input type="hidden" name="repositoriesChosen" value="1" />
-    {#each repositories as repository (repository.id)}
-      <div class="flex items-center gap-2">
-        <Checkbox
-          label={repository.repo}
-          checked={chosen.includes(repository.id)}
-          onCheckedChange={(on) => {
-            chosen = on
-              ? [...chosen, repository.id]
-              : chosen.filter((id) => id !== repository.id);
-          }}
-        />
-        <Badge variant="outline">{PROVIDERS[repository.provider]}</Badge>
-      </div>
-    {/each}
+    <MultiSelectField label="Repositories" {options} bind:chosen none="Tail only" max={2} />
     {#each chosen as id (id)}
       <input type="hidden" name="repositories" value={id} />
     {/each}
     <p class="text-foreground-muted">
-      {chosen.length ? 'Sync opens the issue in each checked repository.' : 'The issue stays in Tail only.'}
+      {chosen.length ? 'Sync opens the issue in each chosen repository.' : 'The issue stays in Tail only.'}
     </p>
-  </fieldset>
+  </div>
 {/if}

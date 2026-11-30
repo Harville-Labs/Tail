@@ -1,5 +1,6 @@
 <script lang="ts">
-import { Label, Select } from '@sivir-ui/svelte';
+import { Label } from '@sivir-ui/svelte';
+import OptionSelect from './OptionSelect.svelte';
 
 let {
   label,
@@ -14,17 +15,8 @@ let {
 } = $props();
 </script>
 
-<div class="flex flex-col gap-1.5">
+<div class="flex min-w-0 flex-col gap-1.5">
   <Label>{label}</Label>
-  <Select.Root bind:value>
-    <Select.Trigger aria-label={label}>
-      <span class="min-w-0 truncate">{options.find((o) => o.value === value)?.label ?? ''}</span>
-    </Select.Trigger>
-    <Select.Content>
-      {#each options as option (option.value)}
-        <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-      {/each}
-    </Select.Content>
-  </Select.Root>
+  <OptionSelect {label} {options} bind:value />
   <input type="hidden" {name} {value} />
 </div>

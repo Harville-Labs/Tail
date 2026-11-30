@@ -5,7 +5,7 @@ import { prefersReducedMotion } from 'svelte/motion';
 import { fade } from 'svelte/transition';
 import { allowed } from '#lib/access.ts';
 import EmptyState from '#lib/components/EmptyState.svelte';
-import LabelChip from '#lib/components/LabelChip.svelte';
+import LabelChips from '#lib/components/LabelChips.svelte';
 import { formatDate, TYPE_LABELS } from '#lib/issues.ts';
 import { deserialize } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
@@ -77,7 +77,7 @@ async function decide(
               <span>{TYPE_LABELS[issue.type]}</span>
               <span>{issue.reporter?.name ?? issue.reporterEmail ?? 'Anonymous feedback'}</span>
               <span>{formatDate(issue.createdAt)}</span>
-              {#each issue.labels as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
+              <LabelChips labels={issue.labels} />
             </p>
           </div>
           {#if canTriage}

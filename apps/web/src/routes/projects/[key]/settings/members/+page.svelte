@@ -32,7 +32,7 @@ const invitedEmails = $derived(data.invites.map((invite) => invite.email));
   <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
     {#each data.members as member (member.userId)}
       <li class="flex flex-wrap items-center gap-3 px-4 py-2.5">
-        <div class="flex min-w-0 flex-1 basis-48 flex-col">
+        <div class="flex min-w-0 flex-1 basis-full flex-col sm:basis-48">
           <span class="truncate font-medium">{member.name}{member.userId === data.user?.id ? ' (you)' : ''}</span>
           <span class="truncate text-foreground-muted">{member.email}</span>
         </div>
@@ -62,7 +62,7 @@ const invitedEmails = $derived(data.invites.map((invite) => invite.email));
     <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
       {#each data.invites as invite (invite.id)}
         <li class="flex flex-wrap items-center gap-3 px-4 py-2.5" data-invite={invite.email}>
-          <div class="flex min-w-0 flex-1 basis-48 flex-col">
+          <div class="flex min-w-0 flex-1 basis-full flex-col sm:basis-48">
             <span class="truncate font-medium">{invite.email}</span>
             <span class="text-foreground-muted">{ROLE_LABELS[invite.role]} · {invite.expiresAt.getTime() < Date.now() ? 'expired' : 'expires'} {formatDate(invite.expiresAt)}</span>
           </div>

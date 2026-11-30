@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Combobox, Label } from '@sivir-ui/svelte';
 import { onMount } from 'svelte';
+import { MENU_SCROLL } from '#lib/menu-class.ts';
 import { type TimeZoneGroup, timeZoneGroups } from '#lib/time-zones.ts';
 
 let {
@@ -27,7 +28,7 @@ onMount(() => {
       aria-label={label}
       class="w-full"
     />
-    <Combobox.Content class="max-h-80">
+    <Combobox.Content class={MENU_SCROLL}>
       <Combobox.Results>
         {#each groups as group (group.region)}
           <div class="[&:not(:has([data-visible=true]))]:hidden">

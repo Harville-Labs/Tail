@@ -1,9 +1,9 @@
 <script lang="ts">
-import { Select } from '@sivir-ui/svelte';
 import type { Snippet } from 'svelte';
 import { toastFailure } from '#lib/toast-failure.ts';
 import { enhance } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
+import OptionSelect from './OptionSelect.svelte';
 
 let {
   action,
@@ -39,21 +39,15 @@ const longest = $derived(Math.max(...options.map((o) => o.label.length)));
 >
   {@render fields?.()}
   <input type="hidden" {name} value={current} />
-  <Select.Root
+  <OptionSelect
+    {label}
+    {options}
+    size="sm"
+    class="w-full"
     value={current}
-    onValueChange={(next) => {
-      if (next === current) return;
+    onchange={(next) => {
       current = next;
       queueMicrotask(() => form?.requestSubmit());
     }}
-  >
-    <Select.Trigger aria-label={label} size="sm" class="w-full">
-      <span class="min-w-0 truncate">{options.find((o) => o.value === current)?.label ?? ''}</span>
-    </Select.Trigger>
-    <Select.Content>
-      {#each options as option (option.value)}
-        <Select.Item value={option.value} label={option.label}>{option.label}</Select.Item>
-      {/each}
-    </Select.Content>
-  </Select.Root>
+  />
 </form>

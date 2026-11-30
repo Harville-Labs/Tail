@@ -3,7 +3,7 @@ import type { IssuePriority, StatusCategory } from '@tail/domain';
 import { formatDate } from '#lib/issues.ts';
 import HierarchyBadges from './HierarchyBadges.svelte';
 import IssuePlanning from './IssuePlanning.svelte';
-import LabelChip from './LabelChip.svelte';
+import LabelChips from './LabelChips.svelte';
 import PriorityIcon from './PriorityIcon.svelte';
 import StatusIcon from './StatusIcon.svelte';
 
@@ -51,7 +51,7 @@ let {
     <HierarchyBadges {issue} />
   </span>
   <span class="hidden shrink-0 gap-1 md:flex">
-    {#each issue.labels.slice(0, 3) as label (label.id)}<LabelChip name={label.name} color={label.color} />{/each}
+    <LabelChips labels={issue.labels} />
   </span>
   {#if issue.assignee}
     <span
