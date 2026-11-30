@@ -126,15 +126,17 @@ export const actions: Actions = {
     const token = formText(form, 'token').trim();
     const { services } = await runtime();
     try {
-      await services.integrations.update(actor, integrationId(form), {
+      const id = integrationId(form);
+      await services.integrations.update(actor, id, {
         pushNewIssues: formText(form, 'pushNewIssues') === 'on',
         status: formText(form, 'paused') === 'on' ? 'paused' : 'active',
         ...(token && { token }),
       });
+      if (!token) return { updated: true };
+      return { updated: true, webhook: await services.integrations.ensureWebhook(actor, id) };
     } catch (caught) {
       return failAction(caught, NO_VALUES);
     }
-    return { updated: true };
   },
 
   resume: async ({ locals, request, url }) => {
@@ -142,11 +144,12 @@ export const actions: Actions = {
     const form = await request.formData();
     const { services } = await runtime();
     try {
-      await services.integrations.resume(actor, integrationId(form));
+      const id = integrationId(form);
+      await services.integrations.resume(actor, id);
+      return { resumed: true, webhook: await services.integrations.ensureWebhook(actor, id) };
     } catch (caught) {
       return failAction(caught, NO_VALUES);
     }
-    return { resumed: true };
   },
 
   resync: async ({ locals, request, url }) => {

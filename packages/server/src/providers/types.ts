@@ -50,8 +50,8 @@ export type RelationsPatch = {
   blockedBy?: { add: IssueRef[]; remove: IssueRef[] };
 };
 
-/** What `ensureWebhook` did: added one, found one, or nothing because the provider routes them itself. */
-export type WebhookSetup = 'created' | 'exists' | 'managed';
+/** What `ensureWebhook` did: added one, turned on triggers an older one lacked, found one, or nothing because the provider routes them itself. */
+export type WebhookSetup = 'created' | 'updated' | 'exists' | 'managed';
 
 /** How the provider says a closed issue closed. GitHub only; GitLab has no close reason. */
 export type ProviderCloseReason = 'completed' | 'not_planned' | 'duplicate';

@@ -73,11 +73,24 @@ const chosenAccess = $derived(account?.projects.find((p) => p.path === gitlabPat
           Tail could not add the webhook ({form.webhook.failed}) Add it by hand with the steps under Webhook below.
         {:else if form.webhook.result === 'created'}
           Tail added its webhook on GitLab.
+        {:else if form.webhook.result === 'updated'}
+          The project already had Tail’s webhook, and Tail turned on the triggers it lacked.
         {:else}
           The project already had Tail’s webhook.
         {/if}
       </Alert.Description>
     </Alert.Root>
+  {/if}
+  {#if form && 'webhook' in form && form.webhook && !('created' in form)}
+    {#if 'failed' in form.webhook}
+      <Alert.Root variant="warning">
+        <Alert.Description>Tail could not check its webhook on GitLab ({form.webhook.failed}) Check its triggers by hand with the steps under Webhook below.</Alert.Description>
+      </Alert.Root>
+    {:else if form.webhook.result === 'updated' || form.webhook.result === 'created'}
+      <Alert.Root variant="success">
+        <Alert.Description>Tail {form.webhook.result === 'created' ? 'added its webhook' : 'turned on the webhook triggers it needs'} on GitLab.</Alert.Description>
+      </Alert.Root>
+    {/if}
   {/if}
   <FormError message={form && 'message' in form ? form.message : undefined} />
 
