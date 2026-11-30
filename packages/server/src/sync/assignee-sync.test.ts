@@ -65,8 +65,37 @@ async function setup(env: TestDb, options: { types?: readonly IssueType[] } = {}
   const shown = async () =>
     (await env.services.externalLinks.listForIssue(owner, created.id))[0]?.externalAssignees;
   const updates = () => fake.writes.filter((write) => write.kind === 'updateIssue').length;
+  /** Imports an issue opened on GitHub with no type and returns its Tail copy's id. */
+  const imported = async () => {
+    const opened = fake.open({ title: 'Opened on GitHub' });
+    await sync.pullIssue({
+      integrationId: integrationId as IntegrationId,
+      externalId: opened.externalId,
+    });
+    const [row] = await env.db
+      .select({ issueId: externalLinks.issueId })
+      .from(externalLinks)
+      .where(eq(externalLinks.externalId, opened.externalId));
+    if (!row?.issueId) throw new Error('The issue was not imported.');
+    const issueId = row.issueId;
+    return {
+      issue: () => env.services.issues.get(owner, issueId),
+      onGitHub: () => fake.issues.get(opened.externalId)?.fields,
+      pull: () =>
+        sync.pullIssue({
+          integrationId: integrationId as IntegrationId,
+          externalId: opened.externalId,
+        }),
+      update: async (patch: Record<string, unknown>) => {
+        const { version } = await env.services.issues.get(owner, issueId);
+        await env.services.issues.update(owner, issueId, { version, ...patch });
+        await drain();
+      },
+    };
+  };
   return {
     owner,
+    imported,
     alice,
     bob,
     fake,
@@ -184,6 +213,22 @@ describe.skipIf(!testDatabaseUrl)('issue type sync', () => {
     s.fake.edit('1', { type: 'feature' });
     await s.pull();
     expect((await s.issue()).type).toBe('feature');
+  });
+
+  test('an issue imported with no type keeps Tail’s default there, and a Tail type change is pushed', async () => {
+    const s = await setup(t());
+    const first = await s.imported();
+    expect((await first.issue()).type).toBe('task');
+    await first.update({ type: 'bug' });
+    expect(first.onGitHub()?.type).toBe('bug');
+
+    const second = await s.imported();
+    const before = s.updates();
+    await second.pull();
+    expect(second.onGitHub()?.type).toBeNull();
+    expect(s.updates()).toBe(before);
+    await second.update({ type: 'feature' });
+    expect(second.onGitHub()?.type).toBe('feature');
   });
 
   test('a Tail type the repository lacks is written as no type and never flip-flops', async () => {

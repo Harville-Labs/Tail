@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)('sync', () => {
     });
     expect(issue.source).toBe('gitlab');
     expect(issue.labels.map((l) => l.name)).toEqual(['bug']);
-    expect(link.baseSnapshot).toEqual(remote.fields);
+    expect(link.baseSnapshot).toEqual({ ...remote.fields, type: 'task' });
     const comments = await env.services.comments.list(s.owner, issue.id);
     expect(comments.map((c) => [c.body, c.externalAuthor])).toEqual([['Me too', 'octocat']]);
     expect(await jobsNamed(env, 'notify.issue')).toEqual([

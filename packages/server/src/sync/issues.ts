@@ -382,8 +382,23 @@ export async function syncRemoteIssue(
     },
     { link: { ...linkFor(env, remote), unmatchedAssignees: people?.unmatched ?? [] } },
   );
+  if (remote.fields.type === null) await agreeOnImportedType(env, issue);
   await syncComments(env, issue.id, remote.externalId);
   return true;
+}
+
+/**
+ * A provider issue with no type Tail knows gets Tail's default type, which stays in Tail: the
+ * base takes it, so the provider issue isn't given a type nobody chose, and a later Tail change
+ * of type reads as a change and is pushed. A base of no type would match any Tail type.
+ */
+async function agreeOnImportedType(env: SyncEnv, issue: IssueView): Promise<void> {
+  const link = await findLink(env, { issueId: issue.id });
+  if (!link) return;
+  await env.db
+    .update(externalLinks)
+    .set({ baseSnapshot: { ...(link.baseSnapshot as object), type: issue.type } })
+    .where(eq(externalLinks.id, link.id));
 }
 
 /** Pulls the issue a webhook named, or settles its link when the provider no longer has it. */
