@@ -31,12 +31,12 @@ const failure = $derived(resultHost ? undefined : result?.message);
 <svelte:head><title>Link your accounts · Tail</title></svelte:head>
 
 <div class="mx-auto flex w-full max-w-xl flex-col gap-6 py-6">
-  <header class="flex flex-col gap-2">
-    <h1 class="text-title font-semibold">Link your accounts</h1>
+  <header class="flex flex-col gap-1">
+    <h1 class="mb-1 text-title font-semibold">Link your accounts</h1>
     <p class="max-w-prose text-foreground-muted">
-      Issues assigned to you on GitHub or GitLab become yours in Tail, and the other way round.<br />
-      Your name shows correctly on both sides, and Tail keeps only your username.
+      Issues assigned to you on GitHub or GitLab become yours in Tail.
     </p>
+    <p class="max-w-prose text-foreground-muted">Your name shows correctly on both sides. Tail keeps only your username.</p>
   </header>
 
   {#if data.linked === 'github'}

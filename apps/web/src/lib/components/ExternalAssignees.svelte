@@ -40,13 +40,11 @@ const missing = $derived(unlinked.map((provider) => NAMES[provider]).join(' or '
 {#each hint as provider (provider)}
   <div class="grid grid-cols-[6rem_1fr] items-start gap-2" data-account-hint>
     <span></span>
-    <form method="POST" action="?/dismissAccountHint" use:enhance class="flex flex-wrap items-baseline gap-x-2 px-1 text-sm text-foreground-muted">
-      <a
-        class="text-primary underline-offset-2 hover:underline"
-        href={welcomeStepPath(page.url.pathname + page.url.search)}
-      >Link your {NAMES[provider]} account</a>
-      <span>to see if this is you.</span>
-      <button type="submit" class="underline-offset-2 hover:text-foreground hover:underline">Dismiss</button>
+    <form method="POST" action="?/dismissAccountHint" use:enhance class="px-1 text-foreground-muted">
+      <a class="text-primary underline-offset-2 hover:underline" href={welcomeStepPath(page.url.pathname + page.url.search)}
+        >Link your {NAMES[provider]} account</a
+      > to see if this is you.
+      <button type="submit" class="ml-1 underline underline-offset-2 hover:text-foreground">Dismiss</button>
     </form>
   </div>
 {/each}
