@@ -40,6 +40,11 @@ async function setup(env: TestDb, options: { types?: readonly IssueType[] } = {}
       baseUrl: GITHUB,
       login,
     });
+  const unlink = async (userId: typeof alice.userId) => {
+    for (const row of await env.services.accountLinks.listFor(owner, userId)) {
+      await env.services.accountLinks.remove(owner, row.id);
+    }
+  };
   const created = await env.services.issues.create(owner, project.id, { title: 'Crash' });
   await drain();
   const [remote] = fake.issues.values();
@@ -101,6 +106,7 @@ async function setup(env: TestDb, options: { types?: readonly IssueType[] } = {}
     fake,
     drain,
     link,
+    unlink,
     issue,
     update,
     pull,
@@ -158,6 +164,29 @@ describe.skipIf(!testDatabaseUrl)('assignee sync through linked accounts', () =>
     expect(await s.shown()).toEqual(['carol']);
     await s.update({ title: 'Crash on start' });
     expect(s.onGitHub()).toMatchObject({ title: 'Crash on start', assignees: ['carol'] });
+  });
+
+  test('after an account is unlinked, its login no longer maps to the person', async () => {
+    const s = await setup(t());
+    await s.link(s.bob.userId, 'bob');
+    await s.unlink(s.bob.userId);
+    s.fake.edit('1', { assignees: ['bob'] });
+    await s.pull();
+    expect((await s.issue()).assignee).toBeNull();
+    expect(await s.unmatched()).toEqual(['bob']);
+  });
+
+  test('unlinking the Tail assignee’s account leaves them assigned on GitHub', async () => {
+    const s = await setup(t());
+    await s.link(s.bob.userId, 'bob');
+    s.fake.edit('1', { assignees: ['bob'] });
+    await s.pull();
+    expect((await s.issue()).assignee?.id).toBe(s.bob.userId);
+
+    await s.unlink(s.bob.userId);
+    await s.update({ title: 'Crash on start' });
+    await s.pull();
+    expect(s.onGitHub()).toMatchObject({ title: 'Crash on start', assignees: ['bob'] });
   });
 
   test('a linked login of someone outside the project is not mapped', async () => {

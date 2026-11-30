@@ -1,4 +1,4 @@
-import type { AccountVerification, ProjectId, UserId } from '@tail/domain';
+import type { AccountLinkId, AccountVerification, ProjectId, UserId } from '@tail/domain';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '../db/client.ts';
 import {
@@ -141,4 +141,41 @@ export async function pushAffected(
   for (const issueId of ids) {
     if (issueId) await jobs.enqueue('sync.push-issue', { issueId }, { tx: db });
   }
+}
+
+/**
+ * Removes a user's link. The login stays on the provider issues assigned to them in Tail as a
+ * login Tail can't map, so the next push doesn't unassign them there.
+ */
+export async function removeAccountLink(
+  db: Transaction,
+  link: {
+    id: AccountLinkId;
+    userId: UserId;
+    provider: ProviderKind;
+    baseUrl: string;
+    login: string;
+  },
+): Promise<void> {
+  const assigned = db
+    .select({ id: externalLinks.id })
+    .from(externalLinks)
+    .innerJoin(issues, eq(issues.id, externalLinks.issueId))
+    .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
+    .where(
+      and(
+        eq(externalLinks.kind, 'issue'),
+        eq(integrations.provider, link.provider),
+        eq(integrations.baseUrl, link.baseUrl),
+        eq(issues.assigneeId, link.userId),
+        sql`not ${link.login} = any(${externalLinks.unmatchedAssignees})`,
+      ),
+    );
+  await db
+    .update(externalLinks)
+    .set({
+      unmatchedAssignees: sql`array_append(${externalLinks.unmatchedAssignees}, ${link.login})`,
+    })
+    .where(inArray(externalLinks.id, assigned));
+  await db.delete(accountLinks).where(eq(accountLinks.id, link.id));
 }

@@ -36,7 +36,7 @@ Tail keeps one assignee per issue. Other people assigned on GitHub or GitLab sho
 
 ## Unlink
 
-Choose **Unlink** next to the account and confirm. Sync stops mapping that account's assignments to you. Issues keep their assignees on both sides.
+Choose **Unlink** next to the account and confirm. Sync stops mapping that account's assignments to you. Issues keep their assignees on both sides: an issue assigned to you in Tail stays assigned to the account on GitHub or GitLab, and Tail lists the account as assigned there.
 
 ## Links set by instance admins
 

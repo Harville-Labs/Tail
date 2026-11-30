@@ -24,7 +24,7 @@ import {
 } from '../providers/account-verify.ts';
 import { ACCOUNT_ROUTES } from '../providers/github-app-manifest.ts';
 import { ProviderError, type ProviderKind } from '../providers/types.ts';
-import { saveAccountLink, webUrlOf } from './account-link-queries.ts';
+import { removeAccountLink, saveAccountLink, webUrlOf } from './account-link-queries.ts';
 import {
   authorize,
   issueProjectId,
@@ -182,14 +182,11 @@ export function accountLinkService(ctx: ServiceContext) {
     async remove(actor: Actor, linkId: AccountLinkId): Promise<void> {
       const user = requireUser(actor, 'unlink accounts');
       requireWriteScope(user, 'unlink accounts');
-      const [row] = await db
-        .select({ userId: accountLinks.userId })
-        .from(accountLinks)
-        .where(eq(accountLinks.id, linkId));
+      const [row] = await db.select().from(accountLinks).where(eq(accountLinks.id, linkId));
       if (!row || (row.userId !== user.userId && user.instanceRole !== 'admin')) {
         throw new NotFoundError('Linked account not found.');
       }
-      await db.delete(accountLinks).where(eq(accountLinks.id, linkId));
+      await db.transaction((tx) => removeAccountLink(tx, row));
     },
 
     /** Links a login to a user without proof, for an instance admin. */
