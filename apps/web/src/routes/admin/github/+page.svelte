@@ -2,6 +2,7 @@
 import { Alert, Badge, Button, Card } from '@sivir-ui/svelte';
 import ConfirmAction from '#lib/components/ConfirmAction.svelte';
 import FormError from '#lib/components/FormError.svelte';
+import GitHubAppChecklist from '#lib/components/GitHubAppChecklist.svelte';
 import GitHubAppForm from '#lib/components/GitHubAppForm.svelte';
 import PageHeader from '#lib/components/PageHeader.svelte';
 import { formatDate } from '#lib/issues.ts';
@@ -25,12 +26,15 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
   {/if}
   <FormError message={form && 'message' in form ? form.message : undefined} />
 
+  {#if data.checklist}
+    <GitHubAppChecklist checklist={data.checklist} />
+  {/if}
   {#if data.app}
     <Card.Root>
       <Card.Header>
         <div class="flex flex-wrap items-center gap-3">
           <Card.Title>{data.app.name}</Card.Title>
-          <Badge variant="success">Ready</Badge>
+          {#if data.checklist}<Badge variant="warning">Needs updating</Badge>{:else}<Badge variant="success">Ready</Badge>{/if}
         </div>
         <Card.Description>
           {data.app.slug}[bot] writes the issues and comments Tail sends ·

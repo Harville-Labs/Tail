@@ -48,6 +48,17 @@ export type InstallationInfo = {
 const Repository = z.object({ full_name: z.string(), private: z.boolean(), html_url: z.string() });
 export type InstallationRepository = { fullName: string; private: boolean; url: string };
 
+const AppInfo = z.object({
+  slug: z.string(),
+  owner: z.object({ login: z.string(), type: z.string() }).nullish(),
+  events: z.array(z.string()),
+});
+export type AppInfo = {
+  slug: string;
+  owner: { login: string; type: string } | null;
+  events: string[];
+};
+
 const HookConfig = z.object({ url: z.string().nullish() });
 const Delivery = z.object({ status_code: z.number().int(), delivered_at: z.string() });
 
@@ -229,6 +240,14 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
         .map((row) => parse(Repository, row))
         .map((row) => ({ fullName: row.full_name, private: row.private, url: row.html_url }))
         .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    },
+
+    /** The app as GitHub has it now: its owner and the webhook events it is subscribed to. */
+    async app(): Promise<AppInfo> {
+      const client = await asApp();
+      const { data } = await call(() => client.request('GET /app'));
+      const row = parse(AppInfo, data);
+      return { slug: row.slug, owner: row.owner ?? null, events: row.events };
     },
 
     /** Where the app sends webhooks, and how GitHub's latest delivery went. */

@@ -89,6 +89,7 @@ Each result has a short text summary and the same data as `structuredContent`. A
 | `mark_notifications_read`                   | anyone | Marks `ids`, every entry on an issue (`key`), or `all` read.                                                                          |
 | `archive_notifications`                     | anyone | Clears an issue's entries from your inbox until something new happens.                                                                |
 | `list_my_issues`                            | anyone | Issues `assigned` to you, `reported`, `subscribed`, or `recent`, across projects.                                                     |
+| `get_my_accounts`                           | anyone | Your linked GitHub and GitLab accounts, read-only.                                                                                    |
 
 ### Project settings, read-only
 
@@ -133,6 +134,7 @@ What a person can do in Tail, and where. "UI" means the web app only. Instance a
 | Create or revoke intake keys                                 | UI                                 | Excluded: a key lets anyone file issues; keep a person in the loop.      |
 | Email alert settings                                         | UI                                 | Excluded: account settings, like API tokens and passwords.               |
 | API tokens                                                   | UI                                 | Excluded: a token must not mint tokens.                                  |
+| See your linked accounts                                     | `GET /me/accounts`                 | `get_my_accounts`                                                        |
 | Link GitHub and GitLab accounts                              | UI                                 | Excluded: proving an account needs a browser sign-in or a status code.   |
 
 ## Example: plan a release with an agent

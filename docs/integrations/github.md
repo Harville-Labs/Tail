@@ -29,30 +29,38 @@ The app asks for:
 | Contents      | Read         | Importing issue templates                                                                                     |
 | Metadata      | Read         | Required by GitHub for every app. It also covers the **Label** event and reading the repository's issue types |
 
-It subscribes to the **Issues**, **Issue comment**, **Label**, **Milestone**, **Pull request**, **Sub-issues**, and **Issue dependencies** events. Its **Callback URL** is `<ORIGIN>/settings/account/github/callback`, where GitHub sends people back after they [link their GitHub account](../guide/linked-accounts.md). The app is private to the account that owns it. An app created by an earlier Tail may lack some of these; see [Updating an older app](#updating-an-older-app).
+It subscribes to the **Issues**, **Issue comment**, **Label**, **Milestone**, **Pull request**, **Sub-issues**, and **Issue dependencies** events. Its **Redirect URI** is `<ORIGIN>/settings/account/github/callback`, where GitHub sends people back after they [link their GitHub account](../guide/linked-accounts.md). The app is private to the account that owns it. An app created by an earlier Tail may lack some of these; see [Updating an older app](#updating-an-older-app).
 
 The app doesn't ask for **Administration**, so it can't be counted on to delete issues. See [Deleting and transferring issues](#deleting-and-transferring-issues).
 
 ### Updating an older app
 
-GitHub keeps the permissions, events, and callback URLs an app was created with, so an app created by an earlier Tail doesn't get new ones by itself. Sync keeps working; only the features that need them are affected:
+GitHub keeps the permissions, events, and redirect URIs an app was created with, and has no API for Tail to change them, so an app created by an earlier Tail doesn't get new ones by itself. Sync keeps working; only the features that need them are affected.
 
-| Missing                                          | Effect                                                                                                                                                                                                    |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Label** event                                  | Labels created, renamed, recolored, described, or deleted on GitHub reach Tail at the next 5-minute poll instead of within seconds. A change to an issue's labels still arrives at once.                  |
-| **Milestone** event                              | Milestones edited, closed, reopened, or deleted on GitHub reach Tail at the next 5-minute poll instead of within seconds.                                                                                 |
-| **Callback URL**                                 | **Link with GitHub** on [Linked accounts](../guide/linked-accounts.md) ends on a GitHub error about the redirect URI, and no account is linked. Assignees sync only for accounts an instance admin links. |
-| **Sub-issues** and **Issue dependencies** events | Sub-issue and dependency changes made on GitHub reach Tail at the next 5-minute poll or when someone opens the issue.                                                                                     |
-| **Contents** read permission                     | Importing issue templates fails with "GitHub refused to show the repository's files".                                                                                                                     |
+| Missing                                          | Effect                                                                                                                                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Label** event                                  | Labels created, renamed, recolored, described, or deleted on GitHub reach Tail at the next 5-minute poll instead of within seconds. A change to an issue's labels still arrives at once. |
+| **Milestone** event                              | Milestones edited, closed, reopened, or deleted on GitHub reach Tail at the next 5-minute poll instead of within seconds.                                                                |
+| **Redirect URI**                                 | GitHub refuses **Link with GitHub**, so Tail hides the button and tells people an admin must finish the app. Assignees sync only for accounts an instance admin links.                   |
+| **Sub-issues** and **Issue dependencies** events | Sub-issue and dependency changes made on GitHub reach Tail at the next 5-minute poll or when someone opens the issue.                                                                    |
+| **Contents** read permission                     | Importing issue templates fails with "GitHub refused to show the repository's files".                                                                                                    |
+
+Tail tells instance admins what is missing. **Instance admin → GitHub App** shows an **Update your GitHub App** checklist, and a project's **Settings → Integrations** links to it. The checklist shows each item as done or not:
+
+- **Redirect URI**, with the exact URI and a copy button. GitHub's settings don't say whether an app has it, so the item is done when the app was created by this version of Tail, when an admin presses **I've added it**, or as soon as anyone links a GitHub account, which proves it works.
+- **Webhook events**, naming the events GitHub reports the app lacks. Tail reads them from GitHub each time the page loads.
+- **Open the app's settings on GitHub**, a direct link to the page where both are changed.
+
+The checklist disappears once both items are done. An admin who opens **Link your accounts** while the redirect URI is missing sees the checklist there too.
 
 Full sync needs no new repository permission. **Issues** read and write covers labels, milestones, assignees, and issue types. **Metadata** read covers the **Label** event and the repository's list of issue types. To add the rest:
 
 1. On GitHub, open the app's settings. **Instance admin → GitHub App** links there.
-2. Under **General**, add `<ORIGIN>/settings/account/github/callback` as a **Callback URL**, with your Tail's `ORIGIN`. Save.
+2. Under **General → Identifying and authorizing users**, choose **Add Redirect URI** (formerly **Callback URL**) and add `<ORIGIN>/settings/account/github/callback`, with your Tail's `ORIGIN`. Save. Then press **I've added it** on the checklist in Tail.
 3. Under **Permissions & events → Subscribe to events**, tick **Label** and **Milestone**. Tick **Sub-issues** and **Issue dependencies** too if they are not ticked. Save.
 4. If **Contents** is not **Read-only** under **Repository permissions**, set it and save. A new permission needs each installation's consent: an owner of each account the app is installed on opens that account's **Settings → GitHub Apps → Configure** and accepts the new permissions from the banner there.
 
-Events and callback URLs need no consent, so steps 2 and 3 take effect at once.
+Events and redirect URIs need no consent, so steps 2 and 3 take effect at once.
 
 GitHub documents no GitHub App permission for its GraphQL `deleteIssue` mutation, which is the only way to delete an issue through the API. For people, GitHub lets only repository admins delete issues. Tail doesn't ask for **Administration**, and GitHub doesn't say whether it would help. Tail tries the deletion anyway. When GitHub refuses, Tail closes the issue as not planned with a comment saying it was deleted in Tail, remembers the refusal for that repository, and says so in the delete dialog from then on.
 
@@ -230,7 +238,7 @@ The integration's settings show its status and last error.
 - **Paused, "The Tail GitHub App was uninstalled", "suspended", or "lost access"**: see Webhooks above for the fix for each.
 - **Stopped, "GitHub refused the Tail GitHub App"**: the installation no longer grants Issues read and write on this repository. Fix it on GitHub, then press **Resume**.
 - **Deleted issues are closed on GitHub instead**: GitHub refused the app's `deleteIssue` request. This is expected; see [Deleting and transferring issues](#deleting-and-transferring-issues). Tail stops trying in that repository once refused.
-- **Link with GitHub ends on a GitHub error page**: the app has no Callback URL for Tail. Add it; see [Updating an older app](#updating-an-older-app).
+- **Link with GitHub ends on a GitHub error page**: the app has no Redirect URI for Tail, and someone pressed **I've added it** before adding it. Add it; see [Updating an older app](#updating-an-older-app).
 - **"GitHub refused to show pull requests"**: the installation has not accepted the Pull requests permission. Issues keep syncing; accept the permission on GitHub to link pull requests.
 - **"GitHub refused to show the repository's files"** when importing templates: the installation has not accepted the Contents permission. See [Updating an older app](#updating-an-older-app).
 - **Webhook deliveries fail with 401**: the webhook secret in the app's settings on GitHub was changed. Remove the app from Tail and create it again, or set the secret back.

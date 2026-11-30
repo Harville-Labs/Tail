@@ -1,7 +1,12 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
 import type { JobPayload } from '@tail/server';
-import { createUser, testDatabaseUrl, useTestDatabase } from '@tail/server/testing';
+import {
+  connectGitHubRepository,
+  createUser,
+  testDatabaseUrl,
+  useTestDatabase,
+} from '@tail/server/testing';
 import { handleMcpRequest } from './handler.ts';
 import { connect, setup, text, tokenFor, URL_ } from './testing.ts';
 
@@ -88,6 +93,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       delete_view: [false, true],
       list_notifications: [true, undefined],
       list_my_issues: [true, undefined],
+      get_my_accounts: [true, undefined],
       mark_notifications_read: [false, false],
       archive_notifications: [false, false],
       list_attachments: [true, undefined],
@@ -323,6 +329,7 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       'apply_view',
       'get_cycle_settings',
       'get_issue',
+      'get_my_accounts',
       'get_project',
       'get_report',
       'list_attachments',
@@ -393,5 +400,24 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
       arguments: { view: 'reported' },
     });
     expect(text(reported)).toBe('No issues match.');
+  });
+
+  test('get_my_accounts lists only the caller’s linked accounts', async () => {
+    const env = t();
+    const { owner } = await setup(env);
+    const client = await connect(env, await tokenFor(env, owner, ['read']));
+    const none = await client.callTool({ name: 'get_my_accounts', arguments: {} });
+    expect(text(none)).toStartWith('No linked accounts.');
+    const project = await env.services.projects.getByKey(owner, 'TAIL');
+    await connectGitHubRepository(env, project.id, 'acme/app');
+    const admin = await createUser(env.db, { instanceRole: 'admin' });
+    await env.services.accountLinks.setByAdmin(admin, {
+      userId: owner.userId,
+      provider: 'github',
+      baseUrl: 'https://api.github.com',
+      login: 'Owner-GH',
+    });
+    const linked = await client.callTool({ name: 'get_my_accounts', arguments: {} });
+    expect(text(linked)).toBe('github github.com @owner-gh (admin)');
   });
 });

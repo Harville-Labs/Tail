@@ -62,6 +62,7 @@ Create tokens on **API tokens** in your settings (your name, then **API tokens**
 | `GET /api/v1/notifications`                            | Your inbox, newest first (below).                                                                                     |
 | `POST /api/v1/notifications/read`                      | Mark inbox entries read (below).                                                                                      |
 | `GET /api/v1/me/issues`                                | Issues that concern you across your projects (below).                                                                 |
+| `GET /api/v1/me/accounts`                              | Your linked GitHub and GitLab accounts, read-only. Link them in the web app.                                          |
 | `POST /api/v1/intake`                                  | Public feedback intake (below).                                                                                       |
 | `GET /api/v1/openapi.json`                             | The OpenAPI document.                                                                                                 |
 

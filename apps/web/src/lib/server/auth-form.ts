@@ -1,11 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { APIError } from 'better-auth/api';
+import { welcomeNext, welcomePath } from '#lib/welcome.ts';
 import { formText } from './guards.ts';
 import { runtime } from './runtime.ts';
 
-export function safeNext(url: URL): string {
-  const next = url.searchParams.get('next') ?? '';
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/projects';
+/**
+ * Where a fresh sign-in lands: the welcome check, which asks to link accounts when that is due
+ * and otherwise goes straight on to `next`.
+ */
+export function afterSignIn(url: URL): string {
+  return welcomePath(welcomeNext(url));
 }
 
 type AuthValues = { email: string; name?: string };
@@ -26,7 +30,7 @@ export async function authAction(url: URL, values: AuthValues, call: () => Promi
   } catch (caught) {
     return authFailure(caught, values);
   }
-  redirect(303, safeNext(url));
+  redirect(303, afterSignIn(url));
 }
 
 /** Starts sign-in with the OIDC provider named in the form and sends the browser to it. */
@@ -39,11 +43,11 @@ export async function ssoAction(request: Request, url: URL) {
       values: { email: '', name: '' },
     });
   }
-  const next = safeNext(url);
+  const next = welcomeNext(url);
   const result = await auth.api.signInSocial({
     body: {
       provider,
-      callbackURL: next,
+      callbackURL: welcomePath(next),
       errorCallbackURL: `/sign-in?next=${encodeURIComponent(next)}`,
     },
     headers: request.headers,

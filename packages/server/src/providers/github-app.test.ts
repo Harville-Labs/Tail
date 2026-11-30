@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { createGitHubAppClient, TOKEN_REFRESH_MARGIN_MS } from './github-app.ts';
 import { fakeGitHubApp, testPrivateKey } from './github-app-fake.ts';
-import { appManifest, githubApiUrl, installUrl, manifestFormUrl } from './github-app-manifest.ts';
+import {
+  APP_EVENTS,
+  appManifest,
+  appSettingsUrl,
+  githubApiUrl,
+  installUrl,
+  manifestFormUrl,
+  missingEvents,
+} from './github-app-manifest.ts';
 
 describe('GitHub App manifest', () => {
   test('asks for issues write, pull requests and metadata read, the sync events, and the account-link callback', () => {
@@ -55,6 +63,43 @@ describe('GitHub App manifest', () => {
     ).toBe('https://ghe.example/settings/apps/new?state=s');
     expect(githubApiUrl('https://github.com')).toBe('https://api.github.com');
     expect(githubApiUrl('https://ghe.example/')).toBe('https://ghe.example/api/v3');
+  });
+
+  test('an app subscribed to every sync event is missing none', () => {
+    expect(missingEvents([...APP_EVENTS, 'push'])).toEqual([]);
+  });
+
+  test('an app registered before label and milestone sync is missing those two', () => {
+    expect(
+      missingEvents([
+        'issues',
+        'issue_comment',
+        'pull_request',
+        'sub_issues',
+        'issue_dependencies',
+      ]),
+    ).toEqual(['label', 'milestone']);
+  });
+
+  test('an app with no events is missing all of them, in manifest order', () => {
+    expect(missingEvents([])).toEqual([...APP_EVENTS]);
+  });
+
+  test('the app settings link follows the owner: an organization or a personal account', () => {
+    expect(
+      appSettingsUrl({
+        webUrl: 'https://github.com/',
+        slug: 'tail-x',
+        owner: { login: 'acme', type: 'Organization' },
+      }),
+    ).toBe('https://github.com/organizations/acme/settings/apps/tail-x');
+    expect(
+      appSettingsUrl({
+        webUrl: 'https://ghe.example',
+        slug: 'tail-x',
+        owner: { login: 'ada', type: 'User' },
+      }),
+    ).toBe('https://ghe.example/settings/apps/tail-x');
   });
 
   test('the install link carries the state to the app’s new installation page', () => {
@@ -127,5 +172,29 @@ describe('installation tokens', () => {
   test('with no app stored, every call says an admin must create one', async () => {
     const app = createGitHubAppClient({ fetch, load: async () => null });
     await expect(app.installationToken(1)).rejects.toMatchObject({ kind: 'auth' });
+  });
+});
+
+describe('reading the app', () => {
+  test('reads the owner and subscribed events with the app JWT', async () => {
+    const github = fakeGitHubApp();
+    github.setEvents(['issues', 'issue_comment']);
+    const app = createGitHubAppClient({
+      fetch: github.fetch,
+      load: async () => ({
+        apiUrl: 'https://api.github.com',
+        webUrl: 'https://github.com',
+        appId: github.appId,
+        slug: 'tail-example',
+        privateKey: testPrivateKey,
+        webhookSecret: 'secret',
+      }),
+    });
+    expect(await app.app()).toEqual({
+      slug: 'tail-example',
+      owner: { login: 'acme', type: 'Organization' },
+      events: ['issues', 'issue_comment'],
+    });
+    expect(github.calls.find((call) => call.path === '/app')?.authorization).toStartWith('bearer ');
   });
 });

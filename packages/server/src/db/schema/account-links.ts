@@ -1,5 +1,5 @@
 import type { AccountLinkId, UserId } from '@tail/domain';
-import { pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { user } from './auth.ts';
 import { createdAt, id } from './columns.ts';
 import { accountVerification, provider } from './enums.ts';
@@ -29,3 +29,17 @@ export const accountLinks = pgTable(
     unique('account_links_user_unique').on(t.userId, t.provider, t.baseUrl),
   ],
 );
+
+/**
+ * A user's answers to the link-your-accounts step. `dismissed_targets` holds the providers that
+ * were relevant when they pressed Skip for now, so a provider relevant only later asks again.
+ */
+export const accountPrompts = pgTable('account_prompts', {
+  userId: uuid('user_id')
+    .$type<UserId>()
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  dismissedTargets: text('dismissed_targets').array().notNull().default([]),
+  dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+  issueHintDismissedAt: timestamp('issue_hint_dismissed_at', { withTimezone: true }),
+});

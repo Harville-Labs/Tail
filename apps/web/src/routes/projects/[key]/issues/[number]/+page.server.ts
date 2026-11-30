@@ -29,6 +29,7 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     relations,
     deletePlan,
     unlinkedProviders,
+    accountHint,
   ] = await Promise.all([
     orHttpError(services.comments.list(actor, issue.id)),
     orHttpError(services.events.list(actor, issue.id)),
@@ -39,6 +40,7 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     orHttpError(services.relations.forIssue(actor, issue.id)),
     orHttpError(services.externalLinks.deletePlan(actor, issue.id)),
     orHttpError(services.accountLinks.unlinkedProviders(actor, issue.id)),
+    orHttpError(services.accountPrompt.issueHint(actor, issue.id)),
     services.externalLinks.requestPull(actor, issue.id),
   ]);
   return {
@@ -52,6 +54,7 @@ export const load: PageServerLoad = async ({ depends, locals, params, url }) => 
     relations,
     deletePlan,
     unlinkedProviders,
+    accountHint,
   };
 };
 
@@ -65,6 +68,12 @@ const PICK_AN_ISSUE = { message: 'Pick an issue from the list.', values: {} };
 const NO_COMMENT = { message: 'That comment is gone. Reload the page.', values: {} };
 
 export const actions: Actions = {
+  dismissAccountHint: async ({ locals, url }) => {
+    const actor = requireSession(locals, url);
+    const { services } = await runtime();
+    await orHttpError(services.accountPrompt.dismissIssueHint(actor));
+    return { accountHintDismissed: true };
+  },
   comment: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const body = formText(await request.formData(), 'body');

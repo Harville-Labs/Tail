@@ -1,5 +1,6 @@
 import { ImportScope, IntegrationId } from '@tail/domain';
 import { parseInput, ServiceError } from '@tail/server/services';
+import { openChecklist } from '#lib/server/account-link-actions.ts';
 import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
 import { runtime } from '#lib/server/runtime.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -25,6 +26,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
     ),
     app,
     isAdmin: actor.instanceRole === 'admin',
+    appNeedsUpdate:
+      app !== null &&
+      integrations.some((integration) => integration.provider === 'github') &&
+      (await orHttpError(openChecklist(locals))) !== null,
     installUrl: app ? await orHttpError(services.githubApp.installUrl(actor, project.id)) : null,
     installations: await Promise.all(
       installations.map(async (installation) => {

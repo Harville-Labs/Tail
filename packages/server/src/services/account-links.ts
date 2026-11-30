@@ -5,9 +5,10 @@ import {
   type AccountVerification,
   type Actor,
   type IssueId,
+  localPath,
   UserId,
 } from '@tail/domain';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { createSigner, deriveKey, randomToken } from '../crypto.ts';
 import {
@@ -22,7 +23,7 @@ import {
   githubUserFromCode,
   gitlabStatusMessage,
 } from '../providers/account-verify.ts';
-import { ACCOUNT_ROUTES } from '../providers/github-app-manifest.ts';
+import { accountRedirectUri } from '../providers/github-app-manifest.ts';
 import { ProviderError, type ProviderKind } from '../providers/types.ts';
 import { removeAccountLink, saveAccountLink, webUrlOf } from './account-link-queries.ts';
 import {
@@ -63,7 +64,13 @@ export type AccountLinkView = {
 export type LinkableProvider = { provider: ProviderKind; baseUrl: string; webUrl: string };
 
 const ProviderInput = z.enum(['github', 'gitlab']);
-const GitHubState = z.object({ userId: UserId, nonce: z.string() });
+/** Where GitHub's return lands when the link started without a return path. */
+export const LINKED_ACCOUNTS_PATH = '/settings/account';
+const GitHubState = z.object({
+  userId: UserId,
+  nonce: z.string(),
+  returnTo: z.string().default(LINKED_ACCOUNTS_PATH),
+});
 const GitLabState = z.object({
   userId: UserId,
   baseUrl: z.string(),
@@ -112,8 +119,7 @@ export function accountLinkService(ctx: ServiceContext) {
   const now = () => (ctx.now?.() ?? new Date()).getTime();
   const derived = (purpose: string, nonce: string) =>
     createHmac('sha256', key).update(`${purpose}\n${nonce}`).digest('base64url');
-  const callbackUrl = () =>
-    `${ctx.config.origin.replace(/\/+$/, '')}${ACCOUNT_ROUTES.githubCallback}`;
+  const callbackUrl = () => accountRedirectUri(ctx.config.origin);
 
   async function linkable(): Promise<LinkableProvider[]> {
     const [app] = await db
@@ -246,9 +252,13 @@ export function accountLinkService(ctx: ServiceContext) {
       return hints;
     },
 
-    /** Where to send the browser to sign in on GitHub, with a state that names the user. */
-    async githubLinkUrl(actor: Actor): Promise<string> {
+    /**
+     * Where to send the browser to sign in on GitHub, with a state that names the user and the
+     * Tail path to come back to.
+     */
+    async githubLinkUrl(actor: Actor, options: { returnTo?: string | null } = {}): Promise<string> {
       const user = requireUser(actor, 'link a GitHub account');
+      const returnTo = localPath(options.returnTo, LINKED_ACCOUNTS_PATH);
       const [app] = await db.select().from(githubApps);
       if (!app) throw new NotFoundError(NO_GITHUB_APP);
       const nonce = randomToken('', 16);
@@ -257,13 +267,24 @@ export function accountLinkService(ctx: ServiceContext) {
         webUrl: app.webUrl,
         clientId: app.clientId,
         redirectUri: callbackUrl(),
-        state: signer.sign('github', { userId: user.userId, nonce }, GITHUB_LINK_TTL_MS, now()),
+        state: signer.sign(
+          'github',
+          { userId: user.userId, nonce, returnTo },
+          GITHUB_LINK_TTL_MS,
+          now(),
+        ),
         challenge: createHash('sha256').update(verifier).digest('base64url'),
       });
     },
 
-    /** Takes GitHub's return: checks the state, reads who signed in, and links that login. */
-    async finishGitHub(actor: Actor, input: { code: string; state: string }): Promise<string> {
+    /**
+     * Takes GitHub's return: checks the state, reads who signed in, and links that login. GitHub
+     * only returns to a registered redirect URI, so a link also proves the app's is right.
+     */
+    async finishGitHub(
+      actor: Actor,
+      input: { code: string; state: string },
+    ): Promise<{ login: string; returnTo: string }> {
       const user = requireUser(actor, 'link a GitHub account');
       const state = signer.verify('github', input.state, GitHubState, now());
       if (!state || state.userId !== user.userId) {
@@ -291,7 +312,11 @@ export function accountLinkService(ctx: ServiceContext) {
         externalUserId: who.id,
         verifiedVia: 'github_oauth',
       });
-      return who.login.toLowerCase();
+      await db
+        .update(githubApps)
+        .set({ callbackConfirmedAt: new Date(now()) })
+        .where(and(eq(githubApps.id, app.id), isNull(githubApps.callbackConfirmedAt)));
+      return { login: who.login.toLowerCase(), returnTo: state.returnTo };
     },
 
     /** A code to put in your GitLab status, and the token that Verify sends back. */

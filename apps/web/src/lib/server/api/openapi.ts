@@ -10,6 +10,7 @@ import {
   UpdateCycleSettingsBody,
 } from './cycle-schemas.ts';
 import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
+import { accountPaths } from './openapi-accounts.ts';
 import { commentPaths } from './openapi-comments.ts';
 import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
 import { reportPaths } from './openapi-reports.ts';
@@ -143,6 +144,7 @@ export const paths = {
     },
   },
   ...viewPaths,
+  ...accountPaths,
   ...commentPaths,
   ...reportPaths,
 

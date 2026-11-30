@@ -1,4 +1,5 @@
 export * from './account-link.ts';
+export * from './account-prompt.ts';
 export * from './actor.ts';
 export * from './alerts.ts';
 export * from './assignee-sync.ts';

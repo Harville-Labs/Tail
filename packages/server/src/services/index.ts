@@ -1,4 +1,5 @@
 import { accountLinkService } from './account-links.ts';
+import { accountPromptService } from './account-prompt.ts';
 import { alertSettingsService } from './alert-settings.ts';
 import { apiTokenService } from './api-tokens.ts';
 import { attachmentService } from './attachments.ts';
@@ -10,6 +11,7 @@ import { cycleService } from './cycles.ts';
 import { eventService } from './events.ts';
 import { externalLinkService } from './external-links.ts';
 import { githubAppService } from './github-app.ts';
+import { githubAppChecklistService } from './github-app-checklist.ts';
 import { inboxService } from './inbox.ts';
 import { intakeKeyService } from './intake-keys.ts';
 import { integrationService } from './integrations.ts';
@@ -68,11 +70,13 @@ export function createServices(ctx: ServiceContext) {
     integrations,
     syncAudit: syncAuditService(ctx),
     githubApp,
+    githubAppChecklist: githubAppChecklistService(ctx),
     setup: setupService(ctx, { projects, integrations, githubApp }),
     repositories: repositoryService(ctx),
     signInMethods: signInMethodService(ctx),
     users: userService(ctx),
     accountLinks: accountLinkService(ctx),
+    accountPrompt: accountPromptService(ctx),
     chat: chatService(ctx),
     notificationChannels: notificationChannelService(ctx),
   };
@@ -81,6 +85,7 @@ export function createServices(ctx: ServiceContext) {
 export type Services = ReturnType<typeof createServices>;
 
 export * from './account-links.ts';
+export * from './account-prompt.ts';
 export * from './alert-settings.ts';
 export * from './api-tokens.ts';
 export * from './attachments.ts';
@@ -94,6 +99,7 @@ export * from './errors.ts';
 export * from './events.ts';
 export * from './external-links.ts';
 export * from './github-app.ts';
+export * from './github-app-checklist.ts';
 export * from './github-app-model.ts';
 export * from './inbox.ts';
 export * from './intake-keys.ts';

@@ -92,6 +92,40 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
       }),
   );
 
+  server.registerTool(
+    'get_my_accounts',
+    {
+      title: 'My linked accounts',
+      description:
+        'Lists your linked GitHub and GitLab accounts: provider, host, login, and how each was verified. Sync maps assignees through these. Linking happens in the web app.',
+      inputSchema: {},
+      annotations: READ,
+    },
+    () =>
+      respond(async () => {
+        const links = await services.accountLinks.listMine(actor);
+        const lines =
+          links.length === 0
+            ? ['No linked accounts. Link them in Settings → Linked accounts in the web app.']
+            : links.map(
+                (link) =>
+                  `${link.provider} ${new URL(link.webUrl).host} @${link.login} (${link.verifiedVia})`,
+              );
+        return {
+          text: lines.join('\n'),
+          data: {
+            accounts: links.map((link) => ({
+              provider: link.provider,
+              baseUrl: link.baseUrl,
+              webUrl: link.webUrl,
+              login: link.login,
+              verifiedVia: link.verifiedVia,
+            })),
+          },
+        };
+      }),
+  );
+
   if (!canWrite(ctx)) return;
 
   server.registerTool(
