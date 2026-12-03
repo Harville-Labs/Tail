@@ -1,7 +1,7 @@
 import {
   type ExternalAuthor,
   formatIssueKey,
-  type IntakeMeta,
+  type IntakeMetaEntry,
   type IssueId,
   type IssuePriority,
   type IssueType,
@@ -46,8 +46,8 @@ export type IssueView = {
   assignee: UserRef | null;
   reporter: UserRef | null;
   reporterEmail: string | null;
-  /** The `meta` a feedback form sent with the submission. */
-  intakeMeta: IntakeMeta | null;
+  /** The `meta` a feedback form sent with the submission, in the order it sent it. */
+  intakeMeta: IntakeMetaEntry[] | null;
   /** Who opened it on GitHub or GitLab, for an imported issue. */
   externalAuthor: ExternalAuthor | null;
   source: Source;

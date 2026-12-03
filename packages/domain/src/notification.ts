@@ -1,4 +1,10 @@
-import { type IntakeMeta, type IssueType, type Source, TYPE_LABELS } from './issue.ts';
+import {
+  type IntakeMetaEntry,
+  type IntakeMetaValue,
+  type IssueType,
+  type Source,
+  TYPE_LABELS,
+} from './issue.ts';
 import { formatDueDate } from './planning.ts';
 import type { StatusRef } from './status.ts';
 
@@ -10,7 +16,7 @@ export type NotificationIssue = {
   source: Source;
   milestone: { title: string } | null;
   dueDate: string | null;
-  intakeMeta: IntakeMeta | null;
+  intakeMeta: readonly IntakeMetaEntry[] | null;
 };
 
 /** A linked external record: an issue, or a pull or merge request, with its state if it has one. */
@@ -85,19 +91,22 @@ export function metaLabel(name: string): string {
   const words = name
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
-    .toLowerCase();
+    .toLowerCase()
+    .trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function metaFields(meta: IntakeMeta | null): { label: string; value: string }[] {
-  return Object.entries(meta ?? {})
-    .slice(0, META_FIELDS_SHOWN)
-    .map(([name, value]) => {
-      const text = value === null ? 'none' : String(value);
-      const clipped =
-        text.length > META_VALUE_CHARS ? `${text.slice(0, META_VALUE_CHARS - 1)}…` : text;
-      return { label: metaLabel(name), value: clipped };
-    });
+function metaText(value: IntakeMetaValue): string {
+  const text = value === null ? 'none' : String(value).trim();
+  return text.length > META_VALUE_CHARS ? `${text.slice(0, META_VALUE_CHARS - 1)}…` : text;
+}
+
+/** Discord refuses a whole message when any field's name or value is blank, so those are skipped. */
+function metaFields(meta: readonly IntakeMetaEntry[] | null): { label: string; value: string }[] {
+  return (meta ?? [])
+    .map(({ name, value }) => ({ label: metaLabel(name), value: metaText(value) }))
+    .filter((field) => field.label !== '' && field.value !== '')
+    .slice(0, META_FIELDS_SHOWN);
 }
 
 /** Renders the one message a channel shows for an issue, from the issue's current state. */

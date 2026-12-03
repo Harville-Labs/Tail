@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { type IntakeMeta, intakeMetaEntries } from './issue.ts';
 import { type NotificationInput, renderNotification } from './notification.ts';
 import { statusRef } from './testing.ts';
 
@@ -101,12 +102,12 @@ describe('renderNotification', () => {
 });
 
 describe('renderNotification intake meta', () => {
-  const withMeta = (intakeMeta: NotificationInput['issue']['intakeMeta']): NotificationInput => ({
+  const withMeta = (meta: IntakeMeta): NotificationInput => ({
     ...feedback,
-    issue: { ...feedback.issue, intakeMeta },
+    issue: { ...feedback.issue, intakeMeta: intakeMetaEntries(meta) },
   });
 
-  test('a feedback form’s meta follows the base fields, with readable labels', () => {
+  test('a feedback form’s meta follows the base fields in the form’s order, with readable labels', () => {
     const fields = renderNotification(
       withMeta({ page: '/checkout', verified: 'yes', recentPages: '/cart > /checkout' }),
     ).fields;
@@ -144,5 +145,11 @@ describe('renderNotification intake meta', () => {
       label: 'Page',
       value: 'none',
     });
+  });
+
+  test('a blank value or a punctuation-only name is skipped, so Discord never gets an empty field', () => {
+    const fields = renderNotification(withMeta({ page: '  ', _: 'x', '-': 'y', build: 42 })).fields;
+
+    expect(fields.slice(3)).toEqual([{ label: 'Build', value: '42' }]);
   });
 });

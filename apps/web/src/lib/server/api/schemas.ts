@@ -3,7 +3,7 @@ import {
   DueDate,
   Estimate,
   InboxReason,
-  IntakeMeta,
+  IntakeMetaEntry,
   IntegrationId,
   IssueId,
   IssuePriority,
@@ -160,8 +160,8 @@ export const Issue = z
     reporterEmail: z.string().nullable().meta({
       description: 'Set for intake issues, and shown only to callers who may triage.',
     }),
-    intakeMeta: IntakeMeta.nullable().meta({
-      description: 'The meta a feedback form sent with an intake issue, as the form sent it.',
+    intakeMeta: z.array(IntakeMetaEntry).nullable().meta({
+      description: 'The meta a feedback form sent with an intake issue, in the order it sent it.',
     }),
     externalAuthor: z
       .object({ name: z.string(), url: z.string().nullable() })
@@ -326,7 +326,7 @@ const MilestoneField = MilestoneInput.nullable()
   .optional()
   .meta({ description: 'A milestone title or id; null removes it.', example: 'v1.0' });
 
-export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true })
+export const CreateIssueBody = CreateIssueInput.omit({ reporterEmail: true, intakeMeta: true })
   .extend({
     milestone: MilestoneField,
     cycle: CycleField,

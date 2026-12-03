@@ -30,6 +30,7 @@ Create tokens on **API tokens** in your settings (your name, then **API tokens**
 | `GET /api/v1/projects/{key}/reports/{report}`          | A report's series, with units and a plain summary (below).                                                            |
 | `GET /api/v1/projects/{key}/templates`                 | The project's issue templates, in order (below). `?archived=true` adds archived ones.                                 |
 | `GET /api/v1/projects/{key}/members`                   | Members and their roles.                                                                                              |
+| `GET /api/v1/projects/{key}/member-candidates?q=`      | People with an account who aren't members, best match first (below). Owners, with a `write` token.                    |
 | `POST /api/v1/projects/{key}/issues/bulk`              | Change the same fields on many issues (below).                                                                        |
 | `POST /api/v1/bulk-actions/{id}/undo`                  | Undo a bulk edit you made in the last minute (below).                                                                 |
 | `GET /api/v1/projects/{key}/views`                     | Saved views you see on the list, or `?page=board` (below).                                                            |
@@ -62,6 +63,7 @@ Create tokens on **API tokens** in your settings (your name, then **API tokens**
 | `GET /api/v1/notifications`                            | Your inbox, newest first (below).                                                                                     |
 | `POST /api/v1/notifications/read`                      | Mark inbox entries read (below).                                                                                      |
 | `GET /api/v1/me/issues`                                | Issues that concern you across your projects (below).                                                                 |
+| `GET /api/v1/me/accounts`                              | Your linked GitHub and GitLab accounts, read-only. Link them in the web app.                                          |
 | `POST /api/v1/intake`                                  | Public feedback intake (below).                                                                                       |
 | `GET /api/v1/openapi.json`                             | The OpenAPI document.                                                                                                 |
 
@@ -230,6 +232,12 @@ Deleting an issue deletes its copies on GitHub and GitLab too. Where the provide
 
 A saved view has a `name`, a `page` (`list`, `board`, or `my-issues`), the page's filter `query` string, and `shared`. Sharing a view, and changing or deleting a shared one, needs the `view.manage_shared` permission (owners, maintainers, members). A `query` value the filters would ignore, like `priority=huge`, is refused with `422`; parameters Tail doesn't know are kept. See [Saved views](guide/views.md).
 
+### Member candidates
+
+`GET /api/v1/projects/{key}/member-candidates?q=ada%20lv` searches the people who have a Tail account and aren't members of the project, for adding one. It needs a role that may manage members (owners, and instance admins) and a token with the `write` scope, because it lists the instance's users.
+
+`q` is at most 100 characters. Each word must match the name or the email, ignoring case: as the start of the text, the start of a word, anywhere, or as letters in order with gaps, scored in that order. Without `q`, the answer is the most recently active people. Either way it holds at most 20 `candidates`, each with `id`, `name`, `email`, `image`, and `invited` (an invite to this project is pending for their email). Add one with their email through the web app. Searches are limited to 60 a minute per user (bursts up to 60); over the limit the answer is `429` with `Retry-After`.
+
 ### Concurrent edits
 
 Every issue has a `version`. `PATCH` needs the `version` you last read. If someone changed the issue since, the answer is `409` and nothing changes: read it again and reapply your change.
@@ -258,7 +266,7 @@ Every error has the same shape:
 | 413    | `payload_too_large`      | The body is over the limit.                                               |
 | 415    | `unsupported_media_type` | The body is not `application/json`.                                       |
 | 422    | `invalid`                | The input fails validation; `issues` lists the fields.                    |
-| 429    | `rate_limited`           | Too many intake submissions; wait `Retry-After` seconds.                  |
+| 429    | `rate_limited`           | Too many intake posts or member searches; wait `Retry-After` seconds.     |
 | 500    | `internal`               | A bug in Tail. The server log has the cause.                              |
 
 ## Intake
@@ -272,12 +280,12 @@ curl -X POST https://tail.example.com/api/v1/intake \
   -d '{"title":"Checkout is broken","body":"The pay button does nothing.","email":"ada@example.com","meta":{"page":"/cart"}}'
 ```
 
-| Field   | Required | Meaning                                                                                                                                                                                                           |
-| ------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title` | yes      | 1 to 256 characters.                                                                                                                                                                                              |
-| `body`  | yes      | The reporter's text.                                                                                                                                                                                              |
-| `email` | no       | Where to reach the reporter. Shown only to people who may triage, never logged.                                                                                                                                   |
-| `meta`  | no       | Up to 20 fields of strings (500 characters at most), numbers, or booleans, such as the page URL or app version. Shown as a table under the body, and as the first four fields of a Slack or Discord notification. |
+| Field   | Required | Meaning                                                                                                                                                                                                                                                                               |
+| ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title` | yes      | 1 to 256 characters.                                                                                                                                                                                                                                                                  |
+| `body`  | yes      | The reporter's text.                                                                                                                                                                                                                                                                  |
+| `email` | no       | Where to reach the reporter. Shown only to people who may triage, never logged.                                                                                                                                                                                                       |
+| `meta`  | no       | Up to 20 fields of strings (500 characters at most), numbers, or booleans, such as the page URL or app version. Shown as a table under the body, and the first four, in the order sent, as fields of Slack and Discord notifications and alert emails. Leave personal data out of it. |
 
 A submission becomes an issue of type `feedback` in the project's first `triage` status, with the key's default labels. The answer is `201 {"received": true}`; it does not reveal the issue key.
 

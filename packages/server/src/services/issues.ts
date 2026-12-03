@@ -4,9 +4,11 @@ import {
   applyTemplate,
   ExternalAuthor,
   IntakeMeta,
+  type IntakeMetaEntry,
   type IssueId,
   IssuePriority,
   IssueType,
+  intakeMetaEntries,
   isClosedCategory,
   LabelId,
   type ProjectId,
@@ -172,7 +174,7 @@ export function issueService(ctx: ServiceContext) {
             cycleId: cycle?.id ?? null,
             reporterId: actor.kind === 'user' ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
-            intakeMeta: data.intakeMeta ?? null,
+            intakeMeta: storedIntakeMeta(data.intakeMeta),
             externalAuthor: data.externalAuthor ?? null,
             source,
             templateId: data.templateId ?? null,
@@ -350,3 +352,8 @@ export async function deleteIssue(
 }
 
 export type IssueService = ReturnType<typeof issueService>;
+
+function storedIntakeMeta(meta: IntakeMeta | undefined): IntakeMetaEntry[] | null {
+  const entries = meta ? intakeMetaEntries(meta) : [];
+  return entries.length > 0 ? entries : null;
+}

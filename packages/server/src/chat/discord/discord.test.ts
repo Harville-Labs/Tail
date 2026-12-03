@@ -46,6 +46,32 @@ const message = renderNotification({
   ],
 });
 
+describe('Discord embed meta', () => {
+  test('escape meta names and values so they render as typed', () => {
+    const withMeta = renderNotification({
+      issue: {
+        key: 'SHOP-4',
+        title: 'Meta',
+        status: statusRef('Triage'),
+        type: 'feedback',
+        source: 'intake',
+        milestone: null,
+        dueDate: null,
+        intakeMeta: [{ name: '**bold**', value: '[link](https://evil.test)' }],
+      },
+      project: { key: 'SHOP', name: 'Shop' },
+      issueUrl: 'https://tail.example/projects/SHOP/issues/4',
+      links: [],
+    });
+    const field = notificationEmbed(withMeta).embeds[0]?.fields.at(-1);
+    expect(field).toEqual({
+      name: '\\*\\*bold\\*\\*',
+      value: '\\[link\\]\\(https://evil.test\\)',
+      inline: true,
+    });
+  });
+});
+
 describe('Discord webhook URLs', () => {
   test('accept Discord’s own hosts and store one canonical discord.com URL', () => {
     for (const host of ['discord.com', 'discordapp.com', 'canary.discord.com', 'ptb.discord.com']) {

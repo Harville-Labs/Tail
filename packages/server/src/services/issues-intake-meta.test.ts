@@ -28,7 +28,34 @@ describe.skipIf(!testDatabaseUrl)('intake meta on issues', () => {
     });
 
     const view = await services.issues.get(owner, created.id);
-    expect(view.intakeMeta).toEqual({ page: '/checkout', verified: 'no', recentPages: null });
+    expect(view.intakeMeta).toEqual([
+      { name: 'page', value: '/checkout' },
+      { name: 'verified', value: 'no' },
+      { name: 'recentPages', value: null },
+    ]);
+  });
+
+  test('meta keeps the order the form sent, which a jsonb object would not', async () => {
+    const { owner, services, project, intake } = await setup();
+
+    const created = await services.issues.create(intake.actor, project.id, {
+      title: 'Ordered',
+      intakeMeta: { page: '/checkout', signedIn: true, app: 'web', v: 3 },
+    });
+
+    const view = await services.issues.get(owner, created.id);
+    expect(view.intakeMeta?.map((entry) => entry.name)).toEqual(['page', 'signedIn', 'app', 'v']);
+  });
+
+  test('empty meta is stored as none', async () => {
+    const { owner, services, project, intake } = await setup();
+
+    const created = await services.issues.create(intake.actor, project.id, {
+      title: 'No meta',
+      intakeMeta: {},
+    });
+
+    expect((await services.issues.get(owner, created.id)).intakeMeta).toBeNull();
   });
 
   test('an issue without meta has none', async () => {

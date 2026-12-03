@@ -61,14 +61,23 @@ export const ExternalAuthor = z.object({
 });
 export type ExternalAuthor = z.infer<typeof ExternalAuthor>;
 
-/** The `meta` a feedback form sent with its submission, kept as the form sent it. */
+export const IntakeMetaValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
+export type IntakeMetaValue = z.infer<typeof IntakeMetaValue>;
+
+/** The `meta` a feedback form sends with a submission: up to 20 named values. */
 export const IntakeMeta = z
-  .record(
-    z.string().trim().min(1).max(64),
-    z.union([z.string().max(500), z.number(), z.boolean(), z.null()]),
-  )
+  .record(z.string().trim().min(1).max(64), IntakeMetaValue)
   .refine((meta) => Object.keys(meta).length <= 20, 'meta may have at most 20 fields');
 export type IntakeMeta = z.infer<typeof IntakeMeta>;
+
+/** One `meta` field as an issue stores it. Issues keep a list, because jsonb objects reorder keys. */
+export const IntakeMetaEntry = z.object({ name: z.string(), value: IntakeMetaValue });
+export type IntakeMetaEntry = z.infer<typeof IntakeMetaEntry>;
+
+/** The form's `meta` as a list, in the order the form sent it. */
+export function intakeMetaEntries(meta: IntakeMeta): IntakeMetaEntry[] {
+  return Object.entries(meta).map(([name, value]) => ({ name, value }));
+}
 
 export const ISSUE_EVENT_KINDS = [
   'issue.created',
