@@ -22,6 +22,7 @@ const message = renderNotification({
     source: 'intake',
     milestone: null,
     dueDate: null,
+    intakeMeta: null,
   },
   project: { key: 'SHOP', name: 'Shop' },
   issueUrl: 'https://tail.example/projects/SHOP/issues/3',

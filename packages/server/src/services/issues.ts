@@ -3,6 +3,7 @@ import {
   allows,
   applyTemplate,
   ExternalAuthor,
+  IntakeMeta,
   type IssueId,
   IssuePriority,
   IssueType,
@@ -67,6 +68,8 @@ export const CreateIssueInput = z.object({
   labelIds: z.array(LabelId).max(50).optional(),
   ...planningFields,
   reporterEmail: z.email().max(254).optional(),
+  /** The `meta` a feedback form sent; only the intake endpoint may set it. */
+  intakeMeta: IntakeMeta.optional(),
   externalAuthor: ExternalAuthor.optional(),
   /** Integration ids or `owner/name` paths; omitted means the repositories selected by default. */
   repositories: RepositoryRefs.optional(),
@@ -110,6 +113,9 @@ export function issueService(ctx: ServiceContext) {
       }
       if (given.reporterEmail !== undefined && actor.kind !== 'intake') {
         throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
+      }
+      if (given.intakeMeta !== undefined && actor.kind !== 'intake') {
+        throw new InvalidInputError('intakeMeta is only accepted from the intake endpoint.');
       }
       if (given.externalAuthor !== undefined && actor.kind !== 'sync') {
         throw new InvalidInputError('externalAuthor is only accepted from sync.');
@@ -166,6 +172,7 @@ export function issueService(ctx: ServiceContext) {
             cycleId: cycle?.id ?? null,
             reporterId: actor.kind === 'user' ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
+            intakeMeta: data.intakeMeta ?? null,
             externalAuthor: data.externalAuthor ?? null,
             source,
             templateId: data.templateId ?? null,

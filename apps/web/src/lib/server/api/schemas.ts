@@ -3,6 +3,7 @@ import {
   DueDate,
   Estimate,
   InboxReason,
+  IntakeMeta,
   IntegrationId,
   IssueId,
   IssuePriority,
@@ -37,8 +38,14 @@ import {
 import { z } from 'zod';
 import 'zod-openapi';
 import { CycleField, CycleQuery, CycleRef } from './cycle-schemas.ts';
+import { Timestamp } from './notification-schemas.ts';
 
-const Timestamp = z.iso.datetime();
+export {
+  MarkedRead,
+  MarkNotificationsReadBody,
+  Notification,
+  NotificationPage,
+} from './notification-schemas.ts';
 
 export const ErrorBody = z
   .object({
@@ -152,6 +159,9 @@ export const Issue = z
     reporter: UserRef.nullable(),
     reporterEmail: z.string().nullable().meta({
       description: 'Set for intake issues, and shown only to callers who may triage.',
+    }),
+    intakeMeta: IntakeMeta.nullable().meta({
+      description: 'The meta a feedback form sent with an intake issue, as the form sent it.',
     }),
     externalAuthor: z
       .object({ name: z.string(), url: z.string().nullable() })
@@ -310,43 +320,6 @@ export const TemplateList = z.object({
 });
 export const MilestoneList = z.object({
   milestones: z.array(Milestone).meta({ description: 'Open first, then by due date and title.' }),
-});
-
-export const Notification = z
-  .object({
-    id: NotificationId,
-    reason: InboxReason.meta({ description: 'Why you got it.' }),
-    readAt: Timestamp.nullable(),
-    createdAt: Timestamp,
-    actor: z.string().meta({ description: 'Who made the change, as a display name.' }),
-    summary: z.string().meta({
-      description: 'What happened, as a phrase after the actor’s name.',
-      example: 'assigned it to you',
-    }),
-    issue: z.object({
-      id: IssueId,
-      key: z.string().meta({ example: 'TAIL-12' }),
-      number: z.number().int(),
-      title: z.string(),
-      projectKey: z.string(),
-      projectName: z.string(),
-    }),
-  })
-  .meta({ id: 'Notification', description: 'One inbox entry: an issue event that concerns you.' });
-
-export const NotificationPage = z.object({
-  notifications: z.array(Notification),
-  nextCursor: NotificationId.nullable().meta({
-    description: 'Pass as `cursor` to get the next page; null on the last page.',
-  }),
-});
-
-export const MarkNotificationsReadBody = MarkInboxReadInput.meta({
-  id: 'MarkNotificationsRead',
-  description: 'Send exactly one of `ids`, `issueId`, or `all: true`.',
-});
-export const MarkedRead = z.object({
-  updated: z.number().int().meta({ description: 'How many unread entries are now read.' }),
 });
 
 const MilestoneField = MilestoneInput.nullable()

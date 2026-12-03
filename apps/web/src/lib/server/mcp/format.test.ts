@@ -18,6 +18,7 @@ const issue: IssueView = {
   assignee: null,
   reporter: null,
   reporterEmail: null,
+  intakeMeta: null,
   externalAuthor: null,
   source: 'github',
   version: 3,

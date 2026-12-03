@@ -5,6 +5,7 @@ import type {
   CycleId,
   ExternalAuthor,
   FieldDiff,
+  IntakeMeta,
   IssueEventId,
   IssueEventKind,
   IssueId,
@@ -73,6 +74,7 @@ export const issues = pgTable(
       .$type<UserId>()
       .references(() => user.id, { onDelete: 'set null' }),
     reporterEmail: text('reporter_email'),
+    intakeMeta: jsonb('intake_meta').$type<IntakeMeta>(),
     externalAuthor: jsonb('external_author').$type<ExternalAuthor>(),
     source: source('source').notNull(),
     templateId: uuid('template_id')
