@@ -83,6 +83,10 @@ describe.skipIf(!testDatabaseUrl)('POST /api/v1/intake', () => {
     expect(issue?.reporterEmail).toBe('ada@example.com');
     expect(issue?.labels.map((l) => l.name)).toEqual(['from-site']);
     expect(issue?.body).toContain('| page | /cart |');
+    expect(issue?.intakeMeta).toEqual([
+      { name: 'page', value: '/cart' },
+      { name: 'build', value: 42 },
+    ]);
   });
 
   test('an unlisted origin is refused without CORS headers and creates nothing', async () => {

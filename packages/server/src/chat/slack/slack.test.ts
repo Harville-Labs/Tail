@@ -34,6 +34,29 @@ const message = renderNotification({
 });
 
 describe('Slack blocks', () => {
+  test('escape meta names and values so a feedback form cannot mention anyone', () => {
+    const withMeta = renderNotification({
+      issue: {
+        key: 'SHOP-4',
+        title: 'Meta',
+        status: statusRef('Triage'),
+        type: 'feedback',
+        source: 'intake',
+        milestone: null,
+        dueDate: null,
+        intakeMeta: [{ name: '<!channel>', value: '<@U1> & <https://evil.test|reset>' }],
+      },
+      project: { key: 'SHOP', name: 'Shop' },
+      issueUrl: 'https://tail.example/projects/SHOP/issues/4',
+      links: [],
+    });
+    const all = JSON.stringify(notificationBlocks(withMeta).blocks);
+    expect(all).not.toContain('<!channel>');
+    expect(all).not.toContain('<@U1>');
+    expect(all).not.toContain('<https://evil.test');
+    expect(all).toContain('&lt;@U1&gt; &amp; &lt;https://evil.test|reset&gt;');
+  });
+
   test('escape user text so a title cannot mention anyone, and link Tail and GitHub', () => {
     const { text, blocks } = notificationBlocks(message);
     const all = JSON.stringify(blocks);

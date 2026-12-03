@@ -29,7 +29,7 @@ await fetch('https://tail.example.com/api/v1/intake', {
 });
 ```
 
-`title` and `body` are required. `email` is optional and is shown only to people who can triage; it never appears in emails or logs. `meta` holds up to 20 short fields, such as the page or app version, shown as a table under the description. Chat notifications show the first four as fields, so put the page first. Tail answers `201` and doesn't reveal the issue key.
+`title` and `body` are required. `email` is optional and is shown only to people who can triage; it never appears in emails or logs. `meta` holds up to 20 short fields, such as the page or app version, shown as a table under the description. Slack and Discord notifications and alert emails show the first four as fields, in the order you send them, so put the page first. Because meta travels that far, leave personal data such as email addresses out of it; send the reporter's address as `email`. Tail answers `201` and doesn't reveal the issue key.
 
 A complete form with no dependencies is in [`examples/feedback-form`](https://github.com/Harville-Labs/Tail/tree/main/examples/feedback-form). Copy it into your site and set its `data-tail-url` and `data-tail-key`.
 

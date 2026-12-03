@@ -35,7 +35,7 @@ function linkLines(message: NotificationMessage): string {
  */
 export function notificationEmbed(message: NotificationMessage) {
   const fields = message.fields.map((field) => ({
-    name: clip(field.label, TITLE_MAX),
+    name: clip(escapeDiscord(field.label), TITLE_MAX),
     value: clip(escapeDiscord(field.value), FIELD_MAX),
     inline: true,
   }));

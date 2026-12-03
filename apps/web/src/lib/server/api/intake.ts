@@ -1,4 +1,4 @@
-import type { IntakeKeyId } from '@tail/domain';
+import { type IntakeKeyId, IntakeMeta, type IntakeMetaValue } from '@tail/domain';
 import { CreateIssueInput, parseInput, type RateLimiter, type Services } from '@tail/server';
 import { z } from 'zod';
 import { ApiError, readJson, respond } from './http.ts';
@@ -6,8 +6,6 @@ import type { ApiRequest } from './resources.ts';
 
 export const INTAKE_BODY_LIMIT = 16 * 1024;
 export const INTAKE_KEY_HEADER = 'x-tail-intake-key';
-
-const MetaValue = z.union([z.string().max(500), z.number(), z.boolean(), z.null()]);
 
 export const IntakeBody = z
   .object({
@@ -19,14 +17,10 @@ export const IntakeBody = z
     email: CreateIssueInput.shape.reporterEmail.meta({
       description: 'Where to reach the reporter. Shown only to people who may triage.',
     }),
-    meta: z
-      .record(z.string().trim().min(1).max(64), MetaValue)
-      .refine((meta) => Object.keys(meta).length <= 20, 'meta may have at most 20 fields')
-      .optional()
-      .meta({
-        description:
-          'Up to 20 short fields, such as the page URL or app version. Shown as a table under the body, and as the first four fields of a Slack or Discord notification.',
-      }),
+    meta: IntakeMeta.optional().meta({
+      description:
+        'Up to 20 short fields, such as the page URL or app version. Shown as a table under the body, and as the first four fields of a Slack or Discord notification.',
+    }),
   })
   .meta({ id: 'IntakeSubmission' });
 
@@ -48,7 +42,7 @@ export function createIntakeLimits(limiter: RateLimiter): IntakeLimits {
 
 export type IntakeDeps = { services: Services; limits: IntakeLimits };
 
-function cell(value: z.infer<typeof MetaValue>): string {
+function cell(value: IntakeMetaValue): string {
   return String(value)
     .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
@@ -56,7 +50,7 @@ function cell(value: z.infer<typeof MetaValue>): string {
 }
 
 /** The issue body: the reporter's text, then `meta` as a two-column Markdown table. */
-export function renderIntakeBody(body: string, meta: Record<string, z.infer<typeof MetaValue>>) {
+export function renderIntakeBody(body: string, meta: IntakeMeta) {
   const rows = Object.entries(meta).map(([name, value]) => `| ${cell(name)} | ${cell(value)} |`);
   if (rows.length === 0) return body;
   return `${body}\n\n| Field | Value |\n| --- | --- |\n${rows.join('\n')}`;
