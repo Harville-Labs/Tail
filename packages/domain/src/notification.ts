@@ -1,4 +1,4 @@
-import { type IssueType, type Source, TYPE_LABELS } from './issue.ts';
+import { type IntakeMeta, type IssueType, type Source, TYPE_LABELS } from './issue.ts';
 import { formatDueDate } from './planning.ts';
 import type { StatusRef } from './status.ts';
 
@@ -10,6 +10,7 @@ export type NotificationIssue = {
   source: Source;
   milestone: { title: string } | null;
   dueDate: string | null;
+  intakeMeta: IntakeMeta | null;
 };
 
 /** A linked external record: an issue, or a pull or merge request, with its state if it has one. */
@@ -75,6 +76,30 @@ function linkLabel(link: NotificationLink): string {
 /** The issue fields `renderNotification` shows; a change to one must edit the posted message. */
 export const NOTIFIED_ISSUE_FIELDS = ['title', 'status', 'type', 'milestone', 'dueDate'] as const;
 
+/** Slack shows at most ten fields per message; the base fields take up to five of them. */
+const META_FIELDS_SHOWN = 4;
+const META_VALUE_CHARS = 100;
+
+/** `recentPages` reads as "Recent pages", and `page` as "Page". */
+export function metaLabel(name: string): string {
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function metaFields(meta: IntakeMeta | null): { label: string; value: string }[] {
+  return Object.entries(meta ?? {})
+    .slice(0, META_FIELDS_SHOWN)
+    .map(([name, value]) => {
+      const text = value === null ? 'none' : String(value);
+      const clipped =
+        text.length > META_VALUE_CHARS ? `${text.slice(0, META_VALUE_CHARS - 1)}…` : text;
+      return { label: metaLabel(name), value: clipped };
+    });
+}
+
 /** Renders the one message a channel shows for an issue, from the issue's current state. */
 export function renderNotification(input: NotificationInput): NotificationMessage {
   const { issue, project } = input;
@@ -91,6 +116,7 @@ export function renderNotification(input: NotificationInput): NotificationMessag
       { label: 'Reported', value: SOURCE_LABELS[issue.source] },
       ...(issue.milestone ? [{ label: 'Milestone', value: issue.milestone.title }] : []),
       ...(issue.dueDate ? [{ label: 'Due', value: formatDueDate(issue.dueDate) }] : []),
+      ...metaFields(issue.intakeMeta),
     ],
     links: input.links.map((link) => ({ label: linkLabel(link), url: link.externalUrl })),
     fallback: `${heading}: ${issue.key} ${issue.title}`,

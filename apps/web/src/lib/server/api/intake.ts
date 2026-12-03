@@ -25,7 +25,7 @@ export const IntakeBody = z
       .optional()
       .meta({
         description:
-          'Up to 20 short fields, such as the page URL or app version, shown as a table under the body.',
+          'Up to 20 short fields, such as the page URL or app version. Shown as a table under the body, and as the first four fields of a Slack or Discord notification.',
       }),
   })
   .meta({ id: 'IntakeSubmission' });
@@ -119,6 +119,7 @@ export async function intakeSubmit(req: ApiRequest, deps: IntakeDeps): Promise<R
       title: data.title,
       body: renderIntakeBody(data.body, data.meta ?? {}),
       ...(data.email !== undefined && { reporterEmail: data.email }),
+      ...(data.meta !== undefined && { intakeMeta: data.meta }),
     });
     return Response.json({ received: true }, { status: 201 });
   }).then((response) => {

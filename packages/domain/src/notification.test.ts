@@ -11,6 +11,7 @@ const feedback: NotificationInput = {
     source: 'intake',
     milestone: null,
     dueDate: null,
+    intakeMeta: null,
   },
   project: { key: 'TAIL', name: 'Shop' },
   issueUrl: 'https://tail.example/projects/TAIL/issues/12',
@@ -96,5 +97,52 @@ describe('renderNotification', () => {
       { label: 'Type', value: 'Bug' },
       { label: 'Reported', value: 'via Slack' },
     ]);
+  });
+});
+
+describe('renderNotification intake meta', () => {
+  const withMeta = (intakeMeta: NotificationInput['issue']['intakeMeta']): NotificationInput => ({
+    ...feedback,
+    issue: { ...feedback.issue, intakeMeta },
+  });
+
+  test('a feedback form’s meta follows the base fields, with readable labels', () => {
+    const fields = renderNotification(
+      withMeta({ page: '/checkout', verified: 'yes', recentPages: '/cart > /checkout' }),
+    ).fields;
+
+    expect(fields.slice(3)).toEqual([
+      { label: 'Page', value: '/checkout' },
+      { label: 'Verified', value: 'yes' },
+      { label: 'Recent pages', value: '/cart > /checkout' },
+    ]);
+  });
+
+  test('meta shows at most four fields, so Slack stays within ten per message', () => {
+    const meta = { a: '1', b: '2', c: '3', d: '4', e: '5' };
+
+    expect(renderNotification(withMeta(meta)).fields.map((field) => field.label)).toEqual([
+      'Status',
+      'Type',
+      'Reported',
+      'A',
+      'B',
+      'C',
+      'D',
+    ]);
+  });
+
+  test('a long meta value is cut to 100 characters with an ellipsis', () => {
+    const field = renderNotification(withMeta({ page: 'x'.repeat(300) })).fields[3];
+
+    expect(field?.value).toHaveLength(100);
+    expect(field?.value.endsWith('…')).toBe(true);
+  });
+
+  test('a null meta value is shown as none', () => {
+    expect(renderNotification(withMeta({ page: null })).fields.at(-1)).toEqual({
+      label: 'Page',
+      value: 'none',
+    });
   });
 });

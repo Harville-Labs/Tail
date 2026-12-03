@@ -1,6 +1,7 @@
 import {
   type ExternalAuthor,
   formatIssueKey,
+  type IntakeMeta,
   type IssueId,
   type IssuePriority,
   type IssueType,
@@ -45,6 +46,8 @@ export type IssueView = {
   assignee: UserRef | null;
   reporter: UserRef | null;
   reporterEmail: string | null;
+  /** The `meta` a feedback form sent with the submission. */
+  intakeMeta: IntakeMeta | null;
   /** Who opened it on GitHub or GitLab, for an imported issue. */
   externalAuthor: ExternalAuthor | null;
   source: Source;
@@ -182,6 +185,7 @@ export async function loadIssueViews(
       assignee: ref(issue.assigneeId, assigneeName),
       reporter: ref(issue.reporterId, reporterName),
       reporterEmail: options.showReporterEmail ? issue.reporterEmail : null,
+      intakeMeta: issue.intakeMeta,
       externalAuthor: issue.externalAuthor,
       source: issue.source,
       version: issue.version,

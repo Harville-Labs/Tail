@@ -61,6 +61,15 @@ export const ExternalAuthor = z.object({
 });
 export type ExternalAuthor = z.infer<typeof ExternalAuthor>;
 
+/** The `meta` a feedback form sent with its submission, kept as the form sent it. */
+export const IntakeMeta = z
+  .record(
+    z.string().trim().min(1).max(64),
+    z.union([z.string().max(500), z.number(), z.boolean(), z.null()]),
+  )
+  .refine((meta) => Object.keys(meta).length <= 20, 'meta may have at most 20 fields');
+export type IntakeMeta = z.infer<typeof IntakeMeta>;
+
 export const ISSUE_EVENT_KINDS = [
   'issue.created',
   'issue.updated',
