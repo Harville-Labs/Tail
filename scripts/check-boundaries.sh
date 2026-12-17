@@ -32,6 +32,8 @@ forbid "packages/server sends HTTP through an injected fetch so tests can replay
   '(^|[^.[:alnum:]_])fetch\(' '^$' 'packages/server/src' ':!*.test.ts'
 forbid "Don't render HTML strings in apps/web. Render Markdown through Sivir's components, which sanitize links and images." \
   '\{@html|innerHTML' '^$' 'apps/web/src'
+forbid "Import app code as #lib/...ts (the imports field in apps/web/package.json), not \$lib." \
+  "from '\\\$lib" '^$' 'apps/web/src'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
