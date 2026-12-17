@@ -25,6 +25,9 @@ forbid "apps/web reads and writes data only through packages/server/src/services
   "from '(drizzle-orm|postgres|@tail/server/db)" '^$' 'apps/web/src' ':!*.test.ts'
 forbid "Record issue events with recordActivity() from services/activity.ts inside the change's transaction. It also queues chat notifications and inbox and email alerts." \
   'insert\((schema\.)?issueEvents\)' '^$' 'packages' 'apps' ':!packages/server/src/services/activity.ts'
+forbid "Sync logic must not branch on the provider. Put the difference behind IssueProvider in packages/server/src/providers." \
+  "'(github|gitlab)'" '^$' 'packages/server/src/sync' ':!*.test.ts' ':!packages/server/src/sync/chaos' \
+  ':!packages/server/src/sync/fake-*.ts' ':!packages/server/src/sync/github-app-webhook.ts' ':!packages/server/src/sync/index.ts'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
