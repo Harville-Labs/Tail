@@ -23,6 +23,8 @@ forbid "packages/server must not import SvelteKit. Keep framework code in apps/w
   "from '(@sveltejs/|\\\$app/|\\\$env/)" '^$' 'packages/server'
 forbid "apps/web reads and writes data only through packages/server/src/services. Add or extend a service instead of querying the database." \
   "from '(drizzle-orm|postgres|@tail/server/db)" '^$' 'apps/web/src' ':!*.test.ts'
+forbid "Record issue events with recordActivity() from services/activity.ts inside the change's transaction. It also queues chat notifications and inbox and email alerts." \
+  'insert\((schema\.)?issueEvents\)' '^$' 'packages' 'apps' ':!packages/server/src/services/activity.ts'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
