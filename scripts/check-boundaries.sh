@@ -30,6 +30,8 @@ forbid "Sync logic must not branch on the provider. Put the difference behind Is
   ':!packages/server/src/sync/fake-*.ts' ':!packages/server/src/sync/github-app-webhook.ts' ':!packages/server/src/sync/index.ts'
 forbid "packages/server sends HTTP through an injected fetch so tests can replay recorded responses. Take fetch as a parameter instead of calling the global." \
   '(^|[^.[:alnum:]_])fetch\(' '^$' 'packages/server/src' ':!*.test.ts'
+forbid "Don't render HTML strings in apps/web. Render Markdown through Sivir's components, which sanitize links and images." \
+  '\{@html|innerHTML' '^$' 'apps/web/src'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
