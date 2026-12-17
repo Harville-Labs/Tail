@@ -18,3 +18,4 @@ export TEST_DATABASE_URL TEST_S3_ENDPOINT
 scripts/check-code.sh
 scripts/check-file-length.sh
 scripts/check-boundaries.sh
+scripts/check-migrations.sh
