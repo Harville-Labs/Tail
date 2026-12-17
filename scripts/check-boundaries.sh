@@ -21,6 +21,8 @@ forbid "packages/domain is pure: it imports only zod and its own files. Move I/O
   "(from|import) '[^.]" "'(zod|bun:test)'" 'packages/domain/src'
 forbid "packages/server must not import SvelteKit. Keep framework code in apps/web and pass plain values to services." \
   "from '(@sveltejs/|\\\$app/|\\\$env/)" '^$' 'packages/server'
+forbid "apps/web reads and writes data only through packages/server/src/services. Add or extend a service instead of querying the database." \
+  "from '(drizzle-orm|postgres|@tail/server/db)" '^$' 'apps/web/src' ':!*.test.ts'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
