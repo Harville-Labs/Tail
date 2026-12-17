@@ -19,6 +19,8 @@ forbid() {
 
 forbid "packages/domain is pure: it imports only zod and its own files. Move I/O and other dependencies to packages/server." \
   "(from|import) '[^.]" "'(zod|bun:test)'" 'packages/domain/src'
+forbid "packages/server must not import SvelteKit. Keep framework code in apps/web and pass plain values to services." \
+  "from '(@sveltejs/|\\\$app/|\\\$env/)" '^$' 'packages/server'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
