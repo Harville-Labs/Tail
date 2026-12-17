@@ -28,6 +28,8 @@ forbid "Record issue events with recordActivity() from services/activity.ts insi
 forbid "Sync logic must not branch on the provider. Put the difference behind IssueProvider in packages/server/src/providers." \
   "'(github|gitlab)'" '^$' 'packages/server/src/sync' ':!*.test.ts' ':!packages/server/src/sync/chaos' \
   ':!packages/server/src/sync/fake-*.ts' ':!packages/server/src/sync/github-app-webhook.ts' ':!packages/server/src/sync/index.ts'
+forbid "packages/server sends HTTP through an injected fetch so tests can replay recorded responses. Take fetch as a parameter instead of calling the global." \
+  '(^|[^.[:alnum:]_])fetch\(' '^$' 'packages/server/src' ':!*.test.ts'
 
 [ "$failed" = 0 ] && echo "boundaries ok"
 exit "$failed"
