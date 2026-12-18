@@ -7,7 +7,7 @@ export class WorkerCrash extends Error {
   override name = 'WorkerCrash';
 }
 
-export type Faults = {
+type Faults = {
   /** Every call fails as if the provider could not be reached. */
   down: boolean;
   /** Chance that a call fails with HTTP 502. */
@@ -20,9 +20,9 @@ export type Faults = {
   interleaveRate: number;
 };
 
-export type WebhookDelivery = { issue: string; comment?: string; pull_request?: string };
+type WebhookDelivery = { issue: string; comment?: string; pull_request?: string };
 
-export const HEALTHY: Faults = {
+const HEALTHY: Faults = {
   down: false,
   errorRate: 0,
   rateLimitedCalls: 0,

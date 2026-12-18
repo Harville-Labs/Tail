@@ -14,7 +14,7 @@ export type ApiErrorCode =
   | 'rate_limited'
   | 'internal';
 
-export type ErrorIssue = { path: string; message: string };
+type ErrorIssue = { path: string; message: string };
 
 /** An error the API answers with its own status and code, for failures that happen before a service runs. */
 export class ApiError extends Error {

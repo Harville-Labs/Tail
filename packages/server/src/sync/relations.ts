@@ -179,7 +179,7 @@ export async function remoteRelations(
 }
 
 /** What the provider needs to change to match the merge, or null when nothing. */
-export function relationsPatch(
+function relationsPatch(
   remote: ExternalIssue,
   current: Partial<SyncedRelations>,
   merged: RelationMergeResult,

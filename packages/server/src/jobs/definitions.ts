@@ -130,7 +130,7 @@ export const QUEUE_OPTIONS: Partial<Record<JobName, typeof MAIL_RETRIES>> = {
   'bulk-action.fan-out': { ...MAIL_RETRIES, retryDelay: 5 },
 };
 
-export function isJobName(name: string): name is JobName {
+function isJobName(name: string): name is JobName {
   return Object.hasOwn(JOBS, name);
 }
 

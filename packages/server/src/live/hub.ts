@@ -17,7 +17,7 @@ export type LiveFeedHandlers = {
 };
 export type LiveFeed = { close(): Promise<void> };
 
-export type LiveSubscriber = { send(message: LiveMessage): void; end(): void };
+type LiveSubscriber = { send(message: LiveMessage): void; end(): void };
 
 export type LiveHubOptions = {
   listen(handlers: LiveFeedHandlers): Promise<LiveFeed>;

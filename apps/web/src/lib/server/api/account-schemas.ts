@@ -2,7 +2,7 @@ import { AccountLinkId, AccountVerification } from '@tail/domain';
 import { z } from 'zod';
 import 'zod-openapi';
 
-export const LinkedAccount = z
+const LinkedAccount = z
   .object({
     id: AccountLinkId,
     provider: z.enum(['github', 'gitlab']),

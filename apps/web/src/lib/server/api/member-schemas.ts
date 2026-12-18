@@ -9,7 +9,7 @@ export const MemberCandidatesQuery = z.object({
   }),
 });
 
-export const MemberCandidate = z
+const MemberCandidate = z
   .object({
     id: UserId,
     name: z.string(),

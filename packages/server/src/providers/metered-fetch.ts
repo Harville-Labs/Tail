@@ -150,5 +150,3 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
     counts: (token: string): RequestCounts => ({ ...countsFor(fingerprint(`token ${token}`)) }),
   };
 }
-
-export type MeteredFetch = ReturnType<typeof meteredFetch>;

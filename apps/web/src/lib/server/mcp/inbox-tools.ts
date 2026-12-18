@@ -11,10 +11,7 @@ function entryLine(entry: InboxEntryView): string {
   return `${unread}${entry.issue.key} ${entry.issue.title}: ${entry.actor} ${entry.summary} (${entry.reason}, ${entry.createdAt.toISOString()})`;
 }
 
-export function notificationsOutput(
-  entries: InboxEntryView[],
-  nextCursor: string | null,
-): ToolOutput {
+function notificationsOutput(entries: InboxEntryView[], nextCursor: string | null): ToolOutput {
   const lines = entries.length === 0 ? ['Your inbox is empty.'] : entries.map(entryLine);
   if (nextCursor !== null) lines.push(`More entries. Pass cursor ${nextCursor} for the next page.`);
   return {
@@ -35,7 +32,7 @@ export function notificationsOutput(
   };
 }
 
-export function myIssuesOutput(issues: IssueView[], nextCursor: string | null): ToolOutput {
+function myIssuesOutput(issues: IssueView[], nextCursor: string | null): ToolOutput {
   const lines = issues.length === 0 ? ['No issues match.'] : issues.map(issueLine);
   if (nextCursor !== null)
     lines.push(`More issues match. Pass cursor ${nextCursor} for the next page.`);

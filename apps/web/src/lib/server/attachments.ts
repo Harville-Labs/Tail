@@ -34,7 +34,7 @@ export function chooseRange(size: number, header: string | null): RangeChoice {
  * may not be second-guessed, the document is sandboxed with no scripts, and anything but an image
  * or a video downloads instead of rendering.
  */
-export function attachmentHeaders(attachment: AttachmentView): Headers {
+function attachmentHeaders(attachment: AttachmentView): Headers {
   return new Headers({
     'content-type': attachment.contentType,
     'content-disposition': contentDisposition(attachment.filename, {

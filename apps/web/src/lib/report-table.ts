@@ -1,7 +1,7 @@
 import { CATEGORY_LABELS, ISSUE_TYPES, STATUS_CATEGORIES, TYPE_LABELS } from '@tail/domain';
 import type { Report } from '@tail/server';
 
-export type Cell = string | number | null;
+type Cell = string | number | null;
 
 /** One chart's data as rows, for its table view, its CSV, and the MCP tool's text. */
 export type ReportTable = { title: string; columns: string[]; rows: Cell[][] };

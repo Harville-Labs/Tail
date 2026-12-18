@@ -11,7 +11,7 @@ export const GITHUB_APP_ROUTES = {
 } as const;
 
 /** Where GitHub sends a user back after they sign in to link their account. */
-export const ACCOUNT_ROUTES = { githubCallback: '/settings/account/github/callback' } as const;
+const ACCOUNT_ROUTES = { githubCallback: '/settings/account/github/callback' } as const;
 
 /** The redirect URI the app must have for account links, on Tail's origin. */
 export const accountRedirectUri = (origin: string) =>
