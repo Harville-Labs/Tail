@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { gitlabApi } from './gitlab-api.ts';
 import { ProviderError } from './types.ts';
 
-/** GitLab's role access levels. */
 const GITLAB_ROLES = {
   10: 'Guest',
   15: 'Planner',
@@ -12,7 +11,6 @@ const GITLAB_ROLES = {
   50: 'Owner',
 } as const;
 
-/** Editing issues, labels, and state needs Planner; adding and checking the webhook, Maintainer. */
 const GITLAB_SYNC_LEVEL = 15;
 
 const User = z.object({ username: z.string(), name: z.string() });
