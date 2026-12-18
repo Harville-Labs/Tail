@@ -8,7 +8,7 @@ export type CommentFields = z.infer<typeof CommentFields>;
 const COMMENT_EQUALITY: FieldEquality<CommentFields> = { body: sameValue };
 
 /**
- * Three-way merge of a linked comment against the base its link stores (ADR 0002). When both
+ * Three-way merge of a linked comment against the base its link stores. When both
  * sides edited it, the later edit wins, and Tail wins an exact tie.
  */
 export function mergeComment(

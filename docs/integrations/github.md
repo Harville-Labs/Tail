@@ -1,6 +1,6 @@
 # GitHub
 
-One integration links one Tail project to one GitHub repository. A team can keep working in GitHub while others use Tail: issues, comments, labels, milestones, assignees, issue types, parents, blockers, and deletions sync both ways. A few fields stay in Tail because GitHub has nowhere to keep them. [What syncs](#what-syncs) lists every field. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitHub repository. A team can keep working in GitHub while others use Tail: issues, comments, labels, milestones, assignees, issue types, parents, blockers, and deletions sync both ways. A few fields stay in Tail because GitHub has nowhere to keep them. [What syncs](#what-syncs) lists every field.
 
 Tail connects to GitHub through a GitHub App that belongs to your Tail instance. An instance admin creates the app once; after that, project owners and maintainers add it to the GitHub accounts and organizations whose repositories they want to sync. Tail never asks for a personal access token.
 

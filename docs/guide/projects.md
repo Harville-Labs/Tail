@@ -34,7 +34,7 @@ From most to least access:
 
 Deleting an issue or a comment in a synced project deletes its copies on GitHub and GitLab too, and the confirm dialog lists each copy and what will happen to it. Nobody edits another person's comment.
 
-Roles apply everywhere: the web app, the [API](../api.md), [MCP](../mcp.md), and chat commands. An API token can be read-only, which limits it to reading whatever the role allows. The full permission table is in [Architecture](../architecture.md#roles).
+Roles apply everywhere: the web app, the [API](../api.md), [MCP](../mcp.md), and chat commands. An API token can be read-only, which limits it to reading whatever the role allows.
 
 ### Instance admins
 

@@ -2,7 +2,7 @@
 
 Tail works with Discord in two independent ways:
 
-- **Channel notifications.** Tail posts a message to a Discord channel through the channel's webhook when an issue arrives. Each issue gets one message per channel, and Tail edits that message as the issue changes. When feedback from a website form is synced to GitHub or GitLab, the same message gains a link to that issue. How this works is in [ADR 0003](../adr/0003-chat-notifications-render-from-state.md). Notifications need no Discord application.
+- **Channel notifications.** Tail posts a message to a Discord channel through the channel's webhook when an issue arrives. Each issue gets one message per channel, and Tail edits that message as the issue changes. When feedback from a website form is synced to GitHub or GitLab, the same message gains a link to that issue. Notifications need no Discord application.
 - **The `/tail` slash command.** People file Tail issues from Discord as their own Tail account. This needs a Discord application that you create, so Discord only ever talks to your Tail server.
 
 ## Add a notification channel

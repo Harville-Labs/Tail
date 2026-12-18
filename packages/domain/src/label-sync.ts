@@ -29,7 +29,7 @@ const LABEL_EQUALITY: FieldEquality<LabelFields> = {
 const EPOCH = new Date(0);
 
 /**
- * Three-way merge of a label's fields against the base its link stores (ADR 0002). Providers keep
+ * Three-way merge of a label's fields against the base its link stores. Providers keep
  * no update time for labels, so Tail wins a field both sides changed.
  */
 export function mergeLabel(

@@ -1,6 +1,6 @@
 # Single sign-on with OIDC
 
-Tail signs people in with any OpenID Connect provider: Keycloak, Authentik, Okta, Entra ID, Google, Auth0, Zitadel, Dex, and others. You can configure several at once. Sign-in runs through better-auth's generic OAuth plugin with discovery, PKCE, and ID token signature checks ([ADR 0004](../adr/0004-oidc-sign-in-and-api-keys-on-better-auth.md)).
+Tail signs people in with any OpenID Connect provider: Keycloak, Authentik, Okta, Entra ID, Google, Auth0, Zitadel, Dex, and others. You can configure several at once. Sign-in runs through better-auth's generic OAuth plugin with discovery, PKCE, and ID token signature checks.
 
 The Keycloak steps below were tested end to end against Keycloak 26. The other providers follow their vendors' documented OIDC setup and have not been run against Tail yet.
 

@@ -12,5 +12,4 @@ Closes #
 - [ ] Tests cover the change
 - [ ] Docs updated in this PR (README, docs/, config reference, as relevant)
 - [ ] CHANGELOG entry for user-visible changes
-- [ ] No invariant in AGENTS.md changed, or an ADR is included
 - [ ] New dependencies are justified above

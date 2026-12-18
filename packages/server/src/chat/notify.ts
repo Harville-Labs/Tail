@@ -35,7 +35,7 @@ export function notifyLeaseKey(channelId: NotificationChannelId, issueId: IssueI
 }
 
 /**
- * The `notify.issue` job (ADR 0003). Renders the issue's current state, edits each channel's
+ * The `notify.issue` job. Renders the issue's current state, edits each channel's
  * existing message, and posts a new one only to channels subscribed to `event`. Without an
  * event it only edits.
  */

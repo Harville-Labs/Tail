@@ -1,6 +1,6 @@
 # Slack
 
-Tail's Slack app lets people file Tail issues from Slack, and posts a message to a channel when an issue arrives. Each issue gets one message per channel, and Tail edits that message as the issue changes. When feedback from a website form is synced to GitHub or GitLab, the same message gains a link to that issue. How this works is in [ADR 0003](../adr/0003-chat-notifications-render-from-state.md).
+Tail's Slack app lets people file Tail issues from Slack, and posts a message to a channel when an issue arrives. Each issue gets one message per channel, and Tail edits that message as the issue changes. When feedback from a website form is synced to GitHub or GitLab, the same message gains a link to that issue.
 
 You create your own Slack app from the manifest in this repository, so Slack only ever talks to your Tail server.
 

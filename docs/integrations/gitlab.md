@@ -1,6 +1,6 @@
 # GitLab
 
-One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. A team can keep working in GitLab while others use Tail: issues, comments, labels, milestones, due dates, weight, assignees, deletions, and on Premium and Ultimate blocking links sync both ways. A few fields stay in Tail because GitLab's API has nowhere to keep them. [What syncs](#what-syncs) lists every field. How the merge works is in [ADR 0002](../adr/0002-sync-by-three-way-merge.md).
+One integration links one Tail project to one GitLab project, on gitlab.com or on a self-managed GitLab. A team can keep working in GitLab while others use Tail: issues, comments, labels, milestones, due dates, weight, assignees, deletions, and on Premium and Ultimate blocking links sync both ways. A few fields stay in Tail because GitLab's API has nowhere to keep them. [What syncs](#what-syncs) lists every field.
 
 Tail never copies anything private out of GitLab. It skips confidential issues, internal notes, and system notes (the "changed the title" and "added label" lines GitLab writes itself).
 
