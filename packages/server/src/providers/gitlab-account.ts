@@ -3,7 +3,7 @@ import { gitlabApi } from './gitlab-api.ts';
 import { ProviderError } from './types.ts';
 
 /** GitLab's role access levels. */
-export const GITLAB_ROLES = {
+const GITLAB_ROLES = {
   10: 'Guest',
   15: 'Planner',
   20: 'Reporter',
@@ -13,8 +13,7 @@ export const GITLAB_ROLES = {
 } as const;
 
 /** Editing issues, labels, and state needs Planner; adding and checking the webhook, Maintainer. */
-export const GITLAB_SYNC_LEVEL = 15;
-export const GITLAB_WEBHOOK_LEVEL = 40;
+const GITLAB_SYNC_LEVEL = 15;
 
 const User = z.object({ username: z.string(), name: z.string() });
 const Access = z.object({ access_level: z.number().int() }).nullish();
@@ -25,7 +24,7 @@ const Project = z.object({
   permissions: z.object({ project_access: Access, group_access: Access }).nullish(),
 });
 
-export type GitLabProject = {
+type GitLabProject = {
   path: string;
   name: string;
   url: string;
@@ -35,7 +34,7 @@ export type GitLabProject = {
 
 export type GitLabAccount = { username: string; name: string; projects: GitLabProject[] };
 
-export const roleName = (level: number) =>
+const roleName = (level: number) =>
   GITLAB_ROLES[level as keyof typeof GITLAB_ROLES] ?? `level ${level}`;
 
 function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {

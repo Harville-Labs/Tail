@@ -152,5 +152,3 @@ export function userService(ctx: ServiceContext) {
     },
   };
 }
-
-export type UserService = ReturnType<typeof userService>;
