@@ -95,7 +95,7 @@ const ERROR_HINTS: Partial<Record<ServiceErrorCode, string>> = {
 };
 
 /** A ServiceError as a tool error the model can act on: a labeled message and the error code. */
-export function toolError(error: ServiceError): CallToolResult {
+function toolError(error: ServiceError): CallToolResult {
   const hint = ERROR_HINTS[error.code];
   return {
     isError: true,

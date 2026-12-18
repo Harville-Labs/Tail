@@ -10,7 +10,7 @@ export const REPORT_DESCRIPTIONS: Record<ReportName, string> = {
 };
 
 /** Query keys a report page keeps in its URL. */
-export const REPORT_QUERY_KEYS = [
+const REPORT_QUERY_KEYS = [
   'from',
   'to',
   'label',

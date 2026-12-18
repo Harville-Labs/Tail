@@ -33,7 +33,7 @@ export type { SyncDeps } from './context.ts';
 export type WebhookOutcome = 'queued' | 'ignored' | 'unauthorized' | 'not_found';
 
 /** How long a deletion waits before it looks again at an integration that is not syncing. */
-export const DELETE_WAIT_MS = 15 * 60_000;
+const DELETE_WAIT_MS = 15 * 60_000;
 
 const stopsSync = (error: unknown) =>
   error instanceof ProviderError &&

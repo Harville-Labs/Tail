@@ -5,7 +5,7 @@ import { rememberRefused } from './carried.ts';
 import type { SyncEnv } from './context.ts';
 
 /** The comment left on a provider issue Tail closed because it could not delete it. */
-export function refusedDeleteComment(env: SyncEnv): string {
+function refusedDeleteComment(env: SyncEnv): string {
   const name = PROVIDER_LABELS[env.integration.provider];
   return `This issue was deleted in Tail. ${name} did not let Tail delete it, so Tail closed it instead.`;
 }

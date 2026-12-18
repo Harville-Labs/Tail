@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The SSE endpoint that streams issue changes the signed-in user may see. */
-export const LIVE_PATH = '/live';
+const LIVE_PATH = '/live';
 
 const Change = z.object({
   projectId: z.string(),

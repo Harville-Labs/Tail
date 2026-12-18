@@ -1,4 +1,4 @@
-export type TimeZoneChoice = { value: string; label: string };
+type TimeZoneChoice = { value: string; label: string };
 export type TimeZoneGroup = { region: string; zones: TimeZoneChoice[] };
 
 /** `GMT-6`, `GMT+5:30`, or `GMT` as `UTC−6`, `UTC+5:30`, or `UTC`, with a real minus sign. */

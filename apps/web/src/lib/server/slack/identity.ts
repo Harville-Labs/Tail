@@ -13,7 +13,7 @@ export type SlackIdentity =
   | { kind: 'linked'; actor: UserActor; workspace: ChatWorkspace }
   | { kind: 'message'; text: string };
 
-export const NOT_INSTALLED =
+const NOT_INSTALLED =
   'Tail is not connected to this Slack workspace yet. A project maintainer can connect it from the project’s notification settings in Tail.';
 
 /** The Slack user's name and confirmed email, each null when Slack won't say. */
