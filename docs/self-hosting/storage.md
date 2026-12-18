@@ -1,6 +1,6 @@
 # Attachment storage
 
-People attach screenshots, GIFs, videos, and files to issues and comments. Postgres keeps their metadata; the files themselves live in one of two places, set by `STORAGE_DRIVER`. [ADR 0005](../adr/0005-attachment-blob-storage.md) explains the design.
+People attach screenshots, GIFs, videos, and files to issues and comments. Postgres keeps their metadata; the files themselves live in one of two places, set by `STORAGE_DRIVER`.
 
 | Driver                 | Where files go             | Good for                                                     |
 | ---------------------- | -------------------------- | ------------------------------------------------------------ |

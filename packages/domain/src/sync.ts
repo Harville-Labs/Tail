@@ -118,7 +118,7 @@ const sameType = (a: IssueType | null | undefined, b: IssueType | null | undefin
   a === b || a === null || b === null;
 
 /**
- * Three-way merge of one record, field by field (ADR 0002). A field changed on one side takes
+ * Three-way merge of one record, field by field. A field changed on one side takes
  * that side's value; a field changed on both sides to different values takes the side with the
  * later `updatedAt`, and Tail wins an exact tie. A field missing from the remote is one the
  * provider doesn't carry: Tail keeps its value, nothing is sent, and it is never a conflict.

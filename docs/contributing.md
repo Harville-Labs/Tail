@@ -1,6 +1,6 @@
 # Contributing
 
-Tail is a Bun workspace: a SvelteKit web app, a job worker, a pure domain package, and a server package with the database schema and services. [Architecture](architecture.md) explains how the pieces fit, and the [decision records](adr/0001-stack-and-layout.md) explain why. The repository's [`AGENTS.md`](https://github.com/Harville-Labs/Tail/blob/main/AGENTS.md) lists the rules every change keeps, such as calling services for every read and write and never hand-editing migrations.
+Tail is a Bun workspace: a SvelteKit web app, a job worker, a pure domain package, and a server package with the database schema and services. The repository's [`AGENTS.md`](https://github.com/Harville-Labs/Tail/blob/main/AGENTS.md) lists the rules every change keeps, such as calling services for every read and write and never hand-editing migrations.
 
 ## Run it from source
 

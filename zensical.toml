@@ -48,18 +48,6 @@ nav = [
   { "Contributing" = [
     "contributing.md",
     "releasing.md",
-    "architecture.md",
-    { "Decisions" = [
-      "adr/0001-stack-and-layout.md",
-      "adr/0002-sync-by-three-way-merge.md",
-      "adr/0003-chat-notifications-render-from-state.md",
-      "adr/0004-oidc-sign-in-and-api-keys-on-better-auth.md",
-      "adr/0005-attachment-blob-storage.md",
-      "adr/0006-form-origin-check-in-hooks.md",
-      "adr/0007-github-through-a-github-app.md",
-      "adr/0008-status-categories.md",
-      "adr/0009-sync-assignees-through-verified-account-links.md",
-    ] },
   ] },
 ]
 

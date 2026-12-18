@@ -201,7 +201,7 @@ type Call = { connection: ProviderConnection; signal?: AbortSignal };
 
 /**
  * One GitHub repository or GitLab project, read and written as plain issue fields. A provider
- * carries no sync logic: the sync service merges against the stored base (ADR 0002). Methods
+ * carries no sync logic: the sync service merges against the stored base. Methods
  * throw `ProviderError` for failures a caller can act on.
  */
 export interface IssueProvider {

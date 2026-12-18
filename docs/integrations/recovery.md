@@ -1,6 +1,6 @@
 # Fault recovery
 
-Tail's sync is built to end in the same place however it was interrupted. Every sync job reads both sides and merges against the stored base ([ADR 0002](../adr/0002-sync-by-three-way-merge.md)), so running one twice, late, or out of order does no harm. Webhooks are the fast path. The poll is the safety net, and it works from state, not from a record of what failed, so it catches everything a lost job or webhook would have done.
+Tail's sync is built to end in the same place however it was interrupted. Every sync job reads both sides and merges against the stored base, so running one twice, late, or out of order does no harm. Webhooks are the fast path. The poll is the safety net, and it works from state, not from a record of what failed, so it catches everything a lost job or webhook would have done.
 
 ## What the poll covers
 

@@ -23,7 +23,7 @@ const MILESTONE_EQUALITY: FieldEquality<MilestoneFields> = {
   state: sameValue,
 };
 
-/** Three-way merge of a milestone's fields against the base its link stores (ADR 0002). */
+/** Three-way merge of a milestone's fields against the base its link stores. */
 export function mergeMilestone(
   base: MilestoneFields,
   local: MilestoneSide,

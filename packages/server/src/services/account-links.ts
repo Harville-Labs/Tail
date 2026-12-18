@@ -106,7 +106,7 @@ function providerFailure(error: unknown): never {
 }
 
 /**
- * Users' verified GitHub and GitLab accounts, which sync maps assignees through (ADR 0009).
+ * Users' verified GitHub and GitLab accounts, which sync maps assignees through.
  * GitHub proves an account with a sign-in through the instance's GitHub App, whose user token
  * is used once to read who signed in and never kept. GitLab instances have no app Tail can sign
  * in through, so a user proves an account by putting a one-time code in their public status.

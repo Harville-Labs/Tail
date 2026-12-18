@@ -39,7 +39,7 @@ const stopsSync = (error: unknown) =>
   error instanceof ProviderError &&
   (error.kind === 'auth' || error.kind === 'repository_not_found');
 
-/** The provider-neutral two-way sync (ADR 0002). Every entry point is safe to run twice. */
+/** The provider-neutral two-way sync. Every entry point is safe to run twice. */
 export function createSync(deps: SyncDeps) {
   const { db, jobs } = deps;
   const now = deps.now ?? (() => new Date());

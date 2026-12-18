@@ -53,7 +53,7 @@ function filled(base: SyncedRelations, side: Partial<SyncedRelations>): SyncedRe
 }
 
 /**
- * The three-way merge of ADR 0002 for relations, through `mergeRecord`. A relation a side
+ * The three-way merge for relations, through `mergeRecord`. A relation a side
  * didn't read or doesn't support takes the base's value on that side, so the other side's
  * change still goes through and nothing is undone.
  */
