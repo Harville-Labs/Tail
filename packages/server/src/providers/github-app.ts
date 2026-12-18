@@ -99,7 +99,7 @@ export async function convertManifest(input: {
  * `token|createdAt|expiresAt|...` under the installation id and trusts the cache to forget it in
  * time, so this cache reads the expiry back and drops a token near its end.
  */
-export function installationTokenCache(now: () => Date) {
+function installationTokenCache(now: () => Date) {
   const entries = new Map<string, string>();
   const expiresAt = (value: string) => Date.parse(value.split('|')[2] ?? '');
   const fresh = (key: string) => {

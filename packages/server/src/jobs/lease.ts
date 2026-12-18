@@ -13,7 +13,7 @@ export type LeaseOptions = {
   waitMs: number;
 };
 
-export class LeaseBusyError extends Error {
+class LeaseBusyError extends Error {
   constructor(key: string, waitMs: number) {
     super(`Another run held the lease on ${key} for ${waitMs / 1000} seconds; the job will retry.`);
   }

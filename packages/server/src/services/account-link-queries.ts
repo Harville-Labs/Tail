@@ -113,7 +113,7 @@ export async function saveAccountLink(
 }
 
 /** Synced issues on the provider assigned to the user in Tail, or to the login there. */
-export async function pushAffected(
+async function pushAffected(
   db: Transaction,
   jobs: Pick<Jobs, 'enqueue'>,
   userId: UserId,

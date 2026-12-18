@@ -7,7 +7,7 @@ import {
 } from '@tail/domain';
 import type { IssueWatchState } from '@tail/server';
 
-export const ALERT_LEVEL_DESCRIPTIONS: Record<AlertLevel, string> = {
+const ALERT_LEVEL_DESCRIPTIONS: Record<AlertLevel, string> = {
   off: 'No email alerts.',
   mentions: 'Only when someone @mentions you or assigns you an issue.',
   participating: 'Issues you reported, are assigned to, commented on, or watch.',

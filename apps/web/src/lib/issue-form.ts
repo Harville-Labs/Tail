@@ -13,7 +13,7 @@ import {
   UserId,
 } from '@tail/domain';
 
-export type IssueUpdate = {
+type IssueUpdate = {
   version: number;
   title?: string;
   body?: string;

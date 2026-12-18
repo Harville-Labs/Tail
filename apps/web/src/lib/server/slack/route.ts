@@ -4,7 +4,7 @@ import type { SlackDeps, SlackRequest } from './handlers.ts';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
-export const SLACK_OFF =
+const SLACK_OFF =
   'Slack is not configured on this Tail server. Set SLACK_SIGNING_SECRET, SLACK_CLIENT_ID, and SLACK_CLIENT_SECRET; see docs/integrations/slack.md.';
 
 /** The web runtime's Slack dependencies, or a 404 when Slack is off. */

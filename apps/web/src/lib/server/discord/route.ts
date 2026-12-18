@@ -6,7 +6,7 @@ import { discordInteraction } from './handlers.ts';
 const MAX_BODY_BYTES = 1024 * 1024;
 const TOO_LARGE = 'The Discord request is larger than 1 MiB.';
 
-export const DISCORD_OFF =
+const DISCORD_OFF =
   'Discord is not configured on this Tail server. Set DISCORD_APPLICATION_ID and DISCORD_PUBLIC_KEY; see docs/integrations/discord.md.';
 
 let verifier: { publicKey: string; verify: DiscordVerifier } | undefined;
