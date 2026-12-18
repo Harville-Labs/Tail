@@ -29,6 +29,8 @@ jobs:
       TEST_S3_ENDPOINT: http://127.0.0.1:58333
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Start SeaweedFS for the S3 driver tests
         run: docker compose up -d --wait s3
       - uses: oven-sh/setup-bun@v2

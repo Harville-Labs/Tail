@@ -19,3 +19,4 @@ scripts/check-code.sh
 scripts/check-file-length.sh
 scripts/check-boundaries.sh
 scripts/check-migrations.sh
+scripts/check-new-comments.sh
