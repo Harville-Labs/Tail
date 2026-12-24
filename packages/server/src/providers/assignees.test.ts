@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { createGitHubProvider } from "./github.ts";
 import { parseGitHubWebhook } from "./github-webhook.ts";
 import { createGitLabProvider } from "./gitlab.ts";
-import { type Exchange, replayFetch, stubGitHubApp } from "./replay.ts";
+import { type Exchange, replayFetch, replayGitHub } from "./replay.ts";
 
 const reply = (method: string, path: string, status: number, body: unknown = null): Exchange => ({
   method,
@@ -59,17 +58,9 @@ const issueTypes = [
   { id: 3, node_id: "IT_3", name: "Task", description: null, color: "gray", is_enabled: false },
 ];
 
-function githubReplay(steps: readonly Exchange[]) {
-  const replay = replayFetch(steps);
-  return {
-    ...replay,
-    provider: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }),
-  };
-}
-
 describe("GitHub assignees and issue types", () => {
   test("reads assignees in lowercase and a type Tail has, and no type Tail lacks", async () => {
-    const { provider } = githubReplay([
+    const { provider } = replayGitHub([
       reply(
         "GET",
         "/repos/acme/app/issues/12",
@@ -93,7 +84,7 @@ describe("GitHub assignees and issue types", () => {
   });
 
   test("writes assignees as a list, and a type by the repository’s own name", async () => {
-    const { provider, sent } = githubReplay([
+    const { provider, sent } = replayGitHub([
       reply("GET", "/repos/acme/app/issue-types", 200, issueTypes),
       reply("PATCH", "/repos/acme/app/issues/12", 200, githubIssue()),
     ]);
@@ -107,7 +98,7 @@ describe("GitHub assignees and issue types", () => {
   });
 
   test("a type the repository lacks or has turned off clears the type", async () => {
-    const { provider, sent } = githubReplay([
+    const { provider, sent } = replayGitHub([
       reply("GET", "/repos/acme/app/issue-types", 200, issueTypes),
       reply("PATCH", "/repos/acme/app/issues/12", 200, githubIssue()),
     ]);
@@ -121,7 +112,7 @@ describe("GitHub assignees and issue types", () => {
   });
 
   test("a repository without issue types gets no type", async () => {
-    const { provider, sent } = githubReplay([
+    const { provider, sent } = replayGitHub([
       reply("GET", "/repos/acme/app/issue-types", 404, { message: "Not Found" }),
       reply("PATCH", "/repos/acme/app/issues/12", 200, githubIssue()),
     ]);
@@ -135,7 +126,7 @@ describe("GitHub assignees and issue types", () => {
   });
 
   test("GitHub keeps at most ten assignees", async () => {
-    const { provider, sent } = githubReplay([
+    const { provider, sent } = replayGitHub([
       reply("PATCH", "/repos/acme/app/issues/12", 200, githubIssue()),
     ]);
     const many = Array.from({ length: 12 }, (_, i) => `user${String(i).padStart(2, "0")}`);
@@ -149,7 +140,7 @@ describe("GitHub assignees and issue types", () => {
   });
 
   test("canAssign is a 204, and a 404 is no", async () => {
-    const { provider, remaining } = githubReplay([
+    const { provider, remaining } = replayGitHub([
       reply("GET", "/repos/acme/app/assignees/octocat", 204),
       reply("GET", "/repos/acme/app/assignees/stranger", 404, { message: "Not Found" }),
     ]);

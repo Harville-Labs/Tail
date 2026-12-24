@@ -162,5 +162,3 @@ export function accountPromptService(ctx: ServiceContext) {
     },
   };
 }
-
-export type AccountPromptService = ReturnType<typeof accountPromptService>;

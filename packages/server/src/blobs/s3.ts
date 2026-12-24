@@ -9,6 +9,11 @@ import { Upload } from "@aws-sdk/lib-storage";
 import type { S3Config } from "../config.ts";
 import { assertKey, type BlobEntry, type BlobStore } from "./types.ts";
 
+const WITHOUT_CRC32_TRAILERS_THAT_OTHER_STORES_REJECT = {
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
+} as const;
+
 /** Stores objects in any S3-compatible bucket. Uploads of unknown length go up in multipart chunks. */
 export function s3BlobStore(config: S3Config): BlobStore {
   const client = new S3Client({
@@ -16,8 +21,7 @@ export function s3BlobStore(config: S3Config): BlobStore {
     ...(config.endpoint && { endpoint: config.endpoint }),
     ...(config.credentials && { credentials: config.credentials }),
     forcePathStyle: config.forcePathStyle,
-    requestChecksumCalculation: "WHEN_REQUIRED",
-    responseChecksumValidation: "WHEN_REQUIRED",
+    ...WITHOUT_CRC32_TRAILERS_THAT_OTHER_STORES_REJECT,
   });
   const Bucket = config.bucket;
 

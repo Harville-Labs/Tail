@@ -163,5 +163,3 @@ export function repositoryService(ctx: ServiceContext) {
     },
   };
 }
-
-export type RepositoryService = ReturnType<typeof repositoryService>;

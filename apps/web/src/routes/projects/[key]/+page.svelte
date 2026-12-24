@@ -1,12 +1,6 @@
 <script lang="ts">
 import { Button, toast } from "@sivir-ui/svelte";
-import {
-  activeFilterCount,
-  BULK_LIMIT,
-  type BulkChanges,
-  filtersToSearch,
-  VIEW_PARAM,
-} from "@tail/domain";
+import { activeFilterCount, BULK_LIMIT, type BulkChanges, filtersToSearch } from "@tail/domain";
 import type { BulkResult, DeletePlan } from "@tail/server";
 import { onDestroy } from "svelte";
 import { allowed } from "#lib/access.ts";
@@ -15,6 +9,7 @@ import EmptyState from "#lib/components/EmptyState.svelte";
 import FilterBar from "#lib/components/FilterBar.svelte";
 import SelectableIssueRow from "#lib/components/SelectableIssueRow.svelte";
 import ViewsControl from "#lib/components/ViewsControl.svelte";
+import { queryWithoutView } from "#lib/filters.ts";
 import { whenVisible } from "#lib/infinite-scroll.ts";
 import { fetchMore, fetchPages } from "#lib/load-more.ts";
 import { appendPage } from "#lib/paging.ts";
@@ -101,14 +96,8 @@ function onkeydown(event: KeyboardEvent) {
   select(id, event.shiftKey);
 }
 
-function filterQuery(): string {
-  const params = new URLSearchParams(page.url.search);
-  params.delete(VIEW_PARAM);
-  return params.toString();
-}
-
 function targetFields(): Record<string, string> {
-  const target = bulkTarget(selection, filterQuery());
+  const target = bulkTarget(selection, queryWithoutView(page.url.search));
   return "query" in target ? { query: target.query } : { ids: target.ids.join(",") };
 }
 

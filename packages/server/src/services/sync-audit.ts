@@ -43,5 +43,3 @@ export function syncAuditService(ctx: ServiceContext) {
     },
   };
 }
-
-export type SyncAuditService = ReturnType<typeof syncAuditService>;

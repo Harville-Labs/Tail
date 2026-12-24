@@ -2,6 +2,7 @@ import { error, fail } from "@sveltejs/kit";
 import { StatusCategory, StatusId } from "@tail/domain";
 import { allowed } from "#lib/access.ts";
 import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { projectContext } from "#lib/server/project-context.ts";
 import { runtime } from "#lib/server/runtime.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -16,12 +17,6 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
   return { issueCounts: Object.fromEntries(counts) as Record<string, number> };
 };
 
-async function context(locals: App.Locals, url: URL, key: string) {
-  const actor = requireSession(locals, url);
-  const { services } = await runtime();
-  return { actor, services, project: await services.projects.getByKey(actor, key) };
-}
-
 const missing = (what: string) => fail(400, { message: `Choose a status to ${what}.`, values: {} });
 
 export const actions: Actions = {
@@ -33,7 +28,7 @@ export const actions: Actions = {
       return fail(400, { message: "Choose a category for the status.", values });
     }
     try {
-      const ctx = await context(locals, url, params.key);
+      const ctx = await projectContext(locals, url, params.key);
       await ctx.services.statuses.create(ctx.actor, ctx.project.id, {
         ...values,
         category: category.data,

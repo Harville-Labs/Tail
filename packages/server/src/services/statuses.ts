@@ -22,13 +22,7 @@ import type { Executor, Transaction } from "../db/client.ts";
 import { issues, projectStatuses } from "../db/schema/index.ts";
 import { recordActivity } from "./activity.ts";
 import { authorize, type ServiceContext } from "./context.ts";
-import {
-  ConflictError,
-  InvalidInputError,
-  isUniqueViolation,
-  NotFoundError,
-  parseInput,
-} from "./errors.ts";
+import { InvalidInputError, NotFoundError, orConflict, parseInput } from "./errors.ts";
 import { announceProjectChange } from "./live.ts";
 import { isSynced } from "./sync-links.ts";
 
@@ -92,8 +86,8 @@ export const statusRef = ({ id, name, category }: StatusRef): StatusRef => ({
   category,
 });
 
-function duplicateName(name: string, cause: unknown): ConflictError {
-  return new ConflictError(`A status named "${name}" already exists in this project.`, { cause });
+function duplicateName(name: string): string {
+  return `A status named "${name}" already exists in this project.`;
 }
 
 async function statusProject(db: Executor, statusId: StatusId): Promise<ProjectId> {
@@ -107,15 +101,6 @@ async function statusProject(db: Executor, statusId: StatusId): Promise<ProjectI
 
 export function statusService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
-
-  async function save<T>(name: string | undefined, write: () => Promise<T>): Promise<T> {
-    try {
-      return await write();
-    } catch (error) {
-      if (isUniqueViolation(error)) throw duplicateName(name ?? "", error);
-      throw error;
-    }
-  }
 
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<ProjectStatus[]> {
@@ -131,7 +116,7 @@ export function statusService(ctx: ServiceContext) {
     ): Promise<ProjectStatus> {
       await authorize(db, actor, projectId, "status.manage");
       const data = parseInput(CreateStatusInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [last] = await tx
             .select({ position: sql<number>`coalesce(max(${projectStatuses.position}), -1)` })
@@ -159,7 +144,7 @@ export function statusService(ctx: ServiceContext) {
       const projectId = await statusProject(db, statusId);
       await authorize(db, actor, projectId, "status.manage");
       const data = parseInput(UpdateStatusInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [row] = await tx
             .update(projectStatuses)
@@ -265,5 +250,3 @@ export function statusService(ctx: ServiceContext) {
     },
   };
 }
-
-export type StatusService = ReturnType<typeof statusService>;

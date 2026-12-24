@@ -129,5 +129,3 @@ export function apiTokenService(ctx: ServiceContext) {
     },
   };
 }
-
-export type ApiTokenService = ReturnType<typeof apiTokenService>;

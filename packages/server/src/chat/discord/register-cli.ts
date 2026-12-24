@@ -14,6 +14,6 @@ const names = await registerDiscordCommands({
   apiUrl: config.discordApiUrl,
   fetch: globalThis.fetch,
 });
-console.log(
+console.info(
   `Registered ${names.map((name) => `/${name}`).join(", ")} for application ${config.discord.applicationId}.`,
 );

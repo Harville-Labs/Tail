@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { JobPayload } from "@tail/server";
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from "@tail/server/testing";
+import { createUser, testDatabaseUrl, useTestDatabase } from "@tail/server/testing";
 import { IssueDetail } from "./relation-schemas.ts";
 import {
   addIssueRepository,
@@ -48,17 +48,7 @@ import {
   Template,
   TemplateList,
 } from "./schemas.ts";
-import { caller, documented } from "./testing.ts";
-
-async function setup({ db, services }: TestDb) {
-  const owner = await createUser(db, { name: "Owner" });
-  const outsider = await createUser(db, { name: "Outsider" });
-  const project = await services.projects.create(owner, { key: "TAIL", name: "Tail" });
-  const write = await services.apiTokens.create(owner, { name: "cli" });
-  const read = await services.apiTokens.create(owner, { name: "ro", scopes: ["read"] });
-  const other = await services.apiTokens.create(outsider, { name: "cli" });
-  return { owner, project, token: write.token, readOnly: read.token, outsider: other.token };
-}
+import { caller, documented, setup } from "./testing.ts";
 
 describe.skipIf(!testDatabaseUrl)("REST API v1", () => {
   const t = useTestDatabase();

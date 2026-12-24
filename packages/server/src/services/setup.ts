@@ -101,5 +101,3 @@ export function setupService(
     },
   };
 }
-
-export type SetupService = ReturnType<typeof setupService>;

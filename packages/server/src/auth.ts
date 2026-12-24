@@ -29,7 +29,7 @@ const API_KEY_ROUTES = ["create", "get", "list", "update", "delete", "verify"].m
 /** A rejected bearer token is an expected outcome, which the API key plugin logs as an error. */
 function logAuth(level: "debug" | "info" | "warn" | "error", message: string, ...args: unknown[]) {
   if (message.startsWith("Failed to validate API key")) return;
-  const write = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
+  const write = level === "error" ? console.error : level === "warn" ? console.warn : console.info;
   write(`[better-auth] ${message}`, ...args);
 }
 

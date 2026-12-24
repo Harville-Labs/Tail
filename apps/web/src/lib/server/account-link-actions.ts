@@ -1,4 +1,5 @@
-import type { RequestEvent } from "@sveltejs/kit";
+import { fail, type RequestEvent } from "@sveltejs/kit";
+import { AccountLinkId } from "@tail/domain";
 import { failAction, formText, requireSession } from "./guards.ts";
 import { runtime } from "./runtime.ts";
 
@@ -33,6 +34,20 @@ export const gitlabLinkActions = {
     }
   },
 };
+
+/** Removes one linked account. The service refuses links that the actor may not remove. */
+export async function unlink({ locals, request, url }: RequestEvent) {
+  const actor = requireSession(locals, url);
+  const id = AccountLinkId.safeParse(formText(await request.formData(), "id"));
+  if (!id.success) return fail(400, { message: "Choose an account to unlink.", values: {} });
+  const { services } = await runtime();
+  try {
+    await services.accountLinks.remove(actor, id.data);
+  } catch (caught) {
+    return failAction(caught, {});
+  }
+  return { unlinked: true };
+}
 
 /** "I've added it" on the GitHub App checklist. */
 export async function confirmRedirectUri({ locals, url }: RequestEvent) {

@@ -7,7 +7,7 @@
  */
 import { writeFile } from "node:fs/promises";
 import { createGitHubProvider } from "../src/providers/github.ts";
-import { recordingFetch } from "./recorder.ts";
+import { expectRefusal, recordingFetch } from "./recorder.ts";
 
 const repo = process.argv[2];
 if (!repo?.includes("/")) throw new Error("Pass the repository as owner/name.");
@@ -55,7 +55,7 @@ await github.listIssuePage({ connection, since: null, page: 1, openOnly: false }
 await github.getIssue({ connection, externalId: "999999" });
 await github
   .getIssue({ connection: { ...connection, token: "github_pat_revoked" }, externalId: "1" })
-  .catch(() => {});
+  .catch(expectRefusal);
 
 const out = new URL("../src/providers/fixtures/github.json", import.meta.url);
 await writeFile(out, `${JSON.stringify(exchanges, null, 2)}\n`);

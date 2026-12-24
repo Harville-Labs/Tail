@@ -84,11 +84,19 @@ export function fakeSlack(options: { apiUrl?: string } = {}) {
       new Headers(init?.headers),
     );
 
+  const globalFetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const request =
+      input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+    return handle(request.url, await request.text(), request.headers);
+  };
+
   return {
     apiUrl,
     calls,
     messages,
     fetch,
+    /** The same fake in the shape of the global `fetch`, for code that posts to response URLs. */
+    globalFetch: Object.assign(globalFetch, { preconnect: globalThis.fetch.preconnect }),
     handle,
     /** A Slack user users.info will describe. */
     addUser(id: string, user: SlackUser) {

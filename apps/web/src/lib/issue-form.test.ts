@@ -1,16 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { StatusId } from "@tail/domain";
 import { parseIssueUpdate, parseNewIssue, parseRepositoryChoice } from "./issue-form.ts";
+import { form } from "./testing.ts";
 
 const LABEL = "0190f5a0-0000-7000-8000-0000000000c1";
 const USER = "0190f5a0-0000-7000-8000-0000000000a1";
 const DONE = StatusId.parse("0190f5a0-0000-7000-8000-0000000000d1");
-
-function form(entries: [string, string][]): FormData {
-  const data = new FormData();
-  for (const [k, v] of entries) data.append(k, v);
-  return data;
-}
 
 describe("issue edit form", () => {
   test("only fields present in the form are updated", () => {
@@ -104,11 +99,6 @@ describe("issue edit form", () => {
 });
 
 describe("parseNewIssue", () => {
-  const form = (entries: [string, string][]) => {
-    const data = new FormData();
-    for (const [name, value] of entries) data.append(name, value);
-    return data;
-  };
   const template = "0193a0d2-0000-7000-8000-000000000009";
   const label = "0193a0d2-0000-7000-8000-000000000010";
 

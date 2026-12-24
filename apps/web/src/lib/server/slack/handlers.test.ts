@@ -8,8 +8,8 @@ import {
   type TestDb,
   testDatabaseUrl,
   useTestDatabase,
+  verifyEmail,
 } from "@tail/server/testing";
-import { sql } from "drizzle-orm";
 import { LINK_PURPOSE, LinkToken } from "../chat.ts";
 import { type SlackDeps, slackCommand, slackInteraction } from "./handlers.ts";
 import { MODAL_ID } from "./modal.ts";
@@ -54,7 +54,7 @@ async function setup(env: TestDb) {
     signer: createSigner(Buffer.alloc(32, 3)),
     origin: "https://tail.example",
     signingSecret: SECRET,
-    fetch: slack.fetch as unknown as typeof fetch,
+    fetch: slack.globalFetch,
     nowSeconds: () => NOW,
   };
   const owner = await createUser(env.db, { name: "Owner" });
@@ -70,10 +70,6 @@ async function setup(env: TestDb) {
   await env.services.memberships.add(owner, shop.id, { email: ada.email, role: "reporter" });
   await env.services.memberships.add(owner, docs.id, { email: ada.email, role: "viewer" });
   return { slack, deps, owner, shop, docs, ada };
-}
-
-async function verifyEmail(env: TestDb, email: string) {
-  await env.db.execute(sql`update "user" set email_verified = true where email = ${email}`);
 }
 
 function openedView(slack: FakeSlack) {

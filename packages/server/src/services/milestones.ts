@@ -319,5 +319,3 @@ export function milestoneService(ctx: ServiceContext) {
     },
   };
 }
-
-export type MilestoneService = ReturnType<typeof milestoneService>;

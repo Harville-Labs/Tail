@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseTemplateForm } from "./template-form.ts";
+import { form } from "./testing.ts";
 
-const form = (entries: [string, string][]) => {
-  const data = new FormData();
-  for (const [name, value] of entries) data.append(name, value);
-  return data;
-};
 const label = "0193a0d2-0000-7000-8000-000000000010";
 
 describe("parseTemplateForm", () => {

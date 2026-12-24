@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { InstanceRole, IntegrationId, ProjectId, UserActor, UserId } from "@tail/domain";
+import { eq } from "drizzle-orm";
 import { type Auth, createAuth } from "./auth.ts";
 import { type BlobStore, filesystemBlobStore } from "./blobs/index.ts";
 import { type Config, getConfig, loadConfig } from "./config.ts";
@@ -132,6 +133,10 @@ export async function createUser(
     scopes: ["read", "write"],
     email,
   };
+}
+
+export async function verifyEmail(env: TestDb, email: string): Promise<void> {
+  await env.db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
 }
 
 export { type DiscordCall, type FakeDiscord, fakeDiscord } from "./chat/discord/fake-discord.ts";

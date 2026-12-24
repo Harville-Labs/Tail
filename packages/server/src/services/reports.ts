@@ -292,5 +292,3 @@ export function reportService(ctx: ServiceContext) {
     },
   };
 }
-
-export type ReportService = ReturnType<typeof reportService>;

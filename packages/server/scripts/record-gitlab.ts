@@ -6,7 +6,7 @@
  */
 import { writeFile } from "node:fs/promises";
 import { createGitLabProvider } from "../src/providers/gitlab.ts";
-import { recordingFetch } from "./recorder.ts";
+import { expectRefusal, recordingFetch } from "./recorder.ts";
 
 const repo = process.argv[2];
 if (!repo?.includes("/")) throw new Error("Pass the project path, like group/project.");
@@ -80,7 +80,7 @@ await gitlab.listIssuePage({ connection, since: null, page: 1, openOnly: false }
 await gitlab.getIssue({ connection, externalId: "999999" });
 await gitlab
   .getIssue({ connection: { ...connection, token: "glpat-revoked" }, externalId: "1" })
-  .catch(() => {});
+  .catch(expectRefusal);
 
 const out = new URL("../src/providers/fixtures/gitlab.json", import.meta.url);
 await writeFile(out, `${JSON.stringify(exchanges, null, 2)}\n`);

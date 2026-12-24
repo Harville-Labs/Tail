@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { IssueId } from "@tail/domain";
+import type { IntegrationId, IssueId } from "@tail/domain";
 import { and, eq } from "drizzle-orm";
 import { externalLinks, integrations } from "../db/schema/index.ts";
 import { providerRegistry } from "../providers/registry.ts";
@@ -13,19 +13,9 @@ import {
 } from "../testing.ts";
 import { fakeProvider, fakeRepositories, GITHUB_LIKE } from "./fake-provider.ts";
 import { createSync, type Sync } from "./index.ts";
+import { drainPushes, importedIssue } from "./testing.ts";
 
 async function harness(env: TestDb, sync: Sync, owner: Awaited<ReturnType<typeof createUser>>) {
-  /** Runs queued pushes, and the pushes they queue, the way the worker would. */
-  async function drainPushes() {
-    for (let round = 0; round < 6; round += 1) {
-      const queued = await env.jobs.boss.findJobs("sync.push-issue");
-      if (queued.length === 0) return;
-      await env.jobs.boss.deleteAllJobs();
-      for (const job of queued) await sync.pushIssue(job.data as { issueId: IssueId });
-    }
-    throw new Error("Pushes kept queueing more pushes.");
-  }
-
   async function linkOf(issueId: IssueId) {
     const [link] = await env.db
       .select()
@@ -35,18 +25,9 @@ async function harness(env: TestDb, sync: Sync, owner: Awaited<ReturnType<typeof
     return link;
   }
 
-  async function imported(externalId: string, integrationId: string) {
-    const [link] = await env.db
-      .select()
-      .from(externalLinks)
-      .where(and(
-        eq(externalLinks.integrationId, integrationId as never),
-        eq(externalLinks.externalId, externalId),
-      ));
-    if (!link?.issueId) throw new Error(`No link for ${externalId}.`);
-    return env.services.issues.get(owner, link.issueId);
-  }
-  return { drainPushes, linkOf, imported };
+  const imported = (externalId: string, integrationId: IntegrationId) =>
+    importedIssue(env, owner, { integrationId, externalId });
+  return { drainPushes: () => drainPushes(env, sync), linkOf, imported };
 }
 
 async function github(env: TestDb) {

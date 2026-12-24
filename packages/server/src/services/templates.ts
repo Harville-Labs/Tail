@@ -296,5 +296,3 @@ export function templateService(ctx: ServiceContext) {
     },
   };
 }
-
-export type TemplateService = ReturnType<typeof templateService>;

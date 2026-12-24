@@ -104,5 +104,3 @@ export function externalLinkService(ctx: ServiceContext) {
     },
   };
 }
-
-export type ExternalLinkService = ReturnType<typeof externalLinkService>;

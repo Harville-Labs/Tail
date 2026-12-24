@@ -16,8 +16,8 @@ import { authorize, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   InvalidInputError,
-  isUniqueViolation,
   NotFoundError,
+  orConflict,
   parseInput,
 } from "./errors.ts";
 
@@ -56,8 +56,8 @@ export async function labelsInProject(
   return rows;
 }
 
-function duplicateName(name: string, cause: unknown): ConflictError {
-  return new ConflictError(`A label named "${name}" already exists in this project.`, { cause });
+function duplicateName(name: string): string {
+  return `A label named "${name}" already exists in this project.`;
 }
 
 /**
@@ -97,15 +97,6 @@ async function pushIfSynced(
 export function labelService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
 
-  async function save<T>(name: string | undefined, write: () => Promise<T>): Promise<T> {
-    try {
-      return await write();
-    } catch (error) {
-      if (isUniqueViolation(error)) throw duplicateName(name ?? "", error);
-      throw error;
-    }
-  }
-
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<LabelView[]> {
       await authorize(db, actor, projectId, "issue.read");
@@ -123,7 +114,7 @@ export function labelService(ctx: ServiceContext) {
     ): Promise<LabelView> {
       await authorize(db, actor, projectId, "label.manage");
       const data = parseInput(CreateLabelInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [row] = await tx
             .insert(labels)
@@ -164,7 +155,7 @@ export function labelService(ctx: ServiceContext) {
     ): Promise<LabelView> {
       await authorize(db, actor, projectId, "label.manage");
       const data = parseInput(UpdateLabelInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [row] = await tx
             .update(labels)
@@ -208,5 +199,3 @@ export function labelService(ctx: ServiceContext) {
     },
   };
 }
-
-export type LabelService = ReturnType<typeof labelService>;

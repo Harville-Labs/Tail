@@ -197,5 +197,3 @@ export function chatService(ctx: ServiceContext) {
     },
   };
 }
-
-export type ChatService = ReturnType<typeof chatService>;

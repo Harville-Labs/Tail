@@ -2,6 +2,7 @@
 import { Button, Modal } from "@sivir-ui/svelte";
 import type { IssueTemplate, ProjectStatus } from "@tail/domain";
 import type { RepositoryView } from "@tail/server";
+import { unlessAborted } from "#lib/abort.ts";
 import { draftFor, templateById } from "#lib/new-issue.ts";
 import { enhance } from "$app/forms";
 import FormError from "./FormError.svelte";
@@ -54,7 +55,7 @@ $effect(() => {
     .then((body: { repositories: RepositoryView[] }) => {
       repositories = { key: wanted, list: body.repositories };
     })
-    .catch(() => {});
+    .catch(unlessAborted(controller.signal));
   return () => controller.abort();
 });
 
@@ -67,7 +68,7 @@ $effect(() => {
     .then((body: ProjectSetup | null) => {
       if (body) setup = { key: wanted, value: body };
     })
-    .catch(() => {});
+    .catch(unlessAborted(controller.signal));
   return () => controller.abort();
 });
 

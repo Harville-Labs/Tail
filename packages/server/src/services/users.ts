@@ -9,7 +9,7 @@ import {
   type UserId,
 } from "@tail/domain";
 import { and, asc, desc, eq, gt, notExists, type SQL, sql } from "drizzle-orm";
-import type { Database } from "../db/client.ts";
+import type { Database, Executor } from "../db/client.ts";
 import { memberships, projectInvites, session, user } from "../db/schema/index.ts";
 import { type BucketPolicy, createRateLimiter } from "../rate-limit.ts";
 import { authorize, requireAdmin, requireWriteScope, type ServiceContext } from "./context.ts";
@@ -27,6 +27,11 @@ export async function promoteFirstUser(db: Database): Promise<void> {
     where id = (select id from "user" order by id limit 1)
       and not exists (select 1 from "user" where instance_role = 'admin')
   `);
+}
+
+export async function userName(db: Executor, userId: UserId): Promise<string | null> {
+  const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
+  return row?.name ?? null;
 }
 
 export type UserView = {

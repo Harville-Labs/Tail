@@ -378,5 +378,3 @@ export function accountLinkService(ctx: ServiceContext) {
 }
 
 const gitlabCode = (digest: string) => `tail-${digest.replace(/[^A-Za-z0-9]/g, "").slice(0, 10)}`;
-
-export type AccountLinkService = ReturnType<typeof accountLinkService>;

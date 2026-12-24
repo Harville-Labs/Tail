@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from "@tail/server/testing";
+import { testDatabaseUrl, useTestDatabase } from "@tail/server/testing";
 import { Cycle, CycleList, CycleSettings } from "./cycle-schemas.ts";
 import {
   createIssue,
@@ -12,17 +12,7 @@ import {
   updateIssue,
 } from "./resources.ts";
 import { Issue, IssuePage } from "./schemas.ts";
-import { caller, documented } from "./testing.ts";
-
-async function setup({ db, services }: TestDb) {
-  const owner = await createUser(db, { name: "Owner" });
-  const outsider = await createUser(db, { name: "Outsider" });
-  const project = await services.projects.create(owner, { key: "TAIL", name: "Tail" });
-  const write = await services.apiTokens.create(owner, { name: "cli" });
-  const read = await services.apiTokens.create(owner, { name: "ro", scopes: ["read"] });
-  const other = await services.apiTokens.create(outsider, { name: "cli" });
-  return { owner, project, token: write.token, readOnly: read.token, outsider: other.token };
-}
+import { caller, documented, setup } from "./testing.ts";
 
 describe.skipIf(!testDatabaseUrl)("REST API v1 cycles", () => {
   const t = useTestDatabase();

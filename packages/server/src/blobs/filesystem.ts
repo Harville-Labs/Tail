@@ -20,20 +20,11 @@ export function filesystemBlobStore(root: string): BlobStore {
       await mkdir(join(root, key.slice(0, 2)), { recursive: true });
       const partial = `${path}.${randomBytes(4).toString("hex")}.partial`;
       const file = await open(partial, "wx");
-      let size = 0;
       try {
-        const reader = body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          await file.write(value);
-          size += value.byteLength;
-        }
-        await file.close();
+        const size = await writeAndClose(file, body);
         await rename(partial, path);
         return size;
       } catch (caught) {
-        await file.close().catch(() => {});
         await rm(partial, { force: true });
         throw caught;
       }
@@ -118,4 +109,19 @@ function readStream(path: string, range: ByteRange): ReadableStream<Uint8Array> 
 
 function isMissing(caught: unknown): boolean {
   return caught instanceof Error && "code" in caught && caught.code === "ENOENT";
+}
+
+async function writeAndClose(file: FileHandle, body: ReadableStream<Uint8Array>): Promise<number> {
+  let size = 0;
+  try {
+    const reader = body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return size;
+      await file.write(value);
+      size += value.byteLength;
+    }
+  } finally {
+    await file.close();
+  }
 }

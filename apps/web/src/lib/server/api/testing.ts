@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 import type { Services } from "@tail/server";
+import { createUser, type TestDb } from "@tail/server/testing";
 import type { z } from "zod";
 import { respond } from "./http.ts";
 import type { ApiRequest } from "./resources.ts";
@@ -13,6 +14,17 @@ export type Call = {
   headers?: Record<string, string>;
   clientAddress?: string;
 };
+
+/** Project TAIL with a write and a read-only token of its owner, and a token of someone outside it. */
+export async function setup({ db, services }: TestDb) {
+  const owner = await createUser(db, { name: "Owner" });
+  const outsider = await createUser(db, { name: "Outsider" });
+  const project = await services.projects.create(owner, { key: "TAIL", name: "Tail" });
+  const write = await services.apiTokens.create(owner, { name: "cli" });
+  const read = await services.apiTokens.create(owner, { name: "ro", scopes: ["read"] });
+  const other = await services.apiTokens.create(outsider, { name: "cli" });
+  return { owner, project, token: write.token, readOnly: read.token, outsider: other.token };
+}
 
 /** Builds the request a route would see, with a real Request object. */
 export function apiRequest(call: Call): ApiRequest {

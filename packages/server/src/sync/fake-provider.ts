@@ -11,6 +11,7 @@ import {
   type SyncedFields,
   type SyncedRelations,
 } from "@tail/domain";
+import { z } from "zod";
 import {
   type ExternalIssue,
   type ExternalPullRequest,
@@ -35,6 +36,12 @@ export const FAKE_AUTHOR: ExternalAuthor = {
   url: "https://github.example/octocat",
 };
 const FAKE_BOT: ExternalAuthor = { name: "tail-bot", url: "https://github.example/tail-bot" };
+
+const FakeWebhook = z.union([
+  z.object({ event: z.enum(["labels", "milestones"]) }),
+  z.object({ pull_request: z.string() }),
+  z.object({ issue: z.string(), comment: z.string().optional() }),
+]);
 
 type Write =
   | "createIssue"
@@ -245,14 +252,9 @@ export function fakeProvider(
     closingSyntax: { keywords: ["closes", "fixes"], case: "any", lists: false },
     verifyWebhook: ({ request, secret }) => request.headers.get("x-signature") === secret,
     parseWebhook: ({ request }) => {
-      const body = JSON.parse(request.rawBody) as {
-        issue: string;
-        comment?: string;
-        pull_request?: string;
-        event?: "labels" | "milestones";
-      };
-      if (body.event) return { kind: body.event };
-      if (body.pull_request) return { kind: "pull_request", externalId: body.pull_request };
+      const body = FakeWebhook.parse(JSON.parse(request.rawBody));
+      if ("event" in body) return { kind: body.event };
+      if ("pull_request" in body) return { kind: "pull_request", externalId: body.pull_request };
       return body.comment
         ? { kind: "comment", issueExternalId: body.issue, externalId: body.comment }
         : { kind: "issue", externalId: body.issue };

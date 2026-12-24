@@ -79,3 +79,12 @@ export function isUniqueViolation(error: unknown): boolean {
   }
   return false;
 }
+
+/** Runs `write`, and reports a unique value that is already taken as a conflict with `message`. */
+export async function orConflict<T>(message: string, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (cause) {
+    throw isUniqueViolation(cause) ? new ConflictError(message, { cause }) : cause;
+  }
+}

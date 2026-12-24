@@ -23,10 +23,10 @@ describe("attachment upload", () => {
       markdown: "![a b.png](/attachments/1/a%20b.png)",
     });
     expect(calls[0]?.[0]).toBe("/projects/TAIL/attachments?filename=a%20b.png");
-    const refused = async () =>
+    const refused = async (_url: string | URL | Request, _init?: RequestInit) =>
       Response.json({ error: { message: "Attachments can be at most 25 MiB." } }, { status: 413 });
-    await expect(
-      uploadAttachment("TAIL", file, refused as unknown as typeof fetch),
-    ).rejects.toThrow("at most 25 MiB");
+    await expect(uploadAttachment("TAIL", file, refused as typeof fetch)).rejects.toThrow(
+      "at most 25 MiB",
+    );
   });
 });

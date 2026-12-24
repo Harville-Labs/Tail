@@ -88,5 +88,3 @@ export function githubAppChecklistService(ctx: ServiceContext) {
     },
   };
 }
-
-export type GitHubAppChecklistService = ReturnType<typeof githubAppChecklistService>;

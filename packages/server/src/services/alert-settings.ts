@@ -217,5 +217,3 @@ export function alertSettingsService(ctx: ServiceContext) {
     },
   };
 }
-
-export type AlertSettingsService = ReturnType<typeof alertSettingsService>;

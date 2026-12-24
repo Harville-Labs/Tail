@@ -147,5 +147,3 @@ export function notificationChannelService(ctx: ServiceContext) {
     },
   };
 }
-
-export type NotificationChannelService = ReturnType<typeof notificationChannelService>;

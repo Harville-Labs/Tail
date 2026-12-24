@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Actor, ProjectId, ProjectInviteId, ProjectRole, UserId } from "@tail/domain";
+import type { Actor, ProjectId, ProjectInviteId, ProjectRole } from "@tail/domain";
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { z } from "zod";
 import { randomToken } from "../crypto.ts";
@@ -9,6 +9,7 @@ import { renderAccountEmail } from "../mail/render.ts";
 import { authorize, requireUser, type ServiceContext } from "./context.ts";
 import { NotFoundError, parseInput } from "./errors.ts";
 import { AddMemberInput, type MembershipService, type MemberView } from "./memberships.ts";
+import { userName } from "./users.ts";
 
 const INVITE_DAYS = 14;
 
@@ -81,7 +82,7 @@ export function inviteService(ctx: ServiceContext, members: MembershipService) {
         })
         .returning();
       if (!row) throw new Error("Saving the invite returned no row.");
-      const inviter = actor.kind === "user" ? await nameOf(actor.userId) : null;
+      const inviter = actor.kind === "user" ? await userName(db, actor.userId) : null;
       await enqueueAccountEmail(
         ctx.jobs,
         ctx.secrets,
@@ -149,11 +150,4 @@ export function inviteService(ctx: ServiceContext, members: MembershipService) {
       return { projectKey: row.projectKey };
     },
   };
-
-  async function nameOf(userId: UserId) {
-    const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
-    return row?.name ?? null;
-  }
 }
-
-export type InviteService = ReturnType<typeof inviteService>;

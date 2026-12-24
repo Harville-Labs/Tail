@@ -259,5 +259,3 @@ export function viewService(ctx: ServiceContext) {
     },
   };
 }
-
-export type ViewService = ReturnType<typeof viewService>;

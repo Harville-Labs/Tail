@@ -317,5 +317,3 @@ export function cycleService(ctx: ServiceContext) {
     },
   };
 }
-
-export type CycleService = ReturnType<typeof cycleService>;

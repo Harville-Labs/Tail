@@ -1,4 +1,4 @@
-import { type IssueProvider, ProviderError } from "../../providers/types.ts";
+import { ProviderError } from "../../providers/types.ts";
 import { type FakeProvider, fakeProvider } from "../fake-provider.ts";
 import type { Random } from "./rng.ts";
 
@@ -88,25 +88,17 @@ export function chaosProvider(random: Random) {
     webhooks.push({ issue: externalId });
   }
 
-  const target = fake.provider as unknown as Record<string, unknown>;
-  const wrapped: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(target)) {
-    if (PASSTHROUGH.has(name) || typeof value !== "function") {
-      wrapped[name] = value;
-      continue;
-    }
-    const method = value as (...args: unknown[]) => unknown;
+  function withFaults(name: string, method: (...args: unknown[]) => unknown) {
     if (name === "listPullRequestsUpdatedSince") {
-      wrapped[name] = async function* (...args: unknown[]) {
+      return async function* (...args: unknown[]) {
         gate(name);
         for await (const item of method(...args) as AsyncIterable<unknown>) {
           if (random.chance(faults.errorRate / 4)) gate(name);
           yield item;
         }
       };
-      continue;
     }
-    wrapped[name] = async (...args: unknown[]) => {
+    return async (...args: unknown[]) => {
       gate(name);
       if (!WRITES.has(name)) return method(...args);
       if (random.chance(faults.crashRate / 2)) throw new WorkerCrash(`Crashed before ${name}.`);
@@ -118,8 +110,17 @@ export function chaosProvider(random: Random) {
     };
   }
 
+  const provider = new Proxy(fake.provider, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key);
+      const name = String(key);
+      if (PASSTHROUGH.has(name) || typeof value !== "function") return value;
+      return withFaults(name, (...args) => value.apply(target, args));
+    },
+  });
+
   return {
-    provider: wrapped as unknown as IssueProvider,
+    provider,
     fake,
     faults,
     webhooks,

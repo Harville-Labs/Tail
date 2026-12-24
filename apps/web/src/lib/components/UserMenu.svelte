@@ -2,7 +2,7 @@
 import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
 import { DropdownMenu } from "@sivir-ui/svelte";
 import { initials } from "#lib/initials.ts";
-import { isDark, parseTheme, THEME_STORAGE_KEY, type Theme } from "#lib/theme.ts";
+import { isDark, parseTheme, storeTheme, THEME_STORAGE_KEY, type Theme } from "#lib/theme.ts";
 
 let {
   user,
@@ -32,9 +32,7 @@ $effect(() => {
 
 function choose(value: string) {
   theme = parseTheme(value);
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {}
+  storeTheme(theme);
 }
 </script>
 

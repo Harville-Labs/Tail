@@ -264,5 +264,3 @@ function formatBytes(bytes: number): string {
   const mib = bytes / (1024 * 1024);
   return mib >= 1 ? `${Number(mib.toFixed(1))} MiB` : `${Math.ceil(bytes / 1024)} KiB`;
 }
-
-export type AttachmentService = ReturnType<typeof attachmentService>;

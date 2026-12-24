@@ -25,5 +25,3 @@ export function eventService(ctx: ServiceContext) {
     },
   };
 }
-
-export type EventService = ReturnType<typeof eventService>;

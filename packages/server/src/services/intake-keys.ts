@@ -130,5 +130,3 @@ export function intakeKeyService(ctx: ServiceContext) {
     },
   };
 }
-
-export type IntakeKeyService = ReturnType<typeof intakeKeyService>;

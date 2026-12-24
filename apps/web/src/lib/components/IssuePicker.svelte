@@ -1,9 +1,15 @@
+<script lang="ts" module>
+import { z } from "zod";
+
+const PickedIssue = z.object({ id: z.string(), key: z.string(), title: z.string() });
+type PickedIssue = z.infer<typeof PickedIssue>;
+const Candidates = z.object({ issues: z.array(PickedIssue) });
+</script>
+
 <script lang="ts">
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import { onMount } from "svelte";
 import OptionPopover from "./OptionPopover.svelte";
-
-export type PickedIssue = { id: string; key: string; title: string };
 
 let {
   url,
@@ -30,7 +36,7 @@ const options = $derived(shown.map((i) => ({ value: i.id, label: `${i.key} ${i.t
 
 async function load() {
   const response = await fetch(url);
-  issues = response.ok ? ((await response.json()) as { issues: PickedIssue[] }).issues : [];
+  issues = response.ok ? Candidates.parse(await response.json()).issues : [];
 }
 
 onMount(() => {

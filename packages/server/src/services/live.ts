@@ -68,14 +68,14 @@ export async function announceBulk(
   )}]`;
   const rows = deleted
     ? issueIds.map((id) => ({ project_id: projectId, id }))
-    : ((await tx.execute(sql`
+    : await tx.execute<{ project_id: ProjectId; id: IssueId }>(sql`
         select i.project_id, i.id from ${issues} i
         where i.id = any(${ids})
           or i.id in (select parent_id from ${issues} where id = any(${ids}))
           or i.parent_id = any(${ids})
           or i.id in (select ${issueRelations.toIssueId} from ${issueRelations} where ${issueRelations.fromIssueId} = any(${ids}))
           or i.id in (select ${issueRelations.fromIssueId} from ${issueRelations} where ${issueRelations.toIssueId} = any(${ids}))
-        order by i.id`)) as unknown as { project_id: ProjectId; id: IssueId }[]);
+        order by i.id`);
   const byProject = new Map<ProjectId, IssueId[]>();
   for (const row of rows)
     byProject.set(row.project_id, [...(byProject.get(row.project_id) ?? []), row.id]);
@@ -128,5 +128,3 @@ export function liveService(ctx: ServiceContext) {
     },
   };
 }
-
-export type LiveService = ReturnType<typeof liveService>;

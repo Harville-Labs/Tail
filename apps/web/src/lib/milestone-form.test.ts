@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { milestoneInput, milestoneValues, parseMilestoneState } from "./milestone-form.ts";
-
-function form(entries: [string, string][]): FormData {
-  const data = new FormData();
-  for (const [k, v] of entries) data.append(k, v);
-  return data;
-}
+import { form } from "./testing.ts";
 
 describe("milestone form", () => {
   test("an empty due date means none", () => {

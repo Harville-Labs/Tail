@@ -3,6 +3,17 @@ set -eu
 cd "$(dirname "$0")/.."
 
 config="${1:?usage: scripts/kind-e2e.sh bundled|ha}"
+fail() {
+  echo "kind-e2e: $1" >&2
+  exit 1
+}
+
+context=$(kubectl config current-context)
+case "$context" in
+kind-*) ;;
+*) fail "creates and changes namespaces, so it runs only on a throwaway kind cluster, and $context is not one" ;;
+esac
+
 ns=tail
 origin=http://tail.test
 web=http://tail-web:3000
@@ -23,11 +34,6 @@ dump() {
   done
 }
 trap 'status=$?; [ "$status" -eq 0 ] || dump; exit "$status"' EXIT
-
-fail() {
-  echo "kind-e2e: $1" >&2
-  exit 1
-}
 
 deps() {
   kubectl create namespace deps

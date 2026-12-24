@@ -1,6 +1,7 @@
 import { fail } from "@sveltejs/kit";
 import { IntakeKeyId, LabelId } from "@tail/domain";
 import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { projectContext } from "#lib/server/project-context.ts";
 import { runtime } from "#lib/server/runtime.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -13,12 +14,6 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
     origin: url.origin,
   };
 };
-
-async function context(locals: App.Locals, url: URL, key: string) {
-  const actor = requireSession(locals, url);
-  const { services } = await runtime();
-  return { actor, services, project: await services.projects.getByKey(actor, key) };
-}
 
 export const actions: Actions = {
   create: async ({ locals, params, request, url }) => {
@@ -33,7 +28,7 @@ export const actions: Actions = {
       return fail(400, { message: "Choose default labels from the list.", values });
     }
     try {
-      const ctx = await context(locals, url, params.key);
+      const ctx = await projectContext(locals, url, params.key);
       const created = await ctx.services.intakeKeys.create(ctx.actor, ctx.project.id, {
         name: values.name,
         allowedOrigins,
@@ -48,7 +43,7 @@ export const actions: Actions = {
     const id = IntakeKeyId.safeParse(formText(await request.formData(), "id"));
     if (!id.success) return fail(400, { message: "Choose a key to revoke.", values: {} });
     try {
-      const ctx = await context(locals, url, params.key);
+      const ctx = await projectContext(locals, url, params.key);
       await ctx.services.intakeKeys.revoke(ctx.actor, ctx.project.id, id.data);
     } catch (caught) {
       return failAction(caught, {});

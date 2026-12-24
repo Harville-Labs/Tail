@@ -105,14 +105,18 @@ async function issueRow(db: Executor, issueId: IssueId) {
   return row;
 }
 
+type RelationNote = {
+  on: { id: IssueId; projectId: ProjectId };
+  relation: RelatedAs;
+  action: "added" | "removed";
+  other: IssueId;
+};
+
 async function noteRelated(
   tx: Transaction,
   ctx: Pick<ServiceContext, "jobs">,
   actor: Actor,
-  on: { id: IssueId; projectId: ProjectId },
-  relation: RelatedAs,
-  action: "added" | "removed",
-  other: IssueId,
+  { on, relation, action, other }: RelationNote,
   bulkActionId?: BulkActionId,
 ): Promise<void> {
   const [row] = await related(tx, [other]);
@@ -166,19 +170,24 @@ export async function setIssueParent(
     if (problem) throw new InvalidInputError(problem);
   }
   await tx.update(issues).set({ parentId }).where(eq(issues.id, childId));
-  const note = (
-    on: { id: IssueId; projectId: ProjectId },
-    relation: RelatedAs,
-    action: "added" | "removed",
-    other: IssueId,
-  ) => noteRelated(tx, ctx, actor, on, relation, action, other, bulkActionId);
+  const note = (change: RelationNote) => noteRelated(tx, ctx, actor, change, bulkActionId);
   if (before) {
-    await note(child, "parent", "removed", before);
-    await note({ id: before, projectId: child.projectId }, "sub_issue", "removed", childId);
+    await note({ on: child, relation: "parent", action: "removed", other: before });
+    await note({
+      on: { id: before, projectId: child.projectId },
+      relation: "sub_issue",
+      action: "removed",
+      other: childId,
+    });
   }
   if (parentId) {
-    await note(child, "parent", "added", parentId);
-    await note({ id: parentId, projectId: child.projectId }, "sub_issue", "added", childId);
+    await note({ on: child, relation: "parent", action: "added", other: parentId });
+    await note({
+      on: { id: parentId, projectId: child.projectId },
+      relation: "sub_issue",
+      action: "added",
+      other: childId,
+    });
   }
   await pushIfIssueSynced(tx, ctx, childId);
 }
@@ -190,14 +199,8 @@ export async function setIssueParent(
 export function relationService(ctx: ServiceContext, issueService: IssueService) {
   const { db } = ctx;
 
-  const note = (
-    tx: Transaction,
-    actor: Actor,
-    on: { id: IssueId; projectId: ProjectId },
-    relation: RelatedAs,
-    action: "added" | "removed",
-    other: IssueId,
-  ) => noteRelated(tx, ctx, actor, on, relation, action, other);
+  const note = (tx: Transaction, actor: Actor, change: RelationNote) =>
+    noteRelated(tx, ctx, actor, change);
 
   const pushIfSynced = (tx: Transaction, issueId: IssueId) => pushIfIssueSynced(tx, ctx, issueId);
 
@@ -341,8 +344,18 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
         if (rows.length === 0) return false;
         const fromIssue = from === issueId ? self : other;
         const toIssue = from === issueId ? other : self;
-        await note(tx, actor, fromIssue, sideFor(kind, true), "added", to);
-        await note(tx, actor, toIssue, sideFor(kind, false), "added", from);
+        await note(tx, actor, {
+          on: fromIssue,
+          relation: sideFor(kind, true),
+          action: "added",
+          other: to,
+        });
+        await note(tx, actor, {
+          on: toIssue,
+          relation: sideFor(kind, false),
+          action: "added",
+          other: from,
+        });
         if (kind === "blocks") await pushIfSynced(tx, to);
         return true;
       });
@@ -380,8 +393,18 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
         if (!row) return null;
         const fromIssue = from === issueId ? self : other;
         const toIssue = from === issueId ? other : self;
-        await note(tx, actor, fromIssue, sideFor(kind, true), "removed", to);
-        await note(tx, actor, toIssue, sideFor(kind, false), "removed", from);
+        await note(tx, actor, {
+          on: fromIssue,
+          relation: sideFor(kind, true),
+          action: "removed",
+          other: to,
+        });
+        await note(tx, actor, {
+          on: toIssue,
+          relation: sideFor(kind, false),
+          action: "removed",
+          other: from,
+        });
         if (kind === "blocks") await pushIfSynced(tx, to);
         return row;
       });
@@ -395,5 +418,3 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
     },
   };
 }
-
-export type RelationService = ReturnType<typeof relationService>;

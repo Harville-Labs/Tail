@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import githubRecorded from "./fixtures/github.json";
 import gitlabRecorded from "./fixtures/gitlab.json";
-import { createGitHubProvider } from "./github.ts";
 import { createGitLabProvider } from "./gitlab.ts";
-import { type Exchange, replayFetch, stubGitHubApp } from "./replay.ts";
+import { type Exchange, replayFetch, replayGitHub } from "./replay.ts";
 
 /**
  * Planning fields against responses shaped like the documented ones: GitHub's issue
@@ -25,13 +24,6 @@ const answer = (method: string, path: string, body: unknown, status = 200): Exch
   body,
 });
 
-const github = (steps: Exchange[]) => {
-  const replay = replayFetch(steps);
-  return {
-    ...replay,
-    provider: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }),
-  };
-};
 const gitlab = (steps: Exchange[]) => {
   const replay = replayFetch(steps);
   return { ...replay, provider: createGitLabProvider({ fetch: replay.fetch }) };
@@ -60,7 +52,7 @@ const ghMilestone = {
 
 describe("GitHub planning fields", () => {
   test("reads the close reason, folding a duplicate into not planned but keeping it raw", async () => {
-    const { provider } = github([
+    const { provider } = replayGitHub([
       answer("GET", ghPath, { ...githubIssue, state: "closed", state_reason: "duplicate" }),
     ]);
     const issue = await provider.getIssue({
@@ -75,7 +67,7 @@ describe("GitHub planning fields", () => {
 
   test("closing sends the reason, and a new reason on a closed issue reopens it first", async () => {
     const closed = { ...githubIssue, state: "closed", state_reason: "not_planned" };
-    const { provider, sent } = github([
+    const { provider, sent } = replayGitHub([
       answer("PATCH", ghPath, closed),
       answer("PATCH", ghPath, { ...githubIssue, state: "open", state_reason: "reopened" }),
       answer("PATCH", ghPath, closed),
@@ -101,7 +93,7 @@ describe("GitHub planning fields", () => {
   });
 
   test("sets the milestone by number, never sends a due date or estimate, and clears with null", async () => {
-    const { provider, sent } = github([
+    const { provider, sent } = replayGitHub([
       answer("PATCH", ghPath, { ...githubIssue, milestone: ghMilestone }),
       answer("PATCH", ghPath, { ...githubIssue, milestone: null }),
     ]);
@@ -126,7 +118,7 @@ describe("GitHub planning fields", () => {
   });
 
   test("milestones read the due date part and write noon UTC, so the date never shifts", async () => {
-    const { provider, sent } = github([
+    const { provider, sent } = replayGitHub([
       answer("GET", "/repos/acme/app/milestones?state=all&per_page=100", [ghMilestone]),
       answer("POST", "/repos/acme/app/milestones", ghMilestone, 201),
       answer("PATCH", "/repos/acme/app/milestones/3", { ...ghMilestone, due_on: null }),

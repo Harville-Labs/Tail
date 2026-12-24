@@ -8,7 +8,7 @@
 import { writeFile } from "node:fs/promises";
 import { createGitHubProvider } from "../src/providers/github.ts";
 import { meteredFetch } from "../src/providers/metered-fetch.ts";
-import { recordingFetch } from "./recorder.ts";
+import { expectRefusal, recordingFetch } from "./recorder.ts";
 
 const repo = process.argv[2];
 if (!repo?.includes("/")) throw new Error("Pass the repository as owner/name.");
@@ -44,7 +44,7 @@ await github.checkRepository({ connection });
 await github.getWebhookStatus({ connection, url: "https://tail.example/webhooks/github/x" });
 await github
   .checkRepository({ connection: { ...connection, repo: `${owner}/no-such-repository-tail` } })
-  .catch(() => {});
+  .catch(expectRefusal);
 
 const out = new URL("../src/providers/fixtures/github-recovery.json", import.meta.url);
 await writeFile(out, `${JSON.stringify(exchanges, null, 2)}\n`);

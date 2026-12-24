@@ -1,11 +1,4 @@
-import {
-  type Actor,
-  allows,
-  type CommentId,
-  type IssueId,
-  type Source,
-  type UserId,
-} from "@tail/domain";
+import { type Actor, allows, type CommentId, type IssueId, type Source } from "@tail/domain";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Transaction } from "../db/client.ts";
@@ -26,6 +19,7 @@ import { ForbiddenError, InvalidInputError, NotFoundError, parseInput } from "./
 import { sourceFor } from "./issue-source.ts";
 import type { UserRef } from "./issue-view.ts";
 import { assertCanLink, isSynced, linkComment, type NewExternalLink } from "./sync-links.ts";
+import { userName } from "./users.ts";
 
 const CommentBody = z.string().trim().min(1).max(65536);
 
@@ -185,7 +179,7 @@ export function commentService(ctx: ServiceContext) {
         }
         return inserted;
       });
-      const authorName = actor.kind === "user" ? await nameOf(actor.userId) : null;
+      const authorName = actor.kind === "user" ? await userName(db, actor.userId) : null;
       return toView(row, authorName);
     },
 
@@ -229,7 +223,7 @@ export function commentService(ctx: ServiceContext) {
               }
               return saved;
             });
-      return toView(updated, updated.authorId ? await nameOf(updated.authorId) : null);
+      return toView(updated, updated.authorId ? await userName(db, updated.authorId) : null);
     },
 
     /**
@@ -262,11 +256,6 @@ export function commentService(ctx: ServiceContext) {
       });
     },
   };
-
-  async function nameOf(userId: UserId): Promise<string | null> {
-    const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
-    return row?.name ?? null;
-  }
 }
 
 function toView(row: typeof comments.$inferSelect, authorName: string | null): CommentView {
@@ -281,5 +270,3 @@ function toView(row: typeof comments.$inferSelect, authorName: string | null): C
     updatedAt: row.updatedAt,
   };
 }
-
-export type CommentService = ReturnType<typeof commentService>;

@@ -1,3 +1,4 @@
+import { createGitHubProvider } from "./github.ts";
 import type { GitHubAppClient } from "./github-app.ts";
 import { APP_EVENTS } from "./github-app-manifest.ts";
 
@@ -84,5 +85,14 @@ export function stubGitHubApp(
     repositories: async () => [],
     app: async () => ({ slug: "tail-test", owner: null, events: [...APP_EVENTS] }),
     webhook: async () => options.webhook ?? { url: null, lastStatus: null },
+  };
+}
+
+/** The GitHub provider, answered from `steps` as `replayFetch` does. */
+export function replayGitHub(steps: readonly Exchange[]) {
+  const replay = replayFetch(steps);
+  return {
+    ...replay,
+    provider: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }),
   };
 }

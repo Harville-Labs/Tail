@@ -114,5 +114,3 @@ export function myIssueService(ctx: ServiceContext) {
     },
   };
 }
-
-export type MyIssueService = ReturnType<typeof myIssueService>;

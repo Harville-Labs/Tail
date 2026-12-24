@@ -2,8 +2,9 @@
 import Bookmark from "@lucide/svelte/icons/bookmark";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import { AlertDialog, Badge, Button, Checkbox, DropdownMenu, Input, Modal } from "@sivir-ui/svelte";
-import { VIEW_PARAM, viewModified, viewSearch } from "@tail/domain";
+import { viewModified, viewSearch } from "@tail/domain";
 import type { SavedView } from "@tail/server";
+import { queryWithoutView } from "#lib/filters.ts";
 import { MENU_SCROLL } from "#lib/menu-class.ts";
 import { submitAction } from "#lib/post-action.ts";
 import { toastFailure } from "#lib/toast-failure.ts";
@@ -24,12 +25,6 @@ let {
 
 const personal = $derived(views.filter((v) => !v.shared));
 const shared = $derived(views.filter((v) => v.shared));
-
-function currentQuery(): string {
-  const params = new URLSearchParams(page.url.search);
-  params.delete(VIEW_PARAM);
-  return params.toString();
-}
 
 const modified = $derived(
   activeView !== null && viewModified(activeView.query, page.url.searchParams.toString()),
@@ -61,7 +56,7 @@ async function submitDialog(event: SubmitEvent) {
     dialog.mode === "save"
       ? await submitAction("?/saveView", {
           name: dialog.name,
-          query: currentQuery(),
+          query: queryWithoutView(page.url.search),
           shared: String(dialog.shared),
         })
       : await submitAction("?/updateView", { id: activeView?.id ?? "", name: dialog.name });
@@ -78,7 +73,10 @@ async function submitDialog(event: SubmitEvent) {
 
 async function updateFilters() {
   if (!activeView) return;
-  const result = await submitAction("?/updateView", { id: activeView.id, query: currentQuery() });
+  const result = await submitAction("?/updateView", {
+    id: activeView.id,
+    query: queryWithoutView(page.url.search),
+  });
   if (!toastFailure(result, "The view was not updated")) await invalidateAll();
 }
 

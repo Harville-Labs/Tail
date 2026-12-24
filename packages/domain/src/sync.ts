@@ -43,8 +43,6 @@ export const SyncedFields = z.object({
   type: IssueType.nullable().optional(),
 });
 export type SyncedFields = z.infer<typeof SyncedFields>;
-export type SyncedField = keyof SyncedFields;
-
 /**
  * Fields a provider may not have. A provider leaves out a field it doesn't carry: GitHub issues
  * have no due date or estimate, GitLab has no close reason, weight only on paid tiers, and no

@@ -3,7 +3,7 @@ import { createGitHubProvider } from "./github.ts";
 import { parseGitHubWebhook } from "./github-webhook.ts";
 import { createGitLabProvider } from "./gitlab.ts";
 import { refFromWebUrl } from "./gitlab-links.ts";
-import { type Exchange, replayFetch, stubGitHubApp } from "./replay.ts";
+import { type Exchange, replayFetch, replayGitHub, stubGitHubApp } from "./replay.ts";
 import { ProviderError } from "./types.ts";
 
 const exchange = (
@@ -40,17 +40,9 @@ const githubConnection = {
   auth: { kind: "installation" as const, installationId: 7 },
 };
 
-function github(steps: Exchange[]) {
-  const replay = replayFetch(steps);
-  return {
-    ...replay,
-    provider: createGitHubProvider({ fetch: replay.fetch, app: stubGitHubApp() }),
-  };
-}
-
 describe("GitHub relations", () => {
   test("an issue reads its parent from parent_issue_url and its blockers when it has some", async () => {
-    const { provider, remaining } = github([
+    const { provider, remaining } = replayGitHub([
       exchange(
         "GET",
         "/repos/acme/app/issues/3",
@@ -75,7 +67,7 @@ describe("GitHub relations", () => {
   });
 
   test("an issue with no blockers costs no extra request, and one without the fields reads nothing", async () => {
-    const { provider } = github([
+    const { provider } = replayGitHub([
       exchange(
         "GET",
         "/repos/acme/app/issues/3",
@@ -93,7 +85,7 @@ describe("GitHub relations", () => {
   });
 
   test("setting a parent adds the sub-issue by id, replacing any other parent", async () => {
-    const { provider, sent } = github([
+    const { provider, sent } = replayGitHub([
       exchange("GET", "/repos/acme/app/issues/3", githubIssue(3)),
       exchange("POST", "/repos/acme/app/issues/1/sub_issues", githubIssue(1)),
     ]);
@@ -106,7 +98,7 @@ describe("GitHub relations", () => {
   });
 
   test("removing a parent and blockers deletes them, and one already gone counts as removed", async () => {
-    const { provider, sent, remaining } = github([
+    const { provider, sent, remaining } = replayGitHub([
       exchange("GET", "/repos/acme/app/issues/3", githubIssue(3)),
       exchange("DELETE", "/repos/acme/app/issues/1/sub_issue", githubIssue(1)),
       exchange("GET", "/repos/acme/app/issues/5", githubIssue(5)),
@@ -133,7 +125,7 @@ describe("GitHub relations", () => {
   });
 
   test("a sub-issue GitHub refuses is reported as forbidden, which leaves sync running", async () => {
-    const { provider } = github([
+    const { provider } = replayGitHub([
       exchange("GET", "/repos/acme/app/issues/3", githubIssue(3)),
       exchange(
         "POST",
@@ -151,7 +143,7 @@ describe("GitHub relations", () => {
   });
 
   test("closing as a duplicate sends the duplicate reason and the original’s id", async () => {
-    const { provider, sent } = github([
+    const { provider, sent } = replayGitHub([
       exchange("GET", "/repos/acme/app/issues/1", githubIssue(1)),
       exchange("PATCH", "/repos/acme/app/issues/3", githubIssue(3, { state: "closed" })),
     ]);

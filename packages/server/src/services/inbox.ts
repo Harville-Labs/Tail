@@ -335,5 +335,3 @@ export function inboxService(ctx: ServiceContext) {
     },
   };
 }
-
-export type InboxService = ReturnType<typeof inboxService>;

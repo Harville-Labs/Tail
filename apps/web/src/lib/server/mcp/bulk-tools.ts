@@ -29,7 +29,7 @@ function bulkOutput(result: BulkResult): ToolOutput {
     lines.push(
       `Undo within a minute with undo_bulk_update and bulk_action ${result.bulkActionId}.`,
     );
-  return { text: lines.join("\n"), data: result as unknown as Record<string, unknown> };
+  return { text: lines.join("\n"), data: { ...result } };
 }
 
 /** Registers the bulk edit tools; the caller registers them only for a token that may write. */

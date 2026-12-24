@@ -357,5 +357,3 @@ export function bulkService(ctx: ServiceContext) {
     },
   };
 }
-
-export type BulkService = ReturnType<typeof bulkService>;
