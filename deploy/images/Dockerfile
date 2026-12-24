@@ -9,7 +9,7 @@ COPY packages/server/package.json packages/server/
 FROM install AS build
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY . .
-RUN scripts/check-code.sh
+RUN bun run types && bun --filter @tail/web check && bun test
 RUN bun run build
 RUN bun build apps/web/build/index.js --target=bun --splitting --outdir /out/apps/web/build \
     && cp -R apps/web/build/client /out/apps/web/build/client \

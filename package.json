@@ -13,12 +13,11 @@
     "worker": "bun --filter @tail/worker start",
     "db:generate": "bun --filter @tail/server db:generate",
     "db:migrate": "bun --filter @tail/server db:migrate",
-    "format": "biome check --write .",
+    "types": "tsc -p packages/domain && tsc -p packages/server && tsc -p apps/worker",
     "check": "scripts/check.sh",
     "discord:register": "bun packages/server/src/chat/discord/register-cli.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
     "@types/bun": "^1.4.5",
     "typescript": "^6.0.3"
   }

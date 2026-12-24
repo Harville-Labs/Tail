@@ -4,7 +4,7 @@ Tail is a Bun workspace: a SvelteKit web app, a job worker, a pure domain packag
 
 ## Run it from source
 
-You need Bun 1.4 and Docker.
+You need Bun 1.4, Docker, and [xfmt](https://harville-labs.github.io/xfmt/) 0.5.1.
 
 ```sh
 bun install
@@ -19,10 +19,11 @@ Open <http://localhost:5173> and create an account. The first account becomes th
 ## Check your change
 
 ```sh
-scripts/check.sh
+xfmt .             # formats and fixes files, and prints what is left
+scripts/check.sh   # what CI runs
 ```
 
-This runs everything CI runs: formatting, lint, type checks, and the tests, including database tests against a throwaway `tail_test` database. It must pass before every commit. Database tests empty every table between tests, so never point `TEST_DATABASE_URL` at data you want to keep.
+`scripts/check.sh` checks formatting, lint, types, and the rules in `xfmt.toml`, and runs the tests, including database tests against a throwaway `tail_test` database. It must pass before every commit. Database tests empty every table between tests, so never point `TEST_DATABASE_URL` at data you want to keep.
 
 ## Work on these docs
 

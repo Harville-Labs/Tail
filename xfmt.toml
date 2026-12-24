@@ -1,2 +1,115 @@
 required-version = "0.5.1"
 exclude = ["/packages/server/drizzle/"]
+
+[limits]
+component-lines = 500
+
+[[layer]]
+name = "domain-imports-no-other-package"
+message = "packages/domain is pure. Move I/O and what needs other packages to packages/server."
+paths = ["/packages/domain/src/"]
+may-import = []
+
+[[check]]
+name = "domain-imports-only-zod"
+message = "packages/domain is pure: it imports only zod and its own files. Move I/O and other dependencies to packages/server."
+paths = ["/packages/domain/src/"]
+run = "! git grep --untracked -nE '(from |import |import\\()\"[^.]' -- packages/domain/src | grep -vE '\"(zod|bun:test)\"'"
+
+[[check]]
+name = "server-knows-no-sveltekit"
+message = "Keep framework code in apps/web, and pass plain values to services."
+paths = ["/packages/server/**/*.ts"]
+forbid-import = ["@sveltejs", "$app", "$env"]
+bad = [
+  'import { error } from "@sveltejs/kit";',
+  'import { getRequestEvent } from "$app/server";',
+  'import { env } from "$env/dynamic/private";',
+]
+good = 'import { eq } from "drizzle-orm";'
+
+[[check]]
+name = "web-uses-services"
+message = "apps/web reads and writes data only through packages/server/src/services. Add or extend a service instead of querying the database."
+paths = ["/apps/web/src/**/*.ts", "/apps/web/src/**/*.svelte", "!*.test.ts"]
+forbid-import = ["drizzle-orm", "postgres", "@tail/server/db"]
+bad = [
+  'import { eq } from "drizzle-orm";',
+  'import postgres from "postgres";',
+  'import { connect } from "@tail/server/db";',
+]
+good = 'import { connect } from "@tail/server";'
+
+[[check]]
+name = "issue-events-through-record-activity"
+message = "Record issue events with recordActivity() from services/activity.ts inside the change's transaction. It also queues chat notifications and inbox and email alerts."
+paths = ["/packages/**/*.ts", "/apps/**/*.ts", "!/packages/server/src/services/activity.ts"]
+forbid = [".insert(issueEvents)", ".insert(schema.issueEvents)"]
+bad = [
+  "await tx.insert(issueEvents).values(event);",
+  "await tx.insert(schema.issueEvents).values(event);",
+]
+good = "await recordActivity(tx, ctx, event);"
+
+[[check]]
+name = "sync-knows-no-provider"
+message = "Sync logic must not branch on the provider. Put the difference behind IssueProvider in packages/server/src/providers."
+paths = [
+  "/packages/server/src/sync/**/*.ts",
+  "!*.test.ts",
+  "!/packages/server/src/sync/chaos/",
+  "!/packages/server/src/sync/fake-*.ts",
+  "!/packages/server/src/sync/github-app-webhook.ts",
+  "!/packages/server/src/sync/index.ts",
+]
+forbid = ['"github"', '"gitlab"']
+bad = ['if (provider.kind === "github") return;', 'if (provider.kind === "gitlab") return;']
+good = 'import { github } from "../providers/github.ts";'
+
+[[check]]
+name = "server-injects-fetch"
+message = "Take fetch as a parameter instead of calling the global, so tests can replay recorded responses."
+paths = ["/packages/server/src/**/*.ts", "!*.test.ts"]
+forbid = "fetch(...)"
+bad = "const response = await fetch(url);"
+good = "const response = await deps.fetch(url);"
+
+[[check]]
+name = "no-html-strings"
+message = "Render Markdown through Sivir's components, which sanitize links and images."
+paths = ["/apps/web/src/**/*.svelte", "/apps/web/src/**/*.ts"]
+forbid = ["{@html ...}", "innerHTML"]
+bad = ["{@html body}", "element.innerHTML = body;"]
+good = "element.textContent = body;"
+
+[[check]]
+name = "app-imports-use-hash-lib"
+message = "Import app code as #lib/...ts, which the imports field in apps/web/package.json resolves."
+paths = ["/apps/web/src/**/*.svelte", "/apps/web/src/**/*.ts"]
+forbid-import = "$lib"
+bad = 'import { initials } from "$lib/initials.ts";'
+good = 'import { initials } from "#lib/initials.ts";'
+
+[[check]]
+name = "types"
+paths = [
+  "/packages/**/*.ts",
+  "/apps/worker/**/*.ts",
+  "package.json",
+  "tsconfig*.json",
+  "/bun.lock",
+]
+run = "bun run types"
+timeout = 300
+
+[[check]]
+name = "web-types"
+directory = "apps/web"
+paths = ["*.ts", "*.svelte", "package.json", "tsconfig*.json", "/bun.lock"]
+run = "bun run check"
+timeout = 300
+
+[[check]]
+name = "migrations"
+paths = ["/packages/server/drizzle/", "/packages/server/src/db/schema/"]
+run = "scripts/check-migrations.sh"
