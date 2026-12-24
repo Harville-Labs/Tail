@@ -4,7 +4,7 @@ Tail is a Bun workspace: a SvelteKit web app, a job worker, a pure domain packag
 
 ## Run it from source
 
-You need Bun 1.4, Docker, and [xfmt](https://harville-labs.github.io/xfmt/) 0.5.1.
+You need Bun 1.4, Docker, and [xfmt](https://harville-labs.github.io/xfmt/) 0.6.0.
 
 ```sh
 bun install

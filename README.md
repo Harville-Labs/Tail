@@ -17,7 +17,7 @@ Run Tail with [Docker Compose](docs/self-hosting/compose.md) on one host, or on 
 
 ## Development
 
-You need Bun 1.4, Docker, and [xfmt](https://harville-labs.github.io/xfmt/) 0.5.1.
+You need Bun 1.4, Docker, and [xfmt](https://harville-labs.github.io/xfmt/) 0.6.0.
 
 ```sh
 bun install
