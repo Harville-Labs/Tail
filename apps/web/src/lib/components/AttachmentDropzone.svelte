@@ -1,9 +1,9 @@
 <script lang="ts">
-import { Attachment, toast } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
-import { ATTACHMENT_ACCEPT, insertOnOwnLine, uploadAttachment } from '#lib/attachment-upload.ts';
-import { page } from '$app/state';
+import { Attachment, toast } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
+import { ATTACHMENT_ACCEPT, insertOnOwnLine, uploadAttachment } from "#lib/attachment-upload.ts";
+import { page } from "$app/state";
 
 let { projectKey, children }: { projectKey: string; children: Snippet } = $props();
 
@@ -13,12 +13,12 @@ const started = new WeakSet<File>();
 let root = $state<HTMLDivElement>();
 
 function insert(markdown: string) {
-  const field = root?.querySelector('textarea');
+  const field = root?.querySelector("textarea");
   if (!field) return;
   const next = insertOnOwnLine(field.value, field.selectionStart, field.selectionEnd, markdown);
   field.value = next.text;
   field.setSelectionRange(next.cursor, next.cursor);
-  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 async function send(file: File) {
@@ -26,7 +26,7 @@ async function send(file: File) {
     insert((await uploadAttachment(projectKey, file)).markdown);
     files = files.filter((f) => f !== file);
   } catch (caught) {
-    failures.set(file, caught instanceof Error ? caught.message : 'The upload failed.');
+    failures.set(file, caught instanceof Error ? caught.message : "The upload failed.");
   }
 }
 
@@ -45,7 +45,8 @@ $effect(() => {
     accept={ATTACHMENT_ACCEPT}
     maxSize={page.data.attachmentMaxBytes}
     onReject={(rejections) => {
-      for (const r of rejections) toast.error(`${r.file.name} was not attached`, { description: r.reason });
+      for (const r of rejections)
+        toast.error(`${r.file.name} was not attached`, { description: r.reason });
     }}
     class="flex flex-col gap-2"
   >
@@ -55,7 +56,7 @@ $effect(() => {
         {#snippet children(file)}
           <Attachment.Item
             {file}
-            status={failures.has(file) ? 'error' : 'uploading'}
+            status={failures.has(file) ? "error" : "uploading"}
             error={failures.get(file)}
             onRemove={() => {
               files = files.filter((f) => f !== file);

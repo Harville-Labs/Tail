@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Snippet } from 'svelte';
+import type { Snippet } from "svelte";
 
 let { title, subtitle, actions }: { title: string; subtitle?: string; actions?: Snippet } =
   $props();

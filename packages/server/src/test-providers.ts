@@ -1,8 +1,8 @@
-import type { SecretBox } from './crypto.ts';
-import type { Database } from './db/client.ts';
-import { createGitHubAppClient } from './providers/github-app.ts';
-import { createProviders } from './providers/registry.ts';
-import { loadGitHubAppCredentials } from './services/github-app-model.ts';
+import type { SecretBox } from "./crypto.ts";
+import type { Database } from "./db/client.ts";
+import { createGitHubAppClient } from "./providers/github-app.ts";
+import { createProviders } from "./providers/registry.ts";
+import { loadGitHubAppCredentials } from "./services/github-app-model.ts";
 
 /** The `fetch` services get in tests unless a test passes its own: tests never reach the network. */
 const offline = Object.assign(

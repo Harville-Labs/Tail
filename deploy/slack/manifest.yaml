@@ -1,5 +1,3 @@
-# Slack app manifest for Tail. Replace tail.example.com with your ORIGIN's host, then create
-# the app at https://api.slack.com/apps with "From a manifest". See docs/integrations/slack.md.
 display_information:
   name: Tail
   description: File Tail issues from Slack and follow feedback as it arrives.

@@ -1,6 +1,6 @@
 <script lang="ts">
-import GripVertical from '@lucide/svelte/icons/grip-vertical';
-import { Button, Input, toast } from '@sivir-ui/svelte';
+import GripVertical from "@lucide/svelte/icons/grip-vertical";
+import { Button, Input, toast } from "@sivir-ui/svelte";
 import {
   boardOrder,
   CATEGORY_DESCRIPTIONS,
@@ -10,20 +10,20 @@ import {
   reorderStatus,
   STATUS_CATEGORIES,
   type StatusCategory,
-} from '@tail/domain';
-import DeleteStatusDialog from '#lib/components/DeleteStatusDialog.svelte';
-import FormError from '#lib/components/FormError.svelte';
-import SettingsSection from '#lib/components/SettingsSection.svelte';
-import StatusIcon from '#lib/components/StatusIcon.svelte';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { deserialize, enhance, type SubmitFunction } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
-import type { ActionData, PageData } from './$types';
+} from "@tail/domain";
+import DeleteStatusDialog from "#lib/components/DeleteStatusDialog.svelte";
+import FormError from "#lib/components/FormError.svelte";
+import SettingsSection from "#lib/components/SettingsSection.svelte";
+import StatusIcon from "#lib/components/StatusIcon.svelte";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { deserialize, enhance, type SubmitFunction } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 let statuses = $derived(data.statuses);
 let editing = $state<string | null>(null);
-let draft = $state({ name: '', color: '' });
+let draft = $state({ name: "", color: "" });
 
 function edit(status: ProjectStatus) {
   draft = { name: status.name, color: status.color };
@@ -31,14 +31,12 @@ function edit(status: ProjectStatus) {
 }
 let adding = $state<StatusCategory | null>(null);
 let dragging = $state<ProjectStatus | null>(null);
-let announcement = $state('');
+let announcement = $state("");
 
-const groups = $derived(
-  STATUS_CATEGORIES.map((category) => ({
-    category,
-    statuses: statuses.filter((s) => s.category === category),
-  })),
-);
+const groups = $derived(STATUS_CATEGORIES.map((category) => ({
+  category,
+  statuses: statuses.filter((s) => s.category === category),
+})));
 const count = (status: ProjectStatus) => data.issueCounts[status.id] ?? 0;
 
 async function reorder(status: ProjectStatus, index: number, refocus = false) {
@@ -52,27 +50,27 @@ async function reorder(status: ProjectStatus, index: number, refocus = false) {
   announcement = `${status.name} moved to position ${(position.get(status.id) ?? 0) + 1}.`;
   if (refocus) queueMicrotask(() => document.getElementById(`handle-${status.id}`)?.focus());
   const body = new FormData();
-  body.set('id', status.id);
-  body.set('index', String(index));
-  const response = await fetch('?/reorder', {
-    method: 'POST',
+  body.set("id", status.id);
+  body.set("index", String(index));
+  const response = await fetch("?/reorder", {
+    method: "POST",
     body,
-    headers: { 'x-sveltekit-action': 'true' },
+    headers: { "x-sveltekit-action": "true" },
   });
   const result = deserialize(await response.text());
-  if (result.type !== 'success') {
+  if (result.type !== "success") {
     statuses = before;
     toast.error(`Couldn't move ${status.name}`, {
-      description: result.type === 'failure' ? String(result.data?.message) : 'Try again.',
+      description: result.type === "failure" ? String(result.data?.message) : "Try again.",
     });
   }
   await invalidateAll();
 }
 
 function onHandleKey(event: KeyboardEvent, status: ProjectStatus, index: number) {
-  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
   event.preventDefault();
-  void reorder(status, index + (event.key === 'ArrowUp' ? -1 : 1), true);
+  void reorder(status, index + (event.key === "ArrowUp" ? -1 : 1), true);
 }
 
 const keep: SubmitFunction =
@@ -100,7 +98,9 @@ const keep: SubmitFunction =
       <section aria-labelledby="category-{group.category}" class="flex flex-col gap-2">
         <header class="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h3 id="category-{group.category}" class="font-medium">{CATEGORY_LABELS[group.category]}</h3>
+            <h3 id="category-{group.category}" class="font-medium">
+              {CATEGORY_LABELS[group.category]}
+            </h3>
             <p class="text-foreground-muted">{CATEGORY_DESCRIPTIONS[group.category]}</p>
           </div>
           <Button size="sm" variant="ghost" onclick={() => (adding = group.category)}>
@@ -112,7 +112,9 @@ const keep: SubmitFunction =
         >
           {#each group.statuses as status, index (status.id)}
             <li
-              class="flex flex-wrap items-center gap-3 px-3 py-2 {dragging?.id === status.id ? 'opacity-40' : ''}"
+              class="flex flex-wrap items-center gap-3 px-3 py-2 {dragging?.id === status.id
+                ? 'opacity-40'
+                : ''}"
               ondragover={(e) => {
                 if (dragging?.category === status.category) e.preventDefault();
               }}
@@ -139,10 +141,18 @@ const keep: SubmitFunction =
                     class="h-9 w-10 cursor-pointer rounded-md bg-transparent"
                   />
                   <div class="min-w-0 flex-1 basis-40">
-                    <Input name="name" aria-label="Name" bind:value={draft.name} required maxlength={40} />
+                    <Input
+                      name="name"
+                      aria-label="Name"
+                      bind:value={draft.name}
+                      required
+                      maxlength={40}
+                    />
                   </div>
                   <Button type="submit" size="sm">Save</Button>
-                  <Button type="button" size="sm" variant="ghost" onclick={() => (editing = null)}>Cancel</Button>
+                  <Button type="button" size="sm" variant="ghost" onclick={() => (editing = null)}>
+                    Cancel
+                  </Button>
                 </form>
               {:else}
                 <button
@@ -154,8 +164,8 @@ const keep: SubmitFunction =
                   disabled={group.statuses.length < 2}
                   ondragstart={(e) => {
                     dragging = status;
-                    e.dataTransfer?.setData('text/plain', status.id);
-                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer?.setData("text/plain", status.id);
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
                   }}
                   ondragend={() => (dragging = null)}
                   onkeydown={(e) => onHandleKey(e, status, index)}
@@ -169,7 +179,7 @@ const keep: SubmitFunction =
                   {/if}
                 </div>
                 <span class="text-foreground-muted tabular-nums">
-                  {count(status)} {count(status) === 1 ? 'issue' : 'issues'}
+                  {count(status)} {count(status) === 1 ? "issue" : "issues"}
                 </span>
                 <Button size="sm" variant="ghost" onclick={() => edit(status)}>Edit</Button>
                 <DeleteStatusDialog
@@ -187,7 +197,12 @@ const keep: SubmitFunction =
           {/each}
         </ul>
         {#if adding === group.category}
-          <form method="POST" action="?/create" class="flex flex-wrap items-end gap-2" use:enhance={keep}>
+          <form
+            method="POST"
+            action="?/create"
+            class="flex flex-wrap items-end gap-2"
+            use:enhance={keep}
+          >
             <input type="hidden" name="category" value={group.category} />
             <input
               type="color"
@@ -207,7 +222,9 @@ const keep: SubmitFunction =
               />
             </div>
             <Button type="submit" size="sm">Add</Button>
-            <Button type="button" size="sm" variant="ghost" onclick={() => (adding = null)}>Cancel</Button>
+            <Button type="button" size="sm" variant="ghost" onclick={() => (adding = null)}>
+              Cancel
+            </Button>
           </form>
         {/if}
       </section>

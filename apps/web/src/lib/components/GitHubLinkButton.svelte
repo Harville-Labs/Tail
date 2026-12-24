@@ -1,13 +1,13 @@
 <script lang="ts">
-import { Button } from '@sivir-ui/svelte';
-import type { GitHubAppChecklist as Checklist } from '@tail/server';
-import GitHubAppChecklist from './GitHubAppChecklist.svelte';
+import { Button } from "@sivir-ui/svelte";
+import type { GitHubAppChecklist as Checklist } from "@tail/server";
+import GitHubAppChecklist from "./GitHubAppChecklist.svelte";
 
 let {
   ready,
   checklist,
   returnTo,
-  label = 'Link with GitHub',
+  label = "Link with GitHub",
 }: {
   /** Whether GitHub accepts Tail's redirect URI yet. */
   ready: boolean;
@@ -20,7 +20,12 @@ let {
 
 {#if ready}
   <div>
-    <Button href="/settings/account/github/link?return={encodeURIComponent(returnTo)}" data-sveltekit-reload>{label}</Button>
+    <Button
+      href="/settings/account/github/link?return={encodeURIComponent(returnTo)}"
+      data-sveltekit-reload
+    >
+      {label}
+    </Button>
   </div>
 {:else if checklist}
   <GitHubAppChecklist {checklist} />

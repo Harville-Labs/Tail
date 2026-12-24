@@ -1,10 +1,10 @@
 <script lang="ts">
-import type { ExternalLinkView, IssueRepositoryView } from '@tail/server';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
-import OptionPopover from './OptionPopover.svelte';
-import ProviderIcon from './ProviderIcon.svelte';
+import type { ExternalLinkView, IssueRepositoryView } from "@tail/server";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
+import OptionPopover from "./OptionPopover.svelte";
+import ProviderIcon from "./ProviderIcon.svelte";
 
 let {
   links,
@@ -16,8 +16,8 @@ let {
   canAdd: boolean;
 } = $props();
 
-const pending = $derived(repositories.filter((r) => r.state === 'pending'));
-const available = $derived(repositories.filter((r) => r.state === 'available'));
+const pending = $derived(repositories.filter((r) => r.state === "pending"));
+const available = $derived(repositories.filter((r) => r.state === "available"));
 
 let form = $state<HTMLFormElement>();
 let chosen = $state<HTMLInputElement>();
@@ -42,7 +42,9 @@ function add(id: string) {
             class="flex items-center gap-2 rounded-md py-1 hover:text-foreground-muted"
           >
             <ProviderIcon provider={link.provider} />
-            <span class="truncate">{link.repo}{link.externalNumber !== null ? `#${link.externalNumber}` : ''}</span>
+            <span class="truncate">
+              {link.repo}{link.externalNumber !== null ? `#${link.externalNumber}` : ""}
+            </span>
           </a>
         </li>
       {/each}

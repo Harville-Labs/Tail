@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export type Candidate = {
   id: string;
@@ -9,8 +9,8 @@ export type Candidate = {
 };
 
 export type MemberOption =
-  | { kind: 'person'; id: string; email: string; candidate: Candidate }
-  | { kind: 'invite'; id: 'invite'; email: string; resend: boolean };
+  | { kind: "person"; id: string; email: string; candidate: Candidate }
+  | { kind: "invite"; id: "invite"; email: string; resend: boolean };
 
 export type MemberChoices = {
   options: MemberOption[];
@@ -30,7 +30,7 @@ export function memberChoices(
   { mailEnabled, invitedEmails }: { mailEnabled: boolean; invitedEmails: readonly string[] },
 ): MemberChoices {
   const options: MemberOption[] = candidates.map((candidate) => ({
-    kind: 'person',
+    kind: "person",
     id: `person-${candidate.id}`,
     email: candidate.email,
     candidate,
@@ -46,11 +46,11 @@ export function memberChoices(
       note: `No one has signed up with ${email}. Inviting by email needs SMTP, which this Tail instance doesn't have, so ask them to create an account first.`,
     };
   }
-  options.push({ kind: 'invite', id: 'invite', email, resend: invitedEmails.includes(email) });
+  options.push({ kind: "invite", id: "invite", email, resend: invitedEmails.includes(email) });
   return { options, note: null };
 }
 
 /** A picture only from this server: loading one from elsewhere would tell that host who looked. */
 export function localImage(image: string | null): string | undefined {
-  return image?.startsWith('/') && !image.startsWith('//') ? image : undefined;
+  return image?.startsWith("/") && !image.startsWith("//") ? image : undefined;
 }

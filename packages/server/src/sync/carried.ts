@@ -4,10 +4,10 @@ import {
   type RemoteFields,
   type SyncedFields,
   type UnsupportedField,
-} from '@tail/domain';
-import { eq } from 'drizzle-orm';
-import { integrations } from '../db/schema/index.ts';
-import type { SyncEnv } from './context.ts';
+} from "@tail/domain";
+import { eq } from "drizzle-orm";
+import { integrations } from "../db/schema/index.ts";
+import type { SyncEnv } from "./context.ts";
 
 /** The optional fields this integration found its provider doesn't take. */
 function optionalFields(env: SyncEnv): OptionalSyncedField[] {
@@ -32,7 +32,7 @@ export function carriedFields(env: SyncEnv, fields: RemoteFields): RemoteFields 
 export function creatableFields(env: SyncEnv, fields: SyncedFields): SyncedFields {
   const created = { ...fields };
   for (const field of optionalFields(env)) {
-    if (field === 'assignees' || field === 'type') delete created[field];
+    if (field === "assignees" || field === "type") delete created[field];
     else created[field] = null;
   }
   return created;
@@ -51,7 +51,7 @@ export async function rememberUnsupported(
 ): Promise<void> {
   const missing = OPTIONAL_SYNCED_FIELDS.filter(
     (field) =>
-      field !== 'type' &&
+      field !== "type" &&
       sent[field] !== undefined &&
       sent[field] !== null &&
       answer[field] === undefined &&

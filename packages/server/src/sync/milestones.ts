@@ -4,13 +4,13 @@ import {
   type MilestoneId,
   type MilestoneSide,
   mergeMilestone,
-} from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import { milestoneLinks, milestones } from '../db/schema/index.ts';
-import type { ExternalMilestone } from '../providers/types.ts';
-import type { MilestoneRow } from '../services/index.ts';
-import { recordSyncAudit } from '../services/sync-audit.ts';
-import type { SyncEnv } from './context.ts';
+} from "@tail/domain";
+import { and, eq } from "drizzle-orm";
+import { milestoneLinks, milestones } from "../db/schema/index.ts";
+import type { ExternalMilestone } from "../providers/types.ts";
+import type { MilestoneRow } from "../services/index.ts";
+import { recordSyncAudit } from "../services/sync-audit.ts";
+import type { SyncEnv } from "./context.ts";
 
 type MilestoneLinkRow = typeof milestoneLinks.$inferSelect;
 
@@ -35,14 +35,12 @@ async function linkWhere(
   const [row] = await env.db
     .select()
     .from(milestoneLinks)
-    .where(
-      and(
-        eq(milestoneLinks.integrationId, env.integration.id),
-        'milestoneId' in where
-          ? eq(milestoneLinks.milestoneId, where.milestoneId)
-          : eq(milestoneLinks.externalId, where.externalId),
-      ),
-    );
+    .where(and(
+      eq(milestoneLinks.integrationId, env.integration.id),
+      "milestoneId" in where
+        ? eq(milestoneLinks.milestoneId, where.milestoneId)
+        : eq(milestoneLinks.externalId, where.externalId),
+    ));
   return row ?? null;
 }
 
@@ -175,7 +173,7 @@ async function removeGone(env: SyncEnv, row: MilestoneLinkRow): Promise<void> {
   await recordSyncAudit(env.db, {
     projectId: env.projectId,
     integrationId: env.integration.id,
-    kind: 'milestone.deleted',
+    kind: "milestone.deleted",
     subject: local.title,
     externalUrl: row.externalUrl,
   });
@@ -190,12 +188,10 @@ export async function syncMilestoneLinks(env: SyncEnv, only?: MilestoneId): Prom
   const links = await env.db
     .select()
     .from(milestoneLinks)
-    .where(
-      and(
-        eq(milestoneLinks.integrationId, env.integration.id),
-        only ? eq(milestoneLinks.milestoneId, only) : undefined,
-      ),
-    );
+    .where(and(
+      eq(milestoneLinks.integrationId, env.integration.id),
+      only ? eq(milestoneLinks.milestoneId, only) : undefined,
+    ));
   if (links.length === 0) return;
   const remotes = new Map((await listRemote(env)).map((m) => [m.externalId, m]));
   for (const row of links) {

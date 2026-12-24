@@ -1,4 +1,4 @@
-import { StatusId } from './ids.ts';
+import { StatusId } from "./ids.ts";
 import {
   boardOrder,
   DEFAULT_STATUSES,
@@ -7,10 +7,10 @@ import {
   type StatusRef,
   toWorkflow,
   type Workflow,
-} from './status.ts';
+} from "./status.ts";
 
 const fakeId = (n: number) =>
-  StatusId.parse(`0190f1a2-0000-7000-8000-${String(n).padStart(12, '0')}`);
+  StatusId.parse(`0190f1a2-0000-7000-8000-${String(n).padStart(12, "0")}`);
 
 /**
  * A project's statuses for tests, in board order: the defaults, then `extra` appended to their
@@ -20,7 +20,7 @@ export function testStatuses(
   extra: readonly { name: string; category: StatusCategory }[] = [],
   options: { without?: readonly string[] } = {},
 ): ProjectStatus[] {
-  const all = [...DEFAULT_STATUSES, ...extra.map((s) => ({ ...s, color: '#8b8d98' }))];
+  const all = [...DEFAULT_STATUSES, ...extra.map((s) => ({ ...s, color: "#8b8d98" }))];
   const positions = new Map<StatusCategory, number>();
   const statuses = all
     .map((s, i) => {

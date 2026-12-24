@@ -1,6 +1,6 @@
-import { type ActionResult, deserialize } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
-import { toastFailure } from './toast-failure.ts';
+import { type ActionResult, deserialize } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
+import { toastFailure } from "./toast-failure.ts";
 
 /**
  * Posts to a form action on the current page from script, the way `use:enhance` would, then
@@ -25,9 +25,9 @@ export async function submitAction(
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const response = await fetch(action, {
-    method: 'POST',
+    method: "POST",
     body,
-    headers: { 'x-sveltekit-action': 'true' },
+    headers: { "x-sveltekit-action": "true" },
   });
   return deserialize(await response.text());
 }

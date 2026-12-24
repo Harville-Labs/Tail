@@ -1,51 +1,51 @@
-import { describe, expect, test } from 'bun:test';
-import { eq, sql } from 'drizzle-orm';
-import { connect } from '../db/client.ts';
-import { externalLinks, integrations, pullOnOpen } from '../db/schema/index.ts';
-import { startJobs } from '../jobs/index.ts';
-import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from '../testing.ts';
-import { NotFoundError } from './errors.ts';
-import { createServices } from './index.ts';
+import { describe, expect, test } from "bun:test";
+import { eq, sql } from "drizzle-orm";
+import { connect } from "../db/client.ts";
+import { externalLinks, integrations, pullOnOpen } from "../db/schema/index.ts";
+import { startJobs } from "../jobs/index.ts";
+import { createUser, type TestDb, testDatabaseUrl, useTestDatabase } from "../testing.ts";
+import { NotFoundError } from "./errors.ts";
+import { createServices } from "./index.ts";
 
 async function linkedIssue(env: TestDb) {
   const owner = await createUser(env.db);
-  const project = await env.services.projects.create(owner, { key: 'TAIL', name: 'Tail' });
-  const issue = await env.services.issues.create(owner, project.id, { title: 'Linked' });
+  const project = await env.services.projects.create(owner, { key: "TAIL", name: "Tail" });
+  const issue = await env.services.issues.create(owner, project.id, { title: "Linked" });
   const [integration] = await env.db
     .insert(integrations)
     .values({
       projectId: project.id,
-      provider: 'gitlab',
-      baseUrl: 'https://api.github.com',
-      repo: 'acme/app',
-      tokenCiphertext: 'x',
-      webhookSecretCiphertext: 'x',
+      provider: "gitlab",
+      baseUrl: "https://api.github.com",
+      repo: "acme/app",
+      tokenCiphertext: "x",
+      webhookSecretCiphertext: "x",
     })
     .returning();
-  if (!integration) throw new Error('Inserting the integration returned no row.');
+  if (!integration) throw new Error("Inserting the integration returned no row.");
   await env.db.insert(externalLinks).values({
     integrationId: integration.id,
-    kind: 'issue',
+    kind: "issue",
     issueId: issue.id,
-    externalId: '7',
+    externalId: "7",
     externalNumber: 7,
-    externalUrl: 'https://github.com/acme/app/issues/7',
+    externalUrl: "https://github.com/acme/app/issues/7",
   });
   await env.jobs.boss.deleteAllJobs();
   return { owner, project, issue, integration };
 }
 
 const pulls = async (env: TestDb) =>
-  (await env.jobs.boss.findJobs('sync.pull-issue')).map((job) => job.data);
+  (await env.jobs.boss.findJobs("sync.pull-issue")).map((job) => job.data);
 
-describe.skipIf(!testDatabaseUrl)('pull on open', () => {
+describe.skipIf(!testDatabaseUrl)("pull on open", () => {
   const t = useTestDatabase();
 
-  test('page views on two web replicas at once queue one pull per link', async () => {
+  test("page views on two web replicas at once queue one pull per link", async () => {
     const env = t();
     const { owner, issue, integration } = await linkedIssue(env);
-    const replica = connect(testDatabaseUrl ?? '', { max: 4 });
-    const replicaJobs = await startJobs({ databaseUrl: testDatabaseUrl ?? '', role: 'web' });
+    const replica = connect(testDatabaseUrl ?? "", { max: 4 });
+    const replicaJobs = await startJobs({ databaseUrl: testDatabaseUrl ?? "", role: "web" });
     try {
       const other = createServices({ ...env, db: replica.db, jobs: replicaJobs });
       const views = Array.from({ length: 12 }, (_, i) =>
@@ -54,14 +54,14 @@ describe.skipIf(!testDatabaseUrl)('pull on open', () => {
       const queued = await Promise.all(views);
 
       expect(queued.reduce((sum, n) => sum + n, 0)).toBe(1);
-      expect(await pulls(env)).toEqual([{ integrationId: integration.id, externalId: '7' }]);
+      expect(await pulls(env)).toEqual([{ integrationId: integration.id, externalId: "7" }]);
     } finally {
       await replicaJobs.stop();
       await replica.close();
     }
   });
 
-  test('a view 30 seconds after the last pull queues another', async () => {
+  test("a view 30 seconds after the last pull queues another", async () => {
     const env = t();
     const { owner, issue } = await linkedIssue(env);
     expect(await env.services.externalLinks.requestPull(owner, issue.id)).toBe(1);
@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)('pull on open', () => {
     expect(await pulls(env)).toHaveLength(2);
   });
 
-  test('skips a token down to its rate-limit reserve and a stopped integration', async () => {
+  test("skips a token down to its rate-limit reserve and a stopped integration", async () => {
     const env = t();
     const { owner, issue, integration } = await linkedIssue(env);
     const now = new Date();
@@ -90,17 +90,17 @@ describe.skipIf(!testDatabaseUrl)('pull on open', () => {
     await setBudget(501);
     await env.db
       .update(integrations)
-      .set({ status: 'error' })
+      .set({ status: "error" })
       .where(eq(integrations.id, integration.id));
     expect(await env.services.externalLinks.requestPull(owner, issue.id, now)).toBe(0);
     await env.db
       .update(integrations)
-      .set({ status: 'active' })
+      .set({ status: "active" })
       .where(eq(integrations.id, integration.id));
     expect(await env.services.externalLinks.requestPull(owner, issue.id, now)).toBe(1);
   });
 
-  test('a user who may not read the issue queues nothing', async () => {
+  test("a user who may not read the issue queues nothing", async () => {
     const env = t();
     const { issue } = await linkedIssue(env);
     const stranger = await createUser(env.db);

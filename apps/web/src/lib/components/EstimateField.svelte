@@ -1,7 +1,7 @@
 <script lang="ts">
-import { formatPoints } from '@tail/domain';
-import FieldClear from './FieldClear.svelte';
-import IssueForm from './IssueForm.svelte';
+import { formatPoints } from "@tail/domain";
+import FieldClear from "./FieldClear.svelte";
+import IssueForm from "./IssueForm.svelte";
 
 let {
   value,
@@ -10,7 +10,7 @@ let {
 }: { value: number | null; version: number; disabled?: boolean } = $props();
 
 let form: HTMLFormElement | undefined = $state();
-let current = $derived(value === null ? '' : String(value));
+let current = $derived(value === null ? "" : String(value));
 let draft = $derived(current);
 
 function save(next: string) {
@@ -24,7 +24,9 @@ function save(next: string) {
 <div class="grid grid-cols-[6rem_1fr] items-center gap-2">
   <span class="text-foreground-muted">Estimate</span>
   {#if disabled}
-    <span class="px-3 {value === null ? 'text-foreground-muted' : 'tabular-nums'}">{value === null ? 'None' : formatPoints(value)}</span>
+    <span class="px-3 {value === null ? 'text-foreground-muted' : 'tabular-nums'}">
+      {value === null ? "None" : formatPoints(value)}
+    </span>
   {:else}
     <IssueForm {version} bind:form class="relative min-w-0">
       <input type="hidden" name="estimate" value={current} />
@@ -45,19 +47,21 @@ function save(next: string) {
           class="min-w-0 bg-transparent tabular-nums outline-none [appearance:textfield] placeholder:text-foreground-muted [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           onchange={(e) => save(e.currentTarget.value.trim())}
           onkeydown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === "Enter") {
               e.preventDefault();
               save(e.currentTarget.value.trim());
             }
-            if (e.key === 'Escape') {
+            if (e.key === "Escape") {
               draft = current;
               e.currentTarget.blur();
             }
           }}
         />
-        {#if draft !== ''}<span class="text-foreground-muted">{draft === '1' ? 'pt' : 'pts'}</span>{/if}
+        {#if draft !== ""}<span class="text-foreground-muted">
+            {draft === "1" ? "pt" : "pts"}
+          </span>{/if}
       </label>
-      {#if current !== ''}<FieldClear label="Remove the estimate" onclear={() => save('')} />{/if}
+      {#if current !== ""}<FieldClear label="Remove the estimate" onclear={() => save("")} />{/if}
     </IssueForm>
   {/if}
 </div>

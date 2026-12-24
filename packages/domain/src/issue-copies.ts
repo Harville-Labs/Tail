@@ -1,6 +1,6 @@
-import { readMarker, withMarker } from './sync-recovery.ts';
+import { readMarker, withMarker } from "./sync-recovery.ts";
 
-const COPIES_LINE = '<!-- tail:copies -->';
+const COPIES_LINE = "<!-- tail:copies -->";
 const COPIES =
   /(?:\r?\n){0,2}<!-- tail:copies -->\r?\nAlso tracked in: ([^\r\n]*?)[ \t]*(?:\r?\n)*$/;
 
@@ -10,15 +10,15 @@ const COPIES =
  */
 export function withCopies(body: string, copies: readonly string[]): string {
   if (copies.length === 0) return body;
-  return `${body}\n\n${COPIES_LINE}\nAlso tracked in: ${copies.join(', ')}`;
+  return `${body}\n\n${COPIES_LINE}\nAlso tracked in: ${copies.join(", ")}`;
 }
 
 /** Splits Tail's copies footer from a description, so it never reaches Tail's body. */
 export function readCopies(body: string): { body: string; copies: string[] } {
   const found = COPIES.exec(body);
   if (!found) return { body, copies: [] };
-  const copies = (found[1] ?? '')
-    .split(',')
+  const copies = (found[1] ?? "")
+    .split(",")
     .map((url) => url.trim())
     .filter((url) => url.length > 0);
   return { body: body.slice(0, found.index), copies };

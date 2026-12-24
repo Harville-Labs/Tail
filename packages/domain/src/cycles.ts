@@ -1,32 +1,32 @@
-import { z } from 'zod';
-import { addDays } from './planning.ts';
-import { isClosedCategory, type StatusCategory } from './status.ts';
+import { z } from "zod";
+import { addDays } from "./planning.ts";
+import { isClosedCategory, type StatusCategory } from "./status.ts";
 
 /** ISO weekdays: 1 is Monday, 7 is Sunday. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const Weekday = z
   .number()
   .int()
-  .min(1, 'must be a weekday from 1 (Monday) to 7 (Sunday)')
-  .max(7, 'must be a weekday from 1 (Monday) to 7 (Sunday)');
+  .min(1, "must be a weekday from 1 (Monday) to 7 (Sunday)")
+  .max(7, "must be a weekday from 1 (Monday) to 7 (Sunday)");
 export type Weekday = z.infer<typeof Weekday>;
 
 export const WEEKDAY_LABELS: Record<(typeof WEEKDAYS)[number], string> = {
-  1: 'Monday',
-  2: 'Tuesday',
-  3: 'Wednesday',
-  4: 'Thursday',
-  5: 'Friday',
-  6: 'Saturday',
-  7: 'Sunday',
+  1: "Monday",
+  2: "Tuesday",
+  3: "Wednesday",
+  4: "Thursday",
+  5: "Friday",
+  6: "Saturday",
+  7: "Sunday",
 };
 
 export const CycleSettingsFields = z.object({
   enabled: z.boolean(),
-  lengthWeeks: z.number().int().min(1, 'must be 1 to 4 weeks').max(4, 'must be 1 to 4 weeks'),
+  lengthWeeks: z.number().int().min(1, "must be 1 to 4 weeks").max(4, "must be 1 to 4 weeks"),
   startWeekday: Weekday,
-  upcoming: z.number().int().min(1, 'must be 1 to 6 cycles').max(6, 'must be 1 to 6 cycles'),
-  cooldownDays: z.number().int().min(0, 'must be 0 to 14 days').max(14, 'must be 0 to 14 days'),
+  upcoming: z.number().int().min(1, "must be 1 to 6 cycles").max(6, "must be 1 to 6 cycles"),
+  cooldownDays: z.number().int().min(0, "must be 0 to 14 days").max(14, "must be 0 to 14 days"),
 });
 export type CycleSettings = z.infer<typeof CycleSettingsFields>;
 
@@ -44,7 +44,7 @@ export const CycleName = z.string().trim().max(80);
 /** A cycle's place in the calendar. Both dates are inclusive calendar dates in UTC. */
 export type CycleDates = { number: number; startDate: string; endDate: string };
 
-export type CycleState = 'past' | 'current' | 'upcoming';
+export type CycleState = "past" | "current" | "upcoming";
 
 /** The instance's calendar date: `now` in UTC, like `2026-11-29`. */
 export function utcToday(now: Date): string {
@@ -65,22 +65,22 @@ export function weekdayOnOrAfter(date: string, weekday: Weekday): string {
   return addDays(date, (weekday - weekdayOf(date) + 7) % 7);
 }
 
-export function cycleState(cycle: Omit<CycleDates, 'number'>, today: string): CycleState {
-  if (cycle.endDate < today) return 'past';
-  if (cycle.startDate > today) return 'upcoming';
-  return 'current';
+export function cycleState(cycle: Omit<CycleDates, "number">, today: string): CycleState {
+  if (cycle.endDate < today) return "past";
+  if (cycle.startDate > today) return "upcoming";
+  return "current";
 }
 
 /** The cycle whose dates contain `today`, if any. */
-export function currentCycle<C extends Omit<CycleDates, 'number'>>(
+export function currentCycle<C extends Omit<CycleDates, "number">>(
   cycles: readonly C[],
   today: string,
 ): C | undefined {
-  return cycles.find((cycle) => cycleState(cycle, today) === 'current');
+  return cycles.find((cycle) => cycleState(cycle, today) === "current");
 }
 
 /** Days from `today` to the cycle's last day, counting both; 0 once it has ended. */
-export function daysLeft(cycle: Pick<CycleDates, 'endDate'>, today: string): number {
+export function daysLeft(cycle: Pick<CycleDates, "endDate">, today: string): number {
   const ms = Date.parse(`${cycle.endDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`);
   return Math.max(0, Math.round(ms / 86_400_000) + 1);
 }
@@ -174,7 +174,7 @@ export function cycleStats(
   return {
     scopeAtStart: tally(startedWith),
     added: tally(members.filter((m) => !m.atStart)),
-    completed: tally(members.filter((m) => m.category === 'completed')),
+    completed: tally(members.filter((m) => m.category === "completed")),
     carriedOver: tally(members.filter((m) => !isClosedCategory(m.category))),
   };
 }
@@ -185,7 +185,7 @@ export type CycleDay = { date: string; scope: Tally; completed: Tally };
 /** A cycle's scope and completed work as it stands, from the issues in it now. */
 export function dayTally(
   members: readonly { category: StatusCategory; estimate: number | null }[],
-): Omit<CycleDay, 'date'> {
+): Omit<CycleDay, "date"> {
   const estimated = members.some((m) => m.estimate !== null);
   const tally = (group: readonly { estimate: number | null }[]): Tally => ({
     issues: group.length,
@@ -193,7 +193,7 @@ export function dayTally(
   });
   return {
     scope: tally(members),
-    completed: tally(members.filter((m) => m.category === 'completed')),
+    completed: tally(members.filter((m) => m.category === "completed")),
   };
 }
 
@@ -222,7 +222,7 @@ export function cycleLabel(cycle: { number: number; name: string }): string {
  * `"12"`, is a number.
  */
 export const CycleRefInput = z.union([
-  z.literal('current'),
+  z.literal("current"),
   z.number().int().positive(),
   z
     .string()

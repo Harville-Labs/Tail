@@ -1,12 +1,12 @@
 <script lang="ts">
-import '../app.css';
-import { Toaster } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
-import { BACK_STORAGE_KEY, isListPage } from '#lib/back-to-list.ts';
-import AppShell from '#lib/components/AppShell.svelte';
-import LiveUpdates from '#lib/components/LiveUpdates.svelte';
-import { afterNavigate } from '$app/navigation';
-import type { LayoutData } from './$types';
+import "../app.css";
+import { Toaster } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
+import { BACK_STORAGE_KEY, isListPage } from "#lib/back-to-list.ts";
+import AppShell from "#lib/components/AppShell.svelte";
+import LiveUpdates from "#lib/components/LiveUpdates.svelte";
+import { afterNavigate } from "$app/navigation";
+import type { LayoutData } from "./$types";
 
 let { data, children }: { data: LayoutData; children: Snippet } = $props();
 

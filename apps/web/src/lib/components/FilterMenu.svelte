@@ -1,6 +1,6 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import OptionPopover from './OptionPopover.svelte';
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import OptionPopover from "./OptionPopover.svelte";
 
 let {
   label,
@@ -26,14 +26,18 @@ const chosen = $derived(
   {options}
   {selected}
   multiple
-  variant={selected.length ? 'secondary' : 'ghost'}
+  variant={selected.length ? "secondary" : "ghost"}
   class="gap-1"
   empty="Nothing to filter by yet."
   onpick={onchange}
 >
   {#snippet trigger()}
     {label}
-    {#if chosen}<span class="max-w-32 truncate text-foreground-muted">{chosen}</span>{:else if selected.length}<span class="tabular-nums text-foreground-muted">{selected.length}</span>{/if}
+    {#if chosen}<span class="max-w-32 truncate text-foreground-muted">
+        {chosen}
+      </span>{:else if selected.length}<span class="tabular-nums text-foreground-muted">
+        {selected.length}
+      </span>{/if}
     <ChevronDown size={14} aria-hidden="true" />
   {/snippet}
 </OptionPopover>

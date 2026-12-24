@@ -1,9 +1,9 @@
-import type { LabelFields } from '@tail/domain';
-import { type ExternalLabel, type IssueProvider, ProviderError } from '../providers/types.ts';
-import type { FakeParts } from './fake-milestones.ts';
+import type { LabelFields } from "@tail/domain";
+import { type ExternalLabel, type IssueProvider, ProviderError } from "../providers/types.ts";
+import type { FakeParts } from "./fake-milestones.ts";
 
 /** The color Tail and the fake give a label made only by naming it on an issue. */
-const DEFAULT_COLOR = '#8b8d98';
+const DEFAULT_COLOR = "#8b8d98";
 
 /**
  * The fake provider's labels, which behave like GitHub's: names are unique ignoring case, a label
@@ -11,7 +11,7 @@ const DEFAULT_COLOR = '#8b8d98';
  * deleting one changes every issue that has it without touching their update times.
  */
 export function fakeLabels(
-  parts: Pick<FakeParts, 'check' | 'record'> & {
+  parts: Pick<FakeParts, "check" | "record"> & {
     relabel: (from: string, to: string | null) => void;
   },
 ) {
@@ -24,7 +24,7 @@ export function fakeLabels(
 
   function add(fields: LabelFields, readOnly = false): ExternalLabel {
     if (named(fields.name)) {
-      throw new ProviderError('invalid', `A fake label named "${fields.name}" already exists.`);
+      throw new ProviderError("invalid", `A fake label named "${fields.name}" already exists.`);
     }
     const label = { externalId: String(next++), fields, ...(readOnly && { readOnly }) };
     labels.set(label.externalId, label);
@@ -34,7 +34,7 @@ export function fakeLabels(
   function change(label: ExternalLabel, patch: Partial<LabelFields>): ExternalLabel {
     const taken = patch.name === undefined ? undefined : named(patch.name);
     if (taken && taken.externalId !== label.externalId) {
-      throw new ProviderError('invalid', `A fake label named "${patch.name}" already exists.`);
+      throw new ProviderError("invalid", `A fake label named "${patch.name}" already exists.`);
     }
     const changed = { ...label, fields: { ...label.fields, ...patch } };
     labels.set(label.externalId, changed);
@@ -57,23 +57,23 @@ export function fakeLabels(
     async createLabel({ fields }) {
       check();
       const label = add(fields);
-      record('createLabel', label.externalId);
+      record("createLabel", label.externalId);
       return label;
     },
     async updateLabel({ name, patch }) {
       check();
       const label = named(name);
-      if (!label) throw new ProviderError('not_found', `No fake label "${name}".`);
-      if (label.readOnly) throw new ProviderError('forbidden', `"${name}" is a group label.`);
-      record('updateLabel', label.externalId);
+      if (!label) throw new ProviderError("not_found", `No fake label "${name}".`);
+      if (label.readOnly) throw new ProviderError("forbidden", `"${name}" is a group label.`);
+      record("updateLabel", label.externalId);
       return change(label, patch);
     },
     async deleteLabel({ name }) {
       check();
       const label = named(name);
       if (!label) return;
-      if (label.readOnly) throw new ProviderError('forbidden', `"${name}" is a group label.`);
-      record('deleteLabel', label.externalId);
+      if (label.readOnly) throw new ProviderError("forbidden", `"${name}" is a group label.`);
+      record("deleteLabel", label.externalId);
       remove(label);
     },
   } satisfies Partial<IssueProvider>;
@@ -90,12 +90,12 @@ export function fakeLabels(
     /** Creates the labels an issue names that the repository doesn't have yet. */
     ensure(names: readonly string[]) {
       for (const name of names) {
-        if (!named(name)) add({ name, color: DEFAULT_COLOR, description: '' });
+        if (!named(name)) add({ name, color: DEFAULT_COLOR, description: "" });
       }
     },
     /** A label someone made on the provider; a read-only one is like a GitLab group label. */
     label: ({ readOnly, ...fields }: Partial<LabelFields> & { name: string; readOnly?: boolean }) =>
-      add({ color: DEFAULT_COLOR, description: '', ...fields }, readOnly),
+      add({ color: DEFAULT_COLOR, description: "", ...fields }, readOnly),
     /** An edit someone made to a label on the provider. */
     editLabel: (externalId: string, patch: Partial<LabelFields>) =>
       change(existing(externalId), patch),

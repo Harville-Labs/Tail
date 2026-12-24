@@ -1,5 +1,5 @@
 /** A GitHub or GitLab instance a user can link an account on, by the API root integrations store. */
-export type LinkTarget = { provider: 'github' | 'gitlab'; baseUrl: string };
+export type LinkTarget = { provider: "github" | "gitlab"; baseUrl: string };
 
 export const linkTargetKey = (target: LinkTarget): string => `${target.provider} ${target.baseUrl}`;
 
@@ -10,12 +10,12 @@ export const linkTargetKey = (target: LinkTarget): string => `${target.provider}
  */
 export function relevantLinkTargets(input: {
   githubAppApiUrl: string | null;
-  integrations: readonly (LinkTarget & { status: 'active' | 'paused' | 'error' })[];
+  integrations: readonly (LinkTarget & { status: "active" | "paused" | "error" })[];
 }): LinkTarget[] {
   const found = new Map<string, LinkTarget>();
   for (const integration of input.integrations) {
-    if (integration.status === 'paused') continue;
-    if (integration.provider === 'github' && integration.baseUrl !== input.githubAppApiUrl) {
+    if (integration.status === "paused") continue;
+    if (integration.provider === "github" && integration.baseUrl !== input.githubAppApiUrl) {
       continue;
     }
     const target = { provider: integration.provider, baseUrl: integration.baseUrl };
@@ -42,6 +42,6 @@ export function accountPromptDue(input: {
 
 /** A same-origin path from an untrusted `next` value, or `fallback` for anything else. */
 export function localPath(value: string | null | undefined, fallback: string): string {
-  if (!value?.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
+  if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
   return value;
 }

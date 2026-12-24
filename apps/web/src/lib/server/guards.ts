@@ -1,6 +1,6 @@
-import { type ActionFailure, error, fail, redirect } from '@sveltejs/kit';
-import type { UserActor } from '@tail/domain';
-import { ServiceError } from '@tail/server';
+import { type ActionFailure, error, fail, redirect } from "@sveltejs/kit";
+import type { UserActor } from "@tail/domain";
+import { ServiceError } from "@tail/server";
 
 export function requireSession(locals: App.Locals, url: URL): UserActor {
   if (!locals.session) {
@@ -45,5 +45,5 @@ export function failAction<V extends Record<string, string>>(
 
 export function formText(data: FormData, name: string): string {
   const value = data.get(name);
-  return typeof value === 'string' ? value : '';
+  return typeof value === "string" ? value : "";
 }

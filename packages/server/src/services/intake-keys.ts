@@ -4,22 +4,22 @@ import {
   type IntakeKeyId,
   LabelId,
   type ProjectId,
-} from '@tail/domain';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { randomToken } from '../crypto.ts';
-import { intakeKeys, projects } from '../db/schema/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { NotFoundError, parseInput } from './errors.ts';
-import { labelsInProject } from './labels.ts';
+} from "@tail/domain";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { randomToken } from "../crypto.ts";
+import { intakeKeys, projects } from "../db/schema/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { NotFoundError, parseInput } from "./errors.ts";
+import { labelsInProject } from "./labels.ts";
 
-export const INTAKE_KEY_PREFIX = 'tail_pk_';
+export const INTAKE_KEY_PREFIX = "tail_pk_";
 
 const Origin = z
   .url()
   .transform((value) => new URL(value))
-  .refine((url) => url.protocol === 'https:' || url.hostname === 'localhost', {
-    message: 'must be an https:// origin (http:// is allowed only for localhost)',
+  .refine((url) => url.protocol === "https:" || url.hostname === "localhost", {
+    message: "must be an https:// origin (http:// is allowed only for localhost)",
   })
   .transform((url) => url.origin);
 
@@ -51,7 +51,7 @@ export function intakeKeyService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof CreateIntakeKeyInput>,
     ): Promise<IntakeKeyView> {
-      await authorize(db, actor, projectId, 'intake.manage');
+      await authorize(db, actor, projectId, "intake.manage");
       const data = parseInput(CreateIntakeKeyInput, input);
       await labelsInProject(db, projectId, data.defaultLabelIds);
       const [row] = await db
@@ -64,12 +64,12 @@ export function intakeKeyService(ctx: ServiceContext) {
           defaultLabelIds: [...new Set(data.defaultLabelIds)],
         })
         .returning();
-      if (!row) throw new Error('Inserting the intake key returned no row.');
+      if (!row) throw new Error("Inserting the intake key returned no row.");
       return row;
     },
 
     async list(actor: Actor, projectId: ProjectId): Promise<IntakeKeyView[]> {
-      await authorize(db, actor, projectId, 'intake.manage');
+      await authorize(db, actor, projectId, "intake.manage");
       return db
         .select()
         .from(intakeKeys)
@@ -78,19 +78,17 @@ export function intakeKeyService(ctx: ServiceContext) {
     },
 
     async revoke(actor: Actor, projectId: ProjectId, keyId: IntakeKeyId): Promise<void> {
-      await authorize(db, actor, projectId, 'intake.manage');
+      await authorize(db, actor, projectId, "intake.manage");
       const revoked = await db
         .update(intakeKeys)
         .set({ revokedAt: new Date() })
-        .where(
-          and(
-            eq(intakeKeys.id, keyId),
-            eq(intakeKeys.projectId, projectId),
-            isNull(intakeKeys.revokedAt),
-          ),
-        )
+        .where(and(
+          eq(intakeKeys.id, keyId),
+          eq(intakeKeys.projectId, projectId),
+          isNull(intakeKeys.revokedAt),
+        ))
         .returning({ id: intakeKeys.id });
-      if (revoked.length === 0) throw new NotFoundError('Intake key not found or already revoked.');
+      if (revoked.length === 0) throw new NotFoundError("Intake key not found or already revoked.");
     },
 
     /** Resolves a public intake key for the intake endpoint, or null when it is unknown or revoked. */
@@ -104,16 +102,14 @@ export function intakeKeyService(ctx: ServiceContext) {
         })
         .from(intakeKeys)
         .innerJoin(projects, eq(projects.id, intakeKeys.projectId))
-        .where(
-          and(
-            eq(intakeKeys.publicKey, publicKey),
-            isNull(intakeKeys.revokedAt),
-            isNull(projects.archivedAt),
-          ),
-        );
+        .where(and(
+          eq(intakeKeys.publicKey, publicKey),
+          isNull(intakeKeys.revokedAt),
+          isNull(projects.archivedAt),
+        ));
       if (!row) return null;
       return {
-        actor: { kind: 'intake', intakeKeyId: row.id, projectId: row.projectId },
+        actor: { kind: "intake", intakeKeyId: row.id, projectId: row.projectId },
         allowedOrigins: row.allowedOrigins,
       };
     },
@@ -124,17 +120,13 @@ export function intakeKeyService(ctx: ServiceContext) {
         .select({ id: intakeKeys.id })
         .from(intakeKeys)
         .innerJoin(projects, eq(projects.id, intakeKeys.projectId))
-        .where(
-          and(
-            sql`${origin} = any(${intakeKeys.allowedOrigins})`,
-            isNull(intakeKeys.revokedAt),
-            isNull(projects.archivedAt),
-          ),
-        )
+        .where(and(
+          sql`${origin} = any(${intakeKeys.allowedOrigins})`,
+          isNull(intakeKeys.revokedAt),
+          isNull(projects.archivedAt),
+        ))
         .limit(1);
       return row !== undefined;
     },
   };
 }
-
-export type IntakeKeyService = ReturnType<typeof intakeKeyService>;

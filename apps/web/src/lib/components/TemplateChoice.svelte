@@ -1,10 +1,10 @@
 <script lang="ts">
-import { RadioGroup } from '@sivir-ui/svelte';
-import type { IssueTemplate } from '@tail/domain';
+import { RadioGroup } from "@sivir-ui/svelte";
+import type { IssueTemplate } from "@tail/domain";
 
 let {
   templates,
-  value = $bindable(''),
+  value = $bindable(""),
   oncontinue,
 }: {
   templates: readonly IssueTemplate[];
@@ -15,7 +15,7 @@ let {
 } = $props();
 
 function onkeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter') return;
+  if (event.key !== "Enter") return;
   event.preventDefault();
   oncontinue();
 }
@@ -24,7 +24,12 @@ function onkeydown(event: KeyboardEvent) {
 <fieldset class="flex flex-col gap-3">
   <legend class="mb-3 font-medium">Start from</legend>
   <RadioGroup.Root bind:value name="template-choice">
-    <RadioGroup.Item value="" label="Blank issue" description="Start with an empty title and description." {onkeydown} />
+    <RadioGroup.Item
+      value=""
+      label="Blank issue"
+      description="Start with an empty title and description."
+      {onkeydown}
+    />
     {#each templates as template (template.id)}
       <RadioGroup.Item
         value={template.id}

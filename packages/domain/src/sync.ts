@@ -1,14 +1,14 @@
-import { z } from 'zod';
-import { normalizeLogins } from './assignee-sync.ts';
-import { IssueType } from './issue.ts';
-import { DueDate, Estimate } from './planning.ts';
+import { z } from "zod";
+import { normalizeLogins } from "./assignee-sync.ts";
+import { IssueType } from "./issue.ts";
+import { DueDate, Estimate } from "./planning.ts";
 
-export const SYNC_STATES = ['open', 'closed'] as const;
+export const SYNC_STATES = ["open", "closed"] as const;
 export const SyncState = z.enum(SYNC_STATES);
 export type SyncState = z.infer<typeof SyncState>;
 
 /** Why a closed issue was closed: done, or closed without doing it. */
-export const CLOSE_REASONS = ['completed', 'not_planned'] as const;
+export const CLOSE_REASONS = ["completed", "not_planned"] as const;
 export const CloseReason = z.enum(CLOSE_REASONS);
 export type CloseReason = z.infer<typeof CloseReason>;
 
@@ -43,19 +43,17 @@ export const SyncedFields = z.object({
   type: IssueType.nullable().optional(),
 });
 export type SyncedFields = z.infer<typeof SyncedFields>;
-export type SyncedField = keyof SyncedFields;
-
 /**
  * Fields a provider may not have. A provider leaves out a field it doesn't carry: GitHub issues
  * have no due date or estimate, GitLab has no close reason, weight only on paid tiers, and no
  * issue type Tail maps to.
  */
 export const OPTIONAL_SYNCED_FIELDS = [
-  'closeReason',
-  'dueDate',
-  'estimate',
-  'assignees',
-  'type',
+  "closeReason",
+  "dueDate",
+  "estimate",
+  "assignees",
+  "type",
 ] as const;
 export const OptionalSyncedField = z.enum(OPTIONAL_SYNCED_FIELDS);
 export type OptionalSyncedField = z.infer<typeof OptionalSyncedField>;
@@ -68,7 +66,7 @@ export type SyncSide = { fields: SyncedFields; updatedAt: Date };
 export type RemoteSide = { fields: RemoteFields; updatedAt: Date };
 
 export type FieldConflict<T> = {
-  [F in keyof T]-?: { field: F; local: T[F]; remote: T[F]; winner: 'local' | 'remote' };
+  [F in keyof T]-?: { field: F; local: T[F]; remote: T[F]; winner: "local" | "remote" };
 }[keyof T];
 
 export type SyncConflict = FieldConflict<SyncedFields>;
@@ -83,10 +81,10 @@ export type RecordMerge<T> = {
 export type MergeResult = RecordMerge<SyncedFields>;
 
 type FieldOutcome<T> =
-  | { kind: 'same'; value: T }
-  | { kind: 'local'; value: T }
-  | { kind: 'remote'; value: T }
-  | { kind: 'conflict'; value: T; winner: 'local' | 'remote' };
+  | { kind: "same"; value: T }
+  | { kind: "local"; value: T }
+  | { kind: "remote"; value: T }
+  | { kind: "conflict"; value: T; winner: "local" | "remote" };
 
 function mergeField<T>(
   base: T,
@@ -97,13 +95,13 @@ function mergeField<T>(
 ): FieldOutcome<T> {
   const localChanged = !equal(local, base);
   const remoteChanged = !equal(remote, base);
-  if (!localChanged && !remoteChanged) return { kind: 'same', value: base };
-  if (localChanged && !remoteChanged) return { kind: 'local', value: local };
-  if (!localChanged && remoteChanged) return { kind: 'remote', value: remote };
-  if (equal(local, remote)) return { kind: 'same', value: local };
+  if (!localChanged && !remoteChanged) return { kind: "same", value: base };
+  if (localChanged && !remoteChanged) return { kind: "local", value: local };
+  if (!localChanged && remoteChanged) return { kind: "remote", value: remote };
+  if (equal(local, remote)) return { kind: "same", value: local };
   return localWinsTies
-    ? { kind: 'conflict', value: local, winner: 'local' }
-    : { kind: 'conflict', value: remote, winner: 'remote' };
+    ? { kind: "conflict", value: local, winner: "local" }
+    : { kind: "conflict", value: remote, winner: "remote" };
 }
 
 export type FieldEquality<T> = { [F in keyof T]: (a: T[F], b: T[F]) => boolean };
@@ -147,12 +145,12 @@ export function mergeRecord<T extends Record<string, unknown>>(
       localWins,
     );
     result.nextBase[field] = outcome.value;
-    if (!carried || outcome.kind === 'same') continue;
+    if (!carried || outcome.kind === "same") continue;
     const localTakes =
-      outcome.kind === 'remote' || (outcome.kind === 'conflict' && outcome.winner === 'remote');
+      outcome.kind === "remote" || (outcome.kind === "conflict" && outcome.winner === "remote");
     if (localTakes) result.toLocal[field] = outcome.value;
     else result.toRemote[field] = outcome.value;
-    if (outcome.kind === 'conflict') {
+    if (outcome.kind === "conflict") {
       result.conflicts.push({
         field,
         local: local.fields[field],
@@ -213,11 +211,11 @@ export function merge(base: SyncedFields, local: SyncSide, remote: RemoteSide): 
     { fields: sortedLabels(local.fields), updatedAt: local.updatedAt },
     { fields: sortedLabels(remote.fields), updatedAt: remote.updatedAt },
   );
-  if (result.nextBase.state === 'open') {
+  if (result.nextBase.state === "open") {
     result.nextBase.closeReason = null;
     delete result.toLocal.closeReason;
     delete result.toRemote.closeReason;
-    result.conflicts = result.conflicts.filter((conflict) => conflict.field !== 'closeReason');
+    result.conflicts = result.conflicts.filter((conflict) => conflict.field !== "closeReason");
   }
   return result;
 }

@@ -1,6 +1,6 @@
-import { liveHub } from '#lib/server/live.ts';
-import { HEARTBEAT, sseEvent } from '#lib/server/sse.ts';
-import type { RequestHandler } from './$types';
+import { liveHub } from "#lib/server/live.ts";
+import { HEARTBEAT, sseEvent } from "#lib/server/sse.ts";
+import type { RequestHandler } from "./$types";
 
 const HEARTBEAT_MS = 25_000;
 
@@ -10,14 +10,14 @@ const HEARTBEAT_MS = 25_000;
  * may have been missed.
  */
 export const GET: RequestHandler = async ({ locals, request }) => {
-  if (!locals.session) return new Response('Sign in to receive live updates.', { status: 401 });
+  if (!locals.session) return new Response("Sign in to receive live updates.", { status: 401 });
   let hub: Awaited<ReturnType<typeof liveHub>>;
   try {
     hub = await liveHub();
   } catch {
-    return new Response('Live updates are unavailable right now. Retry shortly.', {
+    return new Response("Live updates are unavailable right now. Retry shortly.", {
       status: 503,
-      headers: { 'retry-after': '5' },
+      headers: { "retry-after": "5" },
     });
   }
   const encoder = new TextEncoder();
@@ -38,9 +38,9 @@ export const GET: RequestHandler = async ({ locals, request }) => {
     end: () => end(),
   });
   if (!subscription) {
-    return new Response('Too many open Tail tabs for live updates. Close one and reload.', {
+    return new Response("Too many open Tail tabs for live updates. Close one and reload.", {
       status: 429,
-      headers: { 'retry-after': '30' },
+      headers: { "retry-after": "30" },
     });
   }
 
@@ -49,7 +49,7 @@ export const GET: RequestHandler = async ({ locals, request }) => {
     open = false;
     clearInterval(heartbeat);
     subscription?.close();
-    request.signal.removeEventListener('abort', end);
+    request.signal.removeEventListener("abort", end);
     try {
       controller?.close();
     } catch {
@@ -57,20 +57,20 @@ export const GET: RequestHandler = async ({ locals, request }) => {
     }
   }
 
-  request.signal.addEventListener('abort', end);
+  request.signal.addEventListener("abort", end);
   const stream = new ReadableStream<Uint8Array>({
     start(c) {
       controller = c;
-      write(sseEvent({ kind: 'ready' }));
+      write(sseEvent({ kind: "ready" }));
       heartbeat = setInterval(() => write(HEARTBEAT), HEARTBEAT_MS);
     },
     cancel: end,
   });
   return new Response(stream, {
     headers: {
-      'content-type': 'text/event-stream',
-      'cache-control': 'no-cache, no-transform',
-      'x-accel-buffering': 'no',
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache, no-transform",
+      "x-accel-buffering": "no",
     },
   });
 };

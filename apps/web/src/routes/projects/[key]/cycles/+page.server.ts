@@ -1,8 +1,8 @@
-import { redirect } from '@sveltejs/kit';
-import { projectKey } from '#lib/live.ts';
-import { orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { PageServerLoad } from './$types';
+import { redirect } from "@sveltejs/kit";
+import { projectKey } from "#lib/live.ts";
+import { orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ depends, locals, parent, url }) => {
   const actor = requireSession(locals, url);

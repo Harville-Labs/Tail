@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   type CycleSettings,
   CycleSettingsFields,
@@ -6,11 +6,11 @@ import {
   MilestoneDescription,
   MilestoneState,
   WEEKDAY_LABELS,
-} from '@tail/domain';
-import type { MilestoneView } from '@tail/server';
-import { z } from 'zod';
-import { cyclesOutput, milestonesOutput, type ToolOutput } from './format.ts';
-import { projectByKey, type ToolContext } from './lookup.ts';
+} from "@tail/domain";
+import type { MilestoneView } from "@tail/server";
+import { z } from "zod";
+import { cyclesOutput, milestonesOutput, type ToolOutput } from "./format.ts";
+import { projectByKey, type ToolContext } from "./lookup.ts";
 import {
   ADD,
   CHANGE,
@@ -21,18 +21,18 @@ import {
   READ,
   REMOVE,
   respond,
-} from './tool-kit.ts';
+} from "./tool-kit.ts";
 
 function settingsOutput(projectKey: string, s: CycleSettings): ToolOutput {
   const text = s.enabled
-    ? `${projectKey} cycles are on: ${s.lengthWeeks === 1 ? '1 week' : `${s.lengthWeeks} weeks`} starting ${WEEKDAY_LABELS[s.startWeekday as keyof typeof WEEKDAY_LABELS]}, ${s.upcoming} planned ahead, ${s.cooldownDays} cooldown days.`
+    ? `${projectKey} cycles are on: ${s.lengthWeeks === 1 ? "1 week" : `${s.lengthWeeks} weeks`} starting ${WEEKDAY_LABELS[s.startWeekday as keyof typeof WEEKDAY_LABELS]}, ${s.upcoming} planned ahead, ${s.cooldownDays} cooldown days.`
     : `${projectKey} cycles are off.`;
   return { text, data: { ...s } };
 }
 
 function milestoneOutput(verb: string, m: MilestoneView): ToolOutput {
   return {
-    text: `${verb} the milestone ${m.title} (${m.state}, due ${m.dueDate ?? 'none'}).`,
+    text: `${verb} the milestone ${m.title} (${m.state}, due ${m.dueDate ?? "none"}).`,
     data: { title: m.title, description: m.description, dueDate: m.dueDate, state: m.state },
   };
 }
@@ -42,11 +42,11 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   const { services, actor } = ctx;
 
   server.registerTool(
-    'list_milestones',
+    "list_milestones",
     {
-      title: 'List milestones',
+      title: "List milestones",
       description:
-        'Lists a project’s milestones, open first then by due date, each with its title, due date, state, and how many of its issues and points are closed. Use the titles for milestone in other tools.',
+        "Lists a project’s milestones, open first then by due date, each with its title, due date, state, and how many of its issues and points are closed. Use the titles for milestone in other tools.",
       inputSchema: { project: projectKey, state: MilestoneState.optional() },
       annotations: READ,
     },
@@ -59,14 +59,14 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'list_cycles',
+    "list_cycles",
     {
-      title: 'List cycles',
+      title: "List cycles",
       description:
         'Lists a project’s cycles, oldest first: number, name, dates, whether past, current, or upcoming, days left, issues and points closed, and what an ended cycle carried over. Use a number or "current" for cycle in other tools.',
       inputSchema: {
         project: projectKey,
-        state: z.enum(['past', 'current', 'upcoming']).optional(),
+        state: z.enum(["past", "current", "upcoming"]).optional(),
       },
       annotations: READ,
     },
@@ -79,11 +79,11 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'get_cycle_settings',
+    "get_cycle_settings",
     {
-      title: 'Get cycle settings',
+      title: "Get cycle settings",
       description:
-        'Reads whether a project uses cycles and, if so, their length in weeks, start weekday, how many are planned ahead, and cooldown days between them.',
+        "Reads whether a project uses cycles and, if so, their length in weeks, start weekday, how many are planned ahead, and cooldown days between them.",
       inputSchema: { project: projectKey },
       annotations: READ,
     },
@@ -97,16 +97,16 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   if (!canWrite(ctx)) return;
 
   server.registerTool(
-    'create_milestone',
+    "create_milestone",
     {
-      title: 'Create milestone',
+      title: "Create milestone",
       description:
-        'Adds a milestone to a project. Needs the maintainer role. Returns the milestone.',
+        "Adds a milestone to a project. Needs the maintainer role. Returns the milestone.",
       inputSchema: {
         project: projectKey,
-        title: milestoneRef.describe('A unique title, like v1.2.'),
+        title: milestoneRef.describe("A unique title, like v1.2."),
         description: MilestoneDescription.optional(),
-        due_date: DueDate.optional().describe('A date like 2026-12-01.'),
+        due_date: DueDate.optional().describe("A date like 2026-12-01."),
       },
       annotations: ADD,
     },
@@ -118,25 +118,25 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
           description: args.description,
           dueDate: args.due_date ?? null,
         });
-        return milestoneOutput('Created', milestone);
+        return milestoneOutput("Created", milestone);
       }),
   );
 
   server.registerTool(
-    'update_milestone',
+    "update_milestone",
     {
-      title: 'Update milestone',
+      title: "Update milestone",
       description:
-        'Renames a milestone, changes its description or due date, or closes or reopens it with state. Needs the maintainer role. Returns the milestone.',
+        "Renames a milestone, changes its description or due date, or closes or reopens it with state. Needs the maintainer role. Returns the milestone.",
       inputSchema: {
         project: projectKey,
         milestone: milestoneRef,
-        title: milestoneRef.optional().describe('The new title.'),
+        title: milestoneRef.optional().describe("The new title."),
         description: MilestoneDescription.optional(),
         due_date: DueDate.nullable()
           .optional()
-          .describe('A date like 2026-12-01; null removes it.'),
-        state: MilestoneState.optional().describe('open or closed.'),
+          .describe("A date like 2026-12-01; null removes it."),
+        state: MilestoneState.optional().describe("open or closed."),
       },
       annotations: CHANGE,
     },
@@ -150,16 +150,16 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
           dueDate: args.due_date,
           state: args.state,
         });
-        return milestoneOutput('Updated', milestone);
+        return milestoneOutput("Updated", milestone);
       }),
   );
 
   server.registerTool(
-    'delete_milestone',
+    "delete_milestone",
     {
-      title: 'Delete milestone',
+      title: "Delete milestone",
       description:
-        'Deletes a milestone; its issues keep everything else and lose the milestone. Needs the maintainer role.',
+        "Deletes a milestone; its issues keep everything else and lose the milestone. Needs the maintainer role.",
       inputSchema: { project: projectKey, milestone: milestoneRef },
       annotations: REMOVE,
     },
@@ -176,24 +176,24 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'update_cycle_settings',
+    "update_cycle_settings",
     {
-      title: 'Update cycle settings',
+      title: "Update cycle settings",
       description:
-        'Turns cycles on or off for a project or changes them; fields you leave out stay as they are. Turning them on creates the current and upcoming cycles at once. Needs the maintainer role. Returns the settings.',
+        "Turns cycles on or off for a project or changes them; fields you leave out stay as they are. Turning them on creates the current and upcoming cycles at once. Needs the maintainer role. Returns the settings.",
       inputSchema: {
         project: projectKey,
         enabled: CycleSettingsFields.shape.enabled.optional(),
-        length_weeks: CycleSettingsFields.shape.lengthWeeks.optional().describe('1 to 4.'),
+        length_weeks: CycleSettingsFields.shape.lengthWeeks.optional().describe("1 to 4."),
         start_weekday: CycleSettingsFields.shape.startWeekday
           .optional()
-          .describe('1 for Monday through 7 for Sunday.'),
+          .describe("1 for Monday through 7 for Sunday."),
         upcoming: CycleSettingsFields.shape.upcoming
           .optional()
-          .describe('How many cycles to plan ahead, 1 to 6.'),
+          .describe("How many cycles to plan ahead, 1 to 6."),
         cooldown_days: CycleSettingsFields.shape.cooldownDays
           .optional()
-          .describe('Days between cycles, 0 to 14.'),
+          .describe("Days between cycles, 0 to 14."),
       },
       annotations: CHANGE,
     },
@@ -217,9 +217,9 @@ export function registerPlanningTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'update_cycle',
+    "update_cycle",
     {
-      title: 'Rename cycle',
+      title: "Rename cycle",
       description:
         'Names a cycle, like "Launch week"; an empty name clears it. Needs the maintainer role. Returns the project’s cycles.',
       inputSchema: { project: projectKey, cycle: cycleRef, name: z.string().max(80) },

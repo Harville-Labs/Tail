@@ -1,9 +1,9 @@
-import type { RequestEvent, RequestHandler } from '@sveltejs/kit';
-import { clientAddress } from '../client-address.ts';
-import { runtime } from '../runtime.ts';
-import { respond } from './http.ts';
-import { createIntakeLimits, intakePreflight, intakeSubmit } from './intake.ts';
-import type { ApiRequest, Handler } from './resources.ts';
+import type { RequestEvent, RequestHandler } from "@sveltejs/kit";
+import { clientAddress } from "../client-address.ts";
+import { runtime } from "../runtime.ts";
+import { respond } from "./http.ts";
+import { createIntakeLimits, intakePreflight, intakeSubmit } from "./intake.ts";
+import type { ApiRequest, Handler } from "./resources.ts";
 
 async function apiRequest(event: RequestEvent): Promise<ApiRequest> {
   const { config } = await runtime();

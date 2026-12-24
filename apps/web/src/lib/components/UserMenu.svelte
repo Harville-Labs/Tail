@@ -1,15 +1,15 @@
 <script lang="ts">
-import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
-import { DropdownMenu } from '@sivir-ui/svelte';
-import { initials } from '#lib/initials.ts';
-import { isDark, parseTheme, THEME_STORAGE_KEY, type Theme } from '#lib/theme.ts';
+import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
+import { DropdownMenu } from "@sivir-ui/svelte";
+import { initials } from "#lib/initials.ts";
+import { isDark, parseTheme, storeTheme, THEME_STORAGE_KEY, type Theme } from "#lib/theme.ts";
 
 let {
   user,
   onshortcuts,
 }: { user: { name: string; email: string; isAdmin: boolean }; onshortcuts: () => void } = $props();
 
-let theme = $state<Theme>('system');
+let theme = $state<Theme>("system");
 let signOut: HTMLFormElement | undefined = $state();
 const userInitials = $derived(initials(user.name));
 
@@ -17,24 +17,22 @@ $effect(() => {
   try {
     theme = parseTheme(localStorage.getItem(THEME_STORAGE_KEY));
   } catch {
-    theme = 'system';
+    theme = "system";
   }
 });
 
 $effect(() => {
-  const media = matchMedia('(prefers-color-scheme: dark)');
+  const media = matchMedia("(prefers-color-scheme: dark)");
   const apply = () =>
-    document.documentElement.classList.toggle('dark', isDark(theme, media.matches));
+    document.documentElement.classList.toggle("dark", isDark(theme, media.matches));
   apply();
-  media.addEventListener('change', apply);
-  return () => media.removeEventListener('change', apply);
+  media.addEventListener("change", apply);
+  return () => media.removeEventListener("change", apply);
 });
 
 function choose(value: string) {
   theme = parseTheme(value);
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
-  } catch {}
+  storeTheme(theme);
 }
 </script>
 
@@ -42,8 +40,10 @@ function choose(value: string) {
   <DropdownMenu.Trigger variant="ghost" class="h-auto w-full justify-start gap-2 px-2 py-1.5">
     <span
       class="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium"
-      aria-hidden="true">{userInitials}</span
+      aria-hidden="true"
     >
+      {userInitials}
+    </span>
     <span class="flex min-w-0 flex-1 flex-col items-start text-left">
       <span class="w-full truncate font-medium">{user.name}</span>
       <span class="w-full truncate text-xs text-foreground-muted">{user.email}</span>

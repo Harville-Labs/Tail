@@ -9,9 +9,9 @@ import {
   type StatusCategory,
   SYSTEM_ACTOR,
   utcToday,
-} from '@tail/domain';
-import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
-import type { Executor, Transaction } from '../db/client.ts';
+} from "@tail/domain";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import type { Executor, Transaction } from "../db/client.ts";
 import {
   cycleDays,
   cycleSettings,
@@ -19,10 +19,10 @@ import {
   cycles,
   issues,
   projectStatuses,
-} from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { recordActivity } from './activity.ts';
-import { announceProjectChange } from './live.ts';
+} from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { recordActivity } from "./activity.ts";
+import { announceProjectChange } from "./live.ts";
 
 type CycleRow = typeof cycles.$inferSelect;
 
@@ -31,7 +31,7 @@ const snapshot = (c: CycleRow) => ({ id: c.id, number: c.number, name: c.name })
 /** Keeps a cycle's scope and completed counts for `date`; a later run that day replaces them. */
 async function recordDay(
   tx: Transaction,
-  cycleId: CycleRow['id'],
+  cycleId: CycleRow["id"],
   date: string,
   members: readonly { category: StatusCategory; estimate: number | null }[],
 ): Promise<void> {
@@ -49,7 +49,7 @@ async function recordDay(
 }
 
 /** The status category and estimate of each issue in a cycle now. */
-export async function categoriesOf(tx: Executor, cycleId: CycleRow['id']) {
+export async function categoriesOf(tx: Executor, cycleId: CycleRow["id"]) {
   const rows = await tx
     .select({ category: projectStatuses.category, estimate: issues.estimate })
     .from(issues)
@@ -73,7 +73,7 @@ async function recordScope(tx: Transaction, cycle: CycleRow, now: Date): Promise
  */
 async function closeCycle(
   tx: Transaction,
-  ctx: { jobs: Pick<Jobs, 'enqueue'> },
+  ctx: { jobs: Pick<Jobs, "enqueue"> },
   cycle: CycleRow,
   next: CycleRow,
   now: Date,
@@ -108,7 +108,7 @@ async function closeCycle(
       projectId: cycle.projectId,
       issueId,
       actor: SYSTEM_ACTOR,
-      kind: 'issue.updated',
+      kind: "issue.updated",
       payload: {
         changes: { cycle: { from: snapshot(cycle), to: snapshot(next) } },
         reason: { cycleEnded: true },
@@ -129,7 +129,7 @@ async function closeCycle(
  */
 export async function advanceCycles(
   tx: Transaction,
-  ctx: { jobs: Pick<Jobs, 'enqueue'> },
+  ctx: { jobs: Pick<Jobs, "enqueue"> },
   projectId: ProjectId,
   now: Date,
 ): Promise<void> {
@@ -137,7 +137,7 @@ export async function advanceCycles(
     .select()
     .from(cycleSettings)
     .where(eq(cycleSettings.projectId, projectId))
-    .for('update');
+    .for("update");
   if (!row?.enabled) return;
   const settings = CycleSettingsFields.parse(row);
   const today = utcToday(now);
@@ -163,13 +163,11 @@ export async function advanceCycles(
   const started = await tx
     .select()
     .from(cycles)
-    .where(
-      and(
-        eq(cycles.projectId, projectId),
-        lte(cycles.startDate, today),
-        isNull(cycles.scopeRecordedAt),
-      ),
-    );
+    .where(and(
+      eq(cycles.projectId, projectId),
+      lte(cycles.startDate, today),
+      isNull(cycles.scopeRecordedAt),
+    ));
   for (const cycle of started) await recordScope(tx, cycle, now);
   const current = currentCycle(
     all.filter((c) => c.closedAt === null),

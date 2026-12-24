@@ -1,8 +1,8 @@
-import { UserId } from '@tail/domain';
-import { z } from 'zod';
-import { createSigner, deriveKey } from '../crypto.ts';
+import { UserId } from "@tail/domain";
+import { z } from "zod";
+import { createSigner, deriveKey } from "../crypto.ts";
 
-const PURPOSE = 'email-unsubscribe';
+const PURPOSE = "email-unsubscribe";
 const TEN_YEARS = 10 * 365 * 24 * 60 * 60 * 1000;
 const Payload = z.object({ userId: UserId });
 

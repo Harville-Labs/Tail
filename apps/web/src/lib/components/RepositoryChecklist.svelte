@@ -9,11 +9,11 @@ export type RepositoryItem = {
 </script>
 
 <script lang="ts">
-import { Badge, Checkbox } from '@sivir-ui/svelte';
+import { Badge, Checkbox } from "@sivir-ui/svelte";
 
 let {
   repositories,
-  name = 'repo',
+  name = "repo",
   legend,
   chosen = $bindable([]),
 }: { repositories: RepositoryItem[]; name?: string; legend: string; chosen?: string[] } = $props();
@@ -25,7 +25,9 @@ const toggle = (path: string, on: boolean) => {
 
 <fieldset class="flex flex-col gap-1">
   <legend class="mb-2 font-medium">{legend}</legend>
-  <ul class="flex max-h-80 flex-col overflow-y-auto rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+  <ul
+    class="flex max-h-80 flex-col overflow-y-auto rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+  >
     {#each repositories as repository (repository.path)}
       <li class="flex min-h-11 items-center gap-3 border-b border-border px-3 last:border-b-0">
         <Checkbox

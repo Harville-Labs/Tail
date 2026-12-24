@@ -1,16 +1,16 @@
-import { describe, expect, test } from 'bun:test';
-import { LabelFields, mergeLabel } from './label-sync.ts';
+import { describe, expect, test } from "bun:test";
+import { LabelFields, mergeLabel } from "./label-sync.ts";
 
-const base: LabelFields = { name: 'bug', color: '#d73a4a', description: 'Something is broken' };
+const base: LabelFields = { name: "bug", color: "#d73a4a", description: "Something is broken" };
 const changed: { [F in keyof LabelFields]: [LabelFields[F], LabelFields[F]] } = {
-  name: ['defect', 'broken'],
-  color: ['#00ff00', '#0000ff'],
-  description: ['A defect', 'It broke'],
+  name: ["defect", "broken"],
+  color: ["#00ff00", "#0000ff"],
+  description: ["A defect", "It broke"],
 };
 const FIELDS = Object.keys(changed) as (keyof LabelFields)[];
 
-describe('mergeLabel', () => {
-  test('nothing changed on either side writes nothing', () => {
+describe("mergeLabel", () => {
+  test("nothing changed on either side writes nothing", () => {
     expect(mergeLabel(base, base, base)).toEqual({
       toLocal: {},
       toRemote: {},
@@ -59,24 +59,24 @@ describe('mergeLabel', () => {
         toLocal: {},
         toRemote: { [field]: one },
         nextBase: local,
-        conflicts: [{ field, local: one, remote: other, winner: 'local' }],
+        conflicts: [{ field, local: one, remote: other, winner: "local" }],
       });
     });
   }
 
-  test('fields changed on different sides merge into one label', () => {
-    const local = { ...base, name: 'defect' };
-    const remote = { ...base, color: '#00ff00', description: 'A defect' };
+  test("fields changed on different sides merge into one label", () => {
+    const local = { ...base, name: "defect" };
+    const remote = { ...base, color: "#00ff00", description: "A defect" };
     expect(mergeLabel(base, local, remote)).toEqual({
-      toLocal: { color: '#00ff00', description: 'A defect' },
-      toRemote: { name: 'defect' },
-      nextBase: { name: 'defect', color: '#00ff00', description: 'A defect' },
+      toLocal: { color: "#00ff00", description: "A defect" },
+      toRemote: { name: "defect" },
+      nextBase: { name: "defect", color: "#00ff00", description: "A defect" },
       conflicts: [],
     });
   });
 
-  test('a color is stored lowercase and must be six hex digits', () => {
-    expect(LabelFields.parse({ ...base, color: '#D73A4A' }).color).toBe('#d73a4a');
-    expect(LabelFields.safeParse({ ...base, color: 'd73a4a' }).success).toBe(false);
+  test("a color is stored lowercase and must be six hex digits", () => {
+    expect(LabelFields.parse({ ...base, color: "#D73A4A" }).color).toBe("#d73a4a");
+    expect(LabelFields.safeParse({ ...base, color: "d73a4a" }).success).toBe(false);
   });
 });

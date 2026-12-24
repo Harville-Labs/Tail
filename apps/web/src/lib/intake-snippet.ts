@@ -1,6 +1,6 @@
 /** The HTML a site owner pastes into a page to post feedback to an intake key. */
 export function intakeSnippet(origin: string, publicKey: string): string {
-  const endpoint = `${origin.replace(/\/$/, '')}/api/v1/intake`;
+  const endpoint = `${origin.replace(/\/$/, "")}/api/v1/intake`;
   return `<form id="tail-feedback">
   <input name="title" placeholder="What went wrong?" required maxlength="256">
   <textarea name="body" placeholder="Details" required></textarea>

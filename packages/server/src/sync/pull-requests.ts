@@ -5,16 +5,16 @@ import {
   type ScopeRepository,
   statusFromPullRequest,
   toWorkflow,
-} from '@tail/domain';
-import { and, eq, inArray, ne } from 'drizzle-orm';
-import { externalLinks, integrations, issues, projects } from '../db/schema/index.ts';
-import type { ExternalPullRequest } from '../providers/types.ts';
+} from "@tail/domain";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { externalLinks, integrations, issues, projects } from "../db/schema/index.ts";
+import type { ExternalPullRequest } from "../providers/types.ts";
 import {
   type PullRequestLinkFields,
   savePullRequestLink,
   unlinkPullRequest,
-} from '../services/sync-links.ts';
-import type { SyncEnv } from './context.ts';
+} from "../services/sync-links.ts";
+import type { SyncEnv } from "./context.ts";
 
 async function projectKey(env: SyncEnv): Promise<string> {
   const [row] = await env.db
@@ -68,13 +68,11 @@ async function targets(env: SyncEnv, pr: ExternalPullRequest): Promise<Map<Issue
     const rows = await env.db
       .select({ issueId: externalLinks.issueId, number: externalLinks.externalNumber })
       .from(externalLinks)
-      .where(
-        and(
-          eq(externalLinks.integrationId, integrationId),
-          eq(externalLinks.kind, 'issue'),
-          inArray(externalLinks.externalNumber, [...closes.keys()]),
-        ),
-      );
+      .where(and(
+        eq(externalLinks.integrationId, integrationId),
+        eq(externalLinks.kind, "issue"),
+        inArray(externalLinks.externalNumber, [...closes.keys()]),
+      ));
     for (const row of rows) add(row.issueId, row.number !== null && !!closes.get(row.number));
   }
   const tail = new Map(refs.tail.map((r) => [r.number, r.closes]));
@@ -92,13 +90,11 @@ async function existingLinks(env: SyncEnv, pr: ExternalPullRequest) {
   const rows = await env.db
     .select()
     .from(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.integrationId, env.integration.id),
-        eq(externalLinks.kind, 'pull_request'),
-        eq(externalLinks.externalId, pr.externalId),
-      ),
-    );
+    .where(and(
+      eq(externalLinks.integrationId, env.integration.id),
+      eq(externalLinks.kind, "pull_request"),
+      eq(externalLinks.externalId, pr.externalId),
+    ));
   const byIssue = new Map<IssueId, PullRequestLinkFields>();
   for (const row of rows) {
     if (!row.issueId || !row.pullRequestState || row.closesIssue === null) continue;
@@ -107,7 +103,7 @@ async function existingLinks(env: SyncEnv, pr: ExternalPullRequest) {
       externalId: row.externalId,
       externalNumber: row.externalNumber ?? pr.number,
       externalUrl: row.externalUrl,
-      title: row.title ?? '',
+      title: row.title ?? "",
       pullRequestState: row.pullRequestState,
       closesIssue: row.closesIssue,
       externalUpdatedAt: row.externalUpdatedAt ?? pr.updatedAt,

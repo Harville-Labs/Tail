@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   type Actor,
   AttachmentFilename,
@@ -11,27 +11,27 @@ import {
   type IssueId,
   type ProjectId,
   referencedAttachmentIds,
-} from '@tail/domain';
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
+} from "@tail/domain";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import {
   ALLOWED_KINDS,
   isImage,
   isVideo,
   SNIFF_BYTES,
   sniffContentType,
-} from '../attachments/content.ts';
-import { capped, peek, TooLargeError } from '../attachments/stream.ts';
-import { sweepOrphanBlobs } from '../attachments/sweep.ts';
-import type { ByteRange } from '../blobs/index.ts';
-import type { Executor, Transaction } from '../db/client.ts';
-import { attachments } from '../db/schema/index.ts';
+} from "../attachments/content.ts";
+import { capped, peek, TooLargeError } from "../attachments/stream.ts";
+import { sweepOrphanBlobs } from "../attachments/sweep.ts";
+import type { ByteRange } from "../blobs/index.ts";
+import type { Executor, Transaction } from "../db/client.ts";
+import { attachments } from "../db/schema/index.ts";
 import {
   authorize,
   issueProjectId,
   loadAccess,
   requireUser,
   type ServiceContext,
-} from './context.ts';
+} from "./context.ts";
 import {
   ConflictError,
   ForbiddenError,
@@ -39,7 +39,7 @@ import {
   NotFoundError,
   PayloadTooLargeError,
   parseInput,
-} from './errors.ts';
+} from "./errors.ts";
 
 export type AttachmentView = {
   id: AttachmentId;
@@ -72,9 +72,9 @@ const SWEEP_KEYS = 2000;
 type Row = typeof attachments.$inferSelect;
 
 function kindOf(contentType: string): AttachmentKind {
-  if (isImage(contentType)) return 'image';
-  if (isVideo(contentType)) return 'video';
-  return 'file';
+  if (isImage(contentType)) return "image";
+  if (isVideo(contentType)) return "video";
+  return "file";
 }
 
 function toView(row: Row): AttachmentView {
@@ -104,20 +104,18 @@ export async function claimAttachments(
   target: { issueId: IssueId; commentId?: CommentId },
   body: string,
 ): Promise<void> {
-  if (actor.kind !== 'user') return;
+  if (actor.kind !== "user") return;
   const ids = referencedAttachmentIds(body).map((id) => AttachmentId.parse(id));
   if (ids.length === 0) return;
   await tx
     .update(attachments)
     .set({ issueId: target.issueId, commentId: target.commentId ?? null, attachedAt: new Date() })
-    .where(
-      and(
-        inArray(attachments.id, ids),
-        eq(attachments.projectId, projectId),
-        eq(attachments.uploaderId, actor.userId),
-        isNull(attachments.attachedAt),
-      ),
-    );
+    .where(and(
+      inArray(attachments.id, ids),
+      eq(attachments.projectId, projectId),
+      eq(attachments.uploaderId, actor.userId),
+      isNull(attachments.attachedAt),
+    ));
 }
 
 export function attachmentService(ctx: ServiceContext) {
@@ -129,9 +127,9 @@ export function attachmentService(ctx: ServiceContext) {
     );
 
   async function readable(executor: Executor, actor: Actor, row: Row): Promise<boolean> {
-    if (row.attachedAt === null) return actor.kind === 'user' && actor.userId === row.uploaderId;
+    if (row.attachedAt === null) return actor.kind === "user" && actor.userId === row.uploaderId;
     if (row.issueId === null) return false;
-    return allows(await loadAccess(executor, actor, row.projectId), 'issue.read');
+    return allows(await loadAccess(executor, actor, row.projectId), "issue.read");
   }
 
   return {
@@ -140,12 +138,12 @@ export function attachmentService(ctx: ServiceContext) {
 
     /** Streams an upload into storage, capped at ATTACHMENT_MAX_BYTES. It stays pending until a saved body links to it. */
     async upload(actor: Actor, projectId: ProjectId, input: UploadInput): Promise<AttachmentView> {
-      const uploader = requireUser(actor, 'upload attachments');
-      const { project, access } = await authorize(db, actor, projectId, 'issue.read');
-      if (!allows(access, 'issue.create') && !allows(access, 'comment.create')) {
-        throw new ForbiddenError('You may not attach files in this project.');
+      const uploader = requireUser(actor, "upload attachments");
+      const { project, access } = await authorize(db, actor, projectId, "issue.read");
+      if (!allows(access, "issue.create") && !allows(access, "comment.create")) {
+        throw new ForbiddenError("You may not attach files in this project.");
       }
-      if (project.archivedAt) throw new ConflictError('This project is archived.');
+      if (project.archivedAt) throw new ConflictError("This project is archived.");
       const filename = parseInput(AttachmentFilename, input.filename);
       if (input.declaredSize != null && input.declaredSize > limit) {
         await input.body.cancel();
@@ -155,7 +153,7 @@ export function attachmentService(ctx: ServiceContext) {
       const { head, body } = await peek(input.body, SNIFF_BYTES);
       if (head.byteLength === 0) {
         await body.cancel();
-        throw new InvalidInputError('The file is empty.');
+        throw new InvalidInputError("The file is empty.");
       }
       const contentType = await sniffContentType(head, filename);
       if (!contentType) {
@@ -163,7 +161,7 @@ export function attachmentService(ctx: ServiceContext) {
         throw new InvalidInputError(`Tail accepts ${ALLOWED_KINDS}. This file is none of those.`);
       }
 
-      const storageKey = randomBytes(16).toString('hex');
+      const storageKey = randomBytes(16).toString("hex");
       let sizeBytes: number;
       try {
         sizeBytes = await blobs.put(storageKey, capped(body, limit), { contentType });
@@ -184,7 +182,7 @@ export function attachmentService(ctx: ServiceContext) {
             storageKey,
           })
           .returning();
-        if (!row) throw new Error('Inserting the attachment returned no row.');
+        if (!row) throw new Error("Inserting the attachment returned no row.");
         return toView(row);
       } catch (caught) {
         await blobs.delete(storageKey);
@@ -194,7 +192,7 @@ export function attachmentService(ctx: ServiceContext) {
 
     /** The issue's attachments and its comments', oldest first. */
     async list(actor: Actor, issueId: IssueId): Promise<AttachmentView[]> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       const rows = await db
         .select()
         .from(attachments)
@@ -213,13 +211,13 @@ export function attachmentService(ctx: ServiceContext) {
         ? await db.select().from(attachments).where(eq(attachments.id, id.data))
         : [];
       if (!row || !(await readable(db, actor, row))) {
-        throw new NotFoundError('Attachment not found.');
+        throw new NotFoundError("Attachment not found.");
       }
       return {
         attachment: toView(row),
         async read(range) {
           const stream = await blobs.get(row.storageKey, range);
-          if (!stream) throw new NotFoundError('Attachment not found.');
+          if (!stream) throw new NotFoundError("Attachment not found.");
           return stream;
         },
       };
@@ -237,12 +235,10 @@ export function attachmentService(ctx: ServiceContext) {
         const doomed = await db
           .select({ id: attachments.id, storageKey: attachments.storageKey })
           .from(attachments)
-          .where(
-            and(
-              isNull(attachments.issueId),
-              or(isNotNull(attachments.attachedAt), lt(attachments.createdAt, cutoff)),
-            ),
-          )
+          .where(and(
+            isNull(attachments.issueId),
+            or(isNotNull(attachments.attachedAt), lt(attachments.createdAt, cutoff)),
+          ))
           .limit(CLEANUP_BATCH);
         for (const row of doomed) {
           await blobs.delete(row.storageKey);
@@ -251,7 +247,7 @@ export function attachmentService(ctx: ServiceContext) {
         removed += doomed.length;
         if (doomed.length < CLEANUP_BATCH) break;
       }
-      const start = randomBytes(16).toString('hex');
+      const start = randomBytes(16).toString("hex");
       return removed + (await sweepOrphanBlobs(db, blobs, { cutoff, start, maxKeys: SWEEP_KEYS }));
     },
   };
@@ -268,5 +264,3 @@ function formatBytes(bytes: number): string {
   const mib = bytes / (1024 * 1024);
   return mib >= 1 ? `${Number(mib.toFixed(1))} MiB` : `${Math.ceil(bytes / 1024)} KiB`;
 }
-
-export type AttachmentService = ReturnType<typeof attachmentService>;

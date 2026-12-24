@@ -1,10 +1,10 @@
 <script lang="ts">
-import { AlertDialog, Button } from '@sivir-ui/svelte';
-import { type ProjectStatus, syncStateOf } from '@tail/domain';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
-import FormSelect from './FormSelect.svelte';
+import { AlertDialog, Button } from "@sivir-ui/svelte";
+import { type ProjectStatus, syncStateOf } from "@tail/domain";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
+import FormSelect from "./FormSelect.svelte";
 
 let {
   status,
@@ -26,11 +26,11 @@ const fallback = $derived(
     others.find((s) => syncStateOf(s) === syncStateOf(status)) ??
     others[0],
 );
-let chosen = $state('');
-const replacementId = $derived(chosen || fallback?.id || '');
+let chosen = $state("");
+const replacementId = $derived(chosen || fallback?.id || "");
 const replacement = $derived(others.find((s) => s.id === replacementId));
 const flips = $derived(replacement && syncStateOf(replacement) !== syncStateOf(status));
-const plural = $derived(issueCount === 1 ? 'issue' : 'issues');
+const plural = $derived(issueCount === 1 ? "issue" : "issues");
 </script>
 
 {#if blocked}
@@ -51,7 +51,9 @@ const plural = $derived(issueCount === 1 ? 'issue' : 'issues');
     {#if issueCount > 0}<input type="hidden" name="replacementId" value={replacementId} />{/if}
   </form>
   <AlertDialog.Root error>
-    <AlertDialog.Trigger variant="ghost" size="sm" aria-label="Delete {status.name}">Delete</AlertDialog.Trigger>
+    <AlertDialog.Trigger variant="ghost" size="sm" aria-label="Delete {status.name}">
+      Delete
+    </AlertDialog.Trigger>
     <AlertDialog.Content>
       <AlertDialog.Header>
         <AlertDialog.Title>Delete the {status.name} status?</AlertDialog.Title>
@@ -59,9 +61,8 @@ const plural = $derived(issueCount === 1 ? 'issue' : 'issues');
           {#if issueCount === 0}
             No issues are in it. This can't be undone.
           {:else}
-            {issueCount} {plural} {issueCount === 1 ? 'is' : 'are'} in {status.name}. Choose where {issueCount === 1
-              ? 'it goes'
-              : 'they go'}.
+            {issueCount} {plural} {issueCount === 1 ? "is" : "are"} in {status.name}. Choose where
+            {issueCount === 1 ? "it goes" : "they go"}.
           {/if}
         </AlertDialog.Description>
       </AlertDialog.Header>
@@ -75,9 +76,9 @@ const plural = $derived(issueCount === 1 ? 'issue' : 'issues');
           />
           {#if flips && replacement}
             <p class="text-foreground-muted">
-              {replacement.name} is {syncStateOf(replacement)}, so the {plural} will be {syncStateOf(replacement) === 'closed'
-                ? 'closed'
-                : 'reopened'}, synced to GitHub and GitLab, and noted in each issue's activity.
+              {replacement.name} is {syncStateOf(replacement)}, so the {plural} will be
+              {syncStateOf(replacement) === "closed" ? "closed" : "reopened"}, synced to GitHub and
+              GitLab, and noted in each issue's activity.
             </p>
           {/if}
         </div>

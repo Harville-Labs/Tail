@@ -1,11 +1,11 @@
-import { error, type RequestHandler } from '@sveltejs/kit';
-import { runtime } from '../runtime.ts';
-import type { SlackDeps, SlackRequest } from './handlers.ts';
+import { error, type RequestHandler } from "@sveltejs/kit";
+import { runtime } from "../runtime.ts";
+import type { SlackDeps, SlackRequest } from "./handlers.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
 const SLACK_OFF =
-  'Slack is not configured on this Tail server. Set SLACK_SIGNING_SECRET, SLACK_CLIENT_ID, and SLACK_CLIENT_SECRET; see docs/integrations/slack.md.';
+  "Slack is not configured on this Tail server. Set SLACK_SIGNING_SECRET, SLACK_CLIENT_ID, and SLACK_CLIENT_SECRET; see docs/integrations/slack.md.";
 
 /** The web runtime's Slack dependencies, or a 404 when Slack is off. */
 export async function slackRuntime() {
@@ -28,12 +28,12 @@ export function slackEndpoint(
 ): RequestHandler {
   return async ({ request }) => {
     const { deps } = await slackRuntime();
-    if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-      error(413, 'The Slack request is larger than 1 MiB.');
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+      error(413, "The Slack request is larger than 1 MiB.");
     }
     const rawBody = await request.text();
     if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES)
-      error(413, 'The Slack request is larger than 1 MiB.');
+      error(413, "The Slack request is larger than 1 MiB.");
     return handler({ headers: request.headers, rawBody }, deps);
   };
 }

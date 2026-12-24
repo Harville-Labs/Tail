@@ -1,9 +1,9 @@
 <script lang="ts">
-import { Switch } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
+import { Switch } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
 
 let {
   action,
@@ -36,7 +36,7 @@ let current = $derived(checked);
     }}
 >
   {@render fields?.()}
-  <input type="hidden" {name} value={current ? 'on' : ''} />
+  <input type="hidden" {name} value={current ? "on" : ""} />
   <Switch
     checked={current}
     label={showLabel ? label : undefined}

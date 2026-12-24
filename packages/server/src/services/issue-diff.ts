@@ -1,21 +1,21 @@
-import type { StatusRef, UserId } from '@tail/domain';
-import { type CycleRef, cycleChange } from './cycles.ts';
-import { milestoneChange } from './issue-planning.ts';
-import type { IssueView } from './issue-view.ts';
-import type { MilestoneRef } from './milestones.ts';
-import { statusRef } from './statuses.ts';
+import type { StatusRef, UserId } from "@tail/domain";
+import { type CycleRef, cycleChange } from "./cycles.ts";
+import { milestoneChange } from "./issue-planning.ts";
+import type { IssueView } from "./issue-view.ts";
+import type { MilestoneRef } from "./milestones.ts";
+import { statusRef } from "./statuses.ts";
 
 type Change = { from: unknown; to: unknown } | { edited: true };
 
 /** Changes to these fields are pushed to linked provider issues. */
 export const SYNCED_CHANGES = [
-  'title',
-  'body',
-  'type',
-  'assigneeId',
-  'milestone',
-  'dueDate',
-  'estimate',
+  "title",
+  "body",
+  "type",
+  "assigneeId",
+  "milestone",
+  "dueDate",
+  "estimate",
 ] as const;
 
 export function diff(
@@ -23,9 +23,9 @@ export function diff(
   next: {
     title?: string | undefined;
     body?: string | undefined;
-    type?: IssueView['type'] | undefined;
+    type?: IssueView["type"] | undefined;
     status: StatusRef;
-    priority?: IssueView['priority'] | undefined;
+    priority?: IssueView["priority"] | undefined;
     assigneeId?: UserId | null | undefined;
     milestone?: MilestoneRef | null | undefined;
     cycle?: CycleRef | null | undefined;
@@ -52,7 +52,7 @@ export function diff(
   if (next.cycle !== undefined && next.cycle?.id !== current.cycle?.id) {
     changes.cycle = { from: cycleChange(current.cycle), to: cycleChange(next.cycle) };
   }
-  for (const field of ['type', 'priority', 'dueDate', 'estimate'] as const) {
+  for (const field of ["type", "priority", "dueDate", "estimate"] as const) {
     const value = next[field];
     if (value !== undefined && value !== current[field]) {
       changes[field] = { from: current[field], to: value };

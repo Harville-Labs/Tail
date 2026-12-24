@@ -1,14 +1,14 @@
 <script lang="ts">
-import { AlertDialog } from '@sivir-ui/svelte';
-import type { ComponentProps } from 'svelte';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import DeletePlanList from './DeletePlanList.svelte';
+import { AlertDialog } from "@sivir-ui/svelte";
+import type { ComponentProps } from "svelte";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import DeletePlanList from "./DeletePlanList.svelte";
 
 let {
   issueKey,
   plan,
-}: { issueKey: string; plan: NonNullable<ComponentProps<typeof DeletePlanList>['plan']> } =
+}: { issueKey: string; plan: NonNullable<ComponentProps<typeof DeletePlanList>["plan"]> } =
   $props();
 
 const id = $props.id();

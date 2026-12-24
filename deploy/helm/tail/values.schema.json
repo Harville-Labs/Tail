@@ -2,7 +2,9 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["origin"],
+  "required": [
+    "origin"
+  ],
   "definitions": {
     "resources": {
       "type": "object",
@@ -18,7 +20,10 @@
     "image": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "tag"],
+      "required": [
+        "repository",
+        "tag"
+      ],
       "properties": {
         "repository": {
           "type": "string",
@@ -28,7 +33,11 @@
           "type": "string"
         },
         "pullPolicy": {
-          "enum": ["Always", "IfNotPresent", "Never"]
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
         }
       }
     }
@@ -45,7 +54,12 @@
       "description": "The public URL of Tail, like https://tail.example.com, with no path or trailing slash."
     },
     "image": {
-      "$ref": "#/definitions/image"
+      "description": "The image every Tail process runs. An empty tag means the chart's appVersion.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/image"
+        }
+      ]
     },
     "imagePullSecrets": {
       "type": "array",
@@ -55,6 +69,7 @@
     },
     "secretKey": {
       "type": "object",
+      "description": "The Secret with TAIL_SECRET_KEY, which encrypts stored integration secrets and signs sessions. With an empty existingSecret, the chart generates one on install and keeps it across upgrades. Losing it makes stored secrets unreadable, so back it up. See docs/self-hosting/helm.md.",
       "additionalProperties": false,
       "properties": {
         "existingSecret": {
@@ -68,6 +83,7 @@
     },
     "database": {
       "type": "object",
+      "description": "Your own Postgres 18, with postgresql.enabled off. existingSecret names a Secret that holds a postgres:// URL under urlKey.",
       "additionalProperties": false,
       "properties": {
         "existingSecret": {
@@ -78,12 +94,14 @@
           "minLength": 1
         },
         "listenUrlKey": {
-          "type": "string"
+          "type": "string",
+          "description": "A key in the same Secret with a direct or session-pooled URL, for live updates (LISTEN). Needed when DATABASE_URL goes through a transaction-pooling PgBouncer."
         }
       }
     },
     "postgresql": {
       "type": "object",
+      "description": "A single-replica Postgres run by this release, with a generated password.",
       "additionalProperties": false,
       "properties": {
         "enabled": {
@@ -112,13 +130,19 @@
     },
     "storage": {
       "type": "object",
+      "description": "Where attachment files live. Postgres keeps only their metadata. See docs/self-hosting/storage.md.",
       "additionalProperties": false,
       "properties": {
         "driver": {
-          "enum": ["filesystem", "s3"]
+          "description": "filesystem is a PersistentVolumeClaim mounted into the web and worker pods. s3 is any S3-compatible bucket, such as AWS S3, Cloudflare R2, Garage, or SeaweedFS.",
+          "enum": [
+            "filesystem",
+            "s3"
+          ]
         },
         "maxBytes": {
           "type": "integer",
+          "description": "The largest file one upload may be, in bytes.",
           "minimum": 1024
         },
         "filesystem": {
@@ -133,10 +157,16 @@
               "type": "string"
             },
             "accessMode": {
-              "enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany"]
+              "description": "ReadWriteOnce allows one web replica, and the worker is scheduled onto the web pod's node to share the volume. More web replicas need ReadWriteMany.",
+              "enum": [
+                "ReadWriteOnce",
+                "ReadWriteOncePod",
+                "ReadWriteMany"
+              ]
             },
             "existingClaim": {
-              "type": "string"
+              "type": "string",
+              "description": "A claim you created, used instead of the one the chart makes."
             }
           }
         },
@@ -145,7 +175,8 @@
           "additionalProperties": false,
           "properties": {
             "endpoint": {
-              "type": "string"
+              "type": "string",
+              "description": "Your store's URL, like https://garage.example.com. Empty for AWS S3."
             },
             "region": {
               "type": "string",
@@ -155,10 +186,12 @@
               "type": "string"
             },
             "forcePathStyle": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Garage, SeaweedFS, and MinIO need path-style URLs. AWS S3 and R2 do not."
             },
             "existingSecret": {
-              "type": "string"
+              "type": "string",
+              "description": "A Secret that holds S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY. Empty uses the AWS default credential chain, such as IAM roles for service accounts."
             }
           }
         }
@@ -166,9 +199,12 @@
     },
     "extraEnv": {
       "type": "array",
+      "description": "Plain settings that the chart does not model, such as DISCORD_APPLICATION_ID, as a list of name and value. See docs/configuration.md.",
       "items": {
         "type": "object",
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "name": {
             "type": "string",
@@ -179,25 +215,36 @@
     },
     "extraEnvFrom": {
       "type": "array",
+      "description": "Secrets for settings that the chart does not model, as a list of secretRef entries that name a Secret you manage.",
       "items": {
         "type": "object"
       }
     },
     "mail": {
       "type": "object",
+      "description": "Email for alerts, digests, verification, password reset, and invites. Off unless from and existingSecret are both set. existingSecret names a Secret you manage that holds an SMTP URL like smtp://user:password@smtp.example.com:587 under urlKey. See docs/self-hosting/email.md.",
       "additionalProperties": false,
       "properties": {
-        "from": { "type": "string" },
-        "existingSecret": { "type": "string" },
-        "urlKey": { "type": "string", "minLength": 1 }
+        "from": {
+          "type": "string"
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "urlKey": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "trustedProxyHeader": {
       "type": "string",
+      "description": "The header your ingress writes the client's address into, like x-real-ip for ingress-nginx and Traefik. Rate limits are per client IP. Unset, every client looks like the ingress. Set it only when the ingress always sets that header and nothing else can reach the web pods (see networkPolicy.webFrom).",
       "pattern": "^([A-Za-z0-9-]+)?$"
     },
     "web": {
       "type": "object",
+      "description": "Web pods hold no state, so any number can run. More than one needs attachments on s3 or a ReadWriteMany volume. See docs/self-hosting/high-availability.md.",
       "additionalProperties": false,
       "properties": {
         "replicas": {
@@ -209,6 +256,7 @@
         },
         "autoscaling": {
           "type": "object",
+          "description": "A HorizontalPodAutoscaler on CPU, in place of web.replicas. Needs metrics-server.",
           "additionalProperties": false,
           "properties": {
             "enabled": {
@@ -231,6 +279,7 @@
         },
         "preStopSeconds": {
           "type": "integer",
+          "description": "How long a stopping pod keeps serving while its Service stops sending it requests, so rollouts and node drains drop none.",
           "minimum": 0,
           "maximum": 60
         }
@@ -238,6 +287,7 @@
     },
     "worker": {
       "type": "object",
+      "description": "Workers share the pg-boss queue in Postgres, and each integration's sync takes an advisory lock, so any number can run.",
       "additionalProperties": false,
       "properties": {
         "replicas": {
@@ -246,6 +296,7 @@
         },
         "healthPort": {
           "type": "integer",
+          "description": "The port the worker serves GET /healthz on, for its probes.",
           "minimum": 1,
           "maximum": 65535
         },
@@ -272,7 +323,11 @@
       "additionalProperties": false,
       "properties": {
         "type": {
-          "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
+          "enum": [
+            "ClusterIP",
+            "NodePort",
+            "LoadBalancer"
+          ]
         },
         "port": {
           "type": "integer",
@@ -298,10 +353,12 @@
           }
         },
         "host": {
-          "type": "string"
+          "type": "string",
+          "description": "Defaults to the host in origin."
         },
         "tlsSecretName": {
-          "type": "string"
+          "type": "string",
+          "description": "A TLS Secret for the host. Empty serves plain HTTP from the ingress."
         }
       }
     },
@@ -314,6 +371,7 @@
         },
         "webFrom": {
           "type": "array",
+          "description": "Who may reach the web app on port 3000, as NetworkPolicy peers. Empty allows every pod in the cluster. Narrow it to your ingress controller, for example with a namespaceSelector for kubernetes.io/metadata.name: ingress-nginx.",
           "items": {
             "type": "object"
           }
@@ -328,6 +386,7 @@
     },
     "podDisruptionBudget": {
       "type": "object",
+      "description": "A PodDisruptionBudget for web and for worker while each runs more than one replica, so a node drain leaves the rest running.",
       "additionalProperties": false,
       "properties": {
         "enabled": {
@@ -349,6 +408,7 @@
     },
     "topologySpread": {
       "type": "object",
+      "description": "Spreads web and worker replicas across nodes and zones. Preferred, not required, so a cluster with one node or one zone still schedules every replica.",
       "additionalProperties": false,
       "properties": {
         "enabled": {

@@ -1,14 +1,14 @@
-import { error, fail, redirect } from '@sveltejs/kit';
-import { CommentId, IssueId, RelationSide } from '@tail/domain';
-import { parseWatchChoice } from '#lib/alerts.ts';
-import { parseIssueUpdate } from '#lib/issue-form.ts';
-import { issueKey as liveKey } from '#lib/live.ts';
-import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { error, fail, redirect } from "@sveltejs/kit";
+import { CommentId, IssueId, RelationSide } from "@tail/domain";
+import { parseWatchChoice } from "#lib/alerts.ts";
+import { parseIssueUpdate } from "#lib/issue-form.ts";
+import { issueKey as liveKey } from "#lib/live.ts";
+import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 function issueKey(projectKey: string, number: string): string {
-  if (!/^[1-9][0-9]*$/.test(number)) error(404, 'Issue not found.');
+  if (!/^[1-9][0-9]*$/.test(number)) error(404, "Issue not found.");
   return `${projectKey}-${number}`;
 }
 
@@ -64,8 +64,8 @@ function issueIdField(form: FormData, name: string) {
   return parsed.success ? parsed.data : null;
 }
 
-const PICK_AN_ISSUE = { message: 'Pick an issue from the list.', values: {} };
-const NO_COMMENT = { message: 'That comment is gone. Reload the page.', values: {} };
+const PICK_AN_ISSUE = { message: "Pick an issue from the list.", values: {} };
+const NO_COMMENT = { message: "That comment is gone. Reload the page.", values: {} };
 
 export const actions: Actions = {
   dismissAccountHint: async ({ locals, url }) => {
@@ -76,7 +76,7 @@ export const actions: Actions = {
   },
   comment: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const body = formText(await request.formData(), 'body');
+    const body = formText(await request.formData(), "body");
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
@@ -89,8 +89,8 @@ export const actions: Actions = {
   editComment: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
-    const id = CommentId.safeParse(formText(form, 'commentId'));
-    const body = formText(form, 'body');
+    const id = CommentId.safeParse(formText(form, "commentId"));
+    const body = formText(form, "body");
     if (!id.success) return fail(400, NO_COMMENT);
     const { services } = await runtime();
     try {
@@ -102,7 +102,7 @@ export const actions: Actions = {
   },
   deleteComment: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
-    const id = CommentId.safeParse(formText(await request.formData(), 'commentId'));
+    const id = CommentId.safeParse(formText(await request.formData(), "commentId"));
     if (!id.success) return fail(400, NO_COMMENT);
     const { services } = await runtime();
     try {
@@ -138,7 +138,7 @@ export const actions: Actions = {
   },
   addRepository: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const repository = formText(await request.formData(), 'repository');
+    const repository = formText(await request.formData(), "repository");
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
@@ -151,8 +151,8 @@ export const actions: Actions = {
   setParent: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
-    const parentId = formText(form, 'parentId') === '' ? null : issueIdField(form, 'parentId');
-    if (parentId === null && formText(form, 'parentId') !== '') return fail(400, PICK_AN_ISSUE);
+    const parentId = formText(form, "parentId") === "" ? null : issueIdField(form, "parentId");
+    if (parentId === null && formText(form, "parentId") !== "") return fail(400, PICK_AN_ISSUE);
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
@@ -164,7 +164,7 @@ export const actions: Actions = {
   },
   addSubIssue: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const childId = issueIdField(await request.formData(), 'childId');
+    const childId = issueIdField(await request.formData(), "childId");
     if (!childId) return fail(400, PICK_AN_ISSUE);
     const { services } = await runtime();
     try {
@@ -177,7 +177,7 @@ export const actions: Actions = {
   },
   removeSubIssue: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const childId = issueIdField(await request.formData(), 'childId');
+    const childId = issueIdField(await request.formData(), "childId");
     if (!childId) return fail(400, PICK_AN_ISSUE);
     const { services } = await runtime();
     try {
@@ -193,7 +193,7 @@ export const actions: Actions = {
   },
   createSubIssue: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const title = formText(await request.formData(), 'title').trim();
+    const title = formText(await request.formData(), "title").trim();
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
@@ -207,10 +207,10 @@ export const actions: Actions = {
   relate: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
-    const side = RelationSide.safeParse(formText(form, 'side'));
-    const otherId = issueIdField(form, 'otherId');
+    const side = RelationSide.safeParse(formText(form, "side"));
+    const otherId = issueIdField(form, "otherId");
     if (!side.success || !otherId) return fail(400, PICK_AN_ISSUE);
-    const remove = formText(form, 'remove') === '1';
+    const remove = formText(form, "remove") === "1";
     const { services } = await runtime();
     try {
       const issue = await services.issues.getByKey(actor, issueKey(params.key, params.number));
@@ -224,9 +224,9 @@ export const actions: Actions = {
   },
   watch: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
-    const subscribed = parseWatchChoice(formText(await request.formData(), 'watch'));
+    const subscribed = parseWatchChoice(formText(await request.formData(), "watch"));
     if (subscribed === undefined) {
-      return fail(400, { message: 'Choose Watch, Mute, or the default.', values: {} });
+      return fail(400, { message: "Choose Watch, Mute, or the default.", values: {} });
     }
     const { services } = await runtime();
     try {

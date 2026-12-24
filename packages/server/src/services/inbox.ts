@@ -20,7 +20,7 @@ import {
   NotificationId,
   type UserActor,
   type UserId,
-} from '@tail/domain';
+} from "@tail/domain";
 import {
   and,
   asc,
@@ -33,10 +33,10 @@ import {
   lt,
   type SQL,
   sql,
-} from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
 import {
   bulkActions,
   integrations,
@@ -46,13 +46,13 @@ import {
   notifications,
   projects,
   user,
-} from '../db/schema/index.ts';
-import type { JobPayload } from '../jobs/index.ts';
-import { queueEmailAlerts } from '../mail/email.ts';
-import { loadAlertContext, loadAlertFacts } from '../mail/facts.ts';
-import { requireUser, requireWriteScope, type ServiceContext } from './context.ts';
-import { parseInput } from './errors.ts';
-import { announceInbox } from './live.ts';
+} from "../db/schema/index.ts";
+import type { JobPayload } from "../jobs/index.ts";
+import { queueEmailAlerts } from "../mail/email.ts";
+import { loadAlertContext, loadAlertFacts } from "../mail/facts.ts";
+import { requireUser, requireWriteScope, type ServiceContext } from "./context.ts";
+import { parseInput } from "./errors.ts";
+import { announceInbox } from "./live.ts";
 
 export const ListInboxInput = z.object({
   unread: z.boolean().optional(),
@@ -88,7 +88,7 @@ export type InboxEntryView = {
 export type InboxPage = { entries: InboxEntryView[]; nextCursor: NotificationId | null };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const actorUser = alias(user, 'actor_user');
+const actorUser = alias(user, "actor_user");
 
 /** Entries of the actor's that they can still see: not archived, in a project they belong to. */
 function visible(userId: UserId): SQL | undefined {
@@ -98,14 +98,14 @@ function visible(userId: UserId): SQL | undefined {
 
 function actorName(actor: ActorRef, userName: string | null, provider: string | null): string {
   switch (actor.kind) {
-    case 'user':
-      return userName ?? 'A former member';
-    case 'intake':
-      return 'Someone using the feedback form';
-    case 'sync':
-      return `Someone on ${provider === 'gitlab' ? 'GitLab' : 'GitHub'}`;
-    case 'system':
-      return 'Tail';
+    case "user":
+      return userName ?? "A former member";
+    case "intake":
+      return "Someone using the feedback form";
+    case "sync":
+      return `Someone on ${provider === "gitlab" ? "GitLab" : "GitHub"}`;
+    case "system":
+      return "Tail";
   }
 }
 
@@ -119,7 +119,7 @@ async function userNames(db: Executor, ids: UserId[]): Promise<Map<UserId, strin
 }
 
 function inboxUser(actor: Actor): UserActor {
-  return requireUser(actor, 'have an inbox');
+  return requireUser(actor, "have an inbox");
 }
 
 export function inboxService(ctx: ServiceContext) {
@@ -152,22 +152,20 @@ export function inboxService(ctx: ServiceContext) {
           integrations,
           sql`${integrations.id} = (${issueEvents.actor}->>'integrationId')::uuid`,
         )
-        .where(
-          and(
-            visible(me.userId),
-            f.unread ? isNull(notifications.readAt) : undefined,
-            f.cursor ? lt(notifications.id, f.cursor) : undefined,
-          ),
-        )
+        .where(and(
+          visible(me.userId),
+          f.unread ? isNull(notifications.readAt) : undefined,
+          f.cursor ? lt(notifications.id, f.cursor) : undefined,
+        ))
         .orderBy(desc(notifications.id))
         .limit(f.limit + 1);
       const page = rows.slice(0, f.limit);
       const activities = page.map((row) => alertActivity(row.event, null));
       const named = activities.flatMap((a) =>
-        a?.kind === 'issue.changed' && a.assignee?.to ? [a.assignee.to] : [],
+        a?.kind === "issue.changed" && a.assignee?.to ? [a.assignee.to] : [],
       );
       const names = await userNames(db, [...new Set(named)]);
-      const nameOf = (userId: UserId) => names.get(userId) ?? 'a former member';
+      const nameOf = (userId: UserId) => names.get(userId) ?? "a former member";
       const entries = page.map((row, i) => ({
         id: row.entry.id,
         reason: row.entry.reason,
@@ -203,14 +201,14 @@ export function inboxService(ctx: ServiceContext) {
     /** Marks entries read: chosen ones, every entry on one issue, or all. Returns how many. */
     async markRead(actor: Actor, input: z.input<typeof MarkInboxReadInput>): Promise<number> {
       const me = inboxUser(actor);
-      requireWriteScope(me, 'mark notifications read');
+      requireWriteScope(me, "mark notifications read");
       const which = parseInput(MarkInboxReadInput, input);
       const scope =
-        'ids' in which
+        "ids" in which
           ? inArray(notifications.id, which.ids)
-          : 'issueId' in which
-            ? eq(notifications.issueId, which.issueId)
-            : undefined;
+          : "issueId" in which
+          ? eq(notifications.issueId, which.issueId)
+          : undefined;
       return db.transaction(async (tx) => {
         const updated = await tx
           .update(notifications)
@@ -225,20 +223,18 @@ export function inboxService(ctx: ServiceContext) {
     /** Hides every entry on one issue until something new happens on it. */
     async archive(actor: Actor, issueId: IssueId): Promise<number> {
       const me = inboxUser(actor);
-      requireWriteScope(me, 'archive notifications');
+      requireWriteScope(me, "archive notifications");
       const id = parseInput(IssueId, issueId);
       return db.transaction(async (tx) => {
         const now = new Date();
         const updated = await tx
           .update(notifications)
           .set({ archivedAt: now, readAt: sql`coalesce(${notifications.readAt}, now())` })
-          .where(
-            and(
-              eq(notifications.userId, me.userId),
-              eq(notifications.issueId, id),
-              isNull(notifications.archivedAt),
-            ),
-          )
+          .where(and(
+            eq(notifications.userId, me.userId),
+            eq(notifications.issueId, id),
+            isNull(notifications.archivedAt),
+          ))
           .returning({ id: notifications.id });
         if (updated.length > 0) await announceInbox(tx, [me.userId]);
         return updated.length;
@@ -249,7 +245,7 @@ export function inboxService(ctx: ServiceContext) {
      * The `issue-event.fan-out` job: decides once who hears about an event, writes their inbox
      * entries, and, with email on, their email alerts. A rerun adds nothing.
      */
-    async fanOut(payload: JobPayload<'issue-event.fan-out'>): Promise<void> {
+    async fanOut(payload: JobPayload<"issue-event.fan-out">): Promise<void> {
       const context = await loadAlertContext(db, payload.eventId);
       if (!context) return;
       const { facts, delivery } = await loadAlertFacts(db, context);
@@ -258,14 +254,12 @@ export function inboxService(ctx: ServiceContext) {
         if (recipients.length > 0) {
           const added = await tx
             .insert(notifications)
-            .values(
-              recipients.map(({ userId, reason }) => ({
-                userId,
-                reason,
-                issueId: context.issue.id,
-                issueEventId: payload.eventId,
-              })),
-            )
+            .values(recipients.map(({ userId, reason }) => ({
+              userId,
+              reason,
+              issueId: context.issue.id,
+              issueEventId: payload.eventId,
+            })))
             .onConflictDoNothing()
             .returning({ userId: notifications.userId });
           await announceInbox(
@@ -285,7 +279,7 @@ export function inboxService(ctx: ServiceContext) {
      * the single-event fan-out does, then gives each person one inbox entry and one email alert
      * for the whole action, with their strongest reason. A rerun adds nothing.
      */
-    async fanOutBulk(payload: JobPayload<'bulk-action.fan-out'>): Promise<void> {
+    async fanOutBulk(payload: JobPayload<"bulk-action.fan-out">): Promise<void> {
       const events = await db
         .select({ id: issueEvents.id })
         .from(issueEvents)
@@ -309,15 +303,13 @@ export function inboxService(ctx: ServiceContext) {
         if (inbox.length > 0) {
           const added = await tx
             .insert(notifications)
-            .values(
-              inbox.map(({ userId, reason, eventId }) => ({
-                userId,
-                reason,
-                issueId: issueOf.get(eventId) as IssueId,
-                issueEventId: eventId,
-                bulkActionId: payload.bulkActionId,
-              })),
-            )
+            .values(inbox.map(({ userId, reason, eventId }) => ({
+              userId,
+              reason,
+              issueId: issueOf.get(eventId) as IssueId,
+              issueEventId: eventId,
+              bulkActionId: payload.bulkActionId,
+            })))
             .onConflictDoNothing()
             .returning({ userId: notifications.userId });
           await announceInbox(
@@ -343,5 +335,3 @@ export function inboxService(ctx: ServiceContext) {
     },
   };
 }
-
-export type InboxService = ReturnType<typeof inboxService>;

@@ -1,11 +1,11 @@
 <script lang="ts">
-import type { IssuePriority, StatusCategory } from '@tail/domain';
-import { formatDate } from '#lib/issues.ts';
-import HierarchyBadges from './HierarchyBadges.svelte';
-import IssuePlanning from './IssuePlanning.svelte';
-import LabelChips from './LabelChips.svelte';
-import PriorityIcon from './PriorityIcon.svelte';
-import StatusIcon from './StatusIcon.svelte';
+import type { IssuePriority, StatusCategory } from "@tail/domain";
+import { formatDate } from "#lib/issues.ts";
+import HierarchyBadges from "./HierarchyBadges.svelte";
+import IssuePlanning from "./IssuePlanning.svelte";
+import LabelChips from "./LabelChips.svelte";
+import PriorityIcon from "./PriorityIcon.svelte";
+import StatusIcon from "./StatusIcon.svelte";
 
 let {
   issue,
@@ -40,14 +40,20 @@ let {
   class="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors duration-[var(--motion-duration-hover)] hover:bg-secondary/60"
 >
   <PriorityIcon priority={issue.priority} />
-  <span class="hidden min-w-20 shrink-0 whitespace-nowrap text-foreground-muted tabular-nums sm:inline">{issue.key}</span>
+  <span
+    class="hidden min-w-20 shrink-0 whitespace-nowrap text-foreground-muted tabular-nums sm:inline"
+  >
+    {issue.key}
+  </span>
   <StatusIcon status={issue.status} />
   <span class="min-w-0 flex-1 truncate" title={issue.title}>
     <span class="text-foreground-muted sm:hidden">{issue.key}</span>
     {issue.title}
   </span>
   <span class="hidden shrink-0 sm:flex"><IssuePlanning {issue} {showMilestone} {showCycle} /></span>
-  <span class="flex shrink-0 items-center gap-2 text-[length:var(--font-size-meta)] text-foreground-muted">
+  <span
+    class="flex shrink-0 items-center gap-2 text-[length:var(--font-size-meta)] text-foreground-muted"
+  >
     <HierarchyBadges {issue} />
   </span>
   <span class="hidden shrink-0 gap-1 md:flex">
@@ -62,5 +68,9 @@ let {
       <span class="sr-only">Assigned to {issue.assignee.name}</span>
     </span>
   {/if}
-  <span class="hidden shrink-0 text-right whitespace-nowrap text-foreground-muted tabular-nums lg:inline">{formatDate(issue.createdAt)}</span>
+  <span
+    class="hidden shrink-0 text-right whitespace-nowrap text-foreground-muted tabular-nums lg:inline"
+  >
+    {formatDate(issue.createdAt)}
+  </span>
 </a>

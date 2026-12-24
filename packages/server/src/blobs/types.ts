@@ -9,7 +9,7 @@ export type BlobEntry = { key: string; modifiedAt: Date };
  * never user filenames. Every method is safe to retry.
  */
 export interface BlobStore {
-  readonly driver: 'filesystem' | 's3';
+  readonly driver: "filesystem" | "s3";
   /** Writes the stream under `key` and returns the bytes written. A failed write leaves nothing behind. */
   put(
     key: string,

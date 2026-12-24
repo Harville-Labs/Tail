@@ -1,12 +1,12 @@
-import { CommentFields, type CommentId, type IssueId, mergeComment } from '@tail/domain';
-import { and, eq, inArray } from 'drizzle-orm';
-import { commentTombstones, externalLinks } from '../db/schema/index.ts';
-import type { JobPayload } from '../jobs/index.ts';
-import type { ExternalComment } from '../providers/types.ts';
-import type { CommentView, NewExternalLink } from '../services/index.ts';
-import { recordSyncAudit } from '../services/sync-audit.ts';
-import { linkComment } from '../services/sync-links.ts';
-import type { SyncEnv } from './context.ts';
+import { CommentFields, type CommentId, type IssueId, mergeComment } from "@tail/domain";
+import { and, eq, inArray } from "drizzle-orm";
+import { commentTombstones, externalLinks } from "../db/schema/index.ts";
+import type { JobPayload } from "../jobs/index.ts";
+import type { ExternalComment } from "../providers/types.ts";
+import type { CommentView, NewExternalLink } from "../services/index.ts";
+import { recordSyncAudit } from "../services/sync-audit.ts";
+import { linkComment } from "../services/sync-links.ts";
+import type { SyncEnv } from "./context.ts";
 
 function linkFor(env: SyncEnv, comment: ExternalComment): NewExternalLink {
   return {
@@ -49,7 +49,7 @@ async function mergePair(
     { fields: { body: remote.body }, updatedAt: remote.updatedAt },
   );
   const toLocal = result.toLocal.body;
-  if (toLocal !== undefined && toLocal.trim() === '') return false;
+  if (toLocal !== undefined && toLocal.trim() === "") return false;
   let updatedAt = remote.updatedAt;
   if (result.toRemote.body !== undefined) {
     const saved = await env.provider.updateComment({
@@ -94,28 +94,24 @@ export async function syncComments(
       : await env.db
           .select()
           .from(externalLinks)
-          .where(
-            and(
-              eq(externalLinks.integrationId, env.integration.id),
-              eq(externalLinks.kind, 'comment'),
-              inArray(externalLinks.commentId, ids),
-            ),
-          );
+          .where(and(
+            eq(externalLinks.integrationId, env.integration.id),
+            eq(externalLinks.kind, "comment"),
+            inArray(externalLinks.commentId, ids),
+          ));
   const buried =
     remote.length === 0
       ? []
       : await env.db
           .select({ externalId: commentTombstones.externalId })
           .from(commentTombstones)
-          .where(
-            and(
-              eq(commentTombstones.integrationId, env.integration.id),
-              inArray(
-                commentTombstones.externalId,
-                remote.map((comment) => comment.externalId),
-              ),
+          .where(and(
+            eq(commentTombstones.integrationId, env.integration.id),
+            inArray(
+              commentTombstones.externalId,
+              remote.map((comment) => comment.externalId),
             ),
-          );
+          ));
   const remoteById = new Map(remote.map((comment) => [comment.externalId, comment]));
   const localById = new Map(local.map((comment) => [comment.id, comment]));
   const remoteLinked = new Set([
@@ -146,7 +142,7 @@ export async function syncComments(
       localLinked.add(own);
       continue;
     }
-    if (comment.body.trim() === '') continue;
+    if (comment.body.trim() === "") continue;
     await env.services.comments.create(
       env.actor,
       issueId,
@@ -175,14 +171,14 @@ export async function syncComments(
  */
 export async function deleteRemoteComment(
   env: SyncEnv,
-  payload: JobPayload<'sync.delete-comment'>,
+  payload: JobPayload<"sync.delete-comment">,
 ): Promise<void> {
   const result = await env.provider.deleteComment({
     connection: env.connection,
     issueExternalId: payload.issueExternalId,
     externalId: payload.externalId,
   });
-  if (result === 'deleted') return;
+  if (result === "deleted") return;
   const [first] = await env.db
     .insert(commentTombstones)
     .values({ integrationId: env.integration.id, externalId: payload.externalId, refused: true })
@@ -196,7 +192,7 @@ export async function deleteRemoteComment(
   await recordSyncAudit(env.db, {
     projectId: env.projectId,
     integrationId: env.integration.id,
-    kind: 'comment.delete_refused',
+    kind: "comment.delete_refused",
     subject: payload.subject,
     externalUrl: payload.externalUrl,
   });

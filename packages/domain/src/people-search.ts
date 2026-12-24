@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const PEOPLE_QUERY_MAX = 100;
 export const PEOPLE_RESULT_LIMIT = 20;
@@ -71,14 +71,14 @@ export function matchPerson(query: string, person: Person): PersonMatch | null {
     const inName = matchField(chars, name);
     const inEmail = matchField(chars, email);
     if (!inName && !inEmail) return null;
-    const field = inName && (!inEmail || inName.score >= inEmail.score) ? 'name' : 'email';
-    const hit = (field === 'name' ? inName : inEmail) as FieldMatch;
+    const field = inName && (!inEmail || inName.score >= inEmail.score) ? "name" : "email";
+    const hit = (field === "name" ? inName : inEmail) as FieldMatch;
     score += hit.score;
     for (const position of hit.positions) hits[field].add(position);
   }
-  const whole = terms.join(' ');
-  if (email.join('') === whole) score += 100;
-  else if (terms.length > 1 && name.join('').includes(whole)) score += 50;
+  const whole = terms.join(" ");
+  if (email.join("") === whole) score += 100;
+  else if (terms.length > 1 && name.join("").includes(whole)) score += 50;
   const sorted = (set: Set<number>) => [...set].sort((a, b) => a - b);
   return { score, name: sorted(hits.name), email: sorted(hits.email) };
 }

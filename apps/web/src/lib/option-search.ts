@@ -1,4 +1,4 @@
-import { highlightRuns } from '@tail/domain';
+import { highlightRuns } from "@tail/domain";
 
 export type PickOption = { value: string; label: string; color?: string };
 
@@ -7,8 +7,8 @@ export const SEARCH_THRESHOLD = 8;
 
 const fold = (text: string) =>
   text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
     .toLowerCase();
 
 const tokens = (query: string) => fold(query).split(/\s+/).filter(Boolean);

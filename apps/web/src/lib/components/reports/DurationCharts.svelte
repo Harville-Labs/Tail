@@ -1,8 +1,8 @@
 <script lang="ts">
-import type { Report } from '@tail/server';
-import { BarChart, type ChartState, LineChart } from 'layerchart';
-import { KeyboardTooltip } from '#lib/chart-keys.svelte.ts';
-import { reportTables } from '#lib/report-table.ts';
+import type { Report } from "@tail/server";
+import { BarChart, type ChartState, LineChart } from "layerchart";
+import { KeyboardTooltip } from "#lib/chart-keys.svelte.ts";
+import { reportTables } from "#lib/report-table.ts";
 import {
   csvFilename,
   dayDate,
@@ -12,18 +12,18 @@ import {
   reportSearch,
   spacedTicks,
   wholeTicks,
-} from '#lib/reports.ts';
-import ReportChart from './ReportChart.svelte';
-import Segmented from './Segmented.svelte';
-import StatTiles from './StatTiles.svelte';
+} from "#lib/reports.ts";
+import ReportChart from "./ReportChart.svelte";
+import Segmented from "./Segmented.svelte";
+import StatTiles from "./StatTiles.svelte";
 
-let { report, search }: { report: Report<'cycle-time'>; search: ReportQuery } = $props();
+let { report, search }: { report: Report<"cycle-time">; search: ReportQuery } = $props();
 
-const lead = $derived(search.get('view') === 'lead');
+const lead = $derived(search.get("view") === "lead");
 const stats = $derived(lead ? report.lead : report.cycle);
-const name = $derived(lead ? 'Lead time' : 'Cycle time');
+const name = $derived(lead ? "Lead time" : "Cycle time");
 const tables = $derived(reportTables(report));
-const blank = { title: '', columns: [], rows: [] };
+const blank = { title: "", columns: [], rows: [] };
 const histogram = $derived(stats.histogram);
 const weeks = $derived(stats.weeks.map((w) => ({ ...w, date: dayDate(w.week) })));
 const empty = $derived(
@@ -31,8 +31,8 @@ const empty = $derived(
     ? {
         title: `No ${name.toLowerCase()} in this range`,
         description: lead
-          ? 'No issues were completed in this range. Pick a longer range, or clear the filters.'
-          : 'Cycle time starts when an issue enters a Started or Review status. Completed issues in this range never did.',
+          ? "No issues were completed in this range. Pick a longer range, or clear the filters."
+          : "Cycle time starts when an issue enters a Started or Review status. Completed issues in this range never did.",
       }
     : null,
 );
@@ -53,19 +53,21 @@ const lineKeys = new KeyboardTooltip(
     <Segmented
       label="Measure"
       options={[
-        { label: 'Cycle time', href: reportSearch(search, { view: null }) || '?', active: !lead },
-        { label: 'Lead time', href: reportSearch(search, { view: 'lead' }), active: lead },
+        { label: "Cycle time", href: reportSearch(search, { view: null }) || "?", active: !lead },
+        { label: "Lead time", href: reportSearch(search, { view: "lead" }), active: lead },
       ]}
     />
     <p class="text-sm text-foreground-muted">
-      {lead ? 'Lead time runs from when an issue was created to when it was completed.' : 'Cycle time runs from when work first started (a Started or Review status) to when the issue was completed.'}
+      {lead
+        ? "Lead time runs from when an issue was created to when it was completed."
+        : "Cycle time runs from when work first started (a Started or Review status) to when the issue was completed."}
     </p>
   </div>
   <StatTiles
     tiles={[
-      { label: 'Completed issues', value: String(stats.count) },
+      { label: "Completed issues", value: String(stats.count) },
       { label: `Median ${name.toLowerCase()}`, value: formatDays(stats.median) },
-      { label: '85th percentile', value: formatDays(stats.p85) },
+      { label: "85th percentile", value: formatDays(stats.p85) },
     ]}
   />
   <div class="grid gap-4 xl:grid-cols-2">
@@ -74,7 +76,7 @@ const lineKeys = new KeyboardTooltip(
       title="{name} distribution"
       description="How many completed issues took each length of time."
       table={tables[0] ?? blank}
-      filename={csvFilename(report.project, 'cycle-time', 'distribution')}
+      filename={csvFilename(report.project, "cycle-time", "distribution")}
       keys={barKeys}
       {empty}
     >
@@ -86,10 +88,10 @@ const lineKeys = new KeyboardTooltip(
         legend={false}
         bandPadding={0.25}
         padding={{ top: 8, right: 16, bottom: 56, left: 48 }}
-        series={[{ key: 'count', label: 'Issues', color: 'var(--color-chart-1)' }]}
+        series={[{ key: "count", label: "Issues", color: "var(--color-chart-1)" }]}
         props={{
-          xAxis: { label: 'Days', tickLabelProps: { rotate: -30, textAnchor: 'end' } },
-          yAxis: { label: 'Issues', ticks: wholeTicks, format: 'integer' },
+          xAxis: { label: "Days", tickLabelProps: { rotate: -30, textAnchor: "end" } },
+          yAxis: { label: "Issues", ticks: wholeTicks, format: "integer" },
           bars: { radius: 2, strokeWidth: 0 },
         }}
       />
@@ -99,10 +101,10 @@ const lineKeys = new KeyboardTooltip(
       title="{name} by week"
       description="The median and 85th percentile of the issues completed each week. Weeks with none are gaps."
       table={tables[1] ?? blank}
-      filename={csvFilename(report.project, 'cycle-time', 'by week')}
+      filename={csvFilename(report.project, "cycle-time", "by week")}
       legend={[
-        { label: 'Median', color: 'var(--color-chart-1)', mark: 'line' },
-        { label: '85th percentile', color: 'var(--color-chart-2)', mark: 'line' },
+        { label: "Median", color: "var(--color-chart-1)", mark: "line" },
+        { label: "85th percentile", color: "var(--color-chart-2)", mark: "line" },
       ]}
       keys={lineKeys}
       {empty}
@@ -115,12 +117,16 @@ const lineKeys = new KeyboardTooltip(
         points
         padding={{ top: 8, right: 16, bottom: 40, left: 48 }}
         series={[
-          { key: 'median', label: 'Median', color: 'var(--color-chart-1)' },
-          { key: 'p85', label: '85th percentile', color: 'var(--color-chart-2)' },
+          { key: "median", label: "Median", color: "var(--color-chart-1)" },
+          { key: "p85", label: "85th percentile", color: "var(--color-chart-2)" },
         ]}
         props={{
-          xAxis: { label: 'Week of', format: formatDay, ticks: spacedTicks(weeks.map((d) => d.date)) },
-          yAxis: { label: 'Days' },
+          xAxis: {
+            label: "Week of",
+            format: formatDay,
+            ticks: spacedTicks(weeks.map((d) => d.date)),
+          },
+          yAxis: { label: "Days" },
           spline: { strokeWidth: 2 },
           tooltip: { header: { format: (d: Date) => `Week of ${formatDay(d)}` }, hideTotal: true },
         }}

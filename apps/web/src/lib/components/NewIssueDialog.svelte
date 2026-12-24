@@ -1,13 +1,14 @@
 <script lang="ts">
-import { Button, Modal } from '@sivir-ui/svelte';
-import type { IssueTemplate, ProjectStatus } from '@tail/domain';
-import type { RepositoryView } from '@tail/server';
-import { draftFor, templateById } from '#lib/new-issue.ts';
-import { enhance } from '$app/forms';
-import FormError from './FormError.svelte';
-import FormSelect from './FormSelect.svelte';
-import NewIssueFields from './NewIssueFields.svelte';
-import TemplateChoice from './TemplateChoice.svelte';
+import { Button, Modal } from "@sivir-ui/svelte";
+import type { IssueTemplate, ProjectStatus } from "@tail/domain";
+import type { RepositoryView } from "@tail/server";
+import { unlessAborted } from "#lib/abort.ts";
+import { draftFor, templateById } from "#lib/new-issue.ts";
+import { enhance } from "$app/forms";
+import FormError from "./FormError.svelte";
+import FormSelect from "./FormSelect.svelte";
+import NewIssueFields from "./NewIssueFields.svelte";
+import TemplateChoice from "./TemplateChoice.svelte";
 
 let {
   open = $bindable(false),
@@ -19,7 +20,7 @@ let {
   defaultKey: string | null;
 } = $props();
 
-let key = $state('');
+let key = $state("");
 let message = $state<string | undefined>();
 let submitting = $state(false);
 let repositories = $state<{ key: string; list: RepositoryView[] } | null>(null);
@@ -37,8 +38,8 @@ let choosing = $state(true);
 $effect(() => {
   if (open) {
     key = projects.some((p) => p.key === defaultKey)
-      ? (defaultKey ?? '')
-      : (projects[0]?.key ?? '');
+      ? (defaultKey ?? "")
+      : (projects[0]?.key ?? "");
     message = undefined;
     template = null;
     choosing = true;
@@ -54,7 +55,7 @@ $effect(() => {
     .then((body: { repositories: RepositoryView[] }) => {
       repositories = { key: wanted, list: body.repositories };
     })
-    .catch(() => {});
+    .catch(unlessAborted(controller.signal));
   return () => controller.abort();
 });
 
@@ -67,7 +68,7 @@ $effect(() => {
     .then((body: ProjectSetup | null) => {
       if (body) setup = { key: wanted, value: body };
     })
-    .catch(() => {});
+    .catch(unlessAborted(controller.signal));
   return () => controller.abort();
 });
 
@@ -76,11 +77,11 @@ const current = $derived(setup?.key === key ? setup.value : null);
 const templates = $derived(current?.templates ?? []);
 const chosen = $derived(templates.find((t) => t.id === template?.id) ?? null);
 const draft = $derived(draftFor(chosen, current?.statuses ?? []));
-const step = $derived<'loading' | 'choose' | 'write'>(
-  !current ? 'loading' : templates.length > 0 && choosing ? 'choose' : 'write',
+const step = $derived<"loading" | "choose" | "write">(
+  !current ? "loading" : templates.length > 0 && choosing ? "choose" : "write",
 );
 
-let templateId = $derived(chosen?.id ?? '');
+let templateId = $derived(chosen?.id ?? "");
 
 function choose() {
   template = templateById(templates, templateId);
@@ -102,11 +103,11 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
         submitting = true;
         return async ({ result, update }) => {
           submitting = false;
-          if (result.type === 'failure') {
-            message = String(result.data?.message ?? 'The issue was not created.');
+          if (result.type === "failure") {
+            message = String(result.data?.message ?? "The issue was not created.");
             return;
           }
-          if (result.type === 'redirect') open = false;
+          if (result.type === "redirect") open = false;
           await update();
         };
       }}
@@ -119,9 +120,9 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
         {#if projects.length > 1}
           <FormSelect label="Project" name="project" {options} bind:value={key} />
         {/if}
-        {#if step === 'choose'}
+        {#if step === "choose"}
           <TemplateChoice {templates} bind:value={templateId} oncontinue={choose} />
-        {:else if step === 'write' && current}
+        {:else if step === "write" && current}
           {#key `${key}:${draft.templateId}`}
             <NewIssueFields
               {draft}
@@ -140,9 +141,9 @@ const options = $derived(projects.map((p) => ({ value: p.key, label: `${p.name} 
       </Modal.Body>
       <Modal.Footer class="justify-end">
         <Button type="button" variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-        {#if step === 'choose'}
+        {#if step === "choose"}
           <Button type="button" onclick={choose}>Continue</Button>
-        {:else if step === 'write'}
+        {:else if step === "write"}
           <Button type="submit" form="new-issue-{id}" loading={submitting}>Create issue</Button>
         {/if}
       </Modal.Footer>

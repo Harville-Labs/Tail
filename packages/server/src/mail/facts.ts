@@ -14,9 +14,9 @@ import {
   issuePath,
   renderNotification,
   type UserId,
-} from '@tail/domain';
-import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
+} from "@tail/domain";
+import { and, asc, eq, inArray, isNotNull, lte } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
 import {
   alertPreferences,
   bulkActions,
@@ -29,12 +29,12 @@ import {
   projectAlertSettings,
   projects,
   user,
-} from '../db/schema/index.ts';
-import { issueLinks } from '../services/external-links.ts';
-import { loadIssueViews } from '../services/issue-view.ts';
-import { type AlertItem, alertHeadline, type BulkIssueLine } from './render.ts';
+} from "../db/schema/index.ts";
+import { issueLinks } from "../services/external-links.ts";
+import { loadIssueViews } from "../services/issue-view.ts";
+import { type AlertItem, alertHeadline, type BulkIssueLine } from "./render.ts";
 
-export const DEFAULT_DELIVERY: AlertDelivery = 'immediate';
+export const DEFAULT_DELIVERY: AlertDelivery = "immediate";
 
 export type AlertContext = {
   eventId: IssueEventId;
@@ -62,13 +62,13 @@ export async function loadAlertContext(
 }
 
 async function activityText(db: Executor, context: AlertContext): Promise<string> {
-  if (context.activity.kind === 'issue.created') return context.issue.body;
-  if (context.activity.kind !== 'comment.created') return '';
+  if (context.activity.kind === "issue.created") return context.issue.body;
+  if (context.activity.kind !== "comment.created") return "";
   const [comment] = await db
     .select({ body: comments.body })
     .from(comments)
     .where(eq(comments.id, context.activity.commentId));
-  return comment?.body ?? '';
+  return comment?.body ?? "";
 }
 
 /**
@@ -106,13 +106,11 @@ export async function loadAlertFacts(
   const commenters = await db
     .selectDistinct({ authorId: comments.authorId })
     .from(comments)
-    .where(
-      and(
-        eq(comments.issueId, issue.id),
-        isNotNull(comments.authorId),
-        lte(comments.createdAt, context.at),
-      ),
-    );
+    .where(and(
+      eq(comments.issueId, issue.id),
+      isNotNull(comments.authorId),
+      lte(comments.createdAt, context.at),
+    ));
   const subscriptions = await db
     .select({ userId: issueSubscriptions.userId, subscribed: issueSubscriptions.subscribed })
     .from(issueSubscriptions)
@@ -122,7 +120,7 @@ export async function loadAlertFacts(
   return {
     facts: {
       activity: context.activity,
-      actorUserId: context.actor.kind === 'user' ? context.actor.userId : null,
+      actorUserId: context.actor.kind === "user" ? context.actor.userId : null,
       reporterId: issue.reporterId,
       assigneeId: issue.assigneeId,
       commenterIds: new Set(commenters.flatMap((c) => (c.authorId ? [c.authorId] : []))),
@@ -141,18 +139,18 @@ export async function loadAlertFacts(
 
 async function actorName(db: Executor, context: AlertContext): Promise<string> {
   const { actor } = context;
-  if (actor.kind === 'intake') return 'Someone using the feedback form';
-  if (actor.kind === 'system') return 'Tail';
-  if (actor.kind === 'user') {
+  if (actor.kind === "intake") return "Someone using the feedback form";
+  if (actor.kind === "system") return "Tail";
+  if (actor.kind === "user") {
     const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, actor.userId));
-    return row?.name ?? 'Someone';
+    return row?.name ?? "Someone";
   }
   const [row] = await db
     .select({ provider: integrations.provider })
     .from(integrations)
     .where(eq(integrations.id, actor.integrationId));
-  const place = row?.provider === 'gitlab' ? 'GitLab' : 'GitHub';
-  if (context.activity.kind === 'comment.created') {
+  const place = row?.provider === "gitlab" ? "GitLab" : "GitHub";
+  if (context.activity.kind === "comment.created") {
     const [comment] = await db
       .select({ author: comments.externalAuthor })
       .from(comments)
@@ -187,7 +185,7 @@ export async function loadAlertItem(
     .from(projects)
     .where(eq(projects.id, context.issue.projectId));
   if (!view || !project) return null;
-  const assigneeName = view.assignee?.name ?? 'someone';
+  const assigneeName = view.assignee?.name ?? "someone";
   const message = renderNotification({
     issue: view,
     project,
@@ -214,7 +212,7 @@ export async function loadAlertItem(
       await actorName(db, context),
       view.key,
       alert.userId,
-      (userId) => (userId === view.assignee?.id ? assigneeName : 'someone'),
+      (userId) => (userId === view.assignee?.id ? assigneeName : "someone"),
     ),
     excerpt: (await activityText(db, context)) || null,
     message,
@@ -230,7 +228,7 @@ async function loadBulkSummary(
   db: Executor,
   origin: string,
   bulkActionId: BulkActionId,
-  projectKey: (typeof projects.$inferSelect)['key'],
+  projectKey: (typeof projects.$inferSelect)["key"],
 ): Promise<{ count: number; phrases: string[]; issues: BulkIssueLine[] } | null> {
   const [row] = await db
     .select({ phrases: bulkActions.phrases, items: bulkActions.items })

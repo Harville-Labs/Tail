@@ -1,13 +1,13 @@
-import { error, type RequestHandler } from '@sveltejs/kit';
-import { type DiscordVerifier, discordVerifier } from '@tail/server';
-import { runtime } from '../runtime.ts';
-import { discordInteraction } from './handlers.ts';
+import { error, type RequestHandler } from "@sveltejs/kit";
+import { type DiscordVerifier, discordVerifier } from "@tail/server";
+import { runtime } from "../runtime.ts";
+import { discordInteraction } from "./handlers.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const TOO_LARGE = 'The Discord request is larger than 1 MiB.';
+const TOO_LARGE = "The Discord request is larger than 1 MiB.";
 
 const DISCORD_OFF =
-  'Discord is not configured on this Tail server. Set DISCORD_APPLICATION_ID and DISCORD_PUBLIC_KEY; see docs/integrations/discord.md.';
+  "Discord is not configured on this Tail server. Set DISCORD_APPLICATION_ID and DISCORD_PUBLIC_KEY; see docs/integrations/discord.md.";
 
 let verifier: { publicKey: string; verify: DiscordVerifier } | undefined;
 
@@ -19,7 +19,7 @@ export const discordEndpoint: RequestHandler = async ({ request }) => {
   if (verifier?.publicKey !== discord.publicKey) {
     verifier = { publicKey: discord.publicKey, verify: discordVerifier(discord.publicKey) };
   }
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) error(413, TOO_LARGE);
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) error(413, TOO_LARGE);
   const rawBody = await request.text();
   if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES) error(413, TOO_LARGE);
   return discordInteraction(

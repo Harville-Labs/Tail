@@ -1,9 +1,9 @@
-import type { Actor, IntegrationId, ProjectId, SyncAuditKind } from '@tail/domain';
-import { desc, eq } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
-import { integrations, syncAudit } from '../db/schema/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { NotFoundError } from './errors.ts';
+import type { Actor, IntegrationId, ProjectId, SyncAuditKind } from "@tail/domain";
+import { desc, eq } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
+import { integrations, syncAudit } from "../db/schema/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { NotFoundError } from "./errors.ts";
 
 export type SyncAuditEntry = {
   projectId: ProjectId;
@@ -32,8 +32,8 @@ export function syncAuditService(ctx: ServiceContext) {
         .select({ projectId: integrations.projectId })
         .from(integrations)
         .where(eq(integrations.id, integrationId));
-      if (!row) throw new NotFoundError('Integration not found.');
-      await authorize(db, actor, row.projectId, 'integration.manage');
+      if (!row) throw new NotFoundError("Integration not found.");
+      await authorize(db, actor, row.projectId, "integration.manage");
       return db
         .select()
         .from(syncAudit)
@@ -43,5 +43,3 @@ export function syncAuditService(ctx: ServiceContext) {
     },
   };
 }
-
-export type SyncAuditService = ReturnType<typeof syncAuditService>;

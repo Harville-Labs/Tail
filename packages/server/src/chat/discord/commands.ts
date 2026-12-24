@@ -1,26 +1,26 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-export const DISCORD_COMMAND_NAME = 'tail';
+export const DISCORD_COMMAND_NAME = "tail";
 
 /** The `/tail` slash command. `registerDiscordCommands` installs it; Discord stores it. */
 export const TAIL_COMMAND = {
   name: DISCORD_COMMAND_NAME,
   type: 1,
-  description: 'Create a Tail issue',
+  description: "Create a Tail issue",
   contexts: [0, 1],
   integration_types: [0],
   options: [
     {
       type: 3,
-      name: 'project',
-      description: 'The Tail project to file the issue in',
+      name: "project",
+      description: "The Tail project to file the issue in",
       required: true,
       autocomplete: true,
     },
     {
       type: 3,
-      name: 'title',
-      description: 'The issue title; you can edit it in the form',
+      name: "title",
+      description: "The issue title; you can edit it in the form",
       required: false,
       max_length: 256,
     },
@@ -41,10 +41,10 @@ export async function registerDiscordCommands(options: {
     options.apiUrl,
   );
   const response = await options.fetch(url, {
-    method: 'PUT',
+    method: "PUT",
     headers: {
       authorization: `Bot ${options.botToken}`,
-      'content-type': 'application/json',
+      "content-type": "application/json",
     },
     body: JSON.stringify([TAIL_COMMAND]),
   });

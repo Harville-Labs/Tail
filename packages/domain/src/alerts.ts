@@ -1,35 +1,35 @@
-import { z } from 'zod';
-import type { ActorRef } from './actor.ts';
-import { cycleLabel } from './cycles.ts';
-import { RelatedPayload } from './hierarchy.ts';
-import { CommentId, UserId } from './ids.ts';
-import { DueDate, formatDueDate } from './planning.ts';
-import { StatusRef } from './status.ts';
+import { z } from "zod";
+import type { ActorRef } from "./actor.ts";
+import { cycleLabel } from "./cycles.ts";
+import { RelatedPayload } from "./hierarchy.ts";
+import { CommentId, UserId } from "./ids.ts";
+import { DueDate, formatDueDate } from "./planning.ts";
+import { StatusRef } from "./status.ts";
 
-export const ALERT_LEVELS = ['off', 'mentions', 'participating', 'all'] as const;
+export const ALERT_LEVELS = ["off", "mentions", "participating", "all"] as const;
 export const AlertLevel = z.enum(ALERT_LEVELS);
 export type AlertLevel = z.infer<typeof AlertLevel>;
-export const DEFAULT_ALERT_LEVEL: AlertLevel = 'participating';
+export const DEFAULT_ALERT_LEVEL: AlertLevel = "participating";
 
 export const ALERT_LEVEL_LABELS: Record<AlertLevel, string> = {
-  off: 'Off',
-  mentions: 'Mentions and assignments',
-  participating: 'Participating',
-  all: 'All activity in watched projects',
+  off: "Off",
+  mentions: "Mentions and assignments",
+  participating: "Participating",
+  all: "All activity in watched projects",
 };
 
-export const ALERT_DELIVERIES = ['immediate', 'digest'] as const;
+export const ALERT_DELIVERIES = ["immediate", "digest"] as const;
 export const AlertDelivery = z.enum(ALERT_DELIVERIES);
 export type AlertDelivery = z.infer<typeof AlertDelivery>;
 
-export const ALERT_REASONS = ['mentioned', 'assigned', 'participating', 'watching'] as const;
+export const ALERT_REASONS = ["mentioned", "assigned", "participating", "watching"] as const;
 export type AlertReason = (typeof ALERT_REASONS)[number];
 
 export const ALERT_REASON_LABELS: Record<AlertReason, string> = {
-  mentioned: 'you were mentioned',
-  assigned: 'you were assigned',
-  participating: 'you are participating in this issue',
-  watching: 'you watch this project',
+  mentioned: "you were mentioned",
+  assigned: "you were assigned",
+  participating: "you are participating in this issue",
+  watching: "you watch this project",
 };
 
 type FromTo<T> = { from: T; to: T };
@@ -40,9 +40,9 @@ type FromTo<T> = { from: T; to: T };
  * its own side.
  */
 export type AlertActivity =
-  | { kind: 'issue.created'; assigneeId: UserId | null }
+  | { kind: "issue.created"; assigneeId: UserId | null }
   | {
-      kind: 'issue.changed';
+      kind: "issue.changed";
       status: FromTo<StatusRef> | null;
       assignee: FromTo<UserId | null> | null;
       /** Milestone titles. */
@@ -51,8 +51,8 @@ export type AlertActivity =
       /** Cycle labels, like `Cycle 12`. */
       cycle: FromTo<string | null> | null;
     }
-  | { kind: 'comment.created'; commentId: CommentId }
-  | { kind: 'issue.related'; related: RelatedPayload };
+  | { kind: "comment.created"; commentId: CommentId }
+  | { kind: "issue.related"; related: RelatedPayload };
 
 const Change = <T extends z.ZodType>(value: T) => z.object({ from: value, to: value });
 const MilestoneSnapshot = z.object({ title: z.string() }).nullable();
@@ -78,17 +78,17 @@ export function alertActivity(
   assigneeAtCreation: UserId | null,
 ): AlertActivity | null {
   switch (event.kind) {
-    case 'issue.created':
-      return event.actor.kind === 'sync'
+    case "issue.created":
+      return event.actor.kind === "sync"
         ? null
-        : { kind: 'issue.created', assigneeId: assigneeAtCreation };
-    case 'issue.updated': {
+        : { kind: "issue.created", assigneeId: assigneeAtCreation };
+    case "issue.updated": {
       const parsed = UpdatedPayload.safeParse(event.payload);
       if (!parsed.success) return null;
       const { status, assigneeId, milestone, dueDate, cycle } = parsed.data.changes;
       if (!status && !assigneeId && !milestone && !dueDate && !cycle) return null;
       return {
-        kind: 'issue.changed',
+        kind: "issue.changed",
         status: status ?? null,
         assignee: assigneeId ?? null,
         milestone: milestone
@@ -98,13 +98,13 @@ export function alertActivity(
         cycle: cycle ? { from: cycleText(cycle.from), to: cycleText(cycle.to) } : null,
       };
     }
-    case 'issue.related': {
+    case "issue.related": {
       const parsed = RelatedPayload.safeParse(event.payload);
-      return parsed.success ? { kind: 'issue.related', related: parsed.data } : null;
+      return parsed.success ? { kind: "issue.related", related: parsed.data } : null;
     }
-    case 'comment.created': {
+    case "comment.created": {
       const parsed = CommentPayload.safeParse(event.payload);
-      return parsed.success ? { kind: 'comment.created', commentId: parsed.data.commentId } : null;
+      return parsed.success ? { kind: "comment.created", commentId: parsed.data.commentId } : null;
     }
     default:
       return null;
@@ -143,8 +143,8 @@ export type Relation = {
 };
 
 function newAssignee(activity: AlertActivity): UserId | null {
-  if (activity.kind === 'issue.created') return activity.assigneeId;
-  if (activity.kind === 'issue.changed') return activity.assignee?.to ?? null;
+  if (activity.kind === "issue.created") return activity.assigneeId;
+  if (activity.kind === "issue.changed") return activity.assignee?.to ?? null;
   return null;
 }
 
@@ -163,14 +163,14 @@ export function relationTo(userId: UserId, facts: AlertFacts): Relation | null {
 }
 
 function reasonFor(level: AlertLevel, relation: Relation): AlertReason | null {
-  if (level === 'off') return null;
-  if (relation.mentioned) return 'mentioned';
-  if (relation.assignedNow) return 'assigned';
-  if (level === 'mentions' || relation.subscription === false) return null;
+  if (level === "off") return null;
+  if (relation.mentioned) return "mentioned";
+  if (relation.assignedNow) return "assigned";
+  if (level === "mentions" || relation.subscription === false) return null;
   if (relation.subscription || relation.reporter || relation.assignee || relation.commenter) {
-    return 'participating';
+    return "participating";
   }
-  if (level === 'all' && relation.projectWatcher) return 'watching';
+  if (level === "all" && relation.projectWatcher) return "watching";
   return null;
 }
 
@@ -190,7 +190,7 @@ export function alertRecipients(facts: AlertFacts): AlertRecipient[] {
 
 /** The changes part of an alert's sentence, from the recipient's point of view. */
 export function describeIssueChange(
-  change: Extract<AlertActivity, { kind: 'issue.changed' }>,
+  change: Extract<AlertActivity, { kind: "issue.changed" }>,
   recipient: UserId,
   nameOf: (userId: UserId) => string,
 ): string {
@@ -203,8 +203,8 @@ export function describeIssueChange(
     const { to } = change.assignee;
     parts.push(
       to === null
-        ? 'removed the assignee'
-        : `assigned it to ${to === recipient ? 'you' : nameOf(to)}`,
+        ? "removed the assignee"
+        : `assigned it to ${to === recipient ? "you" : nameOf(to)}`,
     );
   }
   if (change.milestone) {
@@ -213,7 +213,7 @@ export function describeIssueChange(
   }
   if (change.dueDate) {
     const { to } = change.dueDate;
-    parts.push(to === null ? 'removed the due date' : `set the due date to ${formatDueDate(to)}`);
+    parts.push(to === null ? "removed the due date" : `set the due date to ${formatDueDate(to)}`);
   }
   if (change.cycle) {
     const { from, to } = change.cycle;
@@ -221,14 +221,14 @@ export function describeIssueChange(
     else if (from === null) parts.push(`added it to ${to}`);
     else parts.push(`moved it from ${from} to ${to}`);
   }
-  return parts.join(' and ');
+  return parts.join(" and ");
 }
 
 export type MentionCandidate = { userId: UserId; name: string; email: string };
 
 const MENTION = /(?<![\w@.])@([\w.+-]+(?:@[\w-]+(?:\.[\w-]+)+)?)/g;
 
-const squash = (text: string) => text.replace(/\s+/g, '').toLowerCase();
+const squash = (text: string) => text.replace(/\s+/g, "").toLowerCase();
 
 /**
  * Finds `@name` and `@email` mentions of project members in Markdown. A name matches with its
@@ -238,10 +238,10 @@ export function findMentions(
   text: string,
   members: readonly MentionCandidate[],
 ): ReadonlySet<UserId> {
-  const prose = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+  const prose = text.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
   const found = new Set<UserId>();
   for (const match of prose.matchAll(MENTION)) {
-    const token = (match[1] ?? '').replace(/[.,;:!?]+$/, '').toLowerCase();
+    const token = (match[1] ?? "").replace(/[.,;:!?]+$/, "").toLowerCase();
     for (const member of members) {
       if (member.email.toLowerCase() === token || squash(member.name) === token) {
         found.add(member.userId);
@@ -254,8 +254,8 @@ export function findMentions(
 export const DigestHour = z.number().int().min(0).max(23);
 
 const SUPPORTED_TIME_ZONES: ReadonlySet<string> = new Set([
-  ...Intl.supportedValuesOf('timeZone'),
-  'UTC',
+  ...Intl.supportedValuesOf("timeZone"),
+  "UTC",
 ]);
 
 /**
@@ -271,7 +271,7 @@ const SUPPORTED_TIME_ZONES: ReadonlySet<string> = new Set([
 export function isSupportedTimeZone(zone: string): boolean {
   if (SUPPORTED_TIME_ZONES.has(zone)) return true;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
     return true;
   } catch {
     return false;
@@ -282,20 +282,20 @@ export const TimeZone = z
   .string()
   .trim()
   .min(1)
-  .refine(isSupportedTimeZone, 'must be an IANA time zone, such as Europe/Berlin');
+  .refine(isSupportedTimeZone, "must be an IANA time zone, such as Europe/Berlin");
 
 /** The local date (YYYY-MM-DD) and hour at `now` in `timeZone`. */
 export function localClock(now: Date, timeZone: string): { date: string; hour: number } {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(now);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return { date: `${part('year')}-${part('month')}-${part('day')}`, hour: Number(part('hour')) };
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return { date: `${part("year")}-${part("month")}-${part("day")}`, hour: Number(part("hour")) };
 }
 
 /**

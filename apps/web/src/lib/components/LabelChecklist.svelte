@@ -1,6 +1,6 @@
 <script lang="ts">
-import { Label } from '@sivir-ui/svelte';
-import MultiSelectField from './MultiSelectField.svelte';
+import { Label } from "@sivir-ui/svelte";
+import MultiSelectField from "./MultiSelectField.svelte";
 
 let {
   legend,

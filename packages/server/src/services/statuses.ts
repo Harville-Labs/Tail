@@ -15,29 +15,23 @@ import {
   syncStateOf,
   toWorkflow,
   type Workflow,
-} from '@tail/domain';
-import { and, count, eq, inArray, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor, Transaction } from '../db/client.ts';
-import { issues, projectStatuses } from '../db/schema/index.ts';
-import { recordActivity } from './activity.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import {
-  ConflictError,
-  InvalidInputError,
-  isUniqueViolation,
-  NotFoundError,
-  parseInput,
-} from './errors.ts';
-import { announceProjectChange } from './live.ts';
-import { isSynced } from './sync-links.ts';
+} from "@tail/domain";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor, Transaction } from "../db/client.ts";
+import { issues, projectStatuses } from "../db/schema/index.ts";
+import { recordActivity } from "./activity.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { InvalidInputError, NotFoundError, orConflict, parseInput } from "./errors.ts";
+import { announceProjectChange } from "./live.ts";
+import { isSynced } from "./sync-links.ts";
 
 const Color = StatusColor.transform((c) => c.toLowerCase());
 
 export const CreateStatusInput = z.object({
   name: StatusName,
   category: StatusCategory,
-  color: Color.default('#8b8d98'),
+  color: Color.default("#8b8d98"),
 });
 export const UpdateStatusInput = z.object({ name: StatusName.optional(), color: Color.optional() });
 export const ReorderStatusInput = z.object({ index: z.number().int().min(0).max(1000) });
@@ -80,7 +74,7 @@ export function findStatus(statuses: readonly ProjectStatus[], ref: string): Pro
   const found =
     statuses.find((s) => s.id === ref) ?? statuses.find((s) => s.name.toLowerCase() === lower);
   if (!found) {
-    const names = statuses.map((s) => s.name).join(', ');
+    const names = statuses.map((s) => s.name).join(", ");
     throw new InvalidInputError(`No status "${ref}" in this project. Statuses: ${names}.`);
   }
   return found;
@@ -92,8 +86,8 @@ export const statusRef = ({ id, name, category }: StatusRef): StatusRef => ({
   category,
 });
 
-function duplicateName(name: string, cause: unknown): ConflictError {
-  return new ConflictError(`A status named "${name}" already exists in this project.`, { cause });
+function duplicateName(name: string): string {
+  return `A status named "${name}" already exists in this project.`;
 }
 
 async function statusProject(db: Executor, statusId: StatusId): Promise<ProjectId> {
@@ -101,25 +95,16 @@ async function statusProject(db: Executor, statusId: StatusId): Promise<ProjectI
     .select({ projectId: projectStatuses.projectId })
     .from(projectStatuses)
     .where(eq(projectStatuses.id, statusId));
-  if (!row) throw new NotFoundError('Status not found.');
+  if (!row) throw new NotFoundError("Status not found.");
   return row.projectId;
 }
 
 export function statusService(ctx: ServiceContext) {
   const { db, jobs } = ctx;
 
-  async function save<T>(name: string | undefined, write: () => Promise<T>): Promise<T> {
-    try {
-      return await write();
-    } catch (error) {
-      if (isUniqueViolation(error)) throw duplicateName(name ?? '', error);
-      throw error;
-    }
-  }
-
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<ProjectStatus[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return loadStatuses(db, projectId);
     },
 
@@ -129,24 +114,22 @@ export function statusService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof CreateStatusInput>,
     ): Promise<ProjectStatus> {
-      await authorize(db, actor, projectId, 'status.manage');
+      await authorize(db, actor, projectId, "status.manage");
       const data = parseInput(CreateStatusInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [last] = await tx
             .select({ position: sql<number>`coalesce(max(${projectStatuses.position}), -1)` })
             .from(projectStatuses)
-            .where(
-              and(
-                eq(projectStatuses.projectId, projectId),
-                eq(projectStatuses.category, data.category),
-              ),
-            );
+            .where(and(
+              eq(projectStatuses.projectId, projectId),
+              eq(projectStatuses.category, data.category),
+            ));
           const [row] = await tx
             .insert(projectStatuses)
             .values({ projectId, ...data, position: (last?.position ?? -1) + 1 })
             .returning(columns);
-          if (!row) throw new Error('Inserting the status returned no row.');
+          if (!row) throw new Error("Inserting the status returned no row.");
           await announceProjectChange(tx, projectId);
           return row;
         }),
@@ -159,16 +142,16 @@ export function statusService(ctx: ServiceContext) {
       input: z.input<typeof UpdateStatusInput>,
     ): Promise<ProjectStatus> {
       const projectId = await statusProject(db, statusId);
-      await authorize(db, actor, projectId, 'status.manage');
+      await authorize(db, actor, projectId, "status.manage");
       const data = parseInput(UpdateStatusInput, input);
-      return save(data.name, () =>
+      return orConflict(duplicateName(data.name ?? ""), () =>
         db.transaction(async (tx) => {
           const [row] = await tx
             .update(projectStatuses)
             .set(data)
             .where(eq(projectStatuses.id, statusId))
             .returning(columns);
-          if (!row) throw new NotFoundError('Status not found.');
+          if (!row) throw new NotFoundError("Status not found.");
           await announceProjectChange(tx, projectId);
           return row;
         }),
@@ -182,7 +165,7 @@ export function statusService(ctx: ServiceContext) {
       input: z.input<typeof ReorderStatusInput>,
     ): Promise<ProjectStatus[]> {
       const projectId = await statusProject(db, statusId);
-      await authorize(db, actor, projectId, 'status.manage');
+      await authorize(db, actor, projectId, "status.manage");
       const { index } = parseInput(ReorderStatusInput, input);
       await db.transaction(async (tx) => {
         const statuses = await loadStatuses(tx, projectId);
@@ -199,7 +182,7 @@ export function statusService(ctx: ServiceContext) {
 
     /** How many issues are in each of the project's statuses. */
     async issueCounts(actor: Actor, projectId: ProjectId): Promise<Map<StatusId, number>> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const rows = await db
         .select({ statusId: issues.statusId, count: count() })
         .from(issues)
@@ -218,7 +201,7 @@ export function statusService(ctx: ServiceContext) {
       input: z.input<typeof RemoveStatusInput> = {},
     ): Promise<void> {
       const projectId = await statusProject(db, statusId);
-      await authorize(db, actor, projectId, 'status.manage');
+      await authorize(db, actor, projectId, "status.manage");
       const { replacementId } = parseInput(RemoveStatusInput, input);
       await db.transaction(async (tx) => {
         await tx.execute(
@@ -229,7 +212,7 @@ export function statusService(ctx: ServiceContext) {
           .select({ id: issues.id })
           .from(issues)
           .where(eq(issues.statusId, statusId))
-          .for('update');
+          .for("update");
         const problem = removalProblem(statuses, statusId, moving.length, replacementId);
         if (problem) throw new InvalidInputError(problem);
         const from = statuses.find((s) => s.id === statusId);
@@ -243,7 +226,7 @@ export function statusService(ctx: ServiceContext) {
             .set({
               statusId: to.id,
               version: sql`${issues.version} + 1`,
-              ...(flips && { closedAt: syncStateOf(to) === 'closed' ? new Date() : null }),
+              ...(flips && { closedAt: syncStateOf(to) === "closed" ? new Date() : null }),
             })
             .where(inArray(issues.id, ids));
           if (flips || reasonChanges) {
@@ -252,11 +235,11 @@ export function statusService(ctx: ServiceContext) {
                 projectId,
                 issueId,
                 actor,
-                kind: 'issue.updated',
+                kind: "issue.updated",
                 payload: { changes: { status: { from: statusRef(from), to: statusRef(to) } } },
               });
               if (await isSynced(tx, issueId)) {
-                await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+                await jobs.enqueue("sync.push-issue", { issueId }, { tx });
               }
             }
           }
@@ -267,5 +250,3 @@ export function statusService(ctx: ServiceContext) {
     },
   };
 }
-
-export type StatusService = ReturnType<typeof statusService>;

@@ -20,25 +20,25 @@ import {
   type StatusCategory,
   type Tally,
   tallyByCategory,
-} from '@tail/domain';
-import { asc, eq, inArray } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
-import { cycleDays, cycleSettings, cycles, issues, projectStatuses } from '../db/schema/index.ts';
-import { authorize, instanceToday, type ServiceContext } from './context.ts';
-import { advanceCycles } from './cycle-advance.ts';
-import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
-import { announceProjectChange } from './live.ts';
+} from "@tail/domain";
+import { asc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
+import { cycleDays, cycleSettings, cycles, issues, projectStatuses } from "../db/schema/index.ts";
+import { authorize, instanceToday, type ServiceContext } from "./context.ts";
+import { advanceCycles } from "./cycle-advance.ts";
+import { InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
+import { announceProjectChange } from "./live.ts";
 
 export const UpdateCycleSettingsInput = CycleSettingsFields.partial();
 export const UpdateCycleInput = z.object({ name: CycleName.optional() });
-export const CYCLE_STATES = ['past', 'current', 'upcoming'] as const;
+export const CYCLE_STATES = ["past", "current", "upcoming"] as const;
 export const ListCyclesInput = z.object({ state: z.enum(CYCLE_STATES).optional() });
 
 export type CycleRow = typeof cycles.$inferSelect;
 
 /** A cycle as an issue shows it. */
-export type CycleRef = Pick<CycleRow, 'id' | 'number' | 'name' | 'startDate' | 'endDate'>;
+export type CycleRef = Pick<CycleRow, "id" | "number" | "name" | "startDate" | "endDate">;
 
 export type CycleProgress = Progress & {
   /** Issues and points in each status category that has any. */
@@ -97,13 +97,13 @@ function pickCycle<C extends CycleRow>(
   ref: CycleRefInput,
   today: string,
 ): C | undefined {
-  if (ref === 'current') return currentCycle(rows, today);
-  if (typeof ref === 'number') return rows.find((c) => c.number === ref);
+  if (ref === "current") return currentCycle(rows, today);
+  if (typeof ref === "number") return rows.find((c) => c.number === ref);
   return rows.find((c) => c.id === ref);
 }
 
 const isOver = (cycle: CycleRow, today: string) =>
-  cycle.closedAt !== null || cycleState(cycle, today) === 'past';
+  cycle.closedAt !== null || cycleState(cycle, today) === "past";
 
 /**
  * The cycle a caller named for an issue. It must be the current cycle or an upcoming one, in a
@@ -118,16 +118,16 @@ export async function resolveCycle(
   if (ref === undefined || ref === null) return ref;
   if (!(await loadCycleSettings(db, projectId)).enabled) {
     throw new InvalidInputError(
-      'Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.',
+      "Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.",
     );
   }
   const rows = await loadCycles(db, projectId);
   const open = rows.filter((c) => !isOver(c, today)).map(cycleLabel);
-  const choices = `Open cycles: ${open.join(', ') || 'none'}.`;
+  const choices = `Open cycles: ${open.join(", ") || "none"}.`;
   const found = pickCycle(rows, ref, today);
   if (!found) {
     throw new InvalidInputError(
-      ref === 'current'
+      ref === "current"
         ? `No cycle is running today. ${choices}`
         : `No cycle ${ref} in this project. ${choices}`,
     );
@@ -153,20 +153,18 @@ async function progressByCycle(
     .innerJoin(projectStatuses, eq(projectStatuses.id, issues.statusId))
     .where(inArray(issues.cycleId, [...ids]));
   const grouped = Map.groupBy(rows, (row) => row.cycleId as CycleId);
-  return new Map(
-    ids.map((id) => {
-      const members = (grouped.get(id) ?? []).map((m) => ({
-        category: m.category as StatusCategory,
-        estimate: m.estimate,
-      }));
-      return [
-        id,
-        members.length === 0
-          ? EMPTY
-          : { ...progressOf(members), byCategory: tallyByCategory(members) },
-      ];
-    }),
-  );
+  return new Map(ids.map((id) => {
+    const members = (grouped.get(id) ?? []).map((m) => ({
+      category: m.category as StatusCategory,
+      estimate: m.estimate,
+    }));
+    return [
+      id,
+      members.length === 0
+        ? EMPTY
+        : { ...progressOf(members), byCategory: tallyByCategory(members) },
+    ];
+  }));
 }
 
 export async function daysByCycle(
@@ -180,16 +178,14 @@ export async function daysByCycle(
     .where(inArray(cycleDays.cycleId, [...ids]))
     .orderBy(asc(cycleDays.date));
   const grouped = Map.groupBy(rows, (row) => row.cycleId);
-  return new Map(
-    ids.map((id) => [
-      id,
-      (grouped.get(id) ?? []).map((row) => ({
-        date: row.date,
-        scope: { issues: row.scopeIssues, points: row.scopePoints },
-        completed: { issues: row.completedIssues, points: row.completedPoints },
-      })),
-    ]),
-  );
+  return new Map(ids.map((id) => [
+    id,
+    (grouped.get(id) ?? []).map((row) => ({
+      date: row.date,
+      scope: { issues: row.scopeIssues, points: row.scopePoints },
+      completed: { issues: row.completedIssues, points: row.completedPoints },
+    })),
+  ]));
 }
 
 async function toViews(db: Executor, rows: CycleRow[], today: string): Promise<CycleView[]> {
@@ -198,7 +194,7 @@ async function toViews(db: Executor, rows: CycleRow[], today: string): Promise<C
   return rows.map((row) => ({
     ...cycleRef(row),
     projectId: row.projectId,
-    state: row.closedAt ? 'past' : cycleState(row, today),
+    state: row.closedAt ? "past" : cycleState(row, today),
     daysLeft: daysLeft(row, today),
     progress: progress.get(row.id) ?? EMPTY,
     stats: row.stats,
@@ -214,19 +210,19 @@ export function cycleService(ctx: ServiceContext) {
   async function cycleById(cycleId: CycleId): Promise<CycleRow> {
     const id = CycleIdSchema.safeParse(cycleId);
     const [row] = id.success ? await db.select().from(cycles).where(eq(cycles.id, id.data)) : [];
-    if (!row) throw new NotFoundError('Cycle not found.');
+    if (!row) throw new NotFoundError("Cycle not found.");
     return row;
   }
 
   async function view(row: CycleRow): Promise<CycleView> {
     const [found] = await toViews(db, [row], today());
-    if (!found) throw new NotFoundError('Cycle not found.');
+    if (!found) throw new NotFoundError("Cycle not found.");
     return found;
   }
 
   return {
     async settings(actor: Actor, projectId: ProjectId): Promise<CycleSettings> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return loadCycleSettings(db, projectId);
     },
 
@@ -240,7 +236,7 @@ export function cycleService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof UpdateCycleSettingsInput>,
     ): Promise<CycleSettings> {
-      await authorize(db, actor, projectId, 'cycle.manage');
+      await authorize(db, actor, projectId, "cycle.manage");
       const data = parseInput(UpdateCycleSettingsInput, input);
       const next = { ...(await loadCycleSettings(db, projectId)), ...data };
       await db.transaction(async (tx) => {
@@ -260,7 +256,7 @@ export function cycleService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ListCyclesInput> = {},
     ): Promise<CycleView[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const { state } = parseInput(ListCyclesInput, input);
       const views = await toViews(db, await loadCycles(db, projectId), today());
       return state ? views.filter((v) => v.state === state) : views;
@@ -268,17 +264,17 @@ export function cycleService(ctx: ServiceContext) {
 
     async get(actor: Actor, cycleId: CycleId): Promise<CycleView> {
       const row = await cycleById(cycleId);
-      await authorize(db, actor, row.projectId, 'issue.read');
+      await authorize(db, actor, row.projectId, "issue.read");
       return view(row);
     },
 
     /** The cycle a caller named: `current`, a number, or an id. */
     async find(actor: Actor, projectId: ProjectId, ref: CycleRefInput): Promise<CycleView> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const found = pickCycle(await loadCycles(db, projectId), ref, today());
       if (!found) {
         throw new NotFoundError(
-          ref === 'current' ? 'No cycle is running today.' : `No cycle ${ref} in this project.`,
+          ref === "current" ? "No cycle is running today." : `No cycle ${ref} in this project.`,
         );
       }
       return view(found);
@@ -290,7 +286,7 @@ export function cycleService(ctx: ServiceContext) {
       input: z.input<typeof UpdateCycleInput>,
     ): Promise<CycleView> {
       const row = await cycleById(cycleId);
-      await authorize(db, actor, row.projectId, 'cycle.manage');
+      await authorize(db, actor, row.projectId, "cycle.manage");
       const data = parseInput(UpdateCycleInput, input);
       if (data.name === undefined) return view(row);
       const updated = await db.transaction(async (tx) => {
@@ -302,7 +298,7 @@ export function cycleService(ctx: ServiceContext) {
         await announceProjectChange(tx, row.projectId);
         return saved;
       });
-      if (!updated) throw new NotFoundError('Cycle not found.');
+      if (!updated) throw new NotFoundError("Cycle not found.");
       return view(updated);
     },
 
@@ -321,5 +317,3 @@ export function cycleService(ctx: ServiceContext) {
     },
   };
 }
-
-export type CycleService = ReturnType<typeof cycleService>;

@@ -1,13 +1,13 @@
-import { z } from 'zod';
+import { z } from "zod";
 import {
   categoryRank,
   isClosedCategory,
   type ProjectStatus,
   type StatusRef,
   type Workflow,
-} from './status.ts';
+} from "./status.ts";
 
-export const PULL_REQUEST_STATES = ['open', 'draft', 'merged', 'closed'] as const;
+export const PULL_REQUEST_STATES = ["open", "draft", "merged", "closed"] as const;
 export const PullRequestState = z.enum(PULL_REQUEST_STATES);
 export type PullRequestState = z.infer<typeof PullRequestState>;
 
@@ -30,8 +30,8 @@ export function statusFromPullRequest(
 ): ProjectStatus | null {
   if (previous && previous.state === next.state && previous.closes === next.closes) return null;
   if (isClosedCategory(current.category)) return null;
-  if (next.state === 'merged' && next.closes) return workflow.defaults.completed;
-  if (next.state !== 'open') return null;
+  if (next.state === "merged" && next.closes) return workflow.defaults.completed;
+  if (next.state !== "open") return null;
   const target = workflow.defaults.review ?? workflow.defaults.started;
   if (!target || categoryRank(current.category) >= categoryRank(target.category)) return null;
   return target;
@@ -45,7 +45,7 @@ export function statusFromPullRequest(
  */
 export type ClosingSyntax = {
   keywords: readonly string[];
-  case: 'any' | 'first-letter';
+  case: "any" | "first-letter";
   lists: boolean;
 };
 
@@ -79,35 +79,34 @@ export type IssueReferences<Id extends string = string> = {
   tail: Reference[];
 };
 
-const NUMBER = '[1-9][0-9]{0,9}';
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+const NUMBER = "[1-9][0-9]{0,9}";
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
 
 const TOKEN =
   `(?:(https?://[^\\s#()<>]+/)(${NUMBER})` +
   `|([\\w.-]+(?:/[\\w.-]+)+)?#(${NUMBER})` +
   `|([A-Z][A-Z0-9_]*)-(${NUMBER}))(?![\\w-])`;
 
-function keywordPattern(keyword: string, mode: ClosingSyntax['case']): string {
+function keywordPattern(keyword: string, mode: ClosingSyntax["case"]): string {
   return [...keyword]
     .map((char, i) => {
       const lower = char.toLowerCase();
       const upper = char.toUpperCase();
-      const caseless = lower === upper || (mode === 'first-letter' && i > 0);
+      const caseless = lower === upper || (mode === "first-letter" && i > 0);
       return caseless ? escapeRegExp(lower) : `[${lower}${upper}]`;
     })
-    .join('');
+    .join("");
 }
 
 function closingClause(syntax: ClosingSyntax): RegExp {
-  const keywords = syntax.keywords.map((k) => keywordPattern(k, syntax.case)).join('|');
-  const issueWord = syntax.lists ? '(?:issues? +)?' : '';
-  const more = syntax.lists ? `(?:(?: *,? +and +| *,? *)${issueWord}${TOKEN})*` : '';
-  return new RegExp(`(?<![\\w-])(?:${keywords}):?[ \\t]+${issueWord}${TOKEN}${more}`, 'g');
+  const keywords = syntax.keywords.map((k) => keywordPattern(k, syntax.case)).join("|");
+  const issueWord = syntax.lists ? "(?:issues? +)?" : "";
+  const more = syntax.lists ? `(?:(?: *,? +and +| *,? *)${issueWord}${TOKEN})*` : "";
+  return new RegExp(`(?<![\\w-])(?:${keywords}):?[ \\t]+${issueWord}${TOKEN}${more}`, "g");
 }
 
 type Target<Id extends string> =
-  | { kind: 'external'; repository: Id; number: number }
-  | { kind: 'tail'; number: number };
+  { kind: "external"; repository: Id; number: number } | { kind: "tail"; number: number };
 
 function resolve<Id extends string>(
   match: RegExpMatchArray,
@@ -118,15 +117,15 @@ function resolve<Id extends string>(
   if (urlNumber !== undefined) {
     const prefix = url?.toLowerCase();
     const found = repositories.find((r) => r.issueUrlPrefix.toLowerCase() === prefix);
-    return found ? { kind: 'external', repository: found.id, number: Number(urlNumber) } : null;
+    return found ? { kind: "external", repository: found.id, number: Number(urlNumber) } : null;
   }
   if (hashNumber !== undefined) {
     const name = repo?.toLowerCase();
     const found =
       name === undefined ? scope.home : repositories.find((r) => r.repo.toLowerCase() === name);
-    return found ? { kind: 'external', repository: found.id, number: Number(hashNumber) } : null;
+    return found ? { kind: "external", repository: found.id, number: Number(hashNumber) } : null;
   }
-  return key === scope.projectKey ? { kind: 'tail', number: Number(keyNumber) } : null;
+  return key === scope.projectKey ? { kind: "tail", number: Number(keyNumber) } : null;
 }
 
 function tailKeys(text: string, projectKey: string, flags: string): number[] {
@@ -154,7 +153,7 @@ export function findIssueReferences<Id extends string>(
   const external = new Map<string, ExternalReference<Id>>();
   const tail = new Map<number, boolean>();
   const add = (target: Target<Id>, closes: boolean) => {
-    if (target.kind === 'tail') {
+    if (target.kind === "tail") {
       tail.set(target.number, closes || (tail.get(target.number) ?? false));
       return;
     }
@@ -166,7 +165,7 @@ export function findIssueReferences<Id extends string>(
       closes: closes || (seen?.closes ?? false),
     });
   };
-  const token = new RegExp(TOKEN, 'g');
+  const token = new RegExp(TOKEN, "g");
   for (const [clause] of text.body.matchAll(closingClause(syntax))) {
     for (const match of clause.matchAll(token)) {
       const target = resolve(match, scope);
@@ -174,11 +173,11 @@ export function findIssueReferences<Id extends string>(
     }
   }
   for (const number of [
-    ...tailKeys(text.title, scope.projectKey, 'g'),
-    ...tailKeys(text.body, scope.projectKey, 'g'),
-    ...tailKeys(text.sourceBranch, scope.projectKey, 'gi'),
+    ...tailKeys(text.title, scope.projectKey, "g"),
+    ...tailKeys(text.body, scope.projectKey, "g"),
+    ...tailKeys(text.sourceBranch, scope.projectKey, "gi"),
   ]) {
-    add({ kind: 'tail', number }, false);
+    add({ kind: "tail", number }, false);
   }
   const rank = new Map([scope.home, ...scope.others].map((r, i) => [r.id, i]));
   return {

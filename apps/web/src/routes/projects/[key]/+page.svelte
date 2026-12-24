@@ -1,24 +1,19 @@
 <script lang="ts">
-import { Button, toast } from '@sivir-ui/svelte';
-import {
-  activeFilterCount,
-  BULK_LIMIT,
-  type BulkChanges,
-  filtersToSearch,
-  VIEW_PARAM,
-} from '@tail/domain';
-import type { BulkResult, DeletePlan } from '@tail/server';
-import { onDestroy } from 'svelte';
-import { allowed } from '#lib/access.ts';
-import BulkBar from '#lib/components/BulkBar.svelte';
-import EmptyState from '#lib/components/EmptyState.svelte';
-import FilterBar from '#lib/components/FilterBar.svelte';
-import SelectableIssueRow from '#lib/components/SelectableIssueRow.svelte';
-import ViewsControl from '#lib/components/ViewsControl.svelte';
-import { whenVisible } from '#lib/infinite-scroll.ts';
-import { fetchMore, fetchPages } from '#lib/load-more.ts';
-import { appendPage } from '#lib/paging.ts';
-import { submitAction } from '#lib/post-action.ts';
+import { Button, toast } from "@sivir-ui/svelte";
+import { activeFilterCount, BULK_LIMIT, type BulkChanges, filtersToSearch } from "@tail/domain";
+import type { BulkResult, DeletePlan } from "@tail/server";
+import { onDestroy } from "svelte";
+import { allowed } from "#lib/access.ts";
+import BulkBar from "#lib/components/BulkBar.svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
+import FilterBar from "#lib/components/FilterBar.svelte";
+import SelectableIssueRow from "#lib/components/SelectableIssueRow.svelte";
+import ViewsControl from "#lib/components/ViewsControl.svelte";
+import { queryWithoutView } from "#lib/filters.ts";
+import { whenVisible } from "#lib/infinite-scroll.ts";
+import { fetchMore, fetchPages } from "#lib/load-more.ts";
+import { appendPage } from "#lib/paging.ts";
+import { submitAction } from "#lib/post-action.ts";
 import {
   bulkTarget,
   EMPTY_SELECTION,
@@ -29,14 +24,14 @@ import {
   selectedCount,
   selectLoaded,
   toggleOne,
-} from '#lib/selection.ts';
-import { isTyping } from '#lib/shortcuts.ts';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { invalidateAll } from '$app/navigation';
-import { page } from '$app/state';
-import type { PageData } from './$types';
+} from "#lib/selection.ts";
+import { isTyping } from "#lib/shortcuts.ts";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { invalidateAll } from "$app/navigation";
+import { page } from "$app/state";
+import type { PageData } from "./$types";
 
-type Issue = PageData['issues'][number];
+type Issue = PageData["issues"][number];
 type Loaded = { base: PageData; issues: Issue[]; cursor: number | null };
 
 let { data }: { data: PageData } = $props();
@@ -54,7 +49,7 @@ const issues = $derived(
   extra
     ? appendPage(
         data.issues,
-        data.filters.sort === 'due'
+        data.filters.sort === "due"
           ? extra.issues
           : extra.issues.filter((issue) => issue.number < (data.cursor ?? 0)),
       )
@@ -67,7 +62,7 @@ $effect(() => {
   if (!extra || extra.base === current) return;
   const { length } = extra.issues;
   void fetchPages<Issue>(search, current.cursor, length).then((result) => {
-    if (data !== current || result.kind === 'failed') return;
+    if (data !== current || result.kind === "failed") return;
     loaded = { base: current, issues: result.issues, cursor: result.cursor };
   });
 });
@@ -87,13 +82,13 @@ function select(id: string, extend: boolean) {
 function onkeydown(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target as HTMLElement))
     return;
-  if (event.key === 'Escape' && selecting) {
+  if (event.key === "Escape" && selecting) {
     chosen = EMPTY_SELECTION;
     return;
   }
-  if (event.key.toLowerCase() !== 'x') return;
+  if (event.key.toLowerCase() !== "x") return;
   const row = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(
-    '[data-issue-id]',
+    "[data-issue-id]",
   );
   const id = row?.dataset.issueId;
   if (!id) return;
@@ -101,15 +96,9 @@ function onkeydown(event: KeyboardEvent) {
   select(id, event.shiftKey);
 }
 
-function filterQuery(): string {
-  const params = new URLSearchParams(page.url.search);
-  params.delete(VIEW_PARAM);
-  return params.toString();
-}
-
 function targetFields(): Record<string, string> {
-  const target = bulkTarget(selection, filterQuery());
-  return 'query' in target ? { query: target.query } : { ids: target.ids.join(',') };
+  const target = bulkTarget(selection, queryWithoutView(page.url.search));
+  return "query" in target ? { query: target.query } : { ids: target.ids.join(",") };
 }
 
 function report(bulk: BulkResult, undoable: boolean) {
@@ -119,30 +108,30 @@ function report(bulk: BulkResult, undoable: boolean) {
     duration: 10_000,
     actions:
       undoable && bulk.bulkActionId
-        ? [{ label: 'Undo', callback: () => void undo(bulk.bulkActionId ?? '') }]
+        ? [{ label: "Undo", callback: () => void undo(bulk.bulkActionId ?? "") }]
         : [],
   }).id;
 }
 
 async function apply(changes: BulkChanges) {
-  const result = await submitAction('?/bulk', {
+  const result = await submitAction("?/bulk", {
     ...targetFields(),
     changes: JSON.stringify(changes),
   });
-  if (toastFailure(result, 'The bulk edit did not apply') || result.type !== 'success') return;
+  if (toastFailure(result, "The bulk edit did not apply") || result.type !== "success") return;
   chosen = EMPTY_SELECTION;
   await invalidateAll();
   report(result.data?.bulk as BulkResult, true);
 }
 
 async function deletePlan() {
-  const result = await submitAction('?/deletePlan', targetFields());
-  return result.type === 'success' ? (result.data?.plan as DeletePlan) : null;
+  const result = await submitAction("?/deletePlan", targetFields());
+  return result.type === "success" ? (result.data?.plan as DeletePlan) : null;
 }
 
 async function remove() {
-  const result = await submitAction('?/bulkDelete', targetFields());
-  if (toastFailure(result, 'The issues were not deleted') || result.type !== 'success') return;
+  const result = await submitAction("?/bulkDelete", targetFields());
+  if (toastFailure(result, "The issues were not deleted") || result.type !== "success") return;
   chosen = EMPTY_SELECTION;
   await invalidateAll();
   report(result.data?.bulk as BulkResult, false);
@@ -151,8 +140,8 @@ async function remove() {
 async function undo(id: string) {
   if (undoToast !== undefined) toast.dismiss(undoToast);
   undoToast = undefined;
-  const result = await submitAction('?/undo', { id });
-  if (toastFailure(result, 'Undo did not work') || result.type !== 'success') return;
+  const result = await submitAction("?/undo", { id });
+  if (toastFailure(result, "Undo did not work") || result.type !== "success") return;
   await invalidateAll();
   report(result.data?.bulk as BulkResult, false);
 }
@@ -168,7 +157,7 @@ async function more() {
   const result = await fetchMore<Issue>(search, cursor);
   loading = false;
   if (from !== data) return;
-  if (result.kind === 'failed') {
+  if (result.kind === "failed") {
     toast.error("Couldn't load more issues", { description: result.message });
     return;
   }
@@ -196,22 +185,27 @@ async function more() {
     <ViewsControl
       views={data.views}
       activeView={data.activeView}
-      canShare={allowed(data.project.role, 'view.manage_shared')}
+      canShare={allowed(data.project.role, "view.manage_shared")}
     />
   {/snippet}
 </FilterBar>
 
-<div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+<div
+  class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+>
   {#if issues.length === 0}
     {#if filtered}
-      <EmptyState title="No issues match these filters" description="Clear a filter or search for different words." />
+      <EmptyState
+        title="No issues match these filters"
+        description="Clear a filter or search for different words."
+      />
     {:else}
       <EmptyState
         title="No {data.filters.state === 'all' ? '' : data.filters.state} issues"
         description="Issues filed here, from the API, intake forms, or synced repositories show up in this list."
       >
         {#snippet action()}
-          {#if allowed(data.project.role, 'issue.create')}
+          {#if allowed(data.project.role, "issue.create")}
             <Button href="{base}/issues/new">New issue</Button>
           {/if}
         {/snippet}
@@ -219,19 +213,24 @@ async function more() {
     {/if}
   {:else}
     {#if selecting}
-      <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-foreground-muted">
+      <div
+        class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2 text-foreground-muted"
+      >
         <button
           type="button"
           class="underline-offset-2 hover:text-foreground hover:underline"
           onclick={() => (chosen = allLoaded ? EMPTY_SELECTION : selectLoaded(order))}
         >
-          {allLoaded ? 'Deselect all' : `Select all ${order.length} loaded`}
+          {allLoaded ? "Deselect all" : `Select all ${order.length} loaded`}
         </button>
         {#if selection.allMatching}
           <span>All {data.total} matching issues are selected.</span>
         {:else if allLoaded && data.total > order.length}
           {#if data.total > BULK_LIMIT}
-            <span>{data.total} issues match. A bulk action changes at most {BULK_LIMIT.toLocaleString()}, so narrow the filters to select them all.</span>
+            <span>
+              {data.total} issues match. A bulk action changes at most
+              {BULK_LIMIT.toLocaleString()}, so narrow the filters to select them all.
+            </span>
           {:else}
             <button
               type="button"
@@ -260,7 +259,7 @@ async function more() {
 {#if issues.length > 0}
   <div class="mt-3 flex flex-wrap items-center gap-3 {selecting ? 'pb-40 sm:pb-20' : ''}">
     <p class="text-foreground-muted tabular-nums" aria-live="polite">
-      Showing {issues.length} of {data.total} {data.total === 1 ? 'issue' : 'issues'}
+      Showing {issues.length} of {data.total} {data.total === 1 ? "issue" : "issues"}
     </p>
     {#if cursor !== null}
       {#key cursor}
@@ -278,9 +277,13 @@ async function more() {
     members={data.members}
     labels={data.labels}
     milestones={data.milestones}
-    cycles={data.cycleSettings.enabled ? data.cycles.filter((c) => c.state !== 'past' && !c.closedAt) : []}
-    parentCandidates={issues[0] ? `${base}/issues/${issues[0].number}/candidates?scope=project` : null}
-    canDelete={allowed(data.project.role, 'issue.delete')}
+    cycles={data.cycleSettings.enabled
+      ? data.cycles.filter((c) => c.state !== "past" && !c.closedAt)
+      : []}
+    parentCandidates={issues[0]
+      ? `${base}/issues/${issues[0].number}/candidates?scope=project`
+      : null}
+    canDelete={allowed(data.project.role, "issue.delete")}
     onapply={apply}
     loadDeletePlan={deletePlan}
     ondelete={remove}

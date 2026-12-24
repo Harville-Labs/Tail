@@ -1,10 +1,10 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import { Select } from '@sivir-ui/svelte';
-import type { ComponentProps, Snippet } from 'svelte';
-import { MENU_SCROLL } from '#lib/menu-class.ts';
-import { SEARCH_THRESHOLD } from '#lib/option-search.ts';
-import OptionPopover from './OptionPopover.svelte';
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import { Select } from "@sivir-ui/svelte";
+import type { ComponentProps, Snippet } from "svelte";
+import { MENU_SCROLL } from "#lib/menu-class.ts";
+import { SEARCH_THRESHOLD } from "#lib/option-search.ts";
+import OptionPopover from "./OptionPopover.svelte";
 
 let {
   label,
@@ -14,7 +14,7 @@ let {
   display,
   variant,
   size,
-  class: className = '',
+  class: className = "",
 }: {
   label: string;
   options: readonly { value: string; label: string }[];
@@ -23,12 +23,12 @@ let {
   onchange?: (value: string) => void;
   /** Replaces the selected option's label in the trigger, for an icon beside it. */
   display?: Snippet;
-  variant?: ComponentProps<typeof Select.Trigger>['variant'];
-  size?: ComponentProps<typeof Select.Trigger>['size'];
+  variant?: ComponentProps<typeof Select.Trigger>["variant"];
+  size?: ComponentProps<typeof Select.Trigger>["size"];
   class?: string;
 } = $props();
 
-const current = $derived(options.find((o) => o.value === value)?.label ?? '');
+const current = $derived(options.find((o) => o.value === value)?.label ?? "");
 
 function pick(next: string) {
   if (next === value) return;
@@ -47,13 +47,15 @@ function pick(next: string) {
     triggerLabel={label}
     {options}
     selected={[value]}
-    variant={variant ?? 'outline'}
-    size={size ?? 'md'}
+    variant={variant ?? "outline"}
+    size={size ?? "md"}
     class="w-full justify-between {className}"
     onpick={pick}
   >
     {#snippet trigger()}
-      <span class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">{@render shown()}</span>
+      <span class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-left">
+        {@render shown()}
+      </span>
       <ChevronDown aria-hidden="true" class="shrink-0 text-foreground-muted" />
     {/snippet}
   </OptionPopover>

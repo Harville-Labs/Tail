@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { IssueRef, normalizeRefs } from './hierarchy.ts';
+import { z } from "zod";
+import { IssueRef, normalizeRefs } from "./hierarchy.ts";
 import {
   type FieldConflict,
   type FieldEquality,
@@ -7,7 +7,7 @@ import {
   type OptionalSyncedField,
   type RecordMerge,
   sameValue,
-} from './sync.ts';
+} from "./sync.ts";
 
 /**
  * The relations sync keeps in step, as references to provider issues: the parent, and the
@@ -25,7 +25,7 @@ export type SyncedRelation = keyof SyncedRelations;
  * What an integration can remember a provider refused: an optional field, a relation, or
  * deleting issues.
  */
-export type UnsupportedField = OptionalSyncedField | SyncedRelation | 'issue.delete';
+export type UnsupportedField = OptionalSyncedField | SyncedRelation | "issue.delete";
 
 /**
  * One side's relations. A relation that side couldn't read, or that the provider doesn't

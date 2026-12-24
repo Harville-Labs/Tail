@@ -1,11 +1,11 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { RelationSide } from '@tail/domain';
-import { relationsOutput, type ToolOutput } from './format.ts';
-import type { ToolContext } from './lookup.ts';
-import { CHANGE, issueKey, respond } from './tool-kit.ts';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { RelationSide } from "@tail/domain";
+import { relationsOutput, type ToolOutput } from "./format.ts";
+import type { ToolContext } from "./lookup.ts";
+import { CHANGE, issueKey, respond } from "./tool-kit.ts";
 
 const side = RelationSide.describe(
-  'How the other issue relates to this one: this issue blocks it, is blocked_by it, is a duplicate_of it, or is duplicated_by it.',
+  "How the other issue relates to this one: this issue blocks it, is blocked_by it, is a duplicate_of it, or is duplicated_by it.",
 );
 
 /** Registers the relation tools; the caller registers them only for a token that may write. */
@@ -22,14 +22,14 @@ export function registerRelationTools(server: McpServer, ctx: ToolContext): void
   }
 
   server.registerTool(
-    'set_parent',
+    "set_parent",
     {
-      title: 'Set parent',
+      title: "Set parent",
       description:
-        'Makes an issue a sub-issue of another in the same project, or top-level when parent is null. An issue with sub-issues is an epic. Loops are refused. Returns the issue’s parent, sub-issues, and relations.',
+        "Makes an issue a sub-issue of another in the same project, or top-level when parent is null. An issue with sub-issues is an epic. Loops are refused. Returns the issue’s parent, sub-issues, and relations.",
       inputSchema: {
-        key: issueKey.describe('The sub-issue, like TAIL-12.'),
-        parent: issueKey.nullable().describe('The parent, like TAIL-3, or null.'),
+        key: issueKey.describe("The sub-issue, like TAIL-12."),
+        parent: issueKey.nullable().describe("The parent, like TAIL-3, or null."),
       },
       annotations: CHANGE,
     },
@@ -48,15 +48,15 @@ export function registerRelationTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'add_relation',
+    "add_relation",
     {
-      title: 'Add relation',
+      title: "Add relation",
       description:
-        'Relates two issues in any projects you can read: key blocks, is blocked_by, is a duplicate_of, or is duplicated_by other. duplicate_of closes key as canceled (not planned). Returns key’s relations.',
+        "Relates two issues in any projects you can read: key blocks, is blocked_by, is a duplicate_of, or is duplicated_by other. duplicate_of closes key as canceled (not planned). Returns key’s relations.",
       inputSchema: {
-        key: issueKey.describe('The issue to change, like TAIL-12.'),
+        key: issueKey.describe("The issue to change, like TAIL-12."),
         side,
-        other: issueKey.describe('The other issue, like OPS-4.'),
+        other: issueKey.describe("The other issue, like OPS-4."),
       },
       annotations: CHANGE,
     },
@@ -70,15 +70,15 @@ export function registerRelationTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'remove_relation',
+    "remove_relation",
     {
-      title: 'Remove relation',
+      title: "Remove relation",
       description:
-        'Removes a relation add_relation made, named the same way. Removing duplicate_of reopens the duplicate in the status it had, unless someone moved it since. Returns key’s relations.',
+        "Removes a relation add_relation made, named the same way. Removing duplicate_of reopens the duplicate in the status it had, unless someone moved it since. Returns key’s relations.",
       inputSchema: {
         key: issueKey,
         side,
-        other: issueKey.describe('The other issue, like OPS-4.'),
+        other: issueKey.describe("The other issue, like OPS-4."),
       },
       annotations: CHANGE,
     },

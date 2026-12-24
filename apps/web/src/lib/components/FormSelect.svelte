@@ -1,6 +1,6 @@
 <script lang="ts">
-import { Label } from '@sivir-ui/svelte';
-import OptionSelect from './OptionSelect.svelte';
+import { Label } from "@sivir-ui/svelte";
+import OptionSelect from "./OptionSelect.svelte";
 
 let {
   label,

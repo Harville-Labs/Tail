@@ -1,5 +1,3 @@
-# A throwaway Keycloak for developing and testing OIDC sign-in. Not for production.
-# docker compose -f deploy/dev/keycloak/compose.yaml up -d --wait
 name: tail-keycloak
 services:
   keycloak:

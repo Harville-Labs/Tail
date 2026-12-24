@@ -1,12 +1,12 @@
-import type { IssueProvider } from '../providers/types.ts';
-import type { FakeProvider } from './fake-provider.ts';
+import type { IssueProvider } from "../providers/types.ts";
+import type { FakeProvider } from "./fake-provider.ts";
 
 type Routed = { connection?: { repo: string }; repo?: string };
 
 /** One provider over several fake repositories, each call answered by the one its connection names. */
 export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProvider {
   const base = Object.values(fakes)[0]?.provider;
-  if (!base) throw new Error('fakeRepositories needs at least one repository.');
+  if (!base) throw new Error("fakeRepositories needs at least one repository.");
   const pick = (arg: unknown) => {
     const routed = (arg ?? {}) as Routed;
     const repo = routed.connection?.repo ?? routed.repo;
@@ -15,13 +15,15 @@ export function fakeRepositories(fakes: Record<string, FakeProvider>): IssueProv
     if (!fake) throw new Error(`No fake repository ${repo}.`);
     return fake.provider;
   };
-  const routed: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(base)) {
-    routed[name] =
-      typeof value === 'function'
-        ? (arg: unknown) =>
-            (pick(arg) as unknown as Record<string, (a: unknown) => unknown>)[name]?.(arg)
-        : value;
-  }
-  return routed as unknown as IssueProvider;
+  return new Proxy(base, {
+    get(target, name) {
+      const value: unknown = Reflect.get(target, name);
+      if (typeof value !== "function") return value;
+      return (arg: unknown) => {
+        const provider = pick(arg);
+        const method: unknown = Reflect.get(provider, name);
+        return typeof method === "function" ? method.call(provider, arg) : undefined;
+      };
+    },
+  });
 }

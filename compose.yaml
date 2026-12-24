@@ -30,8 +30,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
-  # Catches every email in development: `docker compose --profile mail up -d mailpit`,
-  # then SMTP_URL=smtp://localhost:1025 and read mail at http://localhost:8025.
   mailpit:
     image: axllent/mailpit:v1.29
     profiles: [mail]

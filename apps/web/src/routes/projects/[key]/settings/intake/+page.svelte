@@ -1,16 +1,16 @@
 <script lang="ts">
-import { Button, CodeBlock, CopyButton, Input, Textarea } from '@sivir-ui/svelte';
-import ConfirmAction from '#lib/components/ConfirmAction.svelte';
-import FormError from '#lib/components/FormError.svelte';
-import LabelChecklist from '#lib/components/LabelChecklist.svelte';
-import SettingsSection from '#lib/components/SettingsSection.svelte';
-import { intakeSnippet } from '#lib/intake-snippet.ts';
-import { formatDate } from '#lib/issues.ts';
-import { enhance } from '$app/forms';
-import type { ActionData, PageData } from './$types';
+import { Button, CodeBlock, CopyButton, Input, Textarea } from "@sivir-ui/svelte";
+import ConfirmAction from "#lib/components/ConfirmAction.svelte";
+import FormError from "#lib/components/FormError.svelte";
+import LabelChecklist from "#lib/components/LabelChecklist.svelte";
+import SettingsSection from "#lib/components/SettingsSection.svelte";
+import { intakeSnippet } from "#lib/intake-snippet.ts";
+import { formatDate } from "#lib/issues.ts";
+import { enhance } from "$app/forms";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
-const created = $derived(form && 'created' in form ? form.created : null);
+const created = $derived(form && "created" in form ? form.created : null);
 const labelNames = $derived(new Map(data.labels.map((l) => [l.id, l.name])));
 let chosen = $state<string[]>([]);
 let creating = $state(false);
@@ -41,18 +41,26 @@ let creating = $state(false);
   description="An intake key lets a feedback form on your website create issues in this project without signing in."
 >
   {#if data.keys.length === 0}
-    <p class="text-foreground-muted">No intake keys yet. Create one below to get an embeddable feedback form.</p>
+    <p class="text-foreground-muted">
+      No intake keys yet. Create one below to get an embeddable feedback form.
+    </p>
   {:else}
-    <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+    <ul
+      class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+    >
       {#each data.keys as key (key.id)}
         <li class="flex flex-wrap items-start gap-3 px-4 py-3 {key.revokedAt ? 'opacity-60' : ''}">
           <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
             <span class="font-medium">{key.name}</span>
             <code class="truncate font-mono text-xs text-foreground-muted">{key.publicKey}</code>
             <span class="text-foreground-muted">
-              {key.allowedOrigins.length ? key.allowedOrigins.join(', ') : 'No browser origins allowed'}
+              {key.allowedOrigins.length
+                ? key.allowedOrigins.join(", ")
+                : "No browser origins allowed"}
               {#if key.defaultLabelIds.length}
-                · labels {key.defaultLabelIds.map((id) => labelNames.get(id) ?? 'deleted').join(', ')}
+                · labels {key.defaultLabelIds
+                  .map((id) => labelNames.get(id) ?? "deleted")
+                  .join(", ")}
               {/if}
             </span>
           </div>
@@ -90,8 +98,15 @@ let creating = $state(false);
       };
     }}
   >
-    <FormError message={form && 'message' in form ? form.message : undefined} />
-    <Input label="Name" name="name" required maxlength={100} placeholder="Marketing site feedback" autocomplete="off" />
+    <FormError message={form && "message" in form ? form.message : undefined} />
+    <Input
+      label="Name"
+      name="name"
+      required
+      maxlength={100}
+      placeholder="Marketing site feedback"
+      autocomplete="off"
+    />
     <Textarea
       label="Allowed origins"
       name="origins"

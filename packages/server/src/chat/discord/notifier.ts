@@ -1,7 +1,7 @@
-import { z } from 'zod';
-import { CHAT_CALL_TIMEOUT_MS, type ChatNotifier, type ChatTarget } from '../types.ts';
-import { notificationEmbed } from './embed.ts';
-import { parseDiscordWebhookUrl } from './webhook-url.ts';
+import { z } from "zod";
+import { CHAT_CALL_TIMEOUT_MS, type ChatNotifier, type ChatTarget } from "../types.ts";
+import { notificationEmbed } from "./embed.ts";
+import { parseDiscordWebhookUrl } from "./webhook-url.ts";
 
 const UNKNOWN_MESSAGE = 10008;
 
@@ -14,7 +14,7 @@ function webhookOf(target: ChatTarget) {
   const webhook = target.webhookUrl ? parseDiscordWebhookUrl(target.webhookUrl) : null;
   if (!webhook) {
     throw new Error(
-      'This Discord channel has no valid webhook URL. Remove it in the project notification settings and add it again.',
+      "This Discord channel has no valid webhook URL. Remove it in the project notification settings and add it again.",
     );
   }
   return webhook;
@@ -26,7 +26,7 @@ async function discordError(response: Response) {
 }
 
 function failure(response: Response, { code, message }: z.infer<typeof DiscordError>): Error {
-  const detail = `Discord answered ${response.status}${code ? ` (code ${code})` : ''}${message ? `: ${message}` : ''}.`;
+  const detail = `Discord answered ${response.status}${code ? ` (code ${code})` : ""}${message ? `: ${message}` : ""}.`;
   if (response.status === 401 || response.status === 404) {
     return new Error(
       `${detail} The webhook was probably deleted in Discord. Remove this channel in the project notification settings and add a new webhook URL.`,
@@ -41,10 +41,10 @@ function failure(response: Response, { code, message }: z.infer<typeof DiscordEr
  */
 export function discordNotifier(options: DiscordApiOptions): ChatNotifier {
   const endpoint = (path: string) => new URL(path, options.apiUrl);
-  const send = (method: 'POST' | 'PATCH', url: URL, body: unknown) =>
+  const send = (method: "POST" | "PATCH", url: URL, body: unknown) =>
     options.fetch(url, {
       method,
-      headers: { 'content-type': 'application/json' },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(CHAT_CALL_TIMEOUT_MS),
     });
@@ -53,11 +53,11 @@ export function discordNotifier(options: DiscordApiOptions): ChatNotifier {
     async post(target, message) {
       const { id, token } = webhookOf(target);
       const url = endpoint(`webhooks/${id}/${token}`);
-      url.searchParams.set('wait', 'true');
-      const response = await send('POST', url, notificationEmbed(message));
+      url.searchParams.set("wait", "true");
+      const response = await send("POST", url, notificationEmbed(message));
       if (!response.ok) throw failure(response, await discordError(response));
       const posted = PostedMessage.safeParse(await response.json());
-      if (!posted.success) throw new Error('Discord accepted the message but returned no id.');
+      if (!posted.success) throw new Error("Discord accepted the message but returned no id.");
       return { externalMessageId: posted.data.id };
     },
     async update(target, externalMessageId, message) {
@@ -65,10 +65,10 @@ export function discordNotifier(options: DiscordApiOptions): ChatNotifier {
       const url = endpoint(
         `webhooks/${id}/${token}/messages/${encodeURIComponent(externalMessageId)}`,
       );
-      const response = await send('PATCH', url, notificationEmbed(message));
-      if (response.ok) return 'updated';
+      const response = await send("PATCH", url, notificationEmbed(message));
+      if (response.ok) return "updated";
       const error = await discordError(response);
-      if (response.status === 404 && error.code === UNKNOWN_MESSAGE) return 'missing';
+      if (response.status === 404 && error.code === UNKNOWN_MESSAGE) return "missing";
       throw failure(response, error);
     },
   };

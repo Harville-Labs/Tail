@@ -1,7 +1,7 @@
-import { randomBytes } from 'node:crypto';
-import { type FileHandle, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
-import { join } from 'node:path';
-import { assertKey, type BlobEntry, type BlobStore, type ByteRange, isKey } from './types.ts';
+import { randomBytes } from "node:crypto";
+import { type FileHandle, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { assertKey, type BlobEntry, type BlobStore, type ByteRange, isKey } from "./types.ts";
 
 const READ_CHUNK = 64 * 1024;
 
@@ -13,27 +13,18 @@ export function filesystemBlobStore(root: string): BlobStore {
   };
 
   return {
-    driver: 'filesystem',
+    driver: "filesystem",
 
     async put(key, body) {
       const path = pathOf(key);
       await mkdir(join(root, key.slice(0, 2)), { recursive: true });
-      const partial = `${path}.${randomBytes(4).toString('hex')}.partial`;
-      const file = await open(partial, 'wx');
-      let size = 0;
+      const partial = `${path}.${randomBytes(4).toString("hex")}.partial`;
+      const file = await open(partial, "wx");
       try {
-        const reader = body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          await file.write(value);
-          size += value.byteLength;
-        }
-        await file.close();
+        const size = await writeAndClose(file, body);
         await rename(partial, path);
         return size;
       } catch (caught) {
-        await file.close().catch(() => {});
         await rm(partial, { force: true });
         throw caught;
       }
@@ -94,7 +85,7 @@ function readStream(path: string, range: ByteRange): ReadableStream<Uint8Array> 
   };
   return new ReadableStream({
     async pull(controller) {
-      file ??= await open(path, 'r');
+      file ??= await open(path, "r");
       const length = Math.min(READ_CHUNK, range.end + 1 - position);
       const { bytesRead, buffer } =
         length > 0
@@ -117,5 +108,20 @@ function readStream(path: string, range: ByteRange): ReadableStream<Uint8Array> 
 }
 
 function isMissing(caught: unknown): boolean {
-  return caught instanceof Error && 'code' in caught && caught.code === 'ENOENT';
+  return caught instanceof Error && "code" in caught && caught.code === "ENOENT";
+}
+
+async function writeAndClose(file: FileHandle, body: ReadableStream<Uint8Array>): Promise<number> {
+  let size = 0;
+  try {
+    const reader = body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return size;
+      await file.write(value);
+      size += value.byteLength;
+    }
+  } finally {
+    await file.close();
+  }
 }

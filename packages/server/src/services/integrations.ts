@@ -8,46 +8,46 @@ import {
   type ProjectId,
   type WebhookHealth,
   webhookHealth,
-} from '@tail/domain';
-import { asc, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { randomToken, type SecretBox } from '../crypto.ts';
-import { integrations, type RateLimitSnapshot } from '../db/schema/index.ts';
-import { type GitLabAccount, readGitLabAccount } from '../providers/gitlab-account.ts';
+} from "@tail/domain";
+import { asc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { randomToken, type SecretBox } from "../crypto.ts";
+import { integrations, type RateLimitSnapshot } from "../db/schema/index.ts";
+import { type GitLabAccount, readGitLabAccount } from "../providers/gitlab-account.ts";
 import {
   DEFAULT_BASE_URLS,
   type ProviderConnection,
   ProviderError,
   type ProviderKind,
   type WebhookSetup,
-} from '../providers/types.ts';
-import { authorize, requireAdmin, type ServiceContext } from './context.ts';
+} from "../providers/types.ts";
+import { authorize, requireAdmin, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   InvalidInputError,
   isUniqueViolation,
   NotFoundError,
   parseInput,
-} from './errors.ts';
+} from "./errors.ts";
 
 const Token = z.string().trim().min(1).max(1000);
 
 const BaseUrl = z
-  .url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' })
-  .transform((url) => url.replace(/\/+$/, ''));
+  .url({ protocol: /^https?$/, error: "must be an http:// or https:// URL" })
+  .transform((url) => url.replace(/\/+$/, ""));
 
 const ImportFields = {
   pushNewIssues: z.boolean().default(false),
-  importScope: ImportScope.default('open'),
+  importScope: ImportScope.default("open"),
   importSince: z.coerce.date().optional(),
 };
 
 const sinceNeedsDate = {
   check: (input: { importScope: ImportScope; importSince?: Date | undefined }) =>
-    input.importScope !== 'since' || input.importSince !== undefined,
+    input.importScope !== "since" || input.importSince !== undefined,
   params: {
-    path: ['importSince'],
-    error: 'is required when importing issues updated since a date',
+    path: ["importSince"],
+    error: "is required when importing issues updated since a date",
   },
 };
 
@@ -59,14 +59,14 @@ export const ImportOptions = z
 /** A GitLab project connected with an access token. GitHub connects through the app. */
 export const CreateIntegrationInput = z
   .object({
-    provider: z.literal('gitlab', {
-      error: 'must be gitlab. GitHub repositories connect through the Tail GitHub App.',
+    provider: z.literal("gitlab", {
+      error: "must be gitlab. GitHub repositories connect through the Tail GitHub App.",
     }),
     baseUrl: BaseUrl.optional(),
     repo: z
       .string()
       .trim()
-      .regex(/^[\w.-]+(\/[\w.-]+)+$/, 'must be a repository path like owner/name'),
+      .regex(/^[\w.-]+(\/[\w.-]+)+$/, "must be a repository path like owner/name"),
     token: Token,
     ...ImportFields,
   })
@@ -89,7 +89,7 @@ export const CheckGitLabInput = z.object({ baseUrl: BaseUrl.optional(), token: T
 export const UpdateIntegrationInput = z.object({
   token: Token.optional(),
   pushNewIssues: z.boolean().optional(),
-  status: z.enum(['active', 'paused']).optional(),
+  status: z.enum(["active", "paused"]).optional(),
 });
 
 export type IntegrationView = {
@@ -99,7 +99,7 @@ export type IntegrationView = {
   baseUrl: string;
   repo: string;
   pushNewIssues: boolean;
-  status: 'active' | 'paused' | 'error';
+  status: "active" | "paused" | "error";
   lastError: string | null;
   lastPolledAt: Date | null;
   importScope: ImportScope;
@@ -138,7 +138,7 @@ const columns = integrationColumns;
 type Row = { [K in keyof typeof columns]: (typeof integrations.$inferSelect)[K] };
 
 export function integrationView(
-  ctx: Pick<ServiceContext, 'providers' | 'config'>,
+  ctx: Pick<ServiceContext, "providers" | "config">,
   row: Row,
 ): IntegrationView {
   const { lastWebhookAt, webhookMissedAt, webhookProblem, ...view } = row;
@@ -154,12 +154,12 @@ export function integrationView(
 /** Maps a provider failure while checking a token to a message for the person who typed it. */
 function tokenProblem(error: unknown, baseUrl: string): never {
   if (!(error instanceof ProviderError)) throw error;
-  if (error.kind === 'auth') {
+  if (error.kind === "auth") {
     throw new InvalidInputError(
       `GitLab at ${baseUrl} refused the token. Check that you copied all of it, that it has not expired, and that it has the api scope.`,
     );
   }
-  if (error.kind === 'unavailable' || error.kind === 'invalid' || error.kind === 'not_found') {
+  if (error.kind === "unavailable" || error.kind === "invalid" || error.kind === "not_found") {
     throw new InvalidInputError(
       `Tail could not read GitLab at ${baseUrl}. Check the GitLab URL, and that this server can reach it.`,
     );
@@ -175,12 +175,12 @@ export function connectionFor(
   const { baseUrl, repo } = integration;
   if (integration.tokenCiphertext) {
     const token = secrets.open(integration.tokenCiphertext);
-    return { baseUrl, repo, auth: { kind: 'token', token } };
+    return { baseUrl, repo, auth: { kind: "token", token } };
   }
   return {
     baseUrl,
     repo,
-    auth: { kind: 'installation', installationId: integration.githubInstallationId },
+    auth: { kind: "installation", installationId: integration.githubInstallationId },
   };
 }
 
@@ -189,12 +189,12 @@ export function connectionFor(
  * Upserts, so running it again is harmless.
  */
 export async function schedulePoll(
-  jobs: Pick<ServiceContext['jobs'], 'schedule'>,
+  jobs: Pick<ServiceContext["jobs"], "schedule">,
   integrationId: IntegrationId,
   degraded = false,
 ): Promise<void> {
   const cron = degraded ? DEGRADED_POLL_CRON : POLL_CRON;
-  await jobs.schedule('sync.poll', cron, { integrationId }, { key: integrationId });
+  await jobs.schedule("sync.poll", cron, { integrationId }, { key: integrationId });
 }
 
 export function integrationService(ctx: ServiceContext) {
@@ -203,14 +203,14 @@ export function integrationService(ctx: ServiceContext) {
 
   async function authorizeIntegration(actor: Actor, integrationId: IntegrationId) {
     const [row] = await db.select().from(integrations).where(eq(integrations.id, integrationId));
-    if (!row) throw new NotFoundError('Integration not found.');
-    await authorize(db, actor, row.projectId, 'integration.manage');
+    if (!row) throw new NotFoundError("Integration not found.");
+    await authorize(db, actor, row.projectId, "integration.manage");
     return row;
   }
 
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<IntegrationView[]> {
-      await authorize(db, actor, projectId, 'integration.manage');
+      await authorize(db, actor, projectId, "integration.manage");
       const rows = await db
         .select(columns)
         .from(integrations)
@@ -225,7 +225,7 @@ export function integrationService(ctx: ServiceContext) {
         .select(columns)
         .from(integrations)
         .where(eq(integrations.id, integrationId));
-      if (!row) throw new NotFoundError('Integration not found.');
+      if (!row) throw new NotFoundError("Integration not found.");
       return toView(row);
     },
 
@@ -244,8 +244,8 @@ export function integrationService(ctx: ServiceContext) {
       projectId: ProjectId | null,
       input: z.input<typeof CheckGitLabInput>,
     ): Promise<GitLabAccount> {
-      if (projectId) await authorize(db, actor, projectId, 'integration.manage');
-      else requireAdmin(actor, 'set up Tail');
+      if (projectId) await authorize(db, actor, projectId, "integration.manage");
+      else requireAdmin(actor, "set up Tail");
       const data = parseInput(CheckGitLabInput, input);
       const baseUrl = data.baseUrl ?? DEFAULT_BASE_URLS.gitlab;
       try {
@@ -269,15 +269,15 @@ export function integrationService(ctx: ServiceContext) {
         const result = await provider.ensureWebhook({
           connection: connectionFor(secrets, row),
           url: provider.webhookUrl({ origin: ctx.config.origin, integrationId }),
-          secret: row.webhookSecretCiphertext ? secrets.open(row.webhookSecretCiphertext) : '',
+          secret: row.webhookSecretCiphertext ? secrets.open(row.webhookSecretCiphertext) : "",
         });
         return { result };
       } catch (error) {
         if (!(error instanceof ProviderError)) throw error;
         return {
           failed:
-            error.kind === 'auth' || error.kind === 'forbidden'
-              ? 'The token may not manage webhooks, which needs the Maintainer role.'
+            error.kind === "auth" || error.kind === "forbidden"
+              ? "The token may not manage webhooks, which needs the Maintainer role."
               : error.message,
         };
       }
@@ -288,9 +288,9 @@ export function integrationService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof CreateIntegrationInput>,
     ): Promise<{ integration: IntegrationView; webhookSecret: string }> {
-      await authorize(db, actor, projectId, 'integration.manage');
+      await authorize(db, actor, projectId, "integration.manage");
       const data = parseInput(CreateIntegrationInput, input);
-      const webhookSecret = randomToken('', 32);
+      const webhookSecret = randomToken("", 32);
       try {
         const integration = await db.transaction(async (tx) => {
           const [row] = await tx
@@ -304,11 +304,11 @@ export function integrationService(ctx: ServiceContext) {
               webhookSecretCiphertext: secrets.seal(webhookSecret),
               pushNewIssues: data.pushNewIssues,
               importScope: data.importScope,
-              importSince: data.importScope === 'since' ? (data.importSince ?? null) : null,
+              importSince: data.importScope === "since" ? (data.importSince ?? null) : null,
             })
             .returning(columns);
-          if (!row) throw new Error('Inserting the integration returned no row.');
-          await jobs.enqueue('sync.poll', { integrationId: row.id }, { tx });
+          if (!row) throw new Error("Inserting the integration returned no row.");
+          await jobs.enqueue("sync.poll", { integrationId: row.id }, { tx });
           return row;
         });
         await schedulePoll(jobs, integration.id);
@@ -330,27 +330,27 @@ export function integrationService(ctx: ServiceContext) {
     ): Promise<IntegrationView> {
       const current = await authorizeIntegration(actor, integrationId);
       const data = parseInput(UpdateIntegrationInput, input);
-      if (data.token !== undefined && current.provider !== 'gitlab') {
+      if (data.token !== undefined && current.provider !== "gitlab") {
         throw new InvalidInputError(
-          'GitHub repositories sync through the Tail GitHub App and have no token to replace.',
+          "GitHub repositories sync through the Tail GitHub App and have no token to replace.",
         );
       }
-      const restarts = data.token !== undefined && data.status !== 'paused';
-      const unpauses = data.status === 'active' && current.status === 'paused';
+      const restarts = data.token !== undefined && data.status !== "paused";
+      const unpauses = data.status === "active" && current.status === "paused";
       return db.transaction(async (tx) => {
         const [row] = await tx
           .update(integrations)
           .set({
             ...(data.token !== undefined && { tokenCiphertext: secrets.seal(data.token) }),
             ...(data.pushNewIssues !== undefined && { pushNewIssues: data.pushNewIssues }),
-            ...(data.status === 'paused' && { status: 'paused' as const }),
-            ...((restarts || unpauses) && { status: 'active' as const, lastError: null }),
+            ...(data.status === "paused" && { status: "paused" as const }),
+            ...((restarts || unpauses) && { status: "active" as const, lastError: null }),
             ...(data.token !== undefined && forgetRefusedDeletes),
           })
           .where(eq(integrations.id, integrationId))
           .returning(columns);
-        if (!row) throw new NotFoundError('Integration not found.');
-        if (restarts || unpauses) await jobs.enqueue('sync.poll', { integrationId }, { tx });
+        if (!row) throw new NotFoundError("Integration not found.");
+        if (restarts || unpauses) await jobs.enqueue("sync.poll", { integrationId }, { tx });
         return toView(row);
       });
     },
@@ -361,11 +361,11 @@ export function integrationService(ctx: ServiceContext) {
       return db.transaction(async (tx) => {
         const [row] = await tx
           .update(integrations)
-          .set({ status: 'active', lastError: null, ...forgetRefusedDeletes })
+          .set({ status: "active", lastError: null, ...forgetRefusedDeletes })
           .where(eq(integrations.id, integrationId))
           .returning(columns);
-        if (!row) throw new NotFoundError('Integration not found.');
-        await jobs.enqueue('sync.poll', { integrationId }, { tx });
+        if (!row) throw new NotFoundError("Integration not found.");
+        await jobs.enqueue("sync.poll", { integrationId }, { tx });
         return toView(row);
       });
     },
@@ -389,7 +389,7 @@ export function integrationService(ctx: ServiceContext) {
             .where(eq(integrations.id, integrationId));
         }
         await jobs.enqueue(
-          'sync.poll',
+          "sync.poll",
           { integrationId },
           { tx, singletonKey: `resync:${integrationId}` },
         );
@@ -400,7 +400,7 @@ export function integrationService(ctx: ServiceContext) {
       await authorizeIntegration(actor, integrationId);
       await db.transaction(async (tx) => {
         await tx.delete(integrations).where(eq(integrations.id, integrationId));
-        await jobs.unschedule('sync.poll', integrationId, { tx });
+        await jobs.unschedule("sync.poll", integrationId, { tx });
       });
     },
   };

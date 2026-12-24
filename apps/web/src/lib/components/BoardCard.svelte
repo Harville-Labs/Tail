@@ -1,12 +1,12 @@
 <script lang="ts">
-import MoreHorizontal from '@lucide/svelte/icons/ellipsis';
-import { DropdownMenu } from '@sivir-ui/svelte';
-import type { IssuePriority, ProjectStatus, StatusCategory } from '@tail/domain';
-import { MENU_SCROLL } from '#lib/menu-class.ts';
-import HierarchyBadges from './HierarchyBadges.svelte';
-import IssuePlanning from './IssuePlanning.svelte';
-import LabelChips from './LabelChips.svelte';
-import PriorityIcon from './PriorityIcon.svelte';
+import MoreHorizontal from "@lucide/svelte/icons/ellipsis";
+import { DropdownMenu } from "@sivir-ui/svelte";
+import type { IssuePriority, ProjectStatus, StatusCategory } from "@tail/domain";
+import { MENU_SCROLL } from "#lib/menu-class.ts";
+import HierarchyBadges from "./HierarchyBadges.svelte";
+import IssuePlanning from "./IssuePlanning.svelte";
+import LabelChips from "./LabelChips.svelte";
+import PriorityIcon from "./PriorityIcon.svelte";
 
 let {
   issue,
@@ -67,14 +67,16 @@ let {
     <span>{issue.key}</span>
     <HierarchyBadges {issue} />
     {#if issue.assignee}
-      <span class="ml-auto truncate" title="Assigned to {issue.assignee.name}">{issue.assignee.name}</span>
+      <span class="ml-auto truncate" title="Assigned to {issue.assignee.name}">
+        {issue.assignee.name}
+      </span>
     {/if}
   </div>
   <a
     {href}
     data-card={issue.id}
     {onkeydown}
-    aria-keyshortcuts={movable ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
+    aria-keyshortcuts={movable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
     class="block rounded-sm pr-6 leading-snug [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
   >
     {issue.title}
@@ -90,7 +92,12 @@ let {
   {#if movable}
     <div class="absolute top-1.5 right-1.5 z-10">
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger variant="ghost" size="icon" aria-label="Move {issue.key}" class="size-7">
+        <DropdownMenu.Trigger
+          variant="ghost"
+          size="icon"
+          aria-label="Move {issue.key}"
+          class="size-7"
+        >
           <MoreHorizontal size={14} aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Content class={MENU_SCROLL}>
@@ -103,7 +110,9 @@ let {
             }}
           >
             {#each statuses as status (status.id)}
-              <DropdownMenu.RadioItem class="justify-start" value={status.id}>{status.name}</DropdownMenu.RadioItem>
+              <DropdownMenu.RadioItem class="justify-start" value={status.id}>
+                {status.name}
+              </DropdownMenu.RadioItem>
             {/each}
           </DropdownMenu.RadioGroup>
           {#if cycles.length && oncycle}
@@ -112,14 +121,18 @@ let {
               <DropdownMenu.SubTrigger>Move to cycle</DropdownMenu.SubTrigger>
               <DropdownMenu.SubContent class={MENU_SCROLL}>
                 <DropdownMenu.RadioGroup
-                  value={issue.cycle?.id ?? ''}
+                  value={issue.cycle?.id ?? ""}
                   onValueChange={(v) => {
-                    if (v !== (issue.cycle?.id ?? '')) oncycle(v || null);
+                    if (v !== (issue.cycle?.id ?? "")) oncycle(v || null);
                   }}
                 >
-                  <DropdownMenu.RadioItem class="justify-start" value="">No cycle</DropdownMenu.RadioItem>
+                  <DropdownMenu.RadioItem class="justify-start" value="">
+                    No cycle
+                  </DropdownMenu.RadioItem>
                   {#each cycles as cycle (cycle.id)}
-                    <DropdownMenu.RadioItem class="justify-start" value={cycle.id}>{cycle.label}</DropdownMenu.RadioItem>
+                    <DropdownMenu.RadioItem class="justify-start" value={cycle.id}>
+                      {cycle.label}
+                    </DropdownMenu.RadioItem>
                   {/each}
                 </DropdownMenu.RadioGroup>
               </DropdownMenu.SubContent>

@@ -1,4 +1,3 @@
-# Builds the documentation site on every pull request. The Release workflow publishes it.
 name: Docs
 
 on:

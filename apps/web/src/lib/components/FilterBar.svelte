@@ -1,8 +1,8 @@
 <script lang="ts">
-import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
-import Search from '@lucide/svelte/icons/search';
-import X from '@lucide/svelte/icons/x';
-import { Button, DropdownMenu, Input } from '@sivir-ui/svelte';
+import ArrowDownUp from "@lucide/svelte/icons/arrow-down-up";
+import Search from "@lucide/svelte/icons/search";
+import X from "@lucide/svelte/icons/x";
+import { Button, DropdownMenu, Input } from "@sivir-ui/svelte";
 import {
   activeFilterCount,
   type CycleFilter,
@@ -18,13 +18,13 @@ import {
   type ProjectStatus,
   type Shape,
   type StatusId,
-} from '@tail/domain';
-import type { Snippet } from 'svelte';
-import { DUE_LABELS, SHAPE_OPTIONS, toggle } from '#lib/filters.ts';
-import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
-import { goto } from '$app/navigation';
-import { page } from '$app/state';
-import FilterMenu from './FilterMenu.svelte';
+} from "@tail/domain";
+import type { Snippet } from "svelte";
+import { DUE_LABELS, SHAPE_OPTIONS, toggle } from "#lib/filters.ts";
+import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from "#lib/issues.ts";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
+import FilterMenu from "./FilterMenu.svelte";
 
 let {
   filters,
@@ -71,30 +71,30 @@ function search(value: string) {
 }
 
 const assigneeOptions = $derived([
-  { value: 'none', label: 'Unassigned' },
+  { value: "none", label: "Unassigned" },
   ...members.map((m) => ({ value: m.userId, label: m.name })),
 ]);
 const labelOptions = $derived(labels.map((l) => ({ value: l.name, label: l.name })));
 const milestoneOptions = $derived([
-  { value: 'none', label: 'No milestone' },
+  { value: "none", label: "No milestone" },
   ...milestones.map((m) => ({ value: m.title, label: m.title })),
 ]);
 const cycleOptions = $derived([
-  { value: 'current', label: 'Current cycle' },
-  { value: 'none', label: 'No cycle' },
+  { value: "current", label: "Current cycle" },
+  { value: "none", label: "No cycle" },
   ...cycles.map((c) => ({ value: String(c.number), label: cycleLabel(c) })),
 ]);
 const cycleValue = (value: string): CycleFilter =>
-  value === 'current' || value === 'none' ? value : Number(value);
+  value === "current" || value === "none" ? value : Number(value);
 const dueOptions = Object.entries(DUE_LABELS).map(([value, label]) => ({ value, label }));
 const sorts: { value: IssueSort; label: string }[] = [
-  { value: 'number', label: 'Newest' },
-  { value: 'due', label: 'Due date' },
+  { value: "number", label: "Newest" },
+  { value: "due", label: "Due date" },
 ];
 const states: { value: IssueState; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'closed', label: 'Closed' },
-  { value: 'all', label: 'All' },
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+  { value: "all", label: "All" },
 ];
 const count = $derived(activeFilterCount(filters));
 </script>
@@ -111,8 +111,8 @@ const count = $derived(activeFilterCount(filters));
         value={query}
         oninput={(e) => search(e.currentTarget.value)}
         onkeydown={(e) => {
-          if (e.key === 'Enter') apply({ ...filters, q: e.currentTarget.value.trim() });
-          if (e.key === 'Escape') e.currentTarget.blur();
+          if (e.key === "Enter") apply({ ...filters, q: e.currentTarget.value.trim() });
+          if (e.key === "Escape") e.currentTarget.blur();
         }}
       >
         {#snippet leading()}<Search size={14} aria-hidden="true" />{/snippet}
@@ -137,7 +137,9 @@ const count = $derived(activeFilterCount(filters));
       </div>
     {/if}
   </div>
-  <div class="-mx-1 flex items-center gap-1 overflow-x-auto px-1 py-1 -my-1 [&>*]:shrink-0 md:flex-wrap md:overflow-visible">
+  <div
+    class="-mx-1 flex items-center gap-1 overflow-x-auto px-1 py-1 -my-1 [&>*]:shrink-0 md:flex-wrap md:overflow-visible"
+  >
     {#if showStatus}
       <FilterMenu
         label="Status"
@@ -150,7 +152,8 @@ const count = $derived(activeFilterCount(filters));
       label="Priority"
       options={PRIORITY_OPTIONS}
       selected={filters.priority}
-      onchange={(v) => apply({ ...filters, priority: toggle(filters.priority, v as IssuePriority) })}
+      onchange={(v) =>
+        apply({ ...filters, priority: toggle(filters.priority, v as IssuePriority) })}
     />
     <FilterMenu
       label="Type"
@@ -193,11 +196,14 @@ const count = $derived(activeFilterCount(filters));
         label="Due"
         options={dueOptions}
         selected={filters.due ? [filters.due] : []}
-        onchange={(v) =>
-          apply({ ...filters, due: filters.due === v ? null : (v as DueFilter) })}
+        onchange={(v) => apply({ ...filters, due: filters.due === v ? null : (v as DueFilter) })}
       />
       <DropdownMenu.Root>
-        <DropdownMenu.Trigger variant={filters.sort === 'number' ? 'ghost' : 'secondary'} size="sm" class="gap-1">
+        <DropdownMenu.Trigger
+          variant={filters.sort === "number" ? "ghost" : "secondary"}
+          size="sm"
+          class="gap-1"
+        >
           <ArrowDownUp size={14} aria-hidden="true" />
           {sorts.find((s) => s.value === filters.sort)?.label}
         </DropdownMenu.Trigger>
@@ -205,7 +211,7 @@ const count = $derived(activeFilterCount(filters));
           <DropdownMenu.Label>Sort by</DropdownMenu.Label>
           <DropdownMenu.RadioGroup
             value={filters.sort}
-            onValueChange={(v) => apply({ ...filters, sort: v === 'due' ? 'due' : 'number' })}
+            onValueChange={(v) => apply({ ...filters, sort: v === "due" ? "due" : "number" })}
           >
             {#each sorts as sort (sort.value)}
               <DropdownMenu.RadioItem value={sort.value}>{sort.label}</DropdownMenu.RadioItem>
@@ -228,7 +234,7 @@ const count = $derived(activeFilterCount(filters));
         onclick={() => apply({ ...EMPTY_FILTERS, state: filters.state, sort: filters.sort })}
       >
         <X size={14} aria-hidden="true" />
-        Clear {count === 1 ? 'filter' : `${count} filters`}
+        Clear {count === 1 ? "filter" : `${count} filters`}
       </Button>
     {/if}
   </div>

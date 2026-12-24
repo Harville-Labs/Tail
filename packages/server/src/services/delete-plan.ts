@@ -1,8 +1,8 @@
-import type { IssueId, ProjectId } from '@tail/domain';
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
-import { externalLinks, integrations, issues, projects } from '../db/schema/index.ts';
-import type { ProviderKind } from '../providers/types.ts';
+import type { IssueId, ProjectId } from "@tail/domain";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
+import { externalLinks, integrations, issues, projects } from "../db/schema/index.ts";
+import type { ProviderKind } from "../providers/types.ts";
 
 /**
  * What deleting a Tail issue does to one synced copy: `delete` deletes it, or closes it as not
@@ -16,7 +16,7 @@ export type DeletePlanCopy = {
   repo: string;
   externalNumber: number | null;
   externalUrl: string;
-  outcome: 'delete' | 'close';
+  outcome: "delete" | "close";
   waits: boolean;
 };
 
@@ -35,7 +35,7 @@ export async function planDeletes(
   const where = and(
     eq(issues.projectId, projectId),
     inArray(issues.id, [...issueIds]),
-    eq(externalLinks.kind, 'issue'),
+    eq(externalLinks.kind, "issue"),
   );
   const rows = await db
     .select({
@@ -68,8 +68,8 @@ export async function planDeletes(
       repo: row.repo,
       externalNumber: row.externalNumber,
       externalUrl: row.externalUrl,
-      outcome: row.unsupported.includes('issue.delete') ? 'close' : 'delete',
-      waits: row.status !== 'active',
+      outcome: row.unsupported.includes("issue.delete") ? "close" : "delete",
+      waits: row.status !== "active",
     })),
   };
 }

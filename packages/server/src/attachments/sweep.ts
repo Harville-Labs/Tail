@@ -1,8 +1,8 @@
-import { inArray } from 'drizzle-orm';
-import type { BlobEntry, BlobStore } from '../blobs/index.ts';
-import { isKey } from '../blobs/types.ts';
-import type { Executor } from '../db/client.ts';
-import { attachments } from '../db/schema/index.ts';
+import { inArray } from "drizzle-orm";
+import type { BlobEntry, BlobStore } from "../blobs/index.ts";
+import { isKey } from "../blobs/types.ts";
+import type { Executor } from "../db/client.ts";
+import { attachments } from "../db/schema/index.ts";
 
 const PAGE = 200;
 
@@ -36,7 +36,7 @@ export async function sweepOrphanBlobs(
       return removed;
     } else {
       wrapped = true;
-      after = '';
+      after = "";
     }
   }
   return removed;
@@ -53,12 +53,10 @@ async function deleteOrphans(
   const named = await db
     .select({ storageKey: attachments.storageKey })
     .from(attachments)
-    .where(
-      inArray(
-        attachments.storageKey,
-        old.map((entry) => entry.key),
-      ),
-    );
+    .where(inArray(
+      attachments.storageKey,
+      old.map((entry) => entry.key),
+    ));
   const kept = new Set(named.map((row) => row.storageKey));
   const orphans = old.filter((entry) => !kept.has(entry.key));
   for (const entry of orphans) await blobs.delete(entry.key);

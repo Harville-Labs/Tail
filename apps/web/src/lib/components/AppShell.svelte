@@ -1,21 +1,21 @@
 <script lang="ts">
-import CircleUser from '@lucide/svelte/icons/circle-user';
-import FolderKanban from '@lucide/svelte/icons/folder-kanban';
-import Inbox from '@lucide/svelte/icons/inbox';
-import Plus from '@lucide/svelte/icons/plus';
-import Search from '@lucide/svelte/icons/search';
-import { Sidebar, Tooltip } from '@sivir-ui/svelte';
-import type { ProjectRole } from '@tail/domain';
-import { type Snippet, tick } from 'svelte';
-import { allowed } from '#lib/access.ts';
-import { pageWidth } from '#lib/page-width.ts';
-import { matchShortcut, type ShortcutAction } from '#lib/shortcuts.ts';
-import { goto } from '$app/navigation';
-import { page } from '$app/state';
-import NewIssueDialog from './NewIssueDialog.svelte';
-import ProjectAvatar from './ProjectAvatar.svelte';
-import ShortcutsDialog from './ShortcutsDialog.svelte';
-import UserMenu from './UserMenu.svelte';
+import CircleUser from "@lucide/svelte/icons/circle-user";
+import FolderKanban from "@lucide/svelte/icons/folder-kanban";
+import Inbox from "@lucide/svelte/icons/inbox";
+import Plus from "@lucide/svelte/icons/plus";
+import Search from "@lucide/svelte/icons/search";
+import { Sidebar, Tooltip } from "@sivir-ui/svelte";
+import type { ProjectRole } from "@tail/domain";
+import { type Snippet, tick } from "svelte";
+import { allowed } from "#lib/access.ts";
+import { pageWidth } from "#lib/page-width.ts";
+import { matchShortcut, type ShortcutAction } from "#lib/shortcuts.ts";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
+import NewIssueDialog from "./NewIssueDialog.svelte";
+import ProjectAvatar from "./ProjectAvatar.svelte";
+import ShortcutsDialog from "./ShortcutsDialog.svelte";
+import UserMenu from "./UserMenu.svelte";
 
 type Project = { key: string; name: string; role: ProjectRole | null };
 
@@ -32,31 +32,31 @@ let {
 } = $props();
 
 const ACTIVE_ITEM =
-  'data-[active]:bg-accent-tint data-[active]:text-primary data-[active]:[&>svg]:text-primary';
+  "data-[active]:bg-accent-tint data-[active]:text-primary data-[active]:[&>svg]:text-primary";
 
 let helpOpen = $state(false);
 let newIssueOpen = $state(false);
 let pending: string | null = null;
 
 const currentKey = $derived(page.params.key ?? null);
-const creatable = $derived(projects.filter((p) => allowed(p.role, 'issue.create')));
+const creatable = $derived(projects.filter((p) => allowed(p.role, "issue.create")));
 const path = $derived(page.url.pathname);
 const newIssueBlocked = $derived(
   creatable.length > 0
     ? null
     : projects.length === 0
-      ? 'Create or join a project to file issues'
-      : 'Your role in your projects can’t create issues',
+    ? "Create or join a project to file issues"
+    : "Your role in your projects can’t create issues",
 );
-const searchBlocked = $derived(projects.length === 0 ? 'Create or join a project to search' : null);
+const searchBlocked = $derived(projects.length === 0 ? "Create or join a project to search" : null);
 
 async function focusSearch() {
-  let field = document.querySelector<HTMLInputElement>('[data-search]');
+  let field = document.querySelector<HTMLInputElement>("[data-search]");
   const key = currentKey ?? projects[0]?.key;
   if (!field && key) {
     await goto(`/projects/${key}`);
     await tick();
-    field = document.querySelector<HTMLInputElement>('[data-search]');
+    field = document.querySelector<HTMLInputElement>("[data-search]");
   }
   field?.focus();
   field?.select();
@@ -65,28 +65,28 @@ async function focusSearch() {
 function run(action: ShortcutAction) {
   const key = currentKey;
   switch (action) {
-    case 'new-issue':
+    case "new-issue":
       if (creatable.length) newIssueOpen = true;
       return;
-    case 'search':
+    case "search":
       void focusSearch();
       return;
-    case 'help':
+    case "help":
       helpOpen = true;
       return;
-    case 'inbox':
-      void goto('/inbox');
+    case "inbox":
+      void goto("/inbox");
       return;
-    case 'my-issues':
-      void goto('/my-issues');
+    case "my-issues":
+      void goto("/my-issues");
       return;
-    case 'list':
+    case "list":
       if (key) void goto(`/projects/${key}`);
       return;
-    case 'board':
+    case "board":
       if (key) void goto(`/projects/${key}/board`);
       return;
-    case 'triage':
+    case "triage":
       if (key) void goto(`/projects/${key}/triage`);
       return;
   }
@@ -118,8 +118,8 @@ function onkeydown(event: KeyboardEvent) {
           <Sidebar.Item>
             <Sidebar.ItemButton
               href="/inbox"
-              active={path === '/inbox'}
-              aria-current={path === '/inbox' ? 'page' : undefined}
+              active={path === "/inbox"}
+              aria-current={path === "/inbox" ? "page" : undefined}
               class={ACTIVE_ITEM}
             >
               <Inbox size={16} aria-hidden="true" />
@@ -127,25 +127,22 @@ function onkeydown(event: KeyboardEvent) {
             </Sidebar.ItemButton>
             {#if unread > 0}
               <Sidebar.ItemBadge data-unread class="font-semibold text-primary">
-                {unread > 99 ? '99+' : unread}<span class="sr-only"> unread</span>
+                {unread > 99 ? "99+" : unread}<span class="sr-only"> unread</span>
               </Sidebar.ItemBadge>
             {/if}
           </Sidebar.Item>
           <Sidebar.Item>
             <Sidebar.ItemButton
               href="/my-issues"
-              active={path.startsWith('/my-issues')}
-              aria-current={path.startsWith('/my-issues') ? 'page' : undefined}
+              active={path.startsWith("/my-issues")}
+              aria-current={path.startsWith("/my-issues") ? "page" : undefined}
               class={ACTIVE_ITEM}
             >
               <CircleUser size={16} aria-hidden="true" />
               <Sidebar.ItemLabel>My issues</Sidebar.ItemLabel>
             </Sidebar.ItemButton>
           </Sidebar.Item>
-          {#each [
-            { action: 'new-issue' as const, label: 'New issue', key: 'C', icon: Plus, blocked: newIssueBlocked },
-            { action: 'search' as const, label: 'Search', key: '/', icon: Search, blocked: searchBlocked },
-          ] as item (item.action)}
+          {#each [{ action: "new-issue" as const, label: "New issue", key: "C", icon: Plus, blocked: newIssueBlocked }, { action: "search" as const, label: "Search", key: "/", icon: Search, blocked: searchBlocked }] as item (item.action)}
             <Sidebar.Item>
               {#if item.blocked}
                 <Tooltip.Root placement="right">
@@ -181,7 +178,7 @@ function onkeydown(event: KeyboardEvent) {
                 <Sidebar.ItemButton
                   href="/projects/{project.key}"
                   active={project.key === currentKey}
-                  aria-current={project.key === currentKey ? 'page' : undefined}
+                  aria-current={project.key === currentKey ? "page" : undefined}
                   class={ACTIVE_ITEM}
                 >
                   <ProjectAvatar name={project.name} />
@@ -190,7 +187,11 @@ function onkeydown(event: KeyboardEvent) {
               </Sidebar.Item>
             {/each}
             <Sidebar.Item>
-              <Sidebar.ItemButton href="/projects" active={path === '/projects'} class={ACTIVE_ITEM}>
+              <Sidebar.ItemButton
+                href="/projects"
+                active={path === "/projects"}
+                class={ACTIVE_ITEM}
+              >
                 <FolderKanban size={16} aria-hidden="true" />
                 <Sidebar.ItemLabel>All projects</Sidebar.ItemLabel>
               </Sidebar.ItemButton>
@@ -211,7 +212,11 @@ function onkeydown(event: KeyboardEvent) {
     <div
       id="main"
       tabindex="-1"
-      class="mx-auto w-full min-w-0 px-4 py-6 outline-none md:px-8 md:py-8 {pageWidth(page.route.id) === 'full' ? 'max-w-none' : 'max-w-6xl'}"
+      class="mx-auto w-full min-w-0 px-4 py-6 outline-none md:px-8 md:py-8 {pageWidth(
+        page.route.id,
+      ) === 'full'
+        ? 'max-w-none'
+        : 'max-w-6xl'}"
     >
       {@render children()}
     </div>

@@ -3,9 +3,9 @@ import {
   assigneeFromRemote,
   normalizeLogins,
   type UserId,
-} from '@tail/domain';
-import { linkedLogin, linkedMembers } from '../services/account-link-queries.ts';
-import type { SyncEnv } from './context.ts';
+} from "@tail/domain";
+import { linkedLogin, linkedMembers } from "../services/account-link-queries.ts";
+import type { SyncEnv } from "./context.ts";
 
 /**
  * The Tail assignee's login on this integration's provider: the account they linked there, when

@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { DueDate, MilestoneState } from './planning.ts';
-import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from './sync.ts';
+import { z } from "zod";
+import { DueDate, MilestoneState } from "./planning.ts";
+import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from "./sync.ts";
 
 /**
  * The fields of a milestone sync keeps equal on both sides. Each repository has its own copy of

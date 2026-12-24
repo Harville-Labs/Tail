@@ -1,8 +1,8 @@
 <script lang="ts">
-import ChevronRight from '@lucide/svelte/icons/chevron-right';
-import { REPORT_TITLES } from '@tail/domain';
-import { REPORT_DESCRIPTIONS } from '#lib/reports.ts';
-import type { PageData } from './$types';
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import { REPORT_TITLES } from "@tail/domain";
+import { REPORT_DESCRIPTIONS } from "#lib/reports.ts";
+import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 const base = $derived(`/projects/${data.project.key}/reports`);
@@ -19,7 +19,11 @@ const base = $derived(`/projects/${data.project.key}/reports`);
       >
         <span class="flex items-center gap-2 font-medium">
           <span class="flex-1">{REPORT_TITLES[report.name]}</span>
-          <ChevronRight size={16} class="text-foreground-muted transition-transform duration-[var(--motion-duration-hover)] group-hover:translate-x-0.5" aria-hidden="true" />
+          <ChevronRight
+            size={16}
+            class="text-foreground-muted transition-transform duration-[var(--motion-duration-hover)] group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </span>
         <span class="text-sm text-foreground-muted">{REPORT_DESCRIPTIONS[report.name]}</span>
         <span class="text-sm">{report.summary ?? report.problem}</span>

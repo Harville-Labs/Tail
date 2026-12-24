@@ -10,7 +10,8 @@ import {
   type RemoteFields,
   type SyncedFields,
   type SyncedRelations,
-} from '@tail/domain';
+} from "@tail/domain";
+import { z } from "zod";
 import {
   type ExternalIssue,
   type ExternalPullRequest,
@@ -19,37 +20,43 @@ import {
   ProviderError,
   type RelationSupport,
   type WebhookStatus,
-} from '../providers/types.ts';
-import { fakeComments } from './fake-comments.ts';
-import { fakeLabels } from './fake-labels.ts';
-import { fakeMilestones } from './fake-milestones.ts';
-import { fakePeople } from './fake-people.ts';
+} from "../providers/types.ts";
+import { fakeComments } from "./fake-comments.ts";
+import { fakeLabels } from "./fake-labels.ts";
+import { fakeMilestones } from "./fake-milestones.ts";
+import { fakePeople } from "./fake-people.ts";
 
-export { fakeRepositories } from './fake-repositories.ts';
+export { fakeRepositories } from "./fake-repositories.ts";
 
-type PullRequestInput = Partial<Omit<ExternalPullRequest, 'externalId' | 'number' | 'url'>>;
+type PullRequestInput = Partial<Omit<ExternalPullRequest, "externalId" | "number" | "url">>;
 
 /** Who opens issues on the fake provider, and the token's own account that Tail pushes as. */
 export const FAKE_AUTHOR: ExternalAuthor = {
-  name: 'octocat',
-  url: 'https://github.example/octocat',
+  name: "octocat",
+  url: "https://github.example/octocat",
 };
-const FAKE_BOT: ExternalAuthor = { name: 'tail-bot', url: 'https://github.example/tail-bot' };
+const FAKE_BOT: ExternalAuthor = { name: "tail-bot", url: "https://github.example/tail-bot" };
+
+const FakeWebhook = z.union([
+  z.object({ event: z.enum(["labels", "milestones"]) }),
+  z.object({ pull_request: z.string() }),
+  z.object({ issue: z.string(), comment: z.string().optional() }),
+]);
 
 type Write =
-  | 'createIssue'
-  | 'updateIssue'
-  | 'updateRelations'
-  | 'createComment'
-  | 'updateComment'
-  | 'deleteComment'
-  | 'deleteIssue'
-  | 'createMilestone'
-  | 'updateMilestone'
-  | 'deleteMilestone'
-  | 'createLabel'
-  | 'updateLabel'
-  | 'deleteLabel';
+  | "createIssue"
+  | "updateIssue"
+  | "updateRelations"
+  | "createComment"
+  | "updateComment"
+  | "deleteComment"
+  | "deleteIssue"
+  | "createMilestone"
+  | "updateMilestone"
+  | "deleteMilestone"
+  | "createLabel"
+  | "updateLabel"
+  | "deleteLabel";
 
 const EMPTY_PLANNING = {
   closeReason: null,
@@ -61,7 +68,7 @@ const EMPTY_PLANNING = {
 };
 
 /** GitHub's relations: sub-issues under the same owner, and blockers. */
-export const GITHUB_LIKE: RelationSupport = { parent: 'owner', blockedBy: 'instance' };
+export const GITHUB_LIKE: RelationSupport = { parent: "owner", blockedBy: "instance" };
 
 /**
  * An in-memory provider for sync tests. The webhook secret is sent as the signature. Listings
@@ -86,7 +93,7 @@ export function fakeProvider(
   const pageSize = options.pageSize ?? 100;
   const carries = new Set(options.carries ?? OPTIONAL_SYNCED_FIELDS);
   const ignores = new Set(options.ignores ?? []);
-  const repo = options.repo ?? 'acme/app';
+  const repo = options.repo ?? "acme/app";
   const web = `https://github.example/${repo}`;
   const support = options.relations ?? { parent: null, blockedBy: null };
   const relations = new Map<string, SyncedRelations>();
@@ -97,7 +104,7 @@ export function fakeProvider(
   const writes: { kind: Write; externalId: string }[] = [];
   let pullRequestsForbidden: ProviderError | null = null;
   let repositoryGone = false;
-  let webhookStatus: WebhookStatus = { state: 'unknown' };
+  let webhookStatus: WebhookStatus = { state: "unknown" };
   let nextNumber = 1;
   let failWith: ProviderError | null = null;
   let goneFails: ProviderError | null = null;
@@ -117,7 +124,7 @@ export function fakeProvider(
       labels: normalizeLabels(fields.labels),
       assignees: normalizeLogins(fields.assignees ?? []),
     };
-    if (out.state === 'open') out.closeReason = null;
+    if (out.state === "open") out.closeReason = null;
     for (const field of OPTIONAL_SYNCED_FIELDS) {
       if (!carries.has(field) || dropped.has(field)) delete out[field];
     }
@@ -139,7 +146,7 @@ export function fakeProvider(
       url: `${web}/issues/${number}`,
       fields: carried(fields),
       milestoneId: planning.titled(fields.milestone)?.externalId ?? null,
-      stateReason: fields.state === 'closed' ? (fields.closeReason ?? 'completed') : null,
+      stateReason: fields.state === "closed" ? (fields.closeReason ?? "completed") : null,
       updatedAt,
       tailId,
       copies: [...copies],
@@ -176,7 +183,7 @@ export function fakeProvider(
 
   function check() {
     if (failWith) throw failWith;
-    if (repositoryGone) throw new ProviderError('not_found', 'The fake repository is gone.');
+    if (repositoryGone) throw new ProviderError("not_found", "The fake repository is gone.");
   }
 
   const record = (kind: string, externalId: string) =>
@@ -216,7 +223,7 @@ export function fakeProvider(
 
   function requireIssue(externalId: string) {
     if (!issues.has(externalId))
-      throw new ProviderError('not_found', `No fake issue ${externalId}.`);
+      throw new ProviderError("not_found", `No fake issue ${externalId}.`);
   }
 
   const commentParts = fakeComments({
@@ -241,21 +248,16 @@ export function fakeProvider(
     a.updatedAt.getTime() - b.updatedAt.getTime() || a.number - b.number;
 
   const provider: IssueProvider = {
-    kind: 'github',
-    closingSyntax: { keywords: ['closes', 'fixes'], case: 'any', lists: false },
-    verifyWebhook: ({ request, secret }) => request.headers.get('x-signature') === secret,
+    kind: "github",
+    closingSyntax: { keywords: ["closes", "fixes"], case: "any", lists: false },
+    verifyWebhook: ({ request, secret }) => request.headers.get("x-signature") === secret,
     parseWebhook: ({ request }) => {
-      const body = JSON.parse(request.rawBody) as {
-        issue: string;
-        comment?: string;
-        pull_request?: string;
-        event?: 'labels' | 'milestones';
-      };
-      if (body.event) return { kind: body.event };
-      if (body.pull_request) return { kind: 'pull_request', externalId: body.pull_request };
+      const body = FakeWebhook.parse(JSON.parse(request.rawBody));
+      if ("event" in body) return { kind: body.event };
+      if ("pull_request" in body) return { kind: "pull_request", externalId: body.pull_request };
       return body.comment
-        ? { kind: 'comment', issueExternalId: body.issue, externalId: body.comment }
-        : { kind: 'issue', externalId: body.issue };
+        ? { kind: "comment", issueExternalId: body.issue, externalId: body.comment }
+        : { kind: "issue", externalId: body.issue };
     },
     async getIssue({ externalId }) {
       if (failWith) throw failWith;
@@ -265,7 +267,7 @@ export function fakeProvider(
       check();
       const matching = [...issues.values()]
         .filter((issue) => !since || issue.updatedAt >= since)
-        .filter((issue) => !openOnly || issue.fields.state === 'open')
+        .filter((issue) => !openOnly || issue.fields.state === "open")
         .sort(byUpdate);
       const rows = matching.slice((page - 1) * pageSize, page * pageSize);
       return {
@@ -282,24 +284,24 @@ export function fakeProvider(
       check();
       if (goneFails) throw goneFails;
       if (issues.has(externalId)) return null;
-      return gone.get(externalId) ?? { kind: 'deleted' };
+      return gone.get(externalId) ?? { kind: "deleted" };
     },
     async deleteIssue({ externalId }) {
       check();
-      if (refusesDeletes) return 'refused';
+      if (refusesDeletes) return "refused";
       if (issues.has(externalId)) {
-        take(externalId, { kind: 'deleted' });
-        writes.push({ kind: 'deleteIssue', externalId });
+        take(externalId, { kind: "deleted" });
+        writes.push({ kind: "deleteIssue", externalId });
       }
-      return 'deleted';
+      return "deleted";
     },
     async checkRepository() {
       if (repositoryGone) {
-        throw new ProviderError('repository_not_found', 'The fake repository was deleted.');
+        throw new ProviderError("repository_not_found", "The fake repository was deleted.");
       }
     },
     webhookUrl: ({ origin, integrationId }) => `${origin}/webhooks/gitlab/${integrationId}`,
-    ensureWebhook: async () => 'managed',
+    ensureWebhook: async () => "managed",
     async getWebhookStatus() {
       check();
       return webhookStatus;
@@ -317,7 +319,7 @@ export function fakeProvider(
         FAKE_BOT,
         copies,
       );
-      writes.push({ kind: 'createIssue', externalId: issue.externalId });
+      writes.push({ kind: "createIssue", externalId: issue.externalId });
       return { ...issue, fields: carried(issue.fields, ignores) };
     },
     async updateIssue({ externalId, patch, copies, milestoneId, duplicateOf }) {
@@ -325,7 +327,7 @@ export function fakeProvider(
       requireIssue(externalId);
       if (patch.milestone !== undefined) planning.assert(patch.milestone, milestoneId ?? null);
       const current = issues.get(externalId) as ExternalIssue;
-      writes.push({ kind: 'updateIssue', externalId });
+      writes.push({ kind: "updateIssue", externalId });
       if (duplicateOf) duplicates.set(externalId, duplicateOf);
       const body = patch.body !== undefined;
       const accepted = Object.fromEntries(
@@ -353,9 +355,9 @@ export function fakeProvider(
     async updateRelations({ externalId, patch }) {
       check();
       requireIssue(externalId);
-      writes.push({ kind: 'updateRelations', externalId });
+      writes.push({ kind: "updateRelations", externalId });
       if (patch.blockedBy && options.refuseBlocking) {
-        throw new ProviderError('unsupported', 'Blocking links need GitLab Premium or Ultimate.');
+        throw new ProviderError("unsupported", "Blocking links need GitLab Premium or Ultimate.");
       }
       const current = relations.get(externalId) ?? { parent: null, blockedBy: [] };
       const blockedBy = patch.blockedBy
@@ -394,7 +396,7 @@ export function fakeProvider(
     writes,
     /** An issue someone opened on the provider. */
     open(fields: Partial<SyncedFields> & { title: string }, updatedAt?: Date) {
-      const full = { body: '', state: 'open' as const, labels: [], milestone: null, ...fields };
+      const full = { body: "", state: "open" as const, labels: [], milestone: null, ...fields };
       return store(nextNumber++, full, tick(updatedAt), null, FAKE_AUTHOR);
     },
     /** An edit someone made on the provider. */
@@ -423,15 +425,15 @@ export function fakeProvider(
     duplicates,
     /** Someone deleted the issue. */
     remove(externalId: string) {
-      take(externalId, { kind: 'deleted' });
+      take(externalId, { kind: "deleted" });
     },
     /** Someone moved the issue to `repo`, where it is `externalId`, or to a repository not named. */
     transfer(externalId: string, to: { repo: string | null; externalId: string | null }) {
-      take(externalId, { kind: 'transferred', ...to });
+      take(externalId, { kind: "transferred", ...to });
     },
     /** The issue is still there but not synced, like a GitLab issue made confidential. */
     hide(externalId: string) {
-      take(externalId, { kind: 'hidden' });
+      take(externalId, { kind: "hidden" });
     },
     /** Answers `deleteIssue` and `deleteComment` with a refusal, like a GitLab Reporter token. */
     refuseDeletes(refuses = true) {
@@ -450,10 +452,10 @@ export function fakeProvider(
     pullRequest(number: number, fields: PullRequestInput = {}) {
       const current = pullRequests.get(String(number));
       const pr: ExternalPullRequest = {
-        title: 'A change',
-        body: '',
-        sourceBranch: 'main',
-        state: 'open',
+        title: "A change",
+        body: "",
+        sourceBranch: "main",
+        state: "open",
         issueUrlPrefix: `${web}/issues/`,
         ...current,
         updatedAt: tick(),

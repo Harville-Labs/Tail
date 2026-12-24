@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Combobox, Label } from '@sivir-ui/svelte';
-import { onMount } from 'svelte';
-import { MENU_SCROLL } from '#lib/menu-class.ts';
-import { type TimeZoneGroup, timeZoneGroups } from '#lib/time-zones.ts';
+import { Combobox, Label } from "@sivir-ui/svelte";
+import { onMount } from "svelte";
+import { MENU_SCROLL } from "#lib/menu-class.ts";
+import { type TimeZoneGroup, timeZoneGroups } from "#lib/time-zones.ts";
 
 let {
   label,
@@ -14,7 +14,7 @@ let {
 let groups = $state<TimeZoneGroup[]>([]);
 
 onMount(() => {
-  groups = timeZoneGroups(Intl.supportedValuesOf('timeZone'), new Date(), value);
+  groups = timeZoneGroups(Intl.supportedValuesOf("timeZone"), new Date(), value);
 });
 </script>
 

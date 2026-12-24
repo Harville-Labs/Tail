@@ -1,14 +1,14 @@
-import type { Actor } from '@tail/domain';
-import { githubApps } from '../db/schema/index.ts';
+import type { Actor } from "@tail/domain";
+import { githubApps } from "../db/schema/index.ts";
 import {
   accountRedirectUri,
   appSettingsUrl,
   MANIFEST_VERSION,
   missingEvents,
-} from '../providers/github-app-manifest.ts';
-import { ProviderError } from '../providers/types.ts';
-import { requireAdmin, requireWriteScope, type ServiceContext } from './context.ts';
-import { NotFoundError } from './errors.ts';
+} from "../providers/github-app-manifest.ts";
+import { ProviderError } from "../providers/types.ts";
+import { requireAdmin, requireWriteScope, type ServiceContext } from "./context.ts";
+import { NotFoundError } from "./errors.ts";
 
 /**
  * What an admin still has to change on GitHub, since GitHub has no API to update an existing
@@ -49,7 +49,7 @@ export function githubAppChecklistService(ctx: ServiceContext) {
 
     /** The update checklist for instance admins, read live from GitHub; null without an app. */
     async get(actor: Actor): Promise<GitHubAppChecklist | null> {
-      requireAdmin(actor, 'manage the GitHub App');
+      requireAdmin(actor, "manage the GitHub App");
       const [app] = await db.select().from(githubApps);
       if (!app) return null;
       const live = await github.app().catch((error: unknown) => {
@@ -74,19 +74,17 @@ export function githubAppChecklistService(ctx: ServiceContext) {
 
     /** Records the admin's word that the redirect URI is on the app now. */
     async confirmRedirectUri(actor: Actor): Promise<void> {
-      const admin = requireAdmin(actor, 'manage the GitHub App');
-      requireWriteScope(admin, 'manage the GitHub App');
+      const admin = requireAdmin(actor, "manage the GitHub App");
+      requireWriteScope(admin, "manage the GitHub App");
       const updated = await db
         .update(githubApps)
         .set({ callbackConfirmedAt: ctx.now?.() ?? new Date() })
         .returning({ id: githubApps.id });
       if (updated.length === 0) {
         throw new NotFoundError(
-          'This instance has no GitHub App. Create it under Admin → GitHub App.',
+          "This instance has no GitHub App. Create it under Admin → GitHub App.",
         );
       }
     },
   };
 }
-
-export type GitHubAppChecklistService = ReturnType<typeof githubAppChecklistService>;

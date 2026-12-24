@@ -1,7 +1,7 @@
 <script lang="ts">
-import IssueForm from './IssueForm.svelte';
-import LabelChip from './LabelChip.svelte';
-import MultiSelectField from './MultiSelectField.svelte';
+import IssueForm from "./IssueForm.svelte";
+import LabelChip from "./LabelChip.svelte";
+import MultiSelectField from "./MultiSelectField.svelte";
 
 type Label = { id: string; name: string; color: string };
 
@@ -18,9 +18,9 @@ $effect.pre(() => {
   chosen = selected.map((l) => l.id);
 });
 const options = $derived(labels.map((l) => ({ value: l.id, label: l.name, color: l.color })));
-let initial = '';
+let initial = "";
 
-const idsOf = (ids: readonly string[]) => [...ids].sort().join(',');
+const idsOf = (ids: readonly string[]) => [...ids].sort().join(",");
 
 function toggle(open: boolean) {
   if (open) {

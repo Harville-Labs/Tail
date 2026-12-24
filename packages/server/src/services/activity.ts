@@ -10,12 +10,12 @@ import {
   type NotificationEvent,
   type ProjectId,
   type SystemActor,
-} from '@tail/domain';
-import type { Transaction } from '../db/client.ts';
-import { issueEvents } from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { announceChange, announceRelated } from './live.ts';
-import { notifyChat } from './notifications.ts';
+} from "@tail/domain";
+import type { Transaction } from "../db/client.ts";
+import { issueEvents } from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { announceChange, announceRelated } from "./live.ts";
+import { notifyChat } from "./notifications.ts";
 
 export type IssueActivity = {
   projectId: ProjectId;
@@ -35,16 +35,16 @@ export type IssueActivity = {
  * a field the message shows, or nothing.
  */
 function chatNotice(activity: IssueActivity): { event?: NotificationEvent } | null {
-  if (activity.kind === 'issue.created') {
+  if (activity.kind === "issue.created") {
     return {
-      event: activity.payload.source === 'intake' ? 'issue.created_from_intake' : 'issue.created',
+      event: activity.payload.source === "intake" ? "issue.created_from_intake" : "issue.created",
     };
   }
   const { changes } = activity.payload;
-  if (activity.kind !== 'issue.updated' || typeof changes !== 'object' || changes === null) {
+  if (activity.kind !== "issue.updated" || typeof changes !== "object" || changes === null) {
     return null;
   }
-  if ('status' in changes) return { event: 'issue.status_changed' };
+  if ("status" in changes) return { event: "issue.status_changed" };
   return NOTIFIED_ISSUE_FIELDS.some((field) => field in changes) ? {} : null;
 }
 
@@ -55,7 +55,7 @@ function chatNotice(activity: IssueActivity): { event?: NotificationEvent } | nu
  */
 export async function recordActivity(
   tx: Transaction,
-  ctx: { jobs: Pick<Jobs, 'enqueue'> },
+  ctx: { jobs: Pick<Jobs, "enqueue"> },
   activity: IssueActivity,
 ): Promise<IssueEventId> {
   const actor = actorRef(activity.actor);
@@ -69,7 +69,7 @@ export async function recordActivity(
       bulkActionId: activity.bulkActionId ?? null,
     })
     .returning({ id: issueEvents.id });
-  if (!row) throw new Error('Inserting the issue event returned no row.');
+  if (!row) throw new Error("Inserting the issue event returned no row.");
   const bulk = activity.bulkActionId !== undefined;
   if (!bulk) {
     await announceChange(tx, activity.issueId);
@@ -78,7 +78,7 @@ export async function recordActivity(
   const chat = chatNotice(activity);
   if (chat) await notifyChat(tx, ctx.jobs, activity.projectId, activity.issueId, chat.event);
   if (!bulk && alertActivity({ kind: activity.kind, actor, payload: activity.payload }, null)) {
-    await ctx.jobs.enqueue('issue-event.fan-out', { eventId: row.id }, { tx });
+    await ctx.jobs.enqueue("issue-event.fan-out", { eventId: row.id }, { tx });
   }
   return row.id;
 }

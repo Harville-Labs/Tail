@@ -10,7 +10,7 @@ export function describeFailure(error: unknown): string {
     if (current instanceof Error) {
       const code = (current as Error & { code?: unknown }).code;
       parts.push(
-        `${current.name}: ${current.message}${typeof code === 'string' ? ` (${code})` : ''}`,
+        `${current.name}: ${current.message}${typeof code === "string" ? ` (${code})` : ""}`,
       );
       current = current.cause;
     } else {
@@ -18,20 +18,20 @@ export function describeFailure(error: unknown): string {
       break;
     }
   }
-  return parts.join(' <- ').slice(0, 500) || 'unknown error';
+  return parts.join(" <- ").slice(0, 500) || "unknown error";
 }
 
 /** The error a provider reports when its server gave no HTTP answer, logged with the real cause. */
 export function unreachable<E>(
-  provider: 'GitHub' | 'GitLab',
+  provider: "GitHub" | "GitLab",
   error: unknown,
   make: (message: string) => E,
 ): E {
   const reason = describeFailure(error);
   const where =
-    error instanceof Error ? (error.stack ?? '').split('\n').slice(1, 9).join('\n') : '';
+    error instanceof Error ? (error.stack ?? "").split("\n").slice(1, 9).join("\n") : "";
   console.warn(
-    `[${provider.toLowerCase()}] request failed without an HTTP response: ${reason}${where ? `\n${where}` : ''}`,
+    `[${provider.toLowerCase()}] request failed without an HTTP response: ${reason}${where ? `\n${where}` : ""}`,
   );
   return make(`${provider} could not be reached: ${reason}`);
 }

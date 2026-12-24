@@ -1,6 +1,6 @@
-import { eq, type SQL, sql } from 'drizzle-orm';
-import type { Database } from './db/client.ts';
-import { rateLimitBuckets } from './db/schema/index.ts';
+import { eq, type SQL, sql } from "drizzle-orm";
+import type { Database } from "./db/client.ts";
+import { rateLimitBuckets } from "./db/schema/index.ts";
 
 export type BucketPolicy = { capacity: number; refillPerSecond: number };
 

@@ -4,30 +4,30 @@ import {
   ALERT_LEVELS,
   type AlertDelivery,
   AlertLevel,
-} from '@tail/domain';
-import type { IssueWatchState } from '@tail/server';
+} from "@tail/domain";
+import type { IssueWatchState } from "@tail/server";
 
 const ALERT_LEVEL_DESCRIPTIONS: Record<AlertLevel, string> = {
-  off: 'No email alerts.',
-  mentions: 'Only when someone @mentions you or assigns you an issue.',
-  participating: 'Issues you reported, are assigned to, commented on, or watch.',
-  all: 'Everything from Participating, plus all activity in projects you watch.',
+  off: "No email alerts.",
+  mentions: "Only when someone @mentions you or assigns you an issue.",
+  participating: "Issues you reported, are assigned to, commented on, or watch.",
+  all: "Everything from Participating, plus all activity in projects you watch.",
 };
 
 export const ALERT_LEVEL_CHOICES = ALERT_LEVELS.map((value) => ({
   value,
   label:
-    value === 'participating'
+    value === "participating"
       ? `${ALERT_LEVEL_LABELS[value]} (default)`
       : ALERT_LEVEL_LABELS[value],
   description: ALERT_LEVEL_DESCRIPTIONS[value],
 }));
 
 const DELIVERY_LABELS: Record<AlertDelivery, { label: string; description: string }> = {
-  immediate: { label: 'Immediately', description: 'One email for each update.' },
+  immediate: { label: "Immediately", description: "One email for each update." },
   digest: {
-    label: 'Daily digest',
-    description: 'One email a day with every update since the last.',
+    label: "Daily digest",
+    description: "One email a day with every update since the last.",
   },
 };
 
@@ -36,10 +36,10 @@ export const DELIVERY_CHOICES = ALERT_DELIVERIES.map((value) => ({
   ...DELIVERY_LABELS[value],
 }));
 
-export const PROJECT_LEVEL_DEFAULT = 'default';
+export const PROJECT_LEVEL_DEFAULT = "default";
 
 export const PROJECT_LEVEL_OPTIONS = [
-  { value: PROJECT_LEVEL_DEFAULT, label: 'Use my default' },
+  { value: PROJECT_LEVEL_DEFAULT, label: "Use my default" },
   ...ALERT_LEVELS.map((value) => ({ value, label: ALERT_LEVEL_LABELS[value] })),
 ];
 
@@ -52,22 +52,22 @@ export function parseProjectLevel(value: string): AlertLevel | null | undefined 
 
 export const DIGEST_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
   value: String(hour),
-  label: `${String(hour).padStart(2, '0')}:00`,
+  label: `${String(hour).padStart(2, "0")}:00`,
 }));
 
 /** The zone to show in the form: the browser's when nothing but the default UTC was saved. */
 export function initialTimeZone(saved: string, browser: string | undefined): string {
-  return saved === 'UTC' && browser ? browser : saved;
+  return saved === "UTC" && browser ? browser : saved;
 }
 
 export const WATCH_STATE_LABELS: Record<IssueWatchState, string> = {
-  watching: 'Watching',
-  muted: 'Muted',
-  participating: 'Participating',
-  not_watching: 'Not watching',
+  watching: "Watching",
+  muted: "Muted",
+  participating: "Participating",
+  not_watching: "Not watching",
 };
 
-export type WatchChoice = 'watch' | 'mute' | 'default';
+export type WatchChoice = "watch" | "mute" | "default";
 
 const WATCH_VALUES: Record<WatchChoice, boolean | null> = {
   watch: true,
@@ -76,16 +76,16 @@ const WATCH_VALUES: Record<WatchChoice, boolean | null> = {
 };
 
 export const WATCH_CHOICES: { value: WatchChoice; label: string }[] = [
-  { value: 'default', label: 'Default' },
-  { value: 'watch', label: 'Watch' },
-  { value: 'mute', label: 'Mute' },
+  { value: "default", label: "Default" },
+  { value: "watch", label: "Watch" },
+  { value: "mute", label: "Mute" },
 ];
 
 /** Which watch choice an issue's watch state shows as selected. */
 export function watchChoiceOf(state: IssueWatchState): WatchChoice {
-  if (state === 'watching') return 'watch';
-  if (state === 'muted') return 'mute';
-  return 'default';
+  if (state === "watching") return "watch";
+  if (state === "muted") return "mute";
+  return "default";
 }
 
 /** The issue subscription a Watch form asks for: true, false, null, or undefined when invalid. */

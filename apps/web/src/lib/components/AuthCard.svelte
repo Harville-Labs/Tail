@@ -1,6 +1,6 @@
 <script lang="ts">
-import { Card } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
+import { Card } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
 
 let { title, children }: { title: string; children: Snippet } = $props();
 </script>

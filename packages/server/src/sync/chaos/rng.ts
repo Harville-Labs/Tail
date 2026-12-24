@@ -14,7 +14,7 @@ export function seededRandom(seed: number) {
     int: (min: number, max: number) => min + Math.floor(next() * (max - min + 1)),
     pick<T>(items: readonly T[]): T {
       const item = items[Math.floor(next() * items.length)];
-      if (item === undefined) throw new Error('Cannot pick from an empty list.');
+      if (item === undefined) throw new Error("Cannot pick from an empty list.");
       return item;
     },
     shuffle<T>(items: readonly T[]): T[] {

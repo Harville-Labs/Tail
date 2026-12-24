@@ -7,15 +7,15 @@ import {
   type LabelId,
   type ProjectId,
   type ResolvedChanges,
-} from '@tail/domain';
-import { and, eq, inArray } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
-import { issueLabels, issues, labels, projects, user } from '../db/schema/index.ts';
-import { resolveCycle } from './cycles.ts';
-import { InvalidInputError } from './errors.ts';
-import { assertAssignable } from './issue-update.ts';
-import { findMilestone, loadMilestones } from './milestones.ts';
-import { findStatus, loadStatuses } from './statuses.ts';
+} from "@tail/domain";
+import { and, eq, inArray } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
+import { issueLabels, issues, labels, projects, user } from "../db/schema/index.ts";
+import { resolveCycle } from "./cycles.ts";
+import { InvalidInputError } from "./errors.ts";
+import { assertAssignable } from "./issue-update.ts";
+import { findMilestone, loadMilestones } from "./milestones.ts";
+import { findStatus, loadStatuses } from "./statuses.ts";
 
 async function labelIds(
   db: Executor,
@@ -38,7 +38,7 @@ async function labelIds(
 }
 
 const labelPhrase = (verb: string, names: readonly string[]) =>
-  `${verb} ${names.length === 1 ? 'label' : 'labels'} ${names.join(', ')}`;
+  `${verb} ${names.length === 1 ? "label" : "labels"} ${names.join(", ")}`;
 
 /**
  * Resolves a bulk action's names against the project, once for every issue, and describes it in
@@ -71,29 +71,29 @@ export async function resolveBulkChanges(
   if (changes.assigneeId !== undefined) {
     await assertAssignable(db, projectId, changes.assigneeId);
     resolved.assigneeId = changes.assigneeId;
-    if (changes.assigneeId === null) phrases.push('unassigned');
+    if (changes.assigneeId === null) phrases.push("unassigned");
     else {
       const [row] = await db
         .select({ name: user.name })
         .from(user)
         .where(eq(user.id, changes.assigneeId));
-      phrases.push(`assignee to ${row?.name ?? 'a member'}`);
+      phrases.push(`assignee to ${row?.name ?? "a member"}`);
     }
   }
   const add = await labelIds(db, projectId, changes.addLabels);
   if (add) {
     resolved.addLabelIds = add.ids;
-    phrases.push(labelPhrase('added', add.names));
+    phrases.push(labelPhrase("added", add.names));
   }
   const remove = await labelIds(db, projectId, changes.removeLabels);
   if (remove) {
     resolved.removeLabelIds = remove.ids;
-    phrases.push(labelPhrase('removed', remove.names));
+    phrases.push(labelPhrase("removed", remove.names));
   }
   if (changes.milestone !== undefined) {
     if (changes.milestone === null) {
       resolved.milestoneId = null;
-      phrases.push('removed milestone');
+      phrases.push("removed milestone");
     } else {
       const milestone = findMilestone(await loadMilestones(db, projectId), changes.milestone);
       resolved.milestoneId = milestone.id;
@@ -102,31 +102,31 @@ export async function resolveBulkChanges(
   }
   if (changes.dueDate !== undefined) {
     resolved.dueDate = changes.dueDate;
-    phrases.push(changes.dueDate === null ? 'removed due date' : `due date to ${changes.dueDate}`);
+    phrases.push(changes.dueDate === null ? "removed due date" : `due date to ${changes.dueDate}`);
   }
   if (changes.estimate !== undefined) {
     resolved.estimate = changes.estimate;
     phrases.push(
-      changes.estimate === null ? 'removed estimate' : `estimate to ${changes.estimate} points`,
+      changes.estimate === null ? "removed estimate" : `estimate to ${changes.estimate} points`,
     );
   }
   if (changes.parentId !== undefined) {
     resolved.parentId = changes.parentId;
-    if (changes.parentId === null) phrases.push('removed parent');
+    if (changes.parentId === null) phrases.push("removed parent");
     else {
       const [parent] = await db
         .select({ number: issues.number, projectKey: projects.key })
         .from(issues)
         .innerJoin(projects, eq(projects.id, issues.projectId))
         .where(eq(issues.id, changes.parentId));
-      if (!parent) throw new InvalidInputError('The parent issue does not exist.');
+      if (!parent) throw new InvalidInputError("The parent issue does not exist.");
       phrases.push(`parent to ${formatIssueKey(parent)}`);
     }
   }
   if (changes.cycle !== undefined) {
     const cycle = await resolveCycle(db, projectId, changes.cycle, today);
     resolved.cycleId = cycle?.id ?? null;
-    phrases.push(cycle ? `cycle to ${cycleLabel(cycle)}` : 'removed from cycle');
+    phrases.push(cycle ? `cycle to ${cycleLabel(cycle)}` : "removed from cycle");
   }
   return movedTo !== undefined && phrases.length === 1
     ? { resolved, phrases, movedTo }
@@ -159,7 +159,7 @@ export async function lockIssue(
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
     .where(and(eq(issues.id, issueId), eq(issues.projectId, projectId)))
-    .for('update', { of: issues });
+    .for("update", { of: issues });
   if (!row) return null;
   const attached = await tx
     .select({ labelId: issueLabels.labelId })

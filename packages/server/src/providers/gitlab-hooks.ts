@@ -1,7 +1,7 @@
-import { z } from 'zod';
-import type { ProjectApi } from './gitlab-labels.ts';
-import { parse } from './gitlab-records.ts';
-import { type IssueProvider, ProviderError } from './types.ts';
+import { z } from "zod";
+import type { ProjectApi } from "./gitlab-labels.ts";
+import { parse } from "./gitlab-records.ts";
+import { type IssueProvider, ProviderError } from "./types.ts";
 
 const TRIGGERS = {
   issues_events: true,
@@ -22,7 +22,7 @@ const Hook = z.object({
   token_present: z.boolean().optional(),
 });
 
-const UNREADABLE = new Set<string>(['auth', 'forbidden', 'not_found']);
+const UNREADABLE = new Set<string>(["auth", "forbidden", "not_found"]);
 
 /**
  * Reading and setting up Tail's project webhook. A trigger the hook's answer leaves out is one
@@ -31,7 +31,7 @@ const UNREADABLE = new Set<string>(['auth', 'forbidden', 'not_found']);
  */
 export function gitlabHookMethods(api: ProjectApi) {
   async function findHook(client: ReturnType<ProjectApi>, url: string) {
-    const { data } = await client.get('/hooks');
+    const { data } = await client.get("/hooks");
     if (!Array.isArray(data)) return null;
     return data.map((row) => parse(Hook, row)).find((hook) => hook.url === url) ?? null;
   }
@@ -43,50 +43,50 @@ export function gitlabHookMethods(api: ProjectApi) {
         hook = await findHook(api(connection, signal), url);
       } catch (error) {
         if (error instanceof ProviderError && UNREADABLE.has(error.kind))
-          return { state: 'unknown' };
+          return { state: "unknown" };
         throw error;
       }
-      if (!hook) return { state: 'problem', detail: `No webhook on GitLab points at ${url}.` };
+      if (!hook) return { state: "problem", detail: `No webhook on GitLab points at ${url}.` };
       const until = hook.disabled_until ? new Date(hook.disabled_until) : null;
-      if (hook.alert_status === 'disabled') {
+      if (hook.alert_status === "disabled") {
         return {
-          state: 'problem',
-          detail: 'GitLab disabled the webhook after repeated failed deliveries.',
+          state: "problem",
+          detail: "GitLab disabled the webhook after repeated failed deliveries.",
         };
       }
-      if (hook.alert_status === 'temporarily_disabled' || (until && until > new Date())) {
+      if (hook.alert_status === "temporarily_disabled" || (until && until > new Date())) {
         return {
-          state: 'problem',
-          detail: `GitLab paused the webhook after failed deliveries${until ? ` until ${until.toISOString()}` : ''}.`,
+          state: "problem",
+          detail: `GitLab paused the webhook after failed deliveries${until ? ` until ${until.toISOString()}` : ""}.`,
         };
       }
-      return { state: 'ok' };
+      return { state: "ok" };
     },
 
     async ensureWebhook({ connection, signal, url, secret }) {
       const client = api(connection, signal);
       const hook = await findHook(client, url);
       if (!hook) {
-        await client.post('/hooks', {
+        await client.post("/hooks", {
           url,
           token: secret,
           ...TRIGGERS,
           push_events: false,
-          enable_ssl_verification: url.startsWith('https://'),
+          enable_ssl_verification: url.startsWith("https://"),
         });
-        return 'created';
+        return "created";
       }
       const missing = Object.keys(TRIGGERS).some(
         (trigger) => hook[trigger as keyof typeof TRIGGERS] === false,
       );
       const tokenless = hook.token_present === false;
-      if (!missing && !tokenless) return 'exists';
+      if (!missing && !tokenless) return "exists";
       await client.put(`/hooks/${hook.id}`, {
         url,
         ...TRIGGERS,
         ...(tokenless && { token: secret }),
       });
-      return 'updated';
+      return "updated";
     },
   } satisfies Partial<IssueProvider>;
 }

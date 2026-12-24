@@ -1,4 +1,4 @@
-import type { UserId } from './ids.ts';
+import type { UserId } from "./ids.ts";
 
 /** Provider logins compare without case, as GitHub and GitLab compare them. */
 export function normalizeLogins(logins: readonly string[]): string[] {

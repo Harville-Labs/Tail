@@ -1,17 +1,17 @@
-import { error, fail, redirect } from '@sveltejs/kit';
-import { MilestoneId, type UserActor } from '@tail/domain';
-import type { Services } from '@tail/server';
-import { projectKey } from '#lib/live.ts';
-import { milestoneInput, milestoneValues, parseMilestoneState } from '#lib/milestone-form.ts';
-import { failAction, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { error, fail, redirect } from "@sveltejs/kit";
+import { MilestoneId, type UserActor } from "@tail/domain";
+import type { Services } from "@tail/server";
+import { projectKey } from "#lib/live.ts";
+import { milestoneInput, milestoneValues, parseMilestoneState } from "#lib/milestone-form.ts";
+import { failAction, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 const ISSUE_LIMIT = 200;
 
 function milestoneId(id: string): MilestoneId {
   const parsed = MilestoneId.safeParse(id);
-  if (!parsed.success) error(404, 'Milestone not found.');
+  if (!parsed.success) error(404, "Milestone not found.");
   return parsed.data;
 }
 
@@ -21,7 +21,7 @@ async function milestoneIn(services: Services, actor: UserActor, key: string, id
     services.projects.getByKey(actor, key),
     services.milestones.get(actor, milestoneId(id)),
   ]);
-  if (milestone.projectId !== project.id) error(404, 'Milestone not found.');
+  if (milestone.projectId !== project.id) error(404, "Milestone not found.");
   return { project, milestone };
 }
 
@@ -53,7 +53,7 @@ export const actions: Actions = {
   state: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const state = parseMilestoneState(await request.formData());
-    if (state === null) return fail(400, { message: 'Choose close or reopen.', values: {} });
+    if (state === null) return fail(400, { message: "Choose close or reopen.", values: {} });
     const { services } = await runtime();
     try {
       const { milestone } = await milestoneIn(services, actor, params.key, params.id);

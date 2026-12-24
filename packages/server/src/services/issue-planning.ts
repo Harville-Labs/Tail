@@ -1,6 +1,6 @@
-import { CycleRefInput, DueDate, Estimate, type ProjectId } from '@tail/domain';
-import type { Executor } from '../db/client.ts';
-import { findMilestone, loadMilestones, MilestoneInput, type MilestoneRef } from './milestones.ts';
+import { CycleRefInput, DueDate, Estimate, type ProjectId } from "@tail/domain";
+import type { Executor } from "../db/client.ts";
+import { findMilestone, loadMilestones, MilestoneInput, type MilestoneRef } from "./milestones.ts";
 
 /** The planning fields issue create and update take. */
 export const planningFields = {

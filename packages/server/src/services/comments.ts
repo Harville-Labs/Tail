@@ -1,14 +1,7 @@
-import {
-  type Actor,
-  allows,
-  type CommentId,
-  type IssueId,
-  type Source,
-  type UserId,
-} from '@tail/domain';
-import { and, asc, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Transaction } from '../db/client.ts';
+import { type Actor, allows, type CommentId, type IssueId, type Source } from "@tail/domain";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../db/client.ts";
 import {
   attachments,
   comments,
@@ -17,15 +10,16 @@ import {
   issues,
   projects,
   user,
-} from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { recordActivity } from './activity.ts';
-import { claimAttachments } from './attachments.ts';
-import { authorize, issueProjectId, type ServiceContext } from './context.ts';
-import { ForbiddenError, InvalidInputError, NotFoundError, parseInput } from './errors.ts';
-import { sourceFor } from './issue-source.ts';
-import type { UserRef } from './issue-view.ts';
-import { assertCanLink, isSynced, linkComment, type NewExternalLink } from './sync-links.ts';
+} from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { recordActivity } from "./activity.ts";
+import { claimAttachments } from "./attachments.ts";
+import { authorize, issueProjectId, type ServiceContext } from "./context.ts";
+import { ForbiddenError, InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
+import { sourceFor } from "./issue-source.ts";
+import type { UserRef } from "./issue-view.ts";
+import { assertCanLink, isSynced, linkComment, type NewExternalLink } from "./sync-links.ts";
+import { userName } from "./users.ts";
 
 const CommentBody = z.string().trim().min(1).max(65536);
 
@@ -55,7 +49,7 @@ type CommentRow = typeof comments.$inferSelect;
  */
 async function queueRemoteDeletes(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   comment: CommentRow,
 ): Promise<void> {
   const copies = await tx
@@ -65,18 +59,18 @@ async function queueRemoteDeletes(
       externalUrl: externalLinks.externalUrl,
     })
     .from(externalLinks)
-    .where(and(eq(externalLinks.commentId, comment.id), eq(externalLinks.kind, 'comment')));
+    .where(and(eq(externalLinks.commentId, comment.id), eq(externalLinks.kind, "comment")));
   if (copies.length === 0) return;
   const issueCopies = await tx
     .select({ integrationId: externalLinks.integrationId, externalId: externalLinks.externalId })
     .from(externalLinks)
-    .where(and(eq(externalLinks.issueId, comment.issueId), eq(externalLinks.kind, 'issue')));
+    .where(and(eq(externalLinks.issueId, comment.issueId), eq(externalLinks.kind, "issue")));
   const [issue] = await tx
     .select({ number: issues.number, title: issues.title, projectKey: projects.key })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))
     .where(eq(issues.id, comment.issueId));
-  const subject = `Comment on ${issue ? `${issue.projectKey}-${issue.number} ${issue.title}` : 'a deleted issue'}`;
+  const subject = `Comment on ${issue ? `${issue.projectKey}-${issue.number} ${issue.title}` : "a deleted issue"}`;
   for (const copy of copies) {
     const issueCopy = issueCopies.find((link) => link.integrationId === copy.integrationId);
     if (!issueCopy) continue;
@@ -85,7 +79,7 @@ async function queueRemoteDeletes(
       .values({ integrationId: copy.integrationId, externalId: copy.externalId })
       .onConflictDoNothing();
     await jobs.enqueue(
-      'sync.delete-comment',
+      "sync.delete-comment",
       { ...copy, issueExternalId: issueCopy.externalId, subject },
       { tx },
     );
@@ -102,31 +96,31 @@ export function commentService(ctx: ServiceContext) {
   async function forChange(
     actor: Actor,
     commentId: CommentId,
-    syncAction: 'comment.edit' | 'comment.delete',
-    otherAction: 'comment.delete' | null,
+    syncAction: "comment.edit" | "comment.delete",
+    otherAction: "comment.delete" | null,
   ) {
     const [row] = await db.select().from(comments).where(eq(comments.id, commentId));
-    if (!row) throw new NotFoundError('Comment not found.');
+    if (!row) throw new NotFoundError("Comment not found.");
     const projectId = await issueProjectId(db, row.issueId);
-    const { access } = await authorize(db, actor, projectId, 'comment.read');
-    const own = actor.kind === 'user' && row.authorId === actor.userId;
+    const { access } = await authorize(db, actor, projectId, "comment.read");
+    const own = actor.kind === "user" && row.authorId === actor.userId;
     const allowed =
-      actor.kind === 'sync'
+      actor.kind === "sync"
         ? allows(access, syncAction)
-        : (own && allows(access, 'comment.edit_own')) ||
+        : (own && allows(access, "comment.edit_own")) ||
           (otherAction !== null && allows(access, otherAction));
     if (!allowed) {
       throw new ForbiddenError(
         otherAction
-          ? 'You may delete only your own comments, unless you maintain this project.'
-          : 'You may edit only your own comments.',
+          ? "You may delete only your own comments, unless you maintain this project."
+          : "You may edit only your own comments.",
       );
     }
     return { row, projectId };
   }
 
   async function list(actor: Actor, issueId: IssueId): Promise<CommentView[]> {
-    await authorize(db, actor, await issueProjectId(db, issueId), 'comment.read');
+    await authorize(db, actor, await issueProjectId(db, issueId), "comment.read");
     const rows = await db
       .select({ comment: comments, authorName: user.name })
       .from(comments)
@@ -146,11 +140,11 @@ export function commentService(ctx: ServiceContext) {
       options: { link?: NewExternalLink } = {},
     ): Promise<CommentView> {
       const projectId = await issueProjectId(db, issueId);
-      await authorize(db, actor, projectId, 'comment.create');
+      await authorize(db, actor, projectId, "comment.create");
       assertCanLink(actor, options.link);
       const data = parseInput(CreateCommentInput, input);
-      if (data.externalAuthor !== undefined && actor.kind !== 'sync') {
-        throw new InvalidInputError('externalAuthor is only accepted from sync.');
+      if (data.externalAuthor !== undefined && actor.kind !== "sync") {
+        throw new InvalidInputError("externalAuthor is only accepted from sync.");
       }
       const source = await sourceFor(db, actor);
       const row = await db.transaction(async (tx) => {
@@ -158,18 +152,18 @@ export function commentService(ctx: ServiceContext) {
           .insert(comments)
           .values({
             issueId,
-            authorId: actor.kind === 'user' ? actor.userId : null,
+            authorId: actor.kind === "user" ? actor.userId : null,
             externalAuthor: data.externalAuthor ?? null,
             body: data.body,
             source,
           })
           .returning();
-        if (!inserted) throw new Error('Inserting the comment returned no row.');
+        if (!inserted) throw new Error("Inserting the comment returned no row.");
         await recordActivity(tx, ctx, {
           projectId,
           issueId,
           actor,
-          kind: 'comment.created',
+          kind: "comment.created",
           payload: { commentId: inserted.id },
         });
         await claimAttachments(
@@ -180,12 +174,12 @@ export function commentService(ctx: ServiceContext) {
           data.body,
         );
         if (options.link) await linkComment(tx, inserted.id, options.link);
-        if (actor.kind !== 'sync' && (await isSynced(tx, issueId))) {
-          await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+        if (actor.kind !== "sync" && (await isSynced(tx, issueId))) {
+          await jobs.enqueue("sync.push-issue", { issueId }, { tx });
         }
         return inserted;
       });
-      const authorName = actor.kind === 'user' ? await nameOf(actor.userId) : null;
+      const authorName = actor.kind === "user" ? await userName(db, actor.userId) : null;
       return toView(row, authorName);
     },
 
@@ -198,7 +192,7 @@ export function commentService(ctx: ServiceContext) {
       commentId: CommentId,
       input: z.input<typeof UpdateCommentInput>,
     ): Promise<CommentView> {
-      const { row, projectId } = await forChange(actor, commentId, 'comment.edit', null);
+      const { row, projectId } = await forChange(actor, commentId, "comment.edit", null);
       const data = parseInput(UpdateCommentInput, input);
       const updated =
         data.body === row.body
@@ -209,12 +203,12 @@ export function commentService(ctx: ServiceContext) {
                 .set({ body: data.body, updatedAt: new Date() })
                 .where(eq(comments.id, commentId))
                 .returning();
-              if (!saved) throw new NotFoundError('Comment not found.');
+              if (!saved) throw new NotFoundError("Comment not found.");
               await recordActivity(tx, ctx, {
                 projectId,
                 issueId: row.issueId,
                 actor,
-                kind: 'comment.edited',
+                kind: "comment.edited",
                 payload: { commentId },
               });
               await claimAttachments(
@@ -224,12 +218,12 @@ export function commentService(ctx: ServiceContext) {
                 { issueId: row.issueId, commentId },
                 data.body,
               );
-              if (actor.kind !== 'sync' && (await isSynced(tx, row.issueId))) {
-                await jobs.enqueue('sync.push-issue', { issueId: row.issueId }, { tx });
+              if (actor.kind !== "sync" && (await isSynced(tx, row.issueId))) {
+                await jobs.enqueue("sync.push-issue", { issueId: row.issueId }, { tx });
               }
               return saved;
             });
-      return toView(updated, updated.authorId ? await nameOf(updated.authorId) : null);
+      return toView(updated, updated.authorId ? await userName(db, updated.authorId) : null);
     },
 
     /**
@@ -241,8 +235,8 @@ export function commentService(ctx: ServiceContext) {
       const { row, projectId } = await forChange(
         actor,
         commentId,
-        'comment.delete',
-        'comment.delete',
+        "comment.delete",
+        "comment.delete",
       );
       await db.transaction(async (tx) => {
         await queueRemoteDeletes(tx, jobs, row);
@@ -255,18 +249,13 @@ export function commentService(ctx: ServiceContext) {
           projectId,
           issueId: row.issueId,
           actor,
-          kind: 'comment.deleted',
+          kind: "comment.deleted",
           payload: { commentId },
         });
-        await jobs.enqueue('attachments.cleanup', {}, { tx });
+        await jobs.enqueue("attachments.cleanup", {}, { tx });
       });
     },
   };
-
-  async function nameOf(userId: UserId): Promise<string | null> {
-    const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
-    return row?.name ?? null;
-  }
 }
 
 function toView(row: typeof comments.$inferSelect, authorName: string | null): CommentView {
@@ -281,5 +270,3 @@ function toView(row: typeof comments.$inferSelect, authorName: string | null): C
     updatedAt: row.updatedAt,
   };
 }
-
-export type CommentService = ReturnType<typeof commentService>;

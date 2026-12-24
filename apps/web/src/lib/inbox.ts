@@ -1,4 +1,4 @@
-import { isTyping, type KeyInput } from './shortcuts.ts';
+import { isTyping, type KeyInput } from "./shortcuts.ts";
 
 export type InboxEntry = {
   id: string;
@@ -11,7 +11,7 @@ export type InboxEntry = {
 };
 
 export type InboxGroup<E extends InboxEntry = InboxEntry> = {
-  issue: E['issue'];
+  issue: E["issue"];
   entries: E[];
   unread: number;
   latest: Date;
@@ -37,22 +37,22 @@ export function groupByIssue<E extends InboxEntry>(entries: readonly E[]): Inbox
   return [...groups.values()].sort((a, b) => b.latest.getTime() - a.latest.getTime());
 }
 
-export type InboxCommand = 'next' | 'previous' | 'open' | 'archive' | 'read-all';
+export type InboxCommand = "next" | "previous" | "open" | "archive" | "read-all";
 
 /** The inbox page's own keys: j and k move, Enter opens, e archives, Shift+I marks all read. */
 export function inboxCommand(event: KeyInput & { shiftKey: boolean }): InboxCommand | null {
   if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return null;
-  if (event.shiftKey && event.key.toLowerCase() === 'i') return 'read-all';
+  if (event.shiftKey && event.key.toLowerCase() === "i") return "read-all";
   if (event.shiftKey) return null;
   switch (event.key) {
-    case 'j':
-      return 'next';
-    case 'k':
-      return 'previous';
-    case 'Enter':
-      return 'open';
-    case 'e':
-      return 'archive';
+    case "j":
+      return "next";
+    case "k":
+      return "previous";
+    case "Enter":
+      return "open";
+    case "e":
+      return "archive";
     default:
       return null;
   }

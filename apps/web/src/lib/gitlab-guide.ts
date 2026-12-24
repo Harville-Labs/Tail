@@ -1,4 +1,4 @@
-const GITLAB_COM = 'https://gitlab.com';
+const GITLAB_COM = "https://gitlab.com";
 
 export type GitLabGuideLinks = {
   /** Where an administrator adds a regular user. */
@@ -13,11 +13,11 @@ export type GitLabGuideLinks = {
 
 /** The GitLab base URL as typed, or GitLab.com when the field is empty or not a URL. */
 export function gitlabBase(input: string): string {
-  const trimmed = input.trim().replace(/\/+$/, '');
+  const trimmed = input.trim().replace(/\/+$/, "");
   if (!trimmed) return GITLAB_COM;
   try {
     const url = new URL(trimmed);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? trimmed : GITLAB_COM;
+    return url.protocol === "https:" || url.protocol === "http:" ? trimmed : GITLAB_COM;
   } catch {
     return GITLAB_COM;
   }
@@ -26,7 +26,7 @@ export function gitlabBase(input: string): string {
 /** Links for the service account guide, built from the GitLab the person is connecting. */
 export function gitlabGuideLinks(baseUrl: string, projectPath: string): GitLabGuideLinks {
   const base = gitlabBase(baseUrl);
-  const path = projectPath.trim().replace(/^\/+|\/+$/g, '');
+  const path = projectPath.trim().replace(/^\/+|\/+$/g, "");
   const project = /^[\w.-]+(\/[\w.-]+)+$/.test(path) ? `${base}/${path}` : null;
   return {
     newUser: `${base}/admin/users/new`,

@@ -1,8 +1,8 @@
-import { ChatProvider, can, type UserActor } from '@tail/domain';
-import type { ProjectView, Services, Signer } from '@tail/server';
-import { z } from 'zod';
+import { ChatProvider, can, type UserActor } from "@tail/domain";
+import type { ProjectView, Services, Signer } from "@tail/server";
+import { z } from "zod";
 
-export const LINK_PURPOSE = 'chat-link';
+export const LINK_PURPOSE = "chat-link";
 const LINK_TTL_MS = 15 * 60_000;
 
 /**
@@ -17,7 +17,7 @@ export const LinkToken = z.object({
 });
 export type LinkToken = z.infer<typeof LinkToken>;
 
-export const PROVIDER_NAMES = { slack: 'Slack', discord: 'Discord' } as const;
+export const PROVIDER_NAMES = { slack: "Slack", discord: "Discord" } as const;
 
 /** A signed, 15-minute link to the page where a signed-in Tail user links this chat user. */
 export function chatLinkUrl(deps: { signer: Signer; origin: string }, link: LinkToken): string {
@@ -31,9 +31,9 @@ export async function creatableProjects(
   actor: UserActor,
 ): Promise<ProjectView[]> {
   return (await services.projects.list(actor)).filter(
-    (p) => p.role !== null && can(p.role, 'issue.create'),
+    (p) => p.role !== null && can(p.role, "issue.create"),
   );
 }
 
 export const NO_PROJECTS =
-  'You can’t create issues in any Tail project yet. Ask a project owner to add you.';
+  "You can’t create issues in any Tail project yet. Ask a project owner to add you.";

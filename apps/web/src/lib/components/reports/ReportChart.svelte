@@ -1,13 +1,13 @@
 <script lang="ts">
-import Download from '@lucide/svelte/icons/download';
-import Table from '@lucide/svelte/icons/table-2';
-import { Button } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
-import type { KeyboardTooltip } from '#lib/chart-keys.svelte.ts';
-import EmptyState from '#lib/components/EmptyState.svelte';
-import { type ReportTable, toCsv } from '#lib/report-table.ts';
+import Download from "@lucide/svelte/icons/download";
+import Table from "@lucide/svelte/icons/table-2";
+import { Button } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
+import type { KeyboardTooltip } from "#lib/chart-keys.svelte.ts";
+import EmptyState from "#lib/components/EmptyState.svelte";
+import { type ReportTable, toCsv } from "#lib/report-table.ts";
 
-export type LegendItem = { label: string; color: string; mark: 'line' | 'dashed' | 'block' };
+export type LegendItem = { label: string; color: string; mark: "line" | "dashed" | "block" };
 
 let {
   id,
@@ -38,12 +38,12 @@ let {
 let showTable = $state(false);
 const focused = $derived(table.rows[keys.index ?? table.rows.length - 1]);
 const readout = $derived(
-  focused ? table.columns.map((column, i) => `${column}: ${focused[i] ?? 'none'}`).join(', ') : '',
+  focused ? table.columns.map((column, i) => `${column}: ${focused[i] ?? "none"}`).join(", ") : "",
 );
 
 function download() {
-  const url = URL.createObjectURL(new Blob([toCsv(table)], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([toCsv(table)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
@@ -70,11 +70,21 @@ function download() {
       <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground-muted" aria-label="Legend">
         {#each legend as item (item.label)}
           <li class="flex items-center gap-2">
-            {#if item.mark === 'block'}
-              <span class="size-3 rounded-sm" style:background-color={item.color} aria-hidden="true"></span>
+            {#if item.mark === "block"}
+              <span class="size-3 rounded-sm" style:background-color={item.color} aria-hidden="true"
+              ></span>
             {:else}
               <svg width="16" height="4" aria-hidden="true">
-                <line x1="1" y1="2" x2="15" y2="2" style:stroke={item.color} stroke-width="2" stroke-linecap="round" stroke-dasharray={item.mark === 'dashed' ? '3 3' : undefined} />
+                <line
+                  x1="1"
+                  y1="2"
+                  x2="15"
+                  y2="2"
+                  style:stroke={item.color}
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-dasharray={item.mark === "dashed" ? "3 3" : undefined}
+                />
               </svg>
             {/if}
             {item.label}
@@ -107,7 +117,7 @@ function download() {
         aria-controls="{id}-table"
         onclick={() => (showTable = !showTable)}
       >
-        <Table aria-hidden="true" />{showTable ? 'Hide table' : 'Show as table'}
+        <Table aria-hidden="true" />{showTable ? "Hide table" : "Show as table"}
       </Button>
       <Button variant="ghost" size="sm" onclick={download}>
         <Download aria-hidden="true" />Download CSV
@@ -120,7 +130,9 @@ function download() {
         <thead>
           <tr class="border-b border-border text-left text-foreground-muted">
             {#each table.columns as column, i (column)}
-              <th scope="col" class="px-2 py-1.5 font-medium {i > 0 ? 'text-right' : ''}">{column}</th>
+              <th scope="col" class="px-2 py-1.5 font-medium {i > 0 ? 'text-right' : ''}">
+                {column}
+              </th>
             {/each}
           </tr>
         </thead>
@@ -129,9 +141,11 @@ function download() {
             <tr class="border-b border-border last:border-0">
               {#each row as cell, i (i)}
                 {#if i === 0}
-                  <th scope="row" class="px-2 py-1.5 text-left font-normal whitespace-nowrap">{cell}</th>
+                  <th scope="row" class="px-2 py-1.5 text-left font-normal whitespace-nowrap">
+                    {cell}
+                  </th>
                 {:else}
-                  <td class="px-2 py-1.5 text-right">{cell ?? '–'}</td>
+                  <td class="px-2 py-1.5 text-right">{cell ?? "–"}</td>
                 {/if}
               {/each}
             </tr>

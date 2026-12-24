@@ -1,8 +1,8 @@
 <script lang="ts">
-import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-import type { Snippet } from 'svelte';
-import IssueForm from './IssueForm.svelte';
-import OptionSelect from './OptionSelect.svelte';
+import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+import type { Snippet } from "svelte";
+import IssueForm from "./IssueForm.svelte";
+import OptionSelect from "./OptionSelect.svelte";
 
 let {
   label,

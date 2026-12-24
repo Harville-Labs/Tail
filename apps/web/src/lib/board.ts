@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, STATUS_CATEGORIES, type StatusCategory } from '@tail/domain';
+import { CATEGORY_LABELS, STATUS_CATEGORIES, type StatusCategory } from "@tail/domain";
 
 type Status = { id: string; category: StatusCategory };
 
@@ -9,7 +9,7 @@ export type BoardCard<S extends Status = Status> = {
   number: number;
 };
 
-export type CardOrder = 'number' | 'due';
+export type CardOrder = "number" | "due";
 
 const newestFirst = (a: BoardCard, b: BoardCard) => b.number - a.number;
 
@@ -27,12 +27,12 @@ function soonestDue(a: { dueDate: string | null }, b: { dueDate: string | null }
 export function toColumns<C extends BoardCard & { dueDate: string | null }>(
   statuses: readonly { id: string }[],
   cards: readonly C[],
-  order: CardOrder = 'number',
+  order: CardOrder = "number",
 ): Map<string, C[]> {
   const columns = new Map(statuses.map((s) => [s.id, [] as C[]]));
   for (const card of cards) columns.get(card.status.id)?.push(card);
   const compare =
-    order === 'due' ? (a: C, b: C) => soonestDue(a, b) || newestFirst(a, b) : newestFirst;
+    order === "due" ? (a: C, b: C) => soonestDue(a, b) || newestFirst(a, b) : newestFirst;
   for (const column of columns.values()) column.sort(compare);
   return columns;
 }
@@ -93,7 +93,7 @@ export function neighbourStatus<S extends { id: string }>(
 export function moveCard<C extends BoardCard>(
   cards: readonly C[],
   id: string,
-  status: C['status'],
+  status: C["status"],
 ): readonly C[] {
   const card = cards.find((c) => c.id === id);
   if (!card || card.status.id === status.id) return cards;
@@ -101,9 +101,9 @@ export function moveCard<C extends BoardCard>(
 }
 
 export type MoveResult =
-  | { kind: 'moved'; version: number }
-  | { kind: 'conflict'; message: string }
-  | { kind: 'failed'; message: string };
+  | { kind: "moved"; version: number }
+  | { kind: "conflict"; message: string }
+  | { kind: "failed"; message: string };
 
 /**
  * Applies a server answer to an optimistic move: keeps the move with the new version, or puts
@@ -116,7 +116,7 @@ export function settleMove<C extends BoardCard>(
 ): readonly C[] {
   return cards.map((c) => {
     if (c.id !== previous.id) return c;
-    return result.kind === 'moved' ? { ...c, version: result.version } : previous;
+    return result.kind === "moved" ? { ...c, version: result.version } : previous;
   });
 }
 

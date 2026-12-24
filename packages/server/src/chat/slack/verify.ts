@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const SLACK_REPLAY_WINDOW_SECONDS = 5 * 60;
 
@@ -13,14 +13,14 @@ export function verifySlackRequest(input: {
   rawBody: string;
   nowSeconds?: number;
 }): boolean {
-  const timestamp = input.headers.get('x-slack-request-timestamp');
-  const signature = input.headers.get('x-slack-signature');
+  const timestamp = input.headers.get("x-slack-request-timestamp");
+  const signature = input.headers.get("x-slack-signature");
   if (!timestamp || !signature || !/^\d+$/.test(timestamp)) return false;
   const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   if (Math.abs(now - Number(timestamp)) > SLACK_REPLAY_WINDOW_SECONDS) return false;
-  const expected = `v0=${createHmac('sha256', input.signingSecret)
+  const expected = `v0=${createHmac("sha256", input.signingSecret)
     .update(`v0:${timestamp}:${input.rawBody}`)
-    .digest('hex')}`;
+    .digest("hex")}`;
   const a = Buffer.from(signature);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);

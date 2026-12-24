@@ -6,14 +6,14 @@ import {
   ReportName,
   TemplateId,
   type UserActor,
-} from '@tail/domain';
-import { parseInput, type Services } from '@tail/server';
-import { uploadFrom } from '../attachments.ts';
-import { bearerToken } from '../bearer.ts';
-import { ListCyclesQuery, UpdateCycleBody, UpdateCycleSettingsBody } from './cycle-schemas.ts';
-import { ApiError, readJson } from './http.ts';
-import { MemberCandidatesQuery } from './member-schemas.ts';
-import { AddRelationBody, RelationParams, SetParentBody } from './relation-schemas.ts';
+} from "@tail/domain";
+import { parseInput, type Services } from "@tail/server";
+import { uploadFrom } from "../attachments.ts";
+import { bearerToken } from "../bearer.ts";
+import { ListCyclesQuery, UpdateCycleBody, UpdateCycleSettingsBody } from "./cycle-schemas.ts";
+import { ApiError, readJson } from "./http.ts";
+import { MemberCandidatesQuery } from "./member-schemas.ts";
+import { AddRelationBody, RelationParams, SetParentBody } from "./relation-schemas.ts";
 import {
   AddRepositoryBody,
   CreateCommentBody,
@@ -29,7 +29,7 @@ import {
   queryObject,
   UpdateIssueBody,
   UpdateMilestoneBody,
-} from './schemas.ts';
+} from "./schemas.ts";
 
 export type ApiRequest = {
   request: Request;
@@ -49,15 +49,15 @@ export async function authenticate(request: Request, services: Services): Promis
   if (!token) {
     throw new ApiError(
       401,
-      'unauthorized',
-      'Send a personal API token as `Authorization: Bearer tail_pat_...`. Create one in your Tail account settings.',
-      { 'www-authenticate': 'Bearer' },
+      "unauthorized",
+      "Send a personal API token as `Authorization: Bearer tail_pat_...`. Create one in your Tail account settings.",
+      { "www-authenticate": "Bearer" },
     );
   }
-  const actor = await services.apiTokens.verify(token, 'api');
+  const actor = await services.apiTokens.verify(token, "api");
   if (!actor) {
-    throw new ApiError(401, 'unauthorized', 'The API token is unknown, expired, or revoked.', {
-      'www-authenticate': 'Bearer error="invalid_token"',
+    throw new ApiError(401, "unauthorized", "The API token is unknown, expired, or revoked.", {
+      "www-authenticate": 'Bearer error="invalid_token"',
     });
   }
   return actor;
@@ -71,25 +71,25 @@ export function param(req: ApiRequest, name: string): string {
 
 export async function project(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
-  return { actor, project: await services.projects.getByKey(actor, param(req, 'key')) };
+  return { actor, project: await services.projects.getByKey(actor, param(req, "key")) };
 }
 
 async function issue(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
-  return { actor, issue: await services.issues.getByKey(actor, param(req, 'key')) };
+  return { actor, issue: await services.issues.getByKey(actor, param(req, "key")) };
 }
 
 async function milestone(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
-  const id = MilestoneId.safeParse(param(req, 'id'));
-  if (!id.success) throw new ApiError(404, 'not_found', 'Milestone not found.');
+  const id = MilestoneId.safeParse(param(req, "id"));
+  if (!id.success) throw new ApiError(404, "not_found", "Milestone not found.");
   return { actor, milestone: await services.milestones.get(actor, id.data) };
 }
 
 async function cycle(req: ApiRequest, { services }: ApiDeps) {
   const actor = await authenticate(req.request, services);
-  const id = CycleId.safeParse(param(req, 'id'));
-  if (!id.success) throw new ApiError(404, 'not_found', 'Cycle not found.');
+  const id = CycleId.safeParse(param(req, "id"));
+  if (!id.success) throw new ApiError(404, "not_found", "Cycle not found.");
   return { actor, cycle: await services.cycles.get(actor, id.data) };
 }
 
@@ -220,8 +220,8 @@ export const listTemplates: Handler = async (req, deps) => {
 
 export const getTemplate: Handler = async (req, { services }) => {
   const actor = await authenticate(req.request, services);
-  const id = TemplateId.safeParse(param(req, 'id'));
-  if (!id.success) throw new ApiError(404, 'not_found', 'Template not found.');
+  const id = TemplateId.safeParse(param(req, "id"));
+  if (!id.success) throw new ApiError(404, "not_found", "Template not found.");
   return Response.json(await services.templates.get(actor, id.data));
 };
 
@@ -333,12 +333,12 @@ export const listMyIssues: Handler = async (req, { services }) => {
 
 export const getReport: Handler = async (req, deps) => {
   const { actor, project: p } = await project(req, deps);
-  const name = ReportName.safeParse(param(req, 'report'));
+  const name = ReportName.safeParse(param(req, "report"));
   if (!name.success) {
     throw new ApiError(
       404,
-      'not_found',
-      `No report named "${param(req, 'report')}". Reports: ${REPORT_NAMES.join(', ')}.`,
+      "not_found",
+      `No report named "${param(req, "report")}". Reports: ${REPORT_NAMES.join(", ")}.`,
     );
   }
   const report = await deps.services.reports.get(actor, p.id, name.data, queryObject(req.url));

@@ -1,9 +1,4 @@
 #!/bin/sh
-# Start a built Tail image against a throwaway Postgres and check that migrate exits 0,
-# the worker reports healthy, and the web app serves a page and a static asset.
-# Catches a runtime file or dependency missing from the image.
-#
-#   scripts/smoke-image.sh tail:dev
 set -eu
 
 image="${1:?usage: scripts/smoke-image.sh <image>}"
@@ -76,6 +71,6 @@ asset=$(docker exec "$name-web" bun -e \
   "const h = await (await fetch('http://127.0.0.1:3000/sign-in')).text(); console.log(h.match(/\/_app\/immutable\/[^\"]+\.js/)?.[0] ?? '')")
 [ -n "$asset" ] || fail "/sign-in links no /_app/immutable script"
 docker exec "$name-web" bun -e "const r = await fetch('http://127.0.0.1:3000$asset');
-  process.exit(r.ok && r.headers.get('content-type')?.includes('javascript') ? 0 : 1)" \
-  || fail "web did not serve $asset as JavaScript"
+  process.exit(r.ok && r.headers.get('content-type')?.includes('javascript') ? 0 : 1)" ||
+  fail "web did not serve $asset as JavaScript"
 echo "smoke: web served $asset"

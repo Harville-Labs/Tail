@@ -1,6 +1,6 @@
-import { redirect } from '@sveltejs/kit';
-import type { PageServerLoad } from './$types';
+import { redirect } from "@sveltejs/kit";
+import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = ({ locals }) => {
-  redirect(303, locals.session ? '/projects' : '/sign-in');
+  redirect(303, locals.session ? "/projects" : "/sign-in");
 };

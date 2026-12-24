@@ -1,13 +1,13 @@
-import type { LabelFields } from '@tail/domain';
-import { z } from 'zod';
-import type { gitlabApi } from './gitlab-api.ts';
-import { milestonePath, parse } from './gitlab-records.ts';
+import type { LabelFields } from "@tail/domain";
+import { z } from "zod";
+import type { gitlabApi } from "./gitlab-api.ts";
+import { milestonePath, parse } from "./gitlab-records.ts";
 import {
   type ExternalLabel,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
-} from './types.ts';
+} from "./types.ts";
 
 export type ProjectApi = (
   connection: ProviderConnection,
@@ -34,8 +34,8 @@ function toLabel(data: unknown): ExternalLabel {
     externalId: String(label.id),
     fields: {
       name: label.name,
-      color: HEX.test(label.color) ? label.color.toLowerCase() : '#8b8d98',
-      description: (label.description ?? '').slice(0, 100),
+      color: HEX.test(label.color) ? label.color.toLowerCase() : "#8b8d98",
+      description: (label.description ?? "").slice(0, 100),
     },
     ...(label.is_project_label === false && { readOnly: true }),
   };
@@ -43,7 +43,7 @@ function toLabel(data: unknown): ExternalLabel {
 
 const labelPath = (externalId: string) => {
   if (!/^\d+$/.test(externalId)) {
-    throw new ProviderError('invalid', `"${externalId}" is not a GitLab label id.`);
+    throw new ProviderError("invalid", `"${externalId}" is not a GitLab label id.`);
   }
   return `/labels/${externalId}`;
 };
@@ -57,7 +57,7 @@ export async function unlessGone(work: () => Promise<unknown>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+    if (!(error instanceof ProviderError && error.kind === "not_found")) throw error;
   }
 }
 
@@ -66,14 +66,14 @@ export function gitlabLabelMethods(api: ProjectApi) {
   return {
     async listLabels({ connection, signal }) {
       const labels: ExternalLabel[] = [];
-      for await (const page of api(connection, signal).pages('/labels', {})) {
+      for await (const page of api(connection, signal).pages("/labels", {})) {
         for (const data of page) labels.push(toLabel(data));
       }
       return labels;
     },
 
     async createLabel({ connection, signal, fields }) {
-      const { data } = await api(connection, signal).post('/labels', {
+      const { data } = await api(connection, signal).post("/labels", {
         name: fields.name,
         ...labelBody(fields),
       });

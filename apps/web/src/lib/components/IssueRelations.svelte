@@ -1,12 +1,12 @@
 <script lang="ts">
-import X from '@lucide/svelte/icons/x';
-import { Button, Select } from '@sivir-ui/svelte';
-import { RELATION_SIDE_LABELS, RELATION_SIDES, type RelationSide } from '@tail/domain';
-import type { RelatedIssue } from '@tail/server';
-import { MENU_SCROLL } from '#lib/menu-class.ts';
-import { postAction } from '#lib/post-action.ts';
-import IssuePicker from './IssuePicker.svelte';
-import RelatedIssueLink from './RelatedIssueLink.svelte';
+import X from "@lucide/svelte/icons/x";
+import { Button, Select } from "@sivir-ui/svelte";
+import { RELATION_SIDE_LABELS, RELATION_SIDES, type RelationSide } from "@tail/domain";
+import type { RelatedIssue } from "@tail/server";
+import { MENU_SCROLL } from "#lib/menu-class.ts";
+import { postAction } from "#lib/post-action.ts";
+import IssuePicker from "./IssuePicker.svelte";
+import RelatedIssueLink from "./RelatedIssueLink.svelte";
 
 let {
   relations,
@@ -22,20 +22,24 @@ let {
   editable: boolean;
 } = $props();
 
-let side = $state<RelationSide>('blocked_by');
+let side = $state<RelationSide>("blocked_by");
 const any = $derived(RELATION_SIDES.some((s) => relations[s].length > 0) || hidden > 0);
 const related = $derived([self, ...RELATION_SIDES.flatMap((s) => relations[s].map((i) => i.id))]);
 
 const relate = (otherId: string, remove: boolean) =>
   postAction(
-    '?/relate',
-    { side, otherId, ...(remove && { remove: '1' }) },
+    "?/relate",
+    { side, otherId, ...(remove && { remove: "1" }) },
     remove ? "Couldn't remove the relation" : "Couldn't add the relation",
   );
 </script>
 
 {#if any || editable}
-  <section aria-labelledby="relations" class="flex flex-col gap-3 border-t border-border pt-6" data-relations>
+  <section
+    aria-labelledby="relations"
+    class="flex flex-col gap-3 border-t border-border pt-6"
+    data-relations
+  >
     <h2 id="relations" class="font-medium">Relations</h2>
     {#each RELATION_SIDES as group (group)}
       {#if relations[group].length}
@@ -67,7 +71,8 @@ const relate = (otherId: string, remove: boolean) =>
     {/each}
     {#if hidden > 0}
       <p class="text-foreground-muted">
-        {hidden === 1 ? 'One related issue is' : `${hidden} related issues are`} in projects you can't see.
+        {hidden === 1 ? "One related issue is" : `${hidden} related issues are`} in projects you
+        can't see.
       </p>
     {/if}
     {#if editable}
@@ -78,11 +83,18 @@ const relate = (otherId: string, remove: boolean) =>
           </Select.Trigger>
           <Select.Content class={MENU_SCROLL}>
             {#each RELATION_SIDES as option (option)}
-              <Select.Item value={option} label={RELATION_SIDE_LABELS[option]}>{RELATION_SIDE_LABELS[option]}</Select.Item>
+              <Select.Item value={option} label={RELATION_SIDE_LABELS[option]}>
+                {RELATION_SIDE_LABELS[option]}
+              </Select.Item>
             {/each}
           </Select.Content>
         </Select.Root>
-        <IssuePicker url={candidates} placeholder="Pick an issue" exclude={related} onpick={(issue) => relate(issue.id, false)} />
+        <IssuePicker
+          url={candidates}
+          placeholder="Pick an issue"
+          exclude={related}
+          onpick={(issue) => relate(issue.id, false)}
+        />
       </div>
     {/if}
   </section>

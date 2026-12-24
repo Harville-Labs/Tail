@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { ProviderError } from './types.ts';
-import { unreachable } from './unreachable.ts';
+import { z } from "zod";
+import { ProviderError } from "./types.ts";
+import { unreachable } from "./unreachable.ts";
 
 /** GitHub's page where a user lets the Tail GitHub App see who they are. */
 export function githubAuthorizeUrl(input: {
@@ -15,10 +15,10 @@ export function githubAuthorizeUrl(input: {
     redirect_uri: input.redirectUri,
     state: input.state,
     code_challenge: input.challenge,
-    code_challenge_method: 'S256',
-    allow_signup: 'false',
+    code_challenge_method: "S256",
+    allow_signup: "false",
   });
-  return `${input.webUrl.replace(/\/+$/, '')}/login/oauth/authorize?${query}`;
+  return `${input.webUrl.replace(/\/+$/, "")}/login/oauth/authorize?${query}`;
 }
 
 const TokenAnswer = z.union([
@@ -30,7 +30,7 @@ const GitLabStatus = z.object({ message: z.string().nullish() });
 
 async function send(
   fetcher: typeof fetch,
-  host: 'GitHub' | 'GitLab',
+  host: "GitHub" | "GitLab",
   url: string,
   init: RequestInit,
 ): Promise<{ status: number; data: unknown }> {
@@ -41,7 +41,7 @@ async function send(
     throw unreachable(
       host,
       error,
-      (message) => new ProviderError('unavailable', message, { cause: error }),
+      (message) => new ProviderError("unavailable", message, { cause: error }),
     );
   }
   const text = await response.text();
@@ -68,11 +68,11 @@ export async function githubUserFromCode(input: {
 }): Promise<{ id: string; login: string }> {
   const exchange = await send(
     input.fetch,
-    'GitHub',
-    `${input.webUrl.replace(/\/+$/, '')}/login/oauth/access_token`,
+    "GitHub",
+    `${input.webUrl.replace(/\/+$/, "")}/login/oauth/access_token`,
     {
-      method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify({
         client_id: input.clientId,
         client_secret: input.clientSecret,
@@ -83,24 +83,24 @@ export async function githubUserFromCode(input: {
     },
   );
   const answer = TokenAnswer.safeParse(exchange.data);
-  if (!answer.success || 'error' in answer.data) {
-    const reason = answer.success && 'error' in answer.data ? answer.data.error : exchange.status;
+  if (!answer.success || "error" in answer.data) {
+    const reason = answer.success && "error" in answer.data ? answer.data.error : exchange.status;
     throw new ProviderError(
-      'invalid',
+      "invalid",
       `GitHub did not accept the sign-in (${reason}). Press Link with GitHub again.`,
     );
   }
-  const who = await send(input.fetch, 'GitHub', `${input.apiUrl.replace(/\/+$/, '')}/user`, {
+  const who = await send(input.fetch, "GitHub", `${input.apiUrl.replace(/\/+$/, "")}/user`, {
     headers: {
-      accept: 'application/vnd.github+json',
+      accept: "application/vnd.github+json",
       authorization: `Bearer ${answer.data.access_token}`,
-      'user-agent': 'Tail',
+      "user-agent": "Tail",
     },
   });
   const user = GitHubUser.safeParse(who.data);
   if (who.status !== 200 || !user.success) {
     throw new ProviderError(
-      'invalid',
+      "invalid",
       `GitHub did not say who signed in (HTTP ${who.status}). Press Link with GitHub again.`,
     );
   }
@@ -116,17 +116,17 @@ export async function gitlabStatusMessage(input: {
   baseUrl: string;
   username: string;
 }): Promise<string | null> {
-  const base = input.baseUrl.replace(/\/+$/, '');
+  const base = input.baseUrl.replace(/\/+$/, "");
   const { status, data } = await send(
     input.fetch,
-    'GitLab',
+    "GitLab",
     `${base}/api/v4/users/${encodeURIComponent(input.username)}/status`,
-    { headers: { accept: 'application/json', 'user-agent': 'Tail' } },
+    { headers: { accept: "application/json", "user-agent": "Tail" } },
   );
   if (status === 404) return null;
   const parsed = GitLabStatus.safeParse(data);
   if (status !== 200 || !parsed.success) {
-    throw new ProviderError('unavailable', `GitLab did not show the status (HTTP ${status}).`);
+    throw new ProviderError("unavailable", `GitLab did not show the status (HTTP ${status}).`);
   }
-  return parsed.data.message ?? '';
+  return parsed.data.message ?? "";
 }

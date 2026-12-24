@@ -1,51 +1,49 @@
 /// <reference types="bun" />
-import { describe, expect, test } from 'bun:test';
-import type { JobPayload } from '@tail/server';
+import { describe, expect, test } from "bun:test";
+import type { JobPayload } from "@tail/server";
 import {
   connectGitHubRepository,
   createUser,
   testDatabaseUrl,
   useTestDatabase,
-} from '@tail/server/testing';
-import { handleMcpRequest } from './handler.ts';
-import { connect, setup, text, tokenFor, URL_ } from './testing.ts';
+} from "@tail/server/testing";
+import { handleMcpRequest } from "./handler.ts";
+import { connect, setup, text, tokenFor, URL_ } from "./testing.ts";
 
-describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
+describe.skipIf(!testDatabaseUrl)("MCP endpoint", () => {
   const t = useTestDatabase();
 
-  test('a request without a valid token gets 401 with a Bearer challenge', async () => {
+  test("a request without a valid token gets 401 with a Bearer challenge", async () => {
     const env = t();
-    const missing = await handleMcpRequest(new Request(URL_, { method: 'POST' }), env.services);
+    const missing = await handleMcpRequest(new Request(URL_, { method: "POST" }), env.services);
     expect(missing.status).toBe(401);
-    expect(missing.headers.get('www-authenticate')).toBe('Bearer realm="tail"');
+    expect(missing.headers.get("www-authenticate")).toBe('Bearer realm="tail"');
     const wrong = await handleMcpRequest(
-      new Request(URL_, { method: 'POST', headers: { Authorization: 'Bearer tail_pat_nope' } }),
+      new Request(URL_, { method: "POST", headers: { Authorization: "Bearer tail_pat_nope" } }),
       env.services,
     );
     expect(wrong.status).toBe(401);
-    expect(wrong.headers.get('www-authenticate')).toContain('error="invalid_token"');
+    expect(wrong.headers.get("www-authenticate")).toContain('error="invalid_token"');
   });
 
-  test('GET and DELETE are refused because the server keeps no sessions', async () => {
+  test("GET and DELETE are refused because the server keeps no sessions", async () => {
     const env = t();
-    for (const method of ['GET', 'DELETE']) {
+    for (const method of ["GET", "DELETE"]) {
       const response = await handleMcpRequest(new Request(URL_, { method }), env.services);
       expect(response.status).toBe(405);
-      expect(response.headers.get('allow')).toBe('POST');
+      expect(response.headers.get("allow")).toBe("POST");
     }
   });
 
-  test('a write token lists every tool with matching annotations', async () => {
+  test("a write token lists every tool with matching annotations", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
     const { tools } = await client.listTools();
-    const hints = Object.fromEntries(
-      tools.map((tool) => [
-        tool.name,
-        [tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint],
-      ]),
-    );
+    const hints = Object.fromEntries(tools.map((tool) => [
+      tool.name,
+      [tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint],
+    ]));
     expect(hints).toEqual({
       list_projects: [true, undefined],
       get_project: [true, undefined],
@@ -109,188 +107,188 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     });
   });
 
-  test('every tool has a title and a description of at most 60 words', async () => {
+  test("every tool has a title and a description of at most 60 words", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
     const { tools } = await client.listTools();
     const long = tools
-      .map((tool) => ({ name: tool.name, words: (tool.description ?? '').split(/\s+/).length }))
+      .map((tool) => ({ name: tool.name, words: (tool.description ?? "").split(/\s+/).length }))
       .filter((tool) => tool.words > 60);
     expect(long).toEqual([]);
     expect(tools.filter((tool) => !tool.title || !tool.description)).toEqual([]);
   });
 
-  test('set_parent, add_relation, and remove_relation change what get_issue shows', async () => {
+  test("set_parent, add_relation, and remove_relation change what get_issue shows", async () => {
     const env = t();
     const { owner, project } = await setup(env);
-    for (const title of ['Epic', 'Child', 'Original', 'Copy']) {
+    for (const title of ["Epic", "Child", "Original", "Copy"]) {
       await env.services.issues.create(owner, project.id, { title });
     }
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
     const parented = await client.callTool({
-      name: 'set_parent',
-      arguments: { key: 'TAIL-2', parent: 'TAIL-1' },
+      name: "set_parent",
+      arguments: { key: "TAIL-2", parent: "TAIL-1" },
     });
-    expect(text(parented)).toStartWith('TAIL-2 is now a sub-issue of TAIL-1.');
+    expect(text(parented)).toStartWith("TAIL-2 is now a sub-issue of TAIL-1.");
     await client.callTool({
-      name: 'add_relation',
-      arguments: { key: 'TAIL-1', side: 'blocked_by', other: 'TAIL-3' },
+      name: "add_relation",
+      arguments: { key: "TAIL-1", side: "blocked_by", other: "TAIL-3" },
     });
     const duplicate = await client.callTool({
-      name: 'add_relation',
-      arguments: { key: 'TAIL-4', side: 'duplicate_of', other: 'TAIL-3' },
+      name: "add_relation",
+      arguments: { key: "TAIL-4", side: "duplicate_of", other: "TAIL-3" },
     });
-    expect(duplicate.structuredContent).toMatchObject({ key: 'TAIL-4', duplicate_of: ['TAIL-3'] });
+    expect(duplicate.structuredContent).toMatchObject({ key: "TAIL-4", duplicate_of: ["TAIL-3"] });
 
-    const epic = await client.callTool({ name: 'get_issue', arguments: { key: 'TAIL-1' } });
-    expect(text(epic)).toContain('Sub-issues (0 of 1 closed): TAIL-2 [Triage]');
-    expect(text(epic)).toContain('Blocked by: TAIL-3');
+    const epic = await client.callTool({ name: "get_issue", arguments: { key: "TAIL-1" } });
+    expect(text(epic)).toContain("Sub-issues (0 of 1 closed): TAIL-2 [Triage]");
+    expect(text(epic)).toContain("Blocked by: TAIL-3");
     expect(epic.structuredContent).toMatchObject({
-      issue: { subIssues: ['TAIL-2'], blocked: true, blocked_by: ['TAIL-3'] },
+      issue: { subIssues: ["TAIL-2"], blocked: true, blocked_by: ["TAIL-3"] },
     });
-    const copy = await env.services.issues.getByKey(owner, 'TAIL-4');
-    expect(copy.status.category).toBe('canceled');
+    const copy = await env.services.issues.getByKey(owner, "TAIL-4");
+    expect(copy.status.category).toBe("canceled");
 
     await client.callTool({
-      name: 'remove_relation',
-      arguments: { key: 'TAIL-4', side: 'duplicate_of', other: 'TAIL-3' },
+      name: "remove_relation",
+      arguments: { key: "TAIL-4", side: "duplicate_of", other: "TAIL-3" },
     });
-    expect((await env.services.issues.getByKey(owner, 'TAIL-4')).status.name).toBe('Triage');
+    expect((await env.services.issues.getByKey(owner, "TAIL-4")).status.name).toBe("Triage");
     const loop = await client.callTool({
-      name: 'set_parent',
-      arguments: { key: 'TAIL-1', parent: 'TAIL-2' },
+      name: "set_parent",
+      arguments: { key: "TAIL-1", parent: "TAIL-2" },
     });
     expect(loop.isError).toBe(true);
-    expect(text(loop)).toContain('loop');
+    expect(text(loop)).toContain("loop");
   });
 
-  test('create_issue opens the issue only in the repositories it names', async () => {
+  test("create_issue opens the issue only in the repositories it names", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const project = await env.services.projects.getByKey(owner, 'TAIL');
-    for (const repo of ['acme/a', 'acme/b']) {
+    const project = await env.services.projects.getByKey(owner, "TAIL");
+    for (const repo of ["acme/a", "acme/b"]) {
       await env.services.integrations.create(owner, project.id, {
-        provider: 'gitlab',
+        provider: "gitlab",
         repo,
-        token: 'test-token',
+        token: "test-token",
         pushNewIssues: true,
       });
     }
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
     const created = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Only B', repositories: ['acme/b'] },
+      name: "create_issue",
+      arguments: { project: "TAIL", title: "Only B", repositories: ["acme/b"] },
     });
     expect(created.isError).toBeFalsy();
-    const issue = await env.services.issues.getByKey(owner, 'TAIL-1');
+    const issue = await env.services.issues.getByKey(owner, "TAIL-1");
     const states = await env.services.repositories.listForIssue(owner, issue.id);
     expect(states.map((r) => [r.repo, r.state])).toEqual([
-      ['acme/a', 'available'],
-      ['acme/b', 'pending'],
+      ["acme/a", "available"],
+      ["acme/b", "pending"],
     ]);
     const refused = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Nowhere', repositories: ['acme/zzz'] },
+      name: "create_issue",
+      arguments: { project: "TAIL", title: "Nowhere", repositories: ["acme/zzz"] },
     });
     expect(refused.isError).toBe(true);
-    expect(text(refused)).toContain('acme/zzz is not a repository connected to this project');
+    expect(text(refused)).toContain("acme/zzz is not a repository connected to this project");
   });
 
-  test('create, search, update, comment, and read back an issue', async () => {
+  test("create, search, update, comment, and read back an issue", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
 
     const created = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'tail', title: 'Crash on save', labels: ['Bug'], assignee: 'me' },
+      name: "create_issue",
+      arguments: { project: "tail", title: "Crash on save", labels: ["Bug"], assignee: "me" },
     });
     expect(created.isError).toBeFalsy();
-    expect(text(created)).toStartWith('Created TAIL-1.');
+    expect(text(created)).toStartWith("Created TAIL-1.");
     expect(created.structuredContent).toMatchObject({
-      issue: { key: 'TAIL-1', labels: ['bug'], assignee: 'Owner', version: 1 },
+      issue: { key: "TAIL-1", labels: ["bug"], assignee: "Owner", version: 1 },
     });
 
     const found = await client.callTool({
-      name: 'search_issues',
-      arguments: { project: 'TAIL', text: 'crash', labels: ['bug'], assignee: 'me' },
+      name: "search_issues",
+      arguments: { project: "TAIL", text: "crash", labels: ["bug"], assignee: "me" },
     });
-    expect(text(found)).toContain('TAIL-1 [Triage, task] Crash on save');
+    expect(text(found)).toContain("TAIL-1 [Triage, task] Crash on save");
 
     const updated = await client.callTool({
-      name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: 1, status: 'in progress', priority: 'high' },
+      name: "update_issue",
+      arguments: { key: "TAIL-1", version: 1, status: "in progress", priority: "high" },
     });
     expect(updated.structuredContent).toMatchObject({
-      issue: { status: 'In progress', version: 2 },
+      issue: { status: "In progress", version: 2 },
     });
 
-    await client.callTool({ name: 'add_comment', arguments: { key: 'TAIL-1', body: 'On it.' } });
-    const read = await client.callTool({ name: 'get_issue', arguments: { key: 'tail-1' } });
-    expect(text(read)).toContain('Status: In progress · Priority: high');
-    expect(text(read)).toContain('On it.');
+    await client.callTool({ name: "add_comment", arguments: { key: "TAIL-1", body: "On it." } });
+    const read = await client.callTool({ name: "get_issue", arguments: { key: "tail-1" } });
+    expect(text(read)).toContain("Status: In progress · Priority: high");
+    expect(text(read)).toContain("On it.");
     expect(read.structuredContent).toMatchObject({
-      issue: { comments: [{ author: 'Owner', body: 'On it.', source: 'mcp' }], source: 'mcp' },
+      issue: { comments: [{ author: "Owner", body: "On it.", source: "mcp" }], source: "mcp" },
     });
   });
 
-  test('a base64 upload attaches once a comment links its Markdown', async () => {
+  test("a base64 upload attaches once a comment links its Markdown", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
-    await client.callTool({ name: 'create_issue', arguments: { project: 'TAIL', title: 'Logs' } });
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
+    await client.callTool({ name: "create_issue", arguments: { project: "TAIL", title: "Logs" } });
     const uploaded = await client.callTool({
-      name: 'add_attachment',
+      name: "add_attachment",
       arguments: {
-        project: 'TAIL',
-        filename: 'crash.log',
-        contentBase64: Buffer.from('panic: nil map\n').toString('base64'),
+        project: "TAIL",
+        filename: "crash.log",
+        contentBase64: Buffer.from("panic: nil map\n").toString("base64"),
       },
     });
     expect(uploaded.isError).toBeFalsy();
     const { markdown } = uploaded.structuredContent as { markdown: string };
     expect(markdown).toMatch(/^\[crash\.log\]\(\/attachments\/[0-9a-f-]+\/crash\.log\)$/);
-    await client.callTool({ name: 'add_comment', arguments: { key: 'TAIL-1', body: markdown } });
+    await client.callTool({ name: "add_comment", arguments: { key: "TAIL-1", body: markdown } });
     const listed = await client.callTool({
-      name: 'list_attachments',
-      arguments: { key: 'TAIL-1' },
+      name: "list_attachments",
+      arguments: { key: "TAIL-1" },
     });
-    expect(text(listed)).toStartWith('crash.log (file, 15 bytes): /attachments/');
+    expect(text(listed)).toStartWith("crash.log (file, 15 bytes): /attachments/");
     const refused = await client.callTool({
-      name: 'add_attachment',
-      arguments: { project: 'TAIL', filename: 'x.exe', contentBase64: 'TVqQAAMAAAAEAAAA' },
+      name: "add_attachment",
+      arguments: { project: "TAIL", filename: "x.exe", contentBase64: "TVqQAAMAAAAEAAAA" },
     });
     expect(refused.isError).toBe(true);
-    expect(text(refused)).toContain('This file is none of those.');
+    expect(text(refused)).toContain("This file is none of those.");
   });
 
-  test('a stale version explains the conflict and names the current version', async () => {
+  test("a stale version explains the conflict and names the current version", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
-    await client.callTool({ name: 'create_issue', arguments: { project: 'TAIL', title: 'Race' } });
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
+    await client.callTool({ name: "create_issue", arguments: { project: "TAIL", title: "Race" } });
     await client.callTool({
-      name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: 1, title: 'A' },
+      name: "update_issue",
+      arguments: { key: "TAIL-1", version: 1, title: "A" },
     });
     const stale = await client.callTool({
-      name: 'update_issue',
-      arguments: { key: 'TAIL-1', version: 1, title: 'B' },
+      name: "update_issue",
+      arguments: { key: "TAIL-1", version: 1, title: "B" },
     });
     expect(stale.isError).toBe(true);
     expect(text(stale)).toBe(
-      'Conflict: TAIL-1 changed after version 1 and is now at version 2, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version 2.',
+      "Conflict: TAIL-1 changed after version 1 and is now at version 2, so nothing was updated. Call get_issue to read the current values, then call update_issue again with version 2.",
     );
   });
 
-  test('an unknown label name lists the labels that exist', async () => {
+  test("an unknown label name lists the labels that exist", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read', 'write']));
+    const client = await connect(env, await tokenFor(env, owner, ["read", "write"]));
     const result = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'x', labels: ['nope'] },
+      name: "create_issue",
+      arguments: { project: "TAIL", title: "x", labels: ["nope"] },
     });
     expect(result.isError).toBe(true);
     expect(text(result)).toBe(
@@ -298,126 +296,126 @@ describe.skipIf(!testDatabaseUrl)('MCP endpoint', () => {
     );
   });
 
-  test('a viewer can read but the service refuses their writes', async () => {
+  test("a viewer can read but the service refuses their writes", async () => {
     const env = t();
     const { owner, viewer, project } = await setup(env);
-    await env.services.issues.create(owner, project.id, { title: 'Existing' });
-    const client = await connect(env, await tokenFor(env, viewer, ['read', 'write']));
-    const listed = await client.callTool({ name: 'list_projects', arguments: {} });
-    expect(text(listed)).toBe('TAIL: Tail (your role: viewer)');
+    await env.services.issues.create(owner, project.id, { title: "Existing" });
+    const client = await connect(env, await tokenFor(env, viewer, ["read", "write"]));
+    const listed = await client.callTool({ name: "list_projects", arguments: {} });
+    expect(text(listed)).toBe("TAIL: Tail (your role: viewer)");
     const denied = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Nope' },
+      name: "create_issue",
+      arguments: { project: "TAIL", title: "Nope" },
     });
     expect(denied.isError).toBe(true);
     expect(text(denied)).toBe(
-      'Not allowed: You may not create issues in this project. list_projects shows your role in each project.',
+      "Not allowed: You may not create issues in this project. list_projects shows your role in each project.",
     );
     const comment = await client.callTool({
-      name: 'add_comment',
-      arguments: { key: 'TAIL-1', body: 'Nope' },
+      name: "add_comment",
+      arguments: { key: "TAIL-1", body: "Nope" },
     });
-    expect(text(comment)).toStartWith('Not allowed: You may not comment in this project.');
+    expect(text(comment)).toStartWith("Not allowed: You may not comment in this project.");
   });
 
-  test('a read-only token sees only the read tools and cannot call a write tool', async () => {
+  test("a read-only token sees only the read tools and cannot call a write tool", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read']));
+    const client = await connect(env, await tokenFor(env, owner, ["read"]));
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      'apply_view',
-      'get_cycle_settings',
-      'get_issue',
-      'get_my_accounts',
-      'get_project',
-      'get_report',
-      'list_attachments',
-      'list_cycles',
-      'list_issue_activity',
-      'list_labels',
-      'list_members',
-      'list_milestones',
-      'list_my_issues',
-      'list_notifications',
-      'list_projects',
-      'list_statuses',
-      'list_templates',
-      'list_views',
-      'search_issues',
+      "apply_view",
+      "get_cycle_settings",
+      "get_issue",
+      "get_my_accounts",
+      "get_project",
+      "get_report",
+      "list_attachments",
+      "list_cycles",
+      "list_issue_activity",
+      "list_labels",
+      "list_members",
+      "list_milestones",
+      "list_my_issues",
+      "list_notifications",
+      "list_projects",
+      "list_statuses",
+      "list_templates",
+      "list_views",
+      "search_issues",
     ]);
     const refused = await client.callTool({
-      name: 'create_issue',
-      arguments: { project: 'TAIL', title: 'Nope' },
+      name: "create_issue",
+      arguments: { project: "TAIL", title: "Nope" },
     });
     expect(refused.isError).toBe(true);
-    expect(text(refused)).toContain('Tool create_issue not found');
+    expect(text(refused)).toContain("Tool create_issue not found");
   });
 
-  test('list_statuses names each status with its category, in board order', async () => {
+  test("list_statuses names each status with its category, in board order", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const project = await env.services.projects.getByKey(owner, 'TAIL');
-    await env.services.statuses.create(owner, project.id, { name: 'QA', category: 'review' });
-    const client = await connect(env, await tokenFor(env, owner, ['read']));
-    const result = await client.callTool({ name: 'list_statuses', arguments: { project: 'TAIL' } });
+    const project = await env.services.projects.getByKey(owner, "TAIL");
+    await env.services.statuses.create(owner, project.id, { name: "QA", category: "review" });
+    const client = await connect(env, await tokenFor(env, owner, ["read"]));
+    const result = await client.callTool({ name: "list_statuses", arguments: { project: "TAIL" } });
     expect(text(result)).toBe(
-      'TAIL statuses, in board order: Triage (triage), Backlog (backlog), Todo (unstarted), In progress (started), In review (review), QA (review), Done (completed), Canceled (canceled)',
+      "TAIL statuses, in board order: Triage (triage), Backlog (backlog), Todo (unstarted), In progress (started), In review (review), QA (review), Done (completed), Canceled (canceled)",
     );
   });
 
-  test('a user with no access to a project gets not found', async () => {
+  test("a user with no access to a project gets not found", async () => {
     const env = t();
     await setup(env);
-    const stranger = await createUser(env.db, { name: 'Stranger' });
-    const client = await connect(env, await tokenFor(env, stranger, ['read', 'write']));
-    const result = await client.callTool({ name: 'list_labels', arguments: { project: 'TAIL' } });
-    expect(text(result)).toStartWith('Not found: Project not found.');
+    const stranger = await createUser(env.db, { name: "Stranger" });
+    const client = await connect(env, await tokenFor(env, stranger, ["read", "write"]));
+    const result = await client.callTool({ name: "list_labels", arguments: { project: "TAIL" } });
+    expect(text(result)).toStartWith("Not found: Project not found.");
   });
 
-  test('list_notifications and list_my_issues read the caller’s own inbox and issues', async () => {
+  test("list_notifications and list_my_issues read the caller’s own inbox and issues", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const project = await env.services.projects.getByKey(owner, 'TAIL');
-    const bea = await createUser(env.db, { name: 'Bea' });
-    await env.services.memberships.add(owner, project.id, { email: bea.email, role: 'member' });
+    const project = await env.services.projects.getByKey(owner, "TAIL");
+    const bea = await createUser(env.db, { name: "Bea" });
+    await env.services.memberships.add(owner, project.id, { email: bea.email, role: "member" });
     const issue = await env.services.issues.create(owner, project.id, {
-      title: 'Crash on save',
+      title: "Crash on save",
       assigneeId: bea.userId,
     });
-    for (const job of await env.jobs.boss.findJobs('issue-event.fan-out')) {
-      await env.services.inbox.fanOut(job.data as JobPayload<'issue-event.fan-out'>);
+    for (const job of await env.jobs.boss.findJobs("issue-event.fan-out")) {
+      await env.services.inbox.fanOut(job.data as JobPayload<"issue-event.fan-out">);
     }
-    const client = await connect(env, await tokenFor(env, bea, ['read']));
-    const inbox = await client.callTool({ name: 'list_notifications', arguments: {} });
+    const client = await connect(env, await tokenFor(env, bea, ["read"]));
+    const inbox = await client.callTool({ name: "list_notifications", arguments: {} });
     expect(text(inbox)).toContain(
       `[unread] ${issue.key} Crash on save: Owner opened the issue (assigned,`,
     );
-    const mine = await client.callTool({ name: 'list_my_issues', arguments: { view: 'assigned' } });
+    const mine = await client.callTool({ name: "list_my_issues", arguments: { view: "assigned" } });
     expect(text(mine)).toContain(`${issue.key} [`);
     const reported = await client.callTool({
-      name: 'list_my_issues',
-      arguments: { view: 'reported' },
+      name: "list_my_issues",
+      arguments: { view: "reported" },
     });
-    expect(text(reported)).toBe('No issues match.');
+    expect(text(reported)).toBe("No issues match.");
   });
 
-  test('get_my_accounts lists only the caller’s linked accounts', async () => {
+  test("get_my_accounts lists only the caller’s linked accounts", async () => {
     const env = t();
     const { owner } = await setup(env);
-    const client = await connect(env, await tokenFor(env, owner, ['read']));
-    const none = await client.callTool({ name: 'get_my_accounts', arguments: {} });
-    expect(text(none)).toStartWith('No linked accounts.');
-    const project = await env.services.projects.getByKey(owner, 'TAIL');
-    await connectGitHubRepository(env, project.id, 'acme/app');
-    const admin = await createUser(env.db, { instanceRole: 'admin' });
+    const client = await connect(env, await tokenFor(env, owner, ["read"]));
+    const none = await client.callTool({ name: "get_my_accounts", arguments: {} });
+    expect(text(none)).toStartWith("No linked accounts.");
+    const project = await env.services.projects.getByKey(owner, "TAIL");
+    await connectGitHubRepository(env, project.id, "acme/app");
+    const admin = await createUser(env.db, { instanceRole: "admin" });
     await env.services.accountLinks.setByAdmin(admin, {
       userId: owner.userId,
-      provider: 'github',
-      baseUrl: 'https://api.github.com',
-      login: 'Owner-GH',
+      provider: "github",
+      baseUrl: "https://api.github.com",
+      login: "Owner-GH",
     });
-    const linked = await client.callTool({ name: 'get_my_accounts', arguments: {} });
-    expect(text(linked)).toBe('github github.com @owner-gh (admin)');
+    const linked = await client.callTool({ name: "get_my_accounts", arguments: {} });
+    expect(text(linked)).toBe("github github.com @owner-gh (admin)");
   });
 });

@@ -72,7 +72,7 @@ extraEnv:
     value: "123456789012345678"
 ```
 
-`values.yaml` documents every value, and `values.schema.json` rejects unknown ones.
+`values.yaml` holds every value with its default. `values.schema.json` describes them, and rejects unknown ones.
 
 ## Client IP and rate limits
 

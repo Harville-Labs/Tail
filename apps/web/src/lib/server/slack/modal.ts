@@ -1,8 +1,8 @@
-import { ISSUE_TYPES, IssueType, ProjectId, TYPE_LABELS } from '@tail/domain';
-import type { SlackView } from '@tail/server';
-import { z } from 'zod';
+import { ISSUE_TYPES, IssueType, ProjectId, TYPE_LABELS } from "@tail/domain";
+import type { SlackView } from "@tail/server";
+import { z } from "zod";
 
-export const MODAL_ID = 'tail_create_issue';
+export const MODAL_ID = "tail_create_issue";
 
 const TITLE_MAX = 256;
 const BODY_MAX = 3000;
@@ -15,7 +15,7 @@ export type ModalProject = { id: ProjectId; key: string; name: string };
 export const ModalContext = z.object({ responseUrl: z.string().nullable() });
 export type ModalContext = z.infer<typeof ModalContext>;
 
-const plain = (text: string) => ({ type: 'plain_text' as const, text });
+const plain = (text: string) => ({ type: "plain_text" as const, text });
 const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max) : text);
 
 function option(value: string, text: string) {
@@ -34,57 +34,57 @@ export function issueModal(input: {
     .map((p) => option(p.id, `${p.key} · ${p.name}`));
   const types = ISSUE_TYPES.map((type) => option(type, TYPE_LABELS[type]));
   return {
-    type: 'modal',
+    type: "modal",
     callback_id: MODAL_ID,
-    title: plain('New Tail issue'),
-    submit: plain('Create'),
-    close: plain('Cancel'),
+    title: plain("New Tail issue"),
+    submit: plain("Create"),
+    close: plain("Cancel"),
     private_metadata: JSON.stringify(input.context),
     blocks: [
       {
-        type: 'input',
-        block_id: 'project',
-        label: plain('Project'),
+        type: "input",
+        block_id: "project",
+        label: plain("Project"),
         element: {
-          type: 'static_select',
-          action_id: 'value',
+          type: "static_select",
+          action_id: "value",
           options: projects,
           ...(projects.length === 1 && { initial_option: projects[0] }),
         },
       },
       {
-        type: 'input',
-        block_id: 'title',
-        label: plain('Title'),
+        type: "input",
+        block_id: "title",
+        label: plain("Title"),
         element: {
-          type: 'plain_text_input',
-          action_id: 'value',
+          type: "plain_text_input",
+          action_id: "value",
           max_length: TITLE_MAX,
           ...(input.title && { initial_value: clip(input.title, TITLE_MAX) }),
         },
       },
       {
-        type: 'input',
-        block_id: 'body',
+        type: "input",
+        block_id: "body",
         optional: true,
-        label: plain('Description'),
+        label: plain("Description"),
         element: {
-          type: 'plain_text_input',
-          action_id: 'value',
+          type: "plain_text_input",
+          action_id: "value",
           multiline: true,
           max_length: BODY_MAX,
           ...(input.body && { initial_value: clip(input.body, BODY_MAX) }),
         },
       },
       {
-        type: 'input',
-        block_id: 'type',
-        label: plain('Type'),
+        type: "input",
+        block_id: "type",
+        label: plain("Type"),
         element: {
-          type: 'static_select',
-          action_id: 'value',
+          type: "static_select",
+          action_id: "value",
           options: types,
-          initial_option: types.find((t) => t.value === 'task'),
+          initial_option: types.find((t) => t.value === "task"),
         },
       },
     ],
@@ -113,17 +113,17 @@ export function parseSubmission(
   values: unknown,
 ): { ok: true; value: Submission } | { ok: false; errors: Record<string, string> } {
   const state = StateValues.safeParse(values);
-  if (!state.success) return { ok: false, errors: { title: 'Fill in the project and title.' } };
+  if (!state.success) return { ok: false, errors: { title: "Fill in the project and title." } };
   const project = ProjectId.safeParse(state.data.project.value.selected_option?.value);
-  if (!project.success) return { ok: false, errors: { project: 'Choose a project.' } };
+  if (!project.success) return { ok: false, errors: { project: "Choose a project." } };
   const type = IssueType.safeParse(state.data.type.value.selected_option?.value);
-  if (!type.success) return { ok: false, errors: { type: 'Choose a type.' } };
+  if (!type.success) return { ok: false, errors: { type: "Choose a type." } };
   return {
     ok: true,
     value: {
       projectId: project.data,
-      title: state.data.title.value.value ?? '',
-      body: state.data.body?.value.value ?? '',
+      title: state.data.title.value.value ?? "",
+      body: state.data.body?.value.value ?? "",
       type: type.data,
     },
   };

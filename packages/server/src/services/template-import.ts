@@ -1,15 +1,15 @@
-import { type Actor, IntegrationId, type LabelId, type ProjectId } from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
-import { integrations, issueTemplates, labels } from '../db/schema/index.ts';
-import { parseTemplateFile, type RepositoryTemplate } from '../providers/issue-template-files.ts';
-import { ProviderError, type ProviderKind } from '../providers/types.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
-import { connectionFor } from './integrations.ts';
-import { labelService } from './labels.ts';
-import { insertTemplate, type TemplateView } from './templates.ts';
+import { type Actor, IntegrationId, type LabelId, type ProjectId } from "@tail/domain";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
+import { integrations, issueTemplates, labels } from "../db/schema/index.ts";
+import { parseTemplateFile, type RepositoryTemplate } from "../providers/issue-template-files.ts";
+import { ProviderError, type ProviderKind } from "../providers/types.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
+import { connectionFor } from "./integrations.ts";
+import { labelService } from "./labels.ts";
+import { insertTemplate, type TemplateView } from "./templates.ts";
 
 export const ImportTemplatesInput = z.object({
   integrationId: IntegrationId,
@@ -76,7 +76,7 @@ export function templateImportService(ctx: ServiceContext) {
   return {
     /** Every connected repository with the templates it holds, or why it could not be read. */
     async sources(actor: Actor, projectId: ProjectId): Promise<TemplateSource[]> {
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       const rows = await db
         .select()
         .from(integrations)
@@ -86,39 +86,33 @@ export function templateImportService(ctx: ServiceContext) {
         projectLabels(db, projectId),
         templateNames(db, projectId),
       ]);
-      return Promise.all(
-        rows.map(async (integration): Promise<TemplateSource> => {
-          const source = {
-            integrationId: integration.id,
-            provider: integration.provider,
-            repo: integration.repo,
+      return Promise.all(rows.map(async (integration): Promise<TemplateSource> => {
+        const source = {
+          integrationId: integration.id,
+          provider: integration.provider,
+          repo: integration.repo,
+        };
+        try {
+          const results = await read(integration);
+          return {
+            ...source,
+            templates: results.flatMap((r) =>
+              r.ok
+                ? [{
+                    ...r.template,
+                    exists: names.has(lower(r.template.name)),
+                    missingLabels: r.template.labels.filter((n) => !known.has(lower(n))),
+                  }]
+                : [],
+            ),
+            problems: results.flatMap((r) => (r.ok ? [] : [{ path: r.path, message: r.message }])),
+            error: null,
           };
-          try {
-            const results = await read(integration);
-            return {
-              ...source,
-              templates: results.flatMap((r) =>
-                r.ok
-                  ? [
-                      {
-                        ...r.template,
-                        exists: names.has(lower(r.template.name)),
-                        missingLabels: r.template.labels.filter((n) => !known.has(lower(n))),
-                      },
-                    ]
-                  : [],
-              ),
-              problems: results.flatMap((r) =>
-                r.ok ? [] : [{ path: r.path, message: r.message }],
-              ),
-              error: null,
-            };
-          } catch (error) {
-            if (!(error instanceof ProviderError)) throw error;
-            return { ...source, templates: [], problems: [], error: error.message };
-          }
-        }),
-      );
+        } catch (error) {
+          if (!(error instanceof ProviderError)) throw error;
+          return { ...source, templates: [], problems: [], error: error.message };
+        }
+      }));
     },
 
     /**
@@ -131,13 +125,13 @@ export function templateImportService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ImportTemplatesInput>,
     ): Promise<TemplateImport> {
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       const data = parseInput(ImportTemplatesInput, input);
       const [integration] = await db
         .select()
         .from(integrations)
         .where(and(eq(integrations.id, data.integrationId), eq(integrations.projectId, projectId)));
-      if (!integration) throw new NotFoundError('Repository not found in this project.');
+      if (!integration) throw new NotFoundError("Repository not found in this project.");
       let results: ReturnType<typeof parseTemplateFile>[];
       try {
         results = await read(integration);
@@ -146,12 +140,12 @@ export function templateImportService(ctx: ServiceContext) {
         throw error;
       }
       const wanted = new Set(data.paths);
-      const skipped: TemplateImport['skipped'] = [];
+      const skipped: TemplateImport["skipped"] = [];
       const chosen: RepositoryTemplate[] = [];
       const names = await templateNames(db, projectId);
       for (const path of wanted) {
         const result = results.find((r) => (r.ok ? r.template.path : r.path) === path);
-        if (!result) skipped.push({ path, reason: 'The repository no longer has this file.' });
+        if (!result) skipped.push({ path, reason: "The repository no longer has this file." });
         else if (!result.ok) skipped.push({ path, reason: result.message });
         else if (names.has(lower(result.template.name))) {
           skipped.push({ path, reason: `A template named "${result.template.name}" exists.` });
@@ -180,18 +174,16 @@ export function templateImportService(ctx: ServiceContext) {
         const saved: TemplateView[] = [];
         for (const template of chosen) {
           const labelIds = [...new Set(template.labels.flatMap((n) => known.get(lower(n)) ?? []))];
-          saved.push(
-            await insertTemplate(tx, projectId, {
-              name: template.name,
-              description: template.description,
-              titlePrefix: template.titlePrefix,
-              body: template.body,
-              type: null,
-              priority: null,
-              labelIds,
-              statusId: null,
-            }),
-          );
+          saved.push(await insertTemplate(tx, projectId, {
+            name: template.name,
+            description: template.description,
+            titlePrefix: template.titlePrefix,
+            body: template.body,
+            type: null,
+            priority: null,
+            labelIds,
+            statusId: null,
+          }));
         }
         return saved;
       });
@@ -204,5 +196,3 @@ export function templateImportService(ctx: ServiceContext) {
     },
   };
 }
-
-export type TemplateImportService = ReturnType<typeof templateImportService>;

@@ -1,10 +1,10 @@
 <script lang="ts">
-import { ToggleGroup } from '@sivir-ui/svelte';
-import type { IssueWatchState } from '@tail/server';
-import { WATCH_CHOICES, WATCH_STATE_LABELS, watchChoiceOf } from '#lib/alerts.ts';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
+import { ToggleGroup } from "@sivir-ui/svelte";
+import type { IssueWatchState } from "@tail/server";
+import { WATCH_CHOICES, WATCH_STATE_LABELS, watchChoiceOf } from "#lib/alerts.ts";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
 
 let { state: watchState }: { state: IssueWatchState } = $props();
 
@@ -35,23 +35,25 @@ function choose(next: string | string[] | undefined) {
   >
     <input type="hidden" name="watch" value={chosen} />
     <div role="group" aria-labelledby="watch-{labelId}">
-    <ToggleGroup.Root
-      type="single"
-      bind:value={() => chosen, choose}
-      class="flex w-full gap-0.5 rounded-[var(--radius-lg)] bg-secondary p-0.5"
-    >
-      {#each WATCH_CHOICES as choice (choice.value)}
-        <ToggleGroup.Item
-          value={choice.value}
-          class="h-7 flex-1 px-2 data-[state=on]:bg-card data-[state=on]:shadow-[var(--elevation-1)]"
-        >
-          {choice.label}
-        </ToggleGroup.Item>
-      {/each}
-    </ToggleGroup.Root>
+      <ToggleGroup.Root
+        type="single"
+        bind:value={() => chosen, choose}
+        class="flex w-full gap-0.5 rounded-[var(--radius-lg)] bg-secondary p-0.5"
+      >
+        {#each WATCH_CHOICES as choice (choice.value)}
+          <ToggleGroup.Item
+            value={choice.value}
+            class="h-7 flex-1 px-2 data-[state=on]:bg-card data-[state=on]:shadow-[var(--elevation-1)]"
+          >
+            {choice.label}
+          </ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </div>
   </form>
-  {#if chosen === 'default'}
-    <span class="col-start-2 px-1 text-xs text-foreground-muted">{WATCH_STATE_LABELS[watchState]} by default</span>
+  {#if chosen === "default"}
+    <span class="col-start-2 px-1 text-xs text-foreground-muted">
+      {WATCH_STATE_LABELS[watchState]} by default
+    </span>
   {/if}
 </div>

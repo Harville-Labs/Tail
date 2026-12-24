@@ -1,17 +1,23 @@
-<script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import { onMount } from 'svelte';
-import OptionPopover from './OptionPopover.svelte';
+<script lang="ts" module>
+import { z } from "zod";
 
-export type PickedIssue = { id: string; key: string; title: string };
+const PickedIssue = z.object({ id: z.string(), key: z.string(), title: z.string() });
+type PickedIssue = z.infer<typeof PickedIssue>;
+const Candidates = z.object({ issues: z.array(PickedIssue) });
+</script>
+
+<script lang="ts">
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import { onMount } from "svelte";
+import OptionPopover from "./OptionPopover.svelte";
 
 let {
   url,
   placeholder,
   exclude = [],
   open = $bindable(false),
-  triggerClass = '',
-  size = 'sm',
+  triggerClass = "",
+  size = "sm",
   onpick,
 }: {
   /** The candidates route, answering `{ issues }`. */
@@ -20,7 +26,7 @@ let {
   exclude?: readonly string[];
   open?: boolean;
   triggerClass?: string;
-  size?: 'sm' | 'md';
+  size?: "sm" | "md";
   onpick: (issue: PickedIssue) => void;
 } = $props();
 
@@ -30,7 +36,7 @@ const options = $derived(shown.map((i) => ({ value: i.id, label: `${i.key} ${i.t
 
 async function load() {
   const response = await fetch(url);
-  issues = response.ok ? ((await response.json()) as { issues: PickedIssue[] }).issues : [];
+  issues = response.ok ? Candidates.parse(await response.json()).issues : [];
 }
 
 onMount(() => {
@@ -51,7 +57,7 @@ $effect(() => {
   {size}
   searchable
   class="justify-between gap-2 text-foreground-muted {triggerClass}"
-  empty={issues === null ? 'Loading issues…' : 'No issues to pick.'}
+  empty={issues === null ? "Loading issues…" : "No issues to pick."}
   onpick={(id) => {
     const issue = shown.find((candidate) => candidate.id === id);
     if (issue) onpick(issue);

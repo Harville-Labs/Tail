@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   IssuePriority,
   IssueType,
@@ -7,11 +7,11 @@ import {
   TemplateDescription,
   TemplateName,
   TitlePrefix,
-} from '@tail/domain';
-import { InvalidInputError, type ProjectView, type TemplateView } from '@tail/server';
-import { z } from 'zod';
-import { type ToolOutput, templatesOutput } from './format.ts';
-import { labelIds, projectByKey, type ToolContext } from './lookup.ts';
+} from "@tail/domain";
+import { InvalidInputError, type ProjectView, type TemplateView } from "@tail/server";
+import { z } from "zod";
+import { type ToolOutput, templatesOutput } from "./format.ts";
+import { labelIds, projectByKey, type ToolContext } from "./lookup.ts";
 import {
   ADD,
   CHANGE,
@@ -22,17 +22,17 @@ import {
   REMOVE,
   respond,
   statusName,
-} from './tool-kit.ts';
+} from "./tool-kit.ts";
 
-const templateName = TemplateName.describe('A template name from list_templates.');
+const templateName = TemplateName.describe("A template name from list_templates.");
 const fields = {
-  description: TemplateDescription.optional().describe('When to use it, shown when picking one.'),
+  description: TemplateDescription.optional().describe("When to use it, shown when picking one."),
   title_prefix: TitlePrefix.optional().describe('Like "[Bug] ".'),
-  body: TemplateBody.optional().describe('Markdown that new issues start with.'),
+  body: TemplateBody.optional().describe("Markdown that new issues start with."),
   type: IssueType.nullable().optional(),
   priority: IssuePriority.nullable().optional(),
   labels: z.array(labelName).max(50).optional(),
-  status: statusName.nullable().optional().describe('null leaves new issues in triage.'),
+  status: statusName.nullable().optional().describe("null leaves new issues in triage."),
 };
 type FieldArgs = z.infer<z.ZodObject<typeof fields>>;
 
@@ -53,7 +53,7 @@ async function templateByName(ctx: ToolContext, projectId: ProjectId, name: stri
   const all = await ctx.services.templates.list(ctx.actor, projectId, { archived: true });
   const found = all.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
   if (!found) {
-    const names = all.map((t) => t.name).join(', ') || 'none';
+    const names = all.map((t) => t.name).join(", ") || "none";
     throw new InvalidInputError(`No template "${name}" in this project. Templates: ${names}.`);
   }
   return { found, all };
@@ -72,14 +72,14 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   }
 
   server.registerTool(
-    'list_templates',
+    "list_templates",
     {
-      title: 'List issue templates',
+      title: "List issue templates",
       description:
-        'Lists a project’s issue templates in order: name, description, title prefix, Markdown body, and the type, priority, labels, and status each sets. Pass a name as template to create_issue.',
+        "Lists a project’s issue templates in order: name, description, title prefix, Markdown body, and the type, priority, labels, and status each sets. Pass a name as template to create_issue.",
       inputSchema: {
         project: projectKey,
-        archived: z.boolean().default(false).describe('Include archived templates.'),
+        archived: z.boolean().default(false).describe("Include archived templates."),
       },
       annotations: READ,
     },
@@ -89,11 +89,11 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   if (!canWrite(ctx)) return;
 
   server.registerTool(
-    'create_template',
+    "create_template",
     {
-      title: 'Create issue template',
+      title: "Create issue template",
       description:
-        'Adds an issue template at the end of a project’s list. Needs the maintainer role. Returns the project’s templates.',
+        "Adds an issue template at the end of a project’s list. Needs the maintainer role. Returns the project’s templates.",
       inputSchema: { project: projectKey, name: templateName, ...fields },
       annotations: ADD,
     },
@@ -109,15 +109,15 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'update_template',
+    "update_template",
     {
-      title: 'Update issue template',
+      title: "Update issue template",
       description:
-        'Changes an issue template; fields you leave out stay. archived hides it from new issues or restores it; position moves it (0 is first). Needs the maintainer role. Returns the project’s templates.',
+        "Changes an issue template; fields you leave out stay. archived hides it from new issues or restores it; position moves it (0 is first). Needs the maintainer role. Returns the project’s templates.",
       inputSchema: {
         project: projectKey,
         template: templateName,
-        name: TemplateName.optional().describe('The new name.'),
+        name: TemplateName.optional().describe("The new name."),
         ...fields,
         archived: z.boolean().optional(),
         position: z.number().int().min(0).max(200).optional(),
@@ -143,11 +143,11 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'delete_template',
+    "delete_template",
     {
-      title: 'Delete issue template',
+      title: "Delete issue template",
       description:
-        'Deletes an issue template; issues made from it keep their fields. Prefer update_template with archived: true to keep it restorable. Needs the maintainer role.',
+        "Deletes an issue template; issues made from it keep their fields. Prefer update_template with archived: true to keep it restorable. Needs the maintainer role.",
       inputSchema: { project: projectKey, template: templateName },
       annotations: REMOVE,
     },
@@ -161,11 +161,11 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'list_importable_templates',
+    "list_importable_templates",
     {
-      title: 'List importable templates',
+      title: "List importable templates",
       description:
-        'Lists the issue templates found in the project’s connected GitHub and GitLab repositories (.github/ISSUE_TEMPLATE and .gitlab/issue_templates), with each path and whether the project already has it. Needs the maintainer role.',
+        "Lists the issue templates found in the project’s connected GitHub and GitLab repositories (.github/ISSUE_TEMPLATE and .gitlab/issue_templates), with each path and whether the project already has it. Needs the maintainer role.",
       inputSchema: { project: projectKey },
       annotations: READ,
     },
@@ -174,16 +174,16 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
         const project = await projectByKey(ctx, args.project);
         const sources = await services.templateImport.sources(actor, project.id);
         const lines = sources.flatMap((s) => [
-          `${s.repo}${s.error ? `: ${s.error}` : ''}`,
+          `${s.repo}${s.error ? `: ${s.error}` : ""}`,
           ...s.templates.map(
             (t) =>
-              `  ${t.path}: ${t.name}${t.exists ? ' (already in the project)' : ''}${t.missingLabels.length > 0 ? ` (labels not in the project: ${t.missingLabels.join(', ')})` : ''}`,
+              `  ${t.path}: ${t.name}${t.exists ? " (already in the project)" : ""}${t.missingLabels.length > 0 ? ` (labels not in the project: ${t.missingLabels.join(", ")})` : ""}`,
           ),
           ...s.problems.map((p) => `  ${p.path}: unreadable, ${p.message}`),
         ]);
         return {
           text:
-            lines.length > 0 ? lines.join('\n') : `${project.key} has no connected repositories.`,
+            lines.length > 0 ? lines.join("\n") : `${project.key} has no connected repositories.`,
           data: {
             repositories: sources.map((s) => ({
               repo: s.repo,
@@ -203,11 +203,11 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'import_templates',
+    "import_templates",
     {
-      title: 'Import templates',
+      title: "Import templates",
       description:
-        'Copies issue templates from a connected repository into the project. Templates whose name the project has are skipped. Needs the maintainer role. Returns what was imported and skipped.',
+        "Copies issue templates from a connected repository into the project. Templates whose name the project has are skipped. Needs the maintainer role. Returns what was imported and skipped.",
       inputSchema: {
         project: projectKey,
         repository: z
@@ -219,7 +219,7 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
           .array(z.string().min(1).max(512))
           .min(1)
           .max(50)
-          .describe('From list_importable_templates.'),
+          .describe("From list_importable_templates."),
         create_missing_labels: z.boolean().default(false),
       },
       annotations: ADD,
@@ -233,7 +233,7 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
         );
         if (!repo) {
           throw new InvalidInputError(
-            `${args.repository} is not connected to ${project.key}. Connected: ${repositories.map((r) => r.repo).join(', ') || 'none'}.`,
+            `${args.repository} is not connected to ${project.key}. Connected: ${repositories.map((r) => r.repo).join(", ") || "none"}.`,
           );
         }
         const result = await services.templateImport.import(actor, project.id, {
@@ -243,17 +243,17 @@ export function registerTemplateTools(server: McpServer, ctx: ToolContext): void
         });
         const imported = result.imported.map((t: TemplateView) => t.name);
         const lines = [
-          `Imported: ${imported.join(', ') || 'none'}`,
+          `Imported: ${imported.join(", ") || "none"}`,
           ...result.skipped.map((s) => `Skipped ${s.path}: ${s.reason}`),
           ...(result.createdLabels.length > 0
-            ? [`Created labels: ${result.createdLabels.join(', ')}`]
+            ? [`Created labels: ${result.createdLabels.join(", ")}`]
             : []),
           ...(result.droppedLabels.length > 0
-            ? [`Left off labels: ${result.droppedLabels.join(', ')}`]
+            ? [`Left off labels: ${result.droppedLabels.join(", ")}`]
             : []),
         ];
         return {
-          text: lines.join('\n'),
+          text: lines.join("\n"),
           data: {
             imported,
             skipped: result.skipped,

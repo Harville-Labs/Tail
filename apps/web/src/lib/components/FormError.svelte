@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Alert } from '@sivir-ui/svelte';
+import { Alert } from "@sivir-ui/svelte";
 
 let { message }: { message: string | undefined } = $props();
 </script>

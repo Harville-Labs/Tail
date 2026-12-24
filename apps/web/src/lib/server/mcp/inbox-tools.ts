@@ -1,21 +1,21 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { IssuePriority, IssueType, MyIssueView, NotificationId } from '@tail/domain';
-import { type InboxEntryView, InvalidInputError, type IssueView } from '@tail/server';
-import { z } from 'zod';
-import { issueLine, issueSummary, type ToolOutput } from './format.ts';
-import type { ToolContext } from './lookup.ts';
-import { CHANGE, canWrite, issueKey, limit, READ, respond } from './tool-kit.ts';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { IssuePriority, IssueType, MyIssueView, NotificationId } from "@tail/domain";
+import { type InboxEntryView, InvalidInputError, type IssueView } from "@tail/server";
+import { z } from "zod";
+import { issueLine, issueSummary, type ToolOutput } from "./format.ts";
+import type { ToolContext } from "./lookup.ts";
+import { CHANGE, canWrite, issueKey, limit, READ, respond } from "./tool-kit.ts";
 
 function entryLine(entry: InboxEntryView): string {
-  const unread = entry.readAt ? '' : '[unread] ';
+  const unread = entry.readAt ? "" : "[unread] ";
   return `${unread}${entry.issue.key} ${entry.issue.title}: ${entry.actor} ${entry.summary} (${entry.reason}, ${entry.createdAt.toISOString()})`;
 }
 
 function notificationsOutput(entries: InboxEntryView[], nextCursor: string | null): ToolOutput {
-  const lines = entries.length === 0 ? ['Your inbox is empty.'] : entries.map(entryLine);
+  const lines = entries.length === 0 ? ["Your inbox is empty."] : entries.map(entryLine);
   if (nextCursor !== null) lines.push(`More entries. Pass cursor ${nextCursor} for the next page.`);
   return {
-    text: lines.join('\n'),
+    text: lines.join("\n"),
     data: {
       notifications: entries.map((entry) => ({
         id: entry.id,
@@ -33,25 +33,25 @@ function notificationsOutput(entries: InboxEntryView[], nextCursor: string | nul
 }
 
 function myIssuesOutput(issues: IssueView[], nextCursor: string | null): ToolOutput {
-  const lines = issues.length === 0 ? ['No issues match.'] : issues.map(issueLine);
+  const lines = issues.length === 0 ? ["No issues match."] : issues.map(issueLine);
   if (nextCursor !== null)
     lines.push(`More issues match. Pass cursor ${nextCursor} for the next page.`);
-  return { text: lines.join('\n'), data: { issues: issues.map(issueSummary), nextCursor } };
+  return { text: lines.join("\n"), data: { issues: issues.map(issueSummary), nextCursor } };
 }
 
 export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
   const { services, actor } = ctx;
 
   server.registerTool(
-    'list_notifications',
+    "list_notifications",
     {
-      title: 'List notifications',
+      title: "List notifications",
       description:
-        'Lists your inbox, newest first: changes to issues where you were mentioned or assigned, or that you reported, commented on, or watch. Returns each entry’s id, issue key, who did what, and whether read. Reading marks nothing read.',
+        "Lists your inbox, newest first: changes to issues where you were mentioned or assigned, or that you reported, commented on, or watch. Returns each entry’s id, issue key, who did what, and whether read. Reading marks nothing read.",
       inputSchema: {
-        unread: z.boolean().optional().describe('Only entries you have not read.'),
+        unread: z.boolean().optional().describe("Only entries you have not read."),
         limit,
-        cursor: NotificationId.optional().describe('From a previous page.'),
+        cursor: NotificationId.optional().describe("From a previous page."),
       },
       annotations: READ,
     },
@@ -63,21 +63,21 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
   );
 
   server.registerTool(
-    'list_my_issues',
+    "list_my_issues",
     {
-      title: 'My issues',
+      title: "My issues",
       description:
-        'Lists issues that concern you across every project you belong to, recently updated first, with the same fields as search_issues. view picks which: assigned (the default), reported, subscribed, or recent.',
+        "Lists issues that concern you across every project you belong to, recently updated first, with the same fields as search_issues. view picks which: assigned (the default), reported, subscribed, or recent.",
       inputSchema: {
-        view: MyIssueView.default('assigned').describe(
-          'assigned, reported, subscribed (watched or mentioned), or recent (any of these, plus issues you commented on).',
+        view: MyIssueView.default("assigned").describe(
+          "assigned, reported, subscribed (watched or mentioned), or recent (any of these, plus issues you commented on).",
         ),
-        state: z.enum(['open', 'closed']).optional(),
-        priority: z.array(IssuePriority).optional().describe('Any of these priorities.'),
-        type: z.array(IssueType).optional().describe('Any of these types.'),
-        text: z.string().min(1).max(200).optional().describe('Matches the title or description.'),
+        state: z.enum(["open", "closed"]).optional(),
+        priority: z.array(IssuePriority).optional().describe("Any of these priorities."),
+        type: z.array(IssueType).optional().describe("Any of these types."),
+        text: z.string().min(1).max(200).optional().describe("Matches the title or description."),
         limit,
-        cursor: z.string().max(80).optional().describe('From a previous page.'),
+        cursor: z.string().max(80).optional().describe("From a previous page."),
       },
       annotations: READ,
     },
@@ -90,11 +90,11 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
   );
 
   server.registerTool(
-    'get_my_accounts',
+    "get_my_accounts",
     {
-      title: 'My linked accounts',
+      title: "My linked accounts",
       description:
-        'Lists your linked GitHub and GitLab accounts: provider, host, login, and how each was verified. Sync maps assignees through these. Linking happens in the web app.',
+        "Lists your linked GitHub and GitLab accounts: provider, host, login, and how each was verified. Sync maps assignees through these. Linking happens in the web app.",
       inputSchema: {},
       annotations: READ,
     },
@@ -103,13 +103,13 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
         const links = await services.accountLinks.listMine(actor);
         const lines =
           links.length === 0
-            ? ['No linked accounts. Link them in Settings → Linked accounts in the web app.']
+            ? ["No linked accounts. Link them in Settings → Linked accounts in the web app."]
             : links.map(
                 (link) =>
                   `${link.provider} ${new URL(link.webUrl).host} @${link.login} (${link.verifiedVia})`,
               );
         return {
-          text: lines.join('\n'),
+          text: lines.join("\n"),
           data: {
             accounts: links.map((link) => ({
               provider: link.provider,
@@ -126,15 +126,15 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
   if (!canWrite(ctx)) return;
 
   server.registerTool(
-    'mark_notifications_read',
+    "mark_notifications_read",
     {
-      title: 'Mark notifications read',
+      title: "Mark notifications read",
       description:
-        'Marks inbox entries read: the ids from list_notifications, every entry on one issue (key), or all. Returns how many changed.',
+        "Marks inbox entries read: the ids from list_notifications, every entry on one issue (key), or all. Returns how many changed.",
       inputSchema: {
         ids: z.array(NotificationId).min(1).max(500).optional(),
-        key: issueKey.optional().describe('Every entry on this issue.'),
-        all: z.literal(true).optional().describe('Every entry in your inbox.'),
+        key: issueKey.optional().describe("Every entry on this issue."),
+        all: z.literal(true).optional().describe("Every entry in your inbox."),
       },
       annotations: CHANGE,
     },
@@ -142,24 +142,24 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
       respond(async () => {
         const chosen = [args.ids, args.key, args.all].filter((v) => v !== undefined);
         if (chosen.length !== 1) {
-          throw new InvalidInputError('Give exactly one of ids, key, or all.');
+          throw new InvalidInputError("Give exactly one of ids, key, or all.");
         }
         const which = args.ids
           ? { ids: args.ids }
           : args.key
-            ? { issueId: (await services.issues.getByKey(actor, args.key)).id }
-            : { all: true as const };
+          ? { issueId: (await services.issues.getByKey(actor, args.key)).id }
+          : { all: true as const };
         const count = await services.inbox.markRead(actor, which);
         return { text: `Marked ${count} read.`, data: { marked: count } };
       }),
   );
 
   server.registerTool(
-    'archive_notifications',
+    "archive_notifications",
     {
-      title: 'Archive notifications',
+      title: "Archive notifications",
       description:
-        'Removes every inbox entry on one issue from your inbox until something new happens on it. Returns how many were archived.',
+        "Removes every inbox entry on one issue from your inbox until something new happens on it. Returns how many were archived.",
       inputSchema: { key: issueKey },
       annotations: CHANGE,
     },
@@ -168,7 +168,7 @@ export function registerInboxTools(server: McpServer, ctx: ToolContext): void {
         const issue = await services.issues.getByKey(actor, args.key);
         const count = await services.inbox.archive(actor, issue.id);
         return {
-          text: `Archived ${count} ${count === 1 ? 'entry' : 'entries'} on ${issue.key}.`,
+          text: `Archived ${count} ${count === 1 ? "entry" : "entries"} on ${issue.key}.`,
           data: { archived: count },
         };
       }),

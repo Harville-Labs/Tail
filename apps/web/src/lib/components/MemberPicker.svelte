@@ -1,17 +1,17 @@
 <script lang="ts">
-import Mail from '@lucide/svelte/icons/mail';
-import X from '@lucide/svelte/icons/x';
-import { Avatar, Badge, Label } from '@sivir-ui/svelte';
-import { panelIn } from '@sivir-ui/svelte/transition';
-import { highlightRuns, matchPerson } from '@tail/domain';
-import { initials } from '#lib/initials.ts';
+import Mail from "@lucide/svelte/icons/mail";
+import X from "@lucide/svelte/icons/x";
+import { Avatar, Badge, Label } from "@sivir-ui/svelte";
+import { panelIn } from "@sivir-ui/svelte/transition";
+import { highlightRuns, matchPerson } from "@tail/domain";
+import { initials } from "#lib/initials.ts";
 import {
   type Candidate,
   localImage,
   type MemberOption,
   memberChoices,
-} from '#lib/member-options.ts';
-import HighlightedText from './HighlightedText.svelte';
+} from "#lib/member-options.ts";
+import HighlightedText from "./HighlightedText.svelte";
 
 let {
   url,
@@ -31,7 +31,7 @@ let {
 const id = $props.id();
 const listId = `${id}-listbox`;
 let input = $state<HTMLInputElement>();
-let query = $state('');
+let query = $state("");
 let open = $state(false);
 let found = $state<{ query: string; candidates: Candidate[] } | null>(null);
 let failure = $state<string | null>(null);
@@ -40,12 +40,12 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let controller: AbortController | undefined;
 
 const choices = $derived(
-  memberChoices(found?.query ?? '', found?.candidates ?? [], { mailEnabled, invitedEmails }),
+  memberChoices(found?.query ?? "", found?.candidates ?? [], { mailEnabled, invitedEmails }),
 );
 const options = $derived(choices.options);
 const active = $derived(options.find((option) => option.id === activeId) ?? options[0] ?? null);
 const status = $derived(
-  found === null ? '' : `${options.length} ${options.length === 1 ? 'option' : 'options'}.`,
+  found === null ? "" : `${options.length} ${options.length === 1 ? "option" : "options"}.`,
 );
 
 async function search(text: string) {
@@ -57,15 +57,15 @@ async function search(text: string) {
     });
     const body = await response.json();
     if (!response.ok) {
-      failure = body?.error?.message ?? 'Searching failed. Try again.';
+      failure = body?.error?.message ?? "Searching failed. Try again.";
       return;
     }
     failure = null;
     found = { query: text, candidates: body.candidates as Candidate[] };
     activeId = null;
   } catch (caught) {
-    if (caught instanceof DOMException && caught.name === 'AbortError') return;
-    failure = 'Searching failed. Check your connection and try again.';
+    if (caught instanceof DOMException && caught.name === "AbortError") return;
+    failure = "Searching failed. Check your connection and try again.";
   }
 }
 
@@ -83,7 +83,7 @@ function show() {
 function choose(option: MemberOption) {
   picked = option;
   open = false;
-  query = '';
+  query = "";
   found = null;
 }
 
@@ -98,25 +98,25 @@ function move(step: number) {
   const next = options[(index + step + options.length) % options.length];
   if (!next) return;
   activeId = next.id;
-  document.getElementById(`${id}-${next.id}`)?.scrollIntoView({ block: 'nearest' });
+  document.getElementById(`${id}-${next.id}`)?.scrollIntoView({ block: "nearest" });
 }
 
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     if (!open) show();
-    else move(event.key === 'ArrowDown' ? 1 : -1);
-  } else if (event.key === 'Enter' && open && active) {
+    else move(event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "Enter" && open && active) {
     event.preventDefault();
     choose(active);
-  } else if (event.key === 'Escape' && open) {
+  } else if (event.key === "Escape" && open) {
     event.preventDefault();
     open = false;
   }
 }
 
 function personRuns(candidate: Candidate) {
-  const match = matchPerson(found?.query ?? '', candidate);
+  const match = matchPerson(found?.query ?? "", candidate);
   return {
     name: highlightRuns(candidate.name, match?.name ?? []),
     email: highlightRuns(candidate.email, match?.email ?? []),
@@ -131,7 +131,6 @@ function personRuns(candidate: Candidate) {
   </Avatar.Root>
 {/snippet}
 
-
 <div class="relative flex flex-col gap-1.5">
   <Label for={`${id}-input`}>Person</Label>
   {#if picked}
@@ -139,14 +138,19 @@ function personRuns(candidate: Candidate) {
       class="flex min-h-[var(--size-control-md)] items-center gap-2.5 rounded-[var(--radius-lg)] border-[length:var(--border-size)] border-border bg-[var(--color-field)] py-1 pr-1.5 pl-2"
       data-picked={picked.email}
     >
-      {#if picked.kind === 'person'}
+      {#if picked.kind === "person"}
         {@render avatar(picked.candidate)}
         <span class="flex min-w-0 flex-1 flex-col leading-tight">
           <span class="truncate font-medium">{picked.candidate.name}</span>
           <span class="truncate text-xs text-foreground-muted">{picked.email}</span>
         </span>
       {:else}
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary" aria-hidden="true"><Mail size={14} /></span>
+        <span
+          class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary"
+          aria-hidden="true"
+        >
+          <Mail size={14} />
+        </span>
         <span class="flex min-w-0 flex-1 flex-col leading-tight">
           <span class="truncate font-medium">{picked.email}</span>
           <span class="truncate text-xs text-foreground-muted">Gets an invite by email</span>
@@ -186,7 +190,7 @@ function personRuns(candidate: Candidate) {
       onkeydown={keydown}
     />
   {/if}
-  <input type="hidden" {name} value={picked?.email ?? ''} />
+  <input type="hidden" {name} value={picked?.email ?? ""} />
 
   {#if open && !picked}
     <div
@@ -207,16 +211,18 @@ function personRuns(candidate: Candidate) {
           <p class="px-2 py-2.5 text-sm text-foreground-muted">Searching…</p>
         {:else if options.length === 0 && !choices.note}
           <p class="px-2 py-2.5 text-sm text-foreground-muted">
-            {found.query.trim() === ''
-              ? 'Everyone with an account is already a member.'
+            {found.query.trim() === ""
+              ? "Everyone with an account is already a member."
               : mailEnabled
-                ? 'No one matches. Type their full email to invite them.'
-                : 'No one matches.'}
+              ? "No one matches. Type their full email to invite them."
+              : "No one matches."}
           </p>
         {/if}
         {#if !failure}
-          {#if found !== null && found.query.trim() === '' && options.length > 0}
-            <p class="px-2 pt-1.5 pb-1 text-xs font-medium text-foreground-muted">Recently active</p>
+          {#if found !== null && found.query.trim() === "" && options.length > 0}
+            <p class="px-2 pt-1.5 pb-1 text-xs font-medium text-foreground-muted">
+              Recently active
+            </p>
           {/if}
           {#each options as option (option.id)}
             <!-- svelte-ignore a11y_click_events_have_key_events (the input drives the keyboard through aria-activedescendant) -->
@@ -230,18 +236,26 @@ function personRuns(candidate: Candidate) {
               onmouseenter={() => (activeId = option.id)}
               onclick={() => choose(option)}
             >
-              {#if option.kind === 'person'}
+              {#if option.kind === "person"}
                 {@const parts = personRuns(option.candidate)}
                 {@render avatar(option.candidate)}
                 <span class="flex min-w-0 flex-1 flex-col leading-tight">
                   <span class="truncate"><HighlightedText runs={parts.name} /></span>
-                  <span class="truncate text-xs text-foreground-muted"><HighlightedText runs={parts.email} /></span>
+                  <span class="truncate text-xs text-foreground-muted">
+                    <HighlightedText runs={parts.email} />
+                  </span>
                 </span>
                 {#if option.candidate.invited}<Badge variant="secondary">Invited</Badge>{/if}
               {:else}
-                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary" aria-hidden="true"><Mail size={14} /></span>
+                <span
+                  class="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary"
+                  aria-hidden="true"
+                >
+                  <Mail size={14} />
+                </span>
                 <span class="min-w-0 flex-1 truncate">
-                  {option.resend ? 'Send a new invite to' : 'Invite'} <span class="font-medium">{option.email}</span> by email
+                  {option.resend ? "Send a new invite to" : "Invite"}
+                  <span class="font-medium">{option.email}</span> by email
                 </span>
               {/if}
             </div>
@@ -253,5 +267,5 @@ function personRuns(candidate: Candidate) {
       </div>
     </div>
   {/if}
-  <span class="sr-only" role="status" aria-live="polite">{open ? status : ''}</span>
+  <span class="sr-only" role="status" aria-live="polite">{open ? status : ""}</span>
 </div>

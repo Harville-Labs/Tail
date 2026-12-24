@@ -13,28 +13,28 @@ import {
   type PullRequestState,
   syncStateOf,
   UserId,
-} from '@tail/domain';
-import { and, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor, Transaction } from '../db/client.ts';
-import { issueLabels, issues, memberships } from '../db/schema/index.ts';
-import { recordActivity } from './activity.ts';
-import { claimAttachments } from './attachments.ts';
-import { authorize, instanceToday, issueProjectId, type ServiceContext } from './context.ts';
-import { resolveCycle } from './cycles.ts';
+} from "@tail/domain";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor, Transaction } from "../db/client.ts";
+import { issueLabels, issues, memberships } from "../db/schema/index.ts";
+import { recordActivity } from "./activity.ts";
+import { claimAttachments } from "./attachments.ts";
+import { authorize, instanceToday, issueProjectId, type ServiceContext } from "./context.ts";
+import { resolveCycle } from "./cycles.ts";
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
   parseInput,
-} from './errors.ts';
-import { diff, SYNCED_CHANGES } from './issue-diff.ts';
-import { planningFields, resolveMilestone } from './issue-planning.ts';
-import { type IssueView, loadIssueViews } from './issue-view.ts';
-import { labelsInProject } from './labels.ts';
-import { findStatus, loadStatuses, StatusInput } from './statuses.ts';
-import { isSynced } from './sync-links.ts';
+} from "./errors.ts";
+import { diff, SYNCED_CHANGES } from "./issue-diff.ts";
+import { planningFields, resolveMilestone } from "./issue-planning.ts";
+import { type IssueView, loadIssueViews } from "./issue-view.ts";
+import { labelsInProject } from "./labels.ts";
+import { findStatus, loadStatuses, StatusInput } from "./statuses.ts";
+import { isSynced } from "./sync-links.ts";
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
@@ -57,7 +57,7 @@ export type UpdateReason = {
   pullRequest: { number: number; url: string; state: PullRequestState };
 };
 
-export const showEmail = (access: ProjectAccess) => allows(access, 'issue.triage');
+export const showEmail = (access: ProjectAccess) => allows(access, "issue.triage");
 
 export async function assertAssignable(
   db: Executor,
@@ -69,7 +69,7 @@ export async function assertAssignable(
     .select({ id: memberships.id })
     .from(memberships)
     .where(and(eq(memberships.projectId, projectId), eq(memberships.userId, userId)));
-  if (!row) throw new InvalidInputError('The assignee must be a member of this project.');
+  if (!row) throw new InvalidInputError("The assignee must be a member of this project.");
 }
 
 export async function viewById(
@@ -81,7 +81,7 @@ export async function viewById(
     where: eq(issues.id, issueId),
     showReporterEmail: showEmail(access),
   });
-  if (!view) throw new NotFoundError('Issue not found.');
+  if (!view) throw new NotFoundError("Issue not found.");
   return view;
 }
 
@@ -92,28 +92,28 @@ export async function viewById(
  */
 export async function updateIssue(
   tx: Transaction,
-  ctx: Pick<ServiceContext, 'jobs' | 'now'>,
+  ctx: Pick<ServiceContext, "jobs" | "now">,
   actor: Actor,
   issueId: IssueId,
   input: z.input<typeof UpdateIssueInput>,
   options: { reason?: UpdateReason | undefined; bulkActionId?: BulkActionId | undefined } = {},
 ): Promise<ProjectAccess> {
-  if (options.reason && actor.kind !== 'sync') {
-    throw new ForbiddenError('Only sync may give a pull request as the reason for an update.');
+  if (options.reason && actor.kind !== "sync") {
+    throw new ForbiddenError("Only sync may give a pull request as the reason for an update.");
   }
   const projectId = await issueProjectId(tx, issueId);
-  const { access } = await authorize(tx, actor, projectId, 'issue.read');
+  const { access } = await authorize(tx, actor, projectId, "issue.read");
   const data = parseInput(UpdateIssueInput, input);
   const current = await viewById(tx, issueId, access);
 
-  const ownIssue = actor.kind === 'user' && current.reporter?.id === actor.userId;
+  const ownIssue = actor.kind === "user" && current.reporter?.id === actor.userId;
   const editsText = data.title !== undefined || data.body !== undefined;
   if (
     editsText &&
-    !allows(access, 'issue.edit') &&
-    !(ownIssue && allows(access, 'issue.edit_own'))
+    !allows(access, "issue.edit") &&
+    !(ownIssue && allows(access, "issue.edit_own"))
   ) {
-    throw new ForbiddenError('You may only edit the title and body of issues you reported.');
+    throw new ForbiddenError("You may only edit the title and body of issues you reported.");
   }
   const {
     version,
@@ -124,16 +124,16 @@ export async function updateIssue(
     cycle: cycleRef,
     ...triage
   } = data;
-  if (cycleRef !== undefined && !allows(access, 'issue.edit')) {
-    throw new ForbiddenError('You may not move issues between cycles.');
+  if (cycleRef !== undefined && !allows(access, "issue.edit")) {
+    throw new ForbiddenError("You may not move issues between cycles.");
   }
   if (
     (labelIds !== undefined ||
       milestoneRef !== undefined ||
       Object.values(triage).some((v) => v !== undefined)) &&
-    !allows(access, 'issue.triage')
+    !allows(access, "issue.triage")
   ) {
-    throw new ForbiddenError('You may not triage issues in this project.');
+    throw new ForbiddenError("You may not triage issues in this project.");
   }
   if (triage.assigneeId !== undefined) await assertAssignable(tx, projectId, triage.assigneeId);
 
@@ -152,7 +152,7 @@ export async function updateIssue(
     const next = await labelsInProject(tx, projectId, labelIds);
     const before = current.labels.map((l) => l.name);
     const after = next.map((l) => l.name).sort();
-    labelsChanged = before.join('\n') !== after.join('\n');
+    labelsChanged = before.join("\n") !== after.join("\n");
     if (labelsChanged) {
       changes.labels = { from: before, to: after };
       await tx.delete(issueLabels).where(eq(issueLabels.issueId, issueId));
@@ -170,8 +170,8 @@ export async function updateIssue(
     closed === isClosedCategory(current.status.category)
       ? current.closedAt
       : closed
-        ? new Date()
-        : null;
+      ? new Date()
+      : null;
   const updated = await tx
     .update(issues)
     .set({
@@ -194,7 +194,7 @@ export async function updateIssue(
     projectId,
     issueId,
     actor,
-    kind: 'issue.updated',
+    kind: "issue.updated",
     payload: { changes, ...(options.reason && { reason: options.reason }) },
     bulkActionId: options.bulkActionId,
   });
@@ -204,11 +204,11 @@ export async function updateIssue(
     syncStateOf(status) !== syncStateOf(current.status) ||
     closeReasonOf(status) !== closeReasonOf(current.status);
   if (syncedChanged && (await isSynced(tx, issueId))) {
-    await ctx.jobs.enqueue('sync.push-issue', { issueId }, { tx });
+    await ctx.jobs.enqueue("sync.push-issue", { issueId }, { tx });
   }
   return access;
 }
 
 function staleVersion(): ConflictError {
-  return new ConflictError('This issue changed since you loaded it. Reload it and try again.');
+  return new ConflictError("This issue changed since you loaded it. Reload it and try again.");
 }

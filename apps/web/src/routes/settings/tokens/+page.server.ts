@@ -1,9 +1,9 @@
-import { fail } from '@sveltejs/kit';
-import { ApiTokenId } from '@tail/domain';
-import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import { tokenExpiresAt } from '#lib/token-snippets.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { fail } from "@sveltejs/kit";
+import { ApiTokenId } from "@tail/domain";
+import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import { tokenExpiresAt } from "#lib/token-snippets.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const actor = requireSession(locals, url);
@@ -11,23 +11,23 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return { tokens: await orHttpError(services.apiTokens.list(actor)), origin: url.origin };
 };
 
-const SCOPES = { read: ['read'], write: ['read', 'write'] } as const;
+const SCOPES = { read: ["read"], write: ["read", "write"] } as const;
 
 export const actions: Actions = {
   create: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
     const values = {
-      name: formText(form, 'name'),
-      scope: formText(form, 'scope'),
-      expires: formText(form, 'expires'),
+      name: formText(form, "name"),
+      scope: formText(form, "scope"),
+      expires: formText(form, "expires"),
     };
-    if (values.scope !== 'read' && values.scope !== 'write') {
-      return fail(400, { message: 'Choose read only or read and write.', values });
+    if (values.scope !== "read" && values.scope !== "write") {
+      return fail(400, { message: "Choose read only or read and write.", values });
     }
-    const expiresAt = tokenExpiresAt(values.expires || 'never', new Date());
+    const expiresAt = tokenExpiresAt(values.expires || "never", new Date());
     if (expiresAt === undefined) {
-      return fail(400, { message: 'Choose when the token expires.', values });
+      return fail(400, { message: "Choose when the token expires.", values });
     }
     const { services } = await runtime();
     try {
@@ -43,8 +43,8 @@ export const actions: Actions = {
   },
   revoke: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
-    const id = ApiTokenId.safeParse(formText(await request.formData(), 'id'));
-    if (!id.success) return fail(400, { message: 'Choose a token to revoke.', values: {} });
+    const id = ApiTokenId.safeParse(formText(await request.formData(), "id"));
+    if (!id.success) return fail(400, { message: "Choose a token to revoke.", values: {} });
     const { services } = await runtime();
     try {
       await services.apiTokens.revoke(actor, id.data);

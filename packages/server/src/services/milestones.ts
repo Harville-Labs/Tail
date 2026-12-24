@@ -9,29 +9,29 @@ import {
   type ProjectId,
   progressOf,
   type StatusCategory,
-} from '@tail/domain';
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor, Transaction } from '../db/client.ts';
-import { issues, milestoneLinks, milestones, projectStatuses } from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { recordActivity } from './activity.ts';
-import { authorize, type ServiceContext } from './context.ts';
+} from "@tail/domain";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor, Transaction } from "../db/client.ts";
+import { issues, milestoneLinks, milestones, projectStatuses } from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { recordActivity } from "./activity.ts";
+import { authorize, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   InvalidInputError,
   isUniqueViolation,
   NotFoundError,
   parseInput,
-} from './errors.ts';
-import { announceProjectChange } from './live.ts';
-import { isSynced } from './sync-links.ts';
+} from "./errors.ts";
+import { announceProjectChange } from "./live.ts";
+import { isSynced } from "./sync-links.ts";
 
 export const CreateMilestoneInput = z.object({
   title: MilestoneTitle,
-  description: MilestoneDescription.default(''),
+  description: MilestoneDescription.default(""),
   dueDate: DueDate.nullable().default(null),
-  state: MilestoneState.default('open'),
+  state: MilestoneState.default("open"),
 });
 export const UpdateMilestoneInput = z.object({
   title: MilestoneTitle.optional(),
@@ -47,9 +47,9 @@ export const MilestoneInput = z.string().trim().min(1).max(255);
 export type MilestoneRow = typeof milestones.$inferSelect;
 
 /** A milestone as an issue shows it. */
-export type MilestoneRef = Pick<MilestoneRow, 'id' | 'title' | 'state' | 'dueDate'>;
+export type MilestoneRef = Pick<MilestoneRow, "id" | "title" | "state" | "dueDate">;
 
-export type MilestoneView = Omit<MilestoneRow, 'projectId'> & {
+export type MilestoneView = Omit<MilestoneRow, "projectId"> & {
   projectId: ProjectId;
   progress: Progress;
 };
@@ -72,22 +72,18 @@ async function progressByMilestone(
     .innerJoin(projectStatuses, eq(projectStatuses.id, issues.statusId))
     .where(inArray(issues.milestoneId, [...ids]));
   const grouped = Map.groupBy(rows, (row) => row.milestoneId as MilestoneId);
-  return new Map(
-    ids.map((id) => {
-      const members = grouped.get(id) ?? [];
-      return [
-        id,
-        members.length === 0
-          ? EMPTY
-          : progressOf(
-              members.map((m) => ({
-                category: m.category as StatusCategory,
-                estimate: m.estimate,
-              })),
-            ),
-      ];
-    }),
-  );
+  return new Map(ids.map((id) => {
+    const members = grouped.get(id) ?? [];
+    return [
+      id,
+      members.length === 0
+        ? EMPTY
+        : progressOf(members.map((m) => ({
+            category: m.category as StatusCategory,
+            estimate: m.estimate,
+          }))),
+    ];
+  }));
 }
 
 async function withProgress(db: Executor, rows: MilestoneRow[]): Promise<MilestoneView[]> {
@@ -124,7 +120,7 @@ export function findMilestone<M extends { id: string; title: string }>(
   const loose = rows.filter((m) => m.title.toLowerCase() === lower);
   const found = exact ?? (loose.length === 1 ? loose[0] : undefined);
   if (!found) {
-    const titles = rows.map((m) => m.title).join(', ') || 'none yet';
+    const titles = rows.map((m) => m.title).join(", ") || "none yet";
     throw new InvalidInputError(`No milestone "${ref}" in this project. Milestones: ${titles}.`);
   }
   return found;
@@ -138,21 +134,21 @@ async function milestoneProject(db: Executor, milestoneId: MilestoneId): Promise
         .from(milestones)
         .where(eq(milestones.id, id.data))
     : [];
-  if (!row) throw new NotFoundError('Milestone not found.');
+  if (!row) throw new NotFoundError("Milestone not found.");
   return row.projectId;
 }
 
 /** Queues a push of the milestone to every repository that has a copy of it. */
 async function pushIfLinked(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   milestoneId: MilestoneId,
 ): Promise<void> {
   const [linked] = await tx
     .select({ n: count() })
     .from(milestoneLinks)
     .where(eq(milestoneLinks.milestoneId, milestoneId));
-  if ((linked?.n ?? 0) > 0) await jobs.enqueue('sync.push-milestone', { milestoneId }, { tx });
+  if ((linked?.n ?? 0) > 0) await jobs.enqueue("sync.push-milestone", { milestoneId }, { tx });
 }
 
 function duplicateTitle(title: string, cause: unknown): ConflictError {
@@ -168,7 +164,7 @@ export function milestoneService(ctx: ServiceContext) {
     try {
       return await write();
     } catch (error) {
-      if (isUniqueViolation(error)) throw duplicateTitle(title ?? '', error);
+      if (isUniqueViolation(error)) throw duplicateTitle(title ?? "", error);
       throw error;
     }
   }
@@ -176,7 +172,7 @@ export function milestoneService(ctx: ServiceContext) {
   async function view(milestoneId: MilestoneId): Promise<MilestoneView> {
     const rows = await db.select().from(milestones).where(eq(milestones.id, milestoneId));
     const [found] = await withProgress(db, rows);
-    if (!found) throw new NotFoundError('Milestone not found.');
+    if (!found) throw new NotFoundError("Milestone not found.");
     return found;
   }
 
@@ -186,20 +182,20 @@ export function milestoneService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ListMilestonesInput> = {},
     ): Promise<MilestoneView[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const { state } = parseInput(ListMilestonesInput, input);
       const rows = await loadMilestones(db, projectId);
       return withProgress(db, state ? rows.filter((row) => row.state === state) : rows);
     },
 
     async get(actor: Actor, milestoneId: MilestoneId): Promise<MilestoneView> {
-      await authorize(db, actor, await milestoneProject(db, milestoneId), 'issue.read');
+      await authorize(db, actor, await milestoneProject(db, milestoneId), "issue.read");
       return view(milestoneId);
     },
 
     /** The milestone a caller named by id or title. */
     async find(actor: Actor, projectId: ProjectId, ref: string): Promise<MilestoneView> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const found = findMilestone(await loadMilestones(db, projectId), ref);
       return view(found.id);
     },
@@ -209,7 +205,7 @@ export function milestoneService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof CreateMilestoneInput>,
     ): Promise<MilestoneView> {
-      await authorize(db, actor, projectId, 'milestone.manage');
+      await authorize(db, actor, projectId, "milestone.manage");
       const data = parseInput(CreateMilestoneInput, input);
       const id = await save(data.title, () =>
         db.transaction(async (tx) => {
@@ -217,7 +213,7 @@ export function milestoneService(ctx: ServiceContext) {
             .insert(milestones)
             .values({ projectId, ...data })
             .returning({ id: milestones.id });
-          if (!row) throw new Error('Inserting the milestone returned no row.');
+          if (!row) throw new Error("Inserting the milestone returned no row.");
           await announceProjectChange(tx, projectId);
           return row.id;
         }),
@@ -232,7 +228,7 @@ export function milestoneService(ctx: ServiceContext) {
       input: z.input<typeof UpdateMilestoneInput>,
     ): Promise<MilestoneView> {
       const projectId = await milestoneProject(db, milestoneId);
-      await authorize(db, actor, projectId, 'milestone.manage');
+      await authorize(db, actor, projectId, "milestone.manage");
       const data = parseInput(UpdateMilestoneInput, input);
       if (Object.values(data).every((value) => value === undefined)) return view(milestoneId);
       await save(data.title, () =>
@@ -242,7 +238,7 @@ export function milestoneService(ctx: ServiceContext) {
             .set(data)
             .where(eq(milestones.id, milestoneId))
             .returning({ id: milestones.id });
-          if (updated.length === 0) throw new NotFoundError('Milestone not found.');
+          if (updated.length === 0) throw new NotFoundError("Milestone not found.");
           await pushIfLinked(tx, jobs, milestoneId);
           await announceProjectChange(tx, projectId);
         }),
@@ -256,14 +252,14 @@ export function milestoneService(ctx: ServiceContext) {
      */
     async remove(actor: Actor, milestoneId: MilestoneId): Promise<void> {
       const projectId = await milestoneProject(db, milestoneId);
-      await authorize(db, actor, projectId, 'milestone.manage');
+      await authorize(db, actor, projectId, "milestone.manage");
       await db.transaction(async (tx) => {
         const [milestone] = await tx
           .select()
           .from(milestones)
           .where(eq(milestones.id, milestoneId))
-          .for('update');
-        if (!milestone) throw new NotFoundError('Milestone not found.');
+          .for("update");
+        if (!milestone) throw new NotFoundError("Milestone not found.");
         const links = await tx
           .select({
             integrationId: milestoneLinks.integrationId,
@@ -271,7 +267,7 @@ export function milestoneService(ctx: ServiceContext) {
           })
           .from(milestoneLinks)
           .where(eq(milestoneLinks.milestoneId, milestoneId));
-        for (const link of links) await jobs.enqueue('sync.delete-milestone', link, { tx });
+        for (const link of links) await jobs.enqueue("sync.delete-milestone", link, { tx });
         const affected = await tx
           .update(issues)
           .set({ milestoneId: null, version: sql`${issues.version} + 1` })
@@ -283,11 +279,11 @@ export function milestoneService(ctx: ServiceContext) {
             projectId,
             issueId,
             actor,
-            kind: 'issue.updated',
+            kind: "issue.updated",
             payload: { changes: { milestone: { from, to: null } } },
           });
           if (await isSynced(tx, issueId)) {
-            await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+            await jobs.enqueue("sync.push-issue", { issueId }, { tx });
           }
         }
         await tx.delete(milestones).where(eq(milestones.id, milestoneId));
@@ -304,7 +300,7 @@ export function milestoneService(ctx: ServiceContext) {
       projectId: ProjectId,
       fields: z.input<typeof CreateMilestoneInput>,
     ): Promise<MilestoneView> {
-      await authorize(db, actor, projectId, 'milestone.manage');
+      await authorize(db, actor, projectId, "milestone.manage");
       const data = parseInput(CreateMilestoneInput, fields);
       await db.transaction(async (tx) => {
         const inserted = await tx
@@ -323,5 +319,3 @@ export function milestoneService(ctx: ServiceContext) {
     },
   };
 }
-
-export type MilestoneService = ReturnType<typeof milestoneService>;

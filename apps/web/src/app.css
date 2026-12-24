@@ -1,9 +1,7 @@
-/* Sivir imports Tailwind and declares the theme tokens its components read. */
 @import "@sivir-ui/svelte/ui.css";
 
 @source "../src/**/*.{svelte,ts}";
 
-/* Unlayered so these beat both Sivir's @theme defaults and its unlayered .dark block. */
 :root {
   --color-background: #f4f6fa;
   --color-card: #ffffff;
@@ -26,7 +24,6 @@
   --color-overlay: rgb(15 23 42 / 0.24);
   --color-violet: #6d4fc2;
   --color-teal: #0b7380;
-  /* Chart series in a fixed order, checked for color-blind separation against the card color. */
   --color-chart-1: #0c62d8;
   --color-chart-2: #eb6834;
   --color-chart-3: #1baf7a;
@@ -75,7 +72,6 @@
     --color-drop-target: var(--color-accent-tint);
   }
 
-  /* LayerChart reads these for axes, gridlines, and tooltips. */
   .report-chart {
     --color-surface-content: var(--color-foreground);
     --color-surface-100: var(--color-panel);
@@ -118,7 +114,6 @@
   }
 }
 
-/* Unlayered so it beats Sivir's md:top utility, which lifts dialogs 3rem above center but sizes them to the whole viewport. */
 [data-ui="modal-panel"] {
   top: var(--sivir-viewport-center);
 }

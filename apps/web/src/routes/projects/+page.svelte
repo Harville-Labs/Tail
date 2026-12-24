@@ -1,10 +1,10 @@
 <script lang="ts">
-import { Badge, Button } from '@sivir-ui/svelte';
-import EmptyState from '#lib/components/EmptyState.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import ProjectAvatar from '#lib/components/ProjectAvatar.svelte';
-import { ROLE_LABELS } from '#lib/roles.ts';
-import type { PageData } from './$types';
+import { Badge, Button } from "@sivir-ui/svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import ProjectAvatar from "#lib/components/ProjectAvatar.svelte";
+import { ROLE_LABELS } from "#lib/roles.ts";
+import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 </script>
@@ -18,7 +18,9 @@ let { data }: { data: PageData } = $props();
 </PageHeader>
 
 {#if data.projects.length === 0}
-  <div class="rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+  <div
+    class="rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+  >
     <EmptyState
       title="No projects yet"
       description="A project holds issues, a board, labels, and members. Create one, or ask a project owner to add you."
@@ -41,10 +43,12 @@ let { data }: { data: PageData } = $props();
             <span class="text-sm text-foreground-muted">{project.key}</span>
           </span>
           <span class="truncate text-foreground-muted" title={project.description || undefined}>
-            {project.description || 'No description'}
+            {project.description || "No description"}
           </span>
-          <span class="mt-auto flex items-center justify-between gap-2 pt-3 text-sm text-foreground-muted">
-            <span class="tabular-nums">{open} open {open === 1 ? 'issue' : 'issues'}</span>
+          <span
+            class="mt-auto flex items-center justify-between gap-2 pt-3 text-sm text-foreground-muted"
+          >
+            <span class="tabular-nums">{open} open {open === 1 ? "issue" : "issues"}</span>
             {#if project.role}<Badge variant="secondary">{ROLE_LABELS[project.role]}</Badge>{/if}
           </span>
         </a>

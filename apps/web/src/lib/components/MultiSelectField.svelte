@@ -1,18 +1,18 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import type { ComponentProps } from 'svelte';
-import type { PickOption } from '#lib/option-search.ts';
-import LabelChips from './LabelChips.svelte';
-import OptionPopover from './OptionPopover.svelte';
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import type { ComponentProps } from "svelte";
+import type { PickOption } from "#lib/option-search.ts";
+import LabelChips from "./LabelChips.svelte";
+import OptionPopover from "./OptionPopover.svelte";
 
 let {
   label,
   options,
   chosen = $bindable([]),
-  none = 'None',
+  none = "None",
   max = 3,
-  variant = 'outline',
-  class: className = '',
+  variant = "outline",
+  class: className = "",
   empty,
   disabled = false,
   onopenchange,
@@ -25,7 +25,7 @@ let {
   none?: string;
   /** How many chips the trigger shows before it counts the rest as "+N". */
   max?: number;
-  variant?: ComponentProps<typeof OptionPopover>['variant'];
+  variant?: ComponentProps<typeof OptionPopover>["variant"];
   class?: string;
   empty?: string;
   disabled?: boolean;
@@ -41,7 +41,9 @@ function toggle(value: string) {
 
 <OptionPopover
   {label}
-  triggerLabel={picked.length ? `${label}: ${picked.map((o) => o.label).join(', ')}. Edit` : `${label}: ${none}. Edit`}
+  triggerLabel={picked.length
+    ? `${label}: ${picked.map((o) => o.label).join(", ")}. Edit`
+    : `${label}: ${none}. Edit`}
   {options}
   selected={chosen}
   multiple

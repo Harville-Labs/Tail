@@ -5,13 +5,13 @@ const ISSUE_PAGE = /^\/projects\/[A-Z]+\/issues\/\d+\/?$/;
 
 /** Pages that list issues, in the order they are matched, with the label "back" uses for them. */
 const PLACES: { pattern: RegExp; label: string }[] = [
-  { pattern: /^\/projects\/[A-Z]+\/board\/?$/, label: 'Board' },
-  { pattern: /^\/projects\/[A-Z]+\/triage\/?$/, label: 'Triage' },
-  { pattern: /^\/projects\/[A-Z]+\/milestones\/[^/]+\/?$/, label: 'Milestone' },
-  { pattern: /^\/projects\/[A-Z]+\/cycles\/[^/]+\/?$/, label: 'Cycle' },
-  { pattern: /^\/projects\/[A-Z]+\/?$/, label: 'Issues' },
-  { pattern: /^\/my-issues(\/[a-z-]+)?\/?$/, label: 'My issues' },
-  { pattern: /^\/inbox\/?$/, label: 'Inbox' },
+  { pattern: /^\/projects\/[A-Z]+\/board\/?$/, label: "Board" },
+  { pattern: /^\/projects\/[A-Z]+\/triage\/?$/, label: "Triage" },
+  { pattern: /^\/projects\/[A-Z]+\/milestones\/[^/]+\/?$/, label: "Milestone" },
+  { pattern: /^\/projects\/[A-Z]+\/cycles\/[^/]+\/?$/, label: "Cycle" },
+  { pattern: /^\/projects\/[A-Z]+\/?$/, label: "Issues" },
+  { pattern: /^\/my-issues(\/[a-z-]+)?\/?$/, label: "My issues" },
+  { pattern: /^\/inbox\/?$/, label: "Inbox" },
 ];
 
 /** Whether a path is a page "back" should return to from an issue. */
@@ -24,9 +24,9 @@ export function isListPage(pathname: string): boolean {
  * and query), if any. Without one, it is the project's issue list.
  */
 export function backTarget(last: string | null, projectKey: string): BackTarget {
-  const fallback = { href: `/projects/${projectKey}`, label: 'Issues' };
-  if (!last?.startsWith('/')) return fallback;
-  const pathname = last.split(/[?#]/)[0] ?? '';
+  const fallback = { href: `/projects/${projectKey}`, label: "Issues" };
+  if (!last?.startsWith("/")) return fallback;
+  const pathname = last.split(/[?#]/)[0] ?? "";
   const place = PLACES.find((candidate) => candidate.pattern.test(pathname));
   if (!place || ISSUE_PAGE.test(pathname)) return fallback;
   const inProject = pathname.match(/^\/projects\/([A-Z]+)/)?.[1];
@@ -34,4 +34,4 @@ export function backTarget(last: string | null, projectKey: string): BackTarget 
   return { href: last, label: place.label };
 }
 
-export const BACK_STORAGE_KEY = 'tail:back-to-list';
+export const BACK_STORAGE_KEY = "tail:back-to-list";

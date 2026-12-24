@@ -1,8 +1,9 @@
-import { expect } from 'bun:test';
-import type { Services } from '@tail/server';
-import type { z } from 'zod';
-import { respond } from './http.ts';
-import type { ApiRequest } from './resources.ts';
+import { expect } from "bun:test";
+import type { Services } from "@tail/server";
+import { createUser, type TestDb } from "@tail/server/testing";
+import type { z } from "zod";
+import { respond } from "./http.ts";
+import type { ApiRequest } from "./resources.ts";
 
 export type Call = {
   method?: string;
@@ -14,21 +15,32 @@ export type Call = {
   clientAddress?: string;
 };
 
+/** Project TAIL with a write and a read-only token of its owner, and a token of someone outside it. */
+export async function setup({ db, services }: TestDb) {
+  const owner = await createUser(db, { name: "Owner" });
+  const outsider = await createUser(db, { name: "Outsider" });
+  const project = await services.projects.create(owner, { key: "TAIL", name: "Tail" });
+  const write = await services.apiTokens.create(owner, { name: "cli" });
+  const read = await services.apiTokens.create(owner, { name: "ro", scopes: ["read"] });
+  const other = await services.apiTokens.create(outsider, { name: "cli" });
+  return { owner, project, token: write.token, readOnly: read.token, outsider: other.token };
+}
+
 /** Builds the request a route would see, with a real Request object. */
 export function apiRequest(call: Call): ApiRequest {
-  const url = new URL(`http://tail.test${call.path ?? '/api/v1'}`);
+  const url = new URL(`http://tail.test${call.path ?? "/api/v1"}`);
   const headers: Record<string, string> = { ...call.headers };
   if (call.token) headers.authorization = `Bearer ${call.token}`;
   let body: string | undefined;
   if (call.body !== undefined) {
-    body = typeof call.body === 'string' ? call.body : JSON.stringify(call.body);
-    headers['content-type'] ??= 'application/json';
+    body = typeof call.body === "string" ? call.body : JSON.stringify(call.body);
+    headers["content-type"] ??= "application/json";
   }
   return {
-    request: new Request(url, { method: call.method ?? 'GET', headers, body: body ?? null }),
+    request: new Request(url, { method: call.method ?? "GET", headers, body: body ?? null }),
     url,
     params: call.params ?? {},
-    clientAddress: call.clientAddress ?? '127.0.0.1',
+    clientAddress: call.clientAddress ?? "127.0.0.1",
   };
 }
 

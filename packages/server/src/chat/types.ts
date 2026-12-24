@@ -1,4 +1,4 @@
-import type { ChatProvider, NotificationMessage } from '@tail/domain';
+import type { ChatProvider, NotificationMessage } from "@tail/domain";
 
 /** The longest one chat provider call may take. notify.ts leases each channel for longer. */
 export const CHAT_CALL_TIMEOUT_MS = 30_000;
@@ -17,7 +17,7 @@ export type ChatNotifier = {
     target: ChatTarget,
     externalMessageId: string,
     message: NotificationMessage,
-  ): Promise<'updated' | 'missing'>;
+  ): Promise<"updated" | "missing">;
 };
 
 export type ChatNotifiers = Partial<Record<ChatProvider, ChatNotifier>>;

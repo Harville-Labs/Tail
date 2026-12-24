@@ -1,6 +1,6 @@
-import { absoluteAttachmentLinks, relativeAttachmentLinks } from '@tail/domain';
-import type { ProviderRegistry } from './registry.ts';
-import type { ExternalComment, ExternalIssue, IssueProvider } from './types.ts';
+import { absoluteAttachmentLinks, relativeAttachmentLinks } from "@tail/domain";
+import type { ProviderRegistry } from "./registry.ts";
+import type { ExternalComment, ExternalIssue, IssueProvider } from "./types.ts";
 
 /**
  * Wraps every provider so bodies leave Tail with absolute attachment links, which GitHub and
@@ -33,12 +33,10 @@ export function withAttachmentLinks(registry: ProviderRegistry, origin: string):
       return (await p.listRecentIssues(input)).map(issueIn);
     },
     async createIssue(input) {
-      return issueIn(
-        await p.createIssue({
-          ...input,
-          fields: { ...input.fields, body: out(input.fields.body) },
-        }),
-      );
+      return issueIn(await p.createIssue({
+        ...input,
+        fields: { ...input.fields, body: out(input.fields.body) },
+      }));
     },
     async updateIssue(input) {
       const patch =

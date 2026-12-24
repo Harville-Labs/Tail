@@ -1,6 +1,6 @@
 <script lang="ts">
-import { chipSummary } from '#lib/option-search.ts';
-import LabelChip from './LabelChip.svelte';
+import { chipSummary } from "#lib/option-search.ts";
+import LabelChip from "./LabelChip.svelte";
 
 let {
   labels,
@@ -20,5 +20,13 @@ const summary = $derived(chipSummary(labels, max));
   <LabelChip name={label.name} color={label.color} class={chipClass} />
 {/each}
 {#if summary.hidden > 0}
-  <span class="px-1 text-xs tabular-nums text-foreground-muted" title={labels.slice(max).map((l) => l.name).join(', ')}>+{summary.hidden}</span>
+  <span
+    class="px-1 text-xs tabular-nums text-foreground-muted"
+    title={labels
+      .slice(max)
+      .map((l) => l.name)
+      .join(", ")}
+  >
+    +{summary.hidden}
+  </span>
 {/if}

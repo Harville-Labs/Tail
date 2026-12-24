@@ -1,17 +1,17 @@
-import { NotificationChannelId, type NotificationEvent } from '@tail/domain';
-import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { NotificationChannelId, type NotificationEvent } from "@tail/domain";
+import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 const EVENTS: { value: NotificationEvent; label: string }[] = [
-  { value: 'issue.created_from_intake', label: 'Feedback arrives from a form' },
-  { value: 'issue.created', label: 'Any other issue is created' },
-  { value: 'issue.status_changed', label: 'An issue changes status' },
-  { value: 'issue.synced', label: 'An issue is linked to GitHub' },
+  { value: "issue.created_from_intake", label: "Feedback arrives from a form" },
+  { value: "issue.created", label: "Any other issue is created" },
+  { value: "issue.status_changed", label: "An issue changes status" },
+  { value: "issue.synced", label: "An issue is linked to GitHub" },
 ];
 
 const chosenEvents = (form: FormData) =>
-  EVENTS.filter((e) => formText(form, `event:${e.value}`) === 'on').map((e) => e.value);
+  EVENTS.filter((e) => formText(form, `event:${e.value}`) === "on").map((e) => e.value);
 
 export const load: PageServerLoad = async ({ locals, url, parent }) => {
   const actor = requireSession(locals, url);
@@ -24,10 +24,10 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
   return {
     slackEnabled: config.slack !== null,
     installUrl: `/integrations/slack/oauth?project=${project.key}`,
-    workspaces: workspaces.filter((w) => w.provider === 'slack'),
+    workspaces: workspaces.filter((w) => w.provider === "slack"),
     channels,
     events: EVENTS,
-    outcome: url.searchParams.get('slack'),
+    outcome: url.searchParams.get("slack"),
   };
 };
 
@@ -36,15 +36,15 @@ export const actions: Actions = {
     const actor = requireSession(locals, url);
     const form = await request.formData();
     const values = {
-      workspaceId: formText(form, 'workspaceId'),
-      channelId: formText(form, 'channelId'),
+      workspaceId: formText(form, "workspaceId"),
+      channelId: formText(form, "channelId"),
     };
     const events = chosenEvents(form);
     const { services } = await runtime();
     try {
       const project = await services.projects.getByKey(actor, params.key);
       await services.notificationChannels.add(actor, project.id, {
-        provider: 'slack',
+        provider: "slack",
         workspaceId: values.workspaceId,
         channelId: values.channelId,
         events,
@@ -62,12 +62,12 @@ export const actions: Actions = {
     try {
       const project = await services.projects.getByKey(actor, params.key);
       await services.notificationChannels.add(actor, project.id, {
-        provider: 'discord',
-        webhookUrl: formText(form, 'webhookUrl'),
+        provider: "discord",
+        webhookUrl: formText(form, "webhookUrl"),
         events: chosenEvents(form),
       });
     } catch (caught) {
-      return failAction(caught, { workspaceId: '', channelId: '' });
+      return failAction(caught, { workspaceId: "", channelId: "" });
     }
     return { added: true };
   },
@@ -79,10 +79,10 @@ export const actions: Actions = {
     try {
       await services.notificationChannels.remove(
         actor,
-        NotificationChannelId.parse(formText(form, 'id')),
+        NotificationChannelId.parse(formText(form, "id")),
       );
     } catch (caught) {
-      return failAction(caught, { workspaceId: '', channelId: '' });
+      return failAction(caught, { workspaceId: "", channelId: "" });
     }
     return { removed: true };
   },

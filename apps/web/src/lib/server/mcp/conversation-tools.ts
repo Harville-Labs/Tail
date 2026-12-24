@@ -1,24 +1,24 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { NotFoundError } from '@tail/server';
-import { z } from 'zod';
-import { describeEvents } from '../../activity.ts';
-import { commentOutput } from './format.ts';
-import type { ToolContext } from './lookup.ts';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { NotFoundError } from "@tail/server";
+import { z } from "zod";
+import { describeEvents } from "../../activity.ts";
+import { commentOutput } from "./format.ts";
+import type { ToolContext } from "./lookup.ts";
 
 const commentNumber = z
   .number()
   .int()
   .min(1)
-  .describe('The comment’s number in get_issue’s thread, 1 for the oldest.');
+  .describe("The comment’s number in get_issue’s thread, 1 for the oldest.");
 
-import { ADD, CHANGE, canWrite, issueKey, READ, REMOVE, respond } from './tool-kit.ts';
+import { ADD, CHANGE, canWrite, issueKey, READ, REMOVE, respond } from "./tool-kit.ts";
 
 const WATCH = { watch: true, mute: false, default: null } as const;
 const WATCH_TEXT = {
-  watching: 'You are watching it and hear about every change.',
-  muted: 'You muted it and hear about it only when mentioned.',
-  participating: 'You hear about it because you reported, were assigned to, or commented on it.',
-  not_watching: 'You hear about it only when mentioned or assigned.',
+  watching: "You are watching it and hear about every change.",
+  muted: "You muted it and hear about it only when mentioned.",
+  participating: "You hear about it because you reported, were assigned to, or commented on it.",
+  not_watching: "You hear about it only when mentioned or assigned.",
 } as const;
 
 /** Comments, the activity timeline, watching, and the repositories an issue is open in. */
@@ -26,11 +26,11 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   const { services, actor } = ctx;
 
   server.registerTool(
-    'list_issue_activity',
+    "list_issue_activity",
     {
-      title: 'List issue activity',
+      title: "List issue activity",
       description:
-        'Lists an issue’s timeline, oldest first: who opened, commented, changed which fields, related, or synced it, and when. Comment bodies are in get_issue.',
+        "Lists an issue’s timeline, oldest first: who opened, commented, changed which fields, related, or synced it, and when. Comment bodies are in get_issue.",
       inputSchema: { key: issueKey },
       annotations: READ,
     },
@@ -46,7 +46,7 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
         });
         const lines = entries.map((e) => `${e.at.toISOString()} ${e.actor} ${e.text}`);
         return {
-          text: `${issue.key} activity:\n${lines.join('\n') || 'none'}`,
+          text: `${issue.key} activity:\n${lines.join("\n") || "none"}`,
           data: {
             key: issue.key,
             activity: entries.map((e) => ({
@@ -62,11 +62,11 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   if (!canWrite(ctx)) return;
 
   server.registerTool(
-    'add_comment',
+    "add_comment",
     {
-      title: 'Add comment',
+      title: "Add comment",
       description:
-        'Adds a Markdown comment to an issue. Mention a member as @email or @NameWithoutSpaces to put it in their inbox. Returns the comment.',
+        "Adds a Markdown comment to an issue. Mention a member as @email or @NameWithoutSpaces to put it in their inbox. Returns the comment.",
       inputSchema: { key: issueKey, body: z.string().min(1).max(65536) },
       annotations: ADD,
     },
@@ -93,11 +93,11 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   }
 
   server.registerTool(
-    'edit_comment',
+    "edit_comment",
     {
-      title: 'Edit comment',
+      title: "Edit comment",
       description:
-        'Replaces the text of one of your comments, named by issue key and its number in get_issue. Synced copies on GitHub and GitLab get the new text. Returns the comment.',
+        "Replaces the text of one of your comments, named by issue key and its number in get_issue. Synced copies on GitHub and GitLab get the new text. Returns the comment.",
       inputSchema: { key: issueKey, comment: commentNumber, body: z.string().min(1).max(65536) },
       annotations: CHANGE,
     },
@@ -110,11 +110,11 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   );
 
   server.registerTool(
-    'delete_comment',
+    "delete_comment",
     {
-      title: 'Delete comment',
+      title: "Delete comment",
       description:
-        'Permanently deletes a comment, named by issue key and its number in get_issue, and its synced copies on GitHub and GitLab. Your own needs a role that may comment; anyone else’s needs maintainer or owner.',
+        "Permanently deletes a comment, named by issue key and its number in get_issue, and its synced copies on GitHub and GitLab. Your own needs a role that may comment; anyone else’s needs maintainer or owner.",
       inputSchema: { key: issueKey, comment: commentNumber },
       annotations: REMOVE,
     },
@@ -130,12 +130,12 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   );
 
   server.registerTool(
-    'watch_issue',
+    "watch_issue",
     {
-      title: 'Watch or mute an issue',
+      title: "Watch or mute an issue",
       description:
-        'Sets whether your inbox and email hear about an issue: watch (every change), mute (only mentions), or default (also issues you reported, are assigned, or commented on). Returns your watch state.',
-      inputSchema: { key: issueKey, watch: z.enum(['watch', 'mute', 'default']) },
+        "Sets whether your inbox and email hear about an issue: watch (every change), mute (only mentions), or default (also issues you reported, are assigned, or commented on). Returns your watch state.",
+      inputSchema: { key: issueKey, watch: z.enum(["watch", "mute", "default"]) },
       annotations: CHANGE,
     },
     (args) =>
@@ -148,11 +148,11 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
   );
 
   server.registerTool(
-    'open_issue_in_repository',
+    "open_issue_in_repository",
     {
-      title: 'Also open in a repository',
+      title: "Also open in a repository",
       description:
-        'Opens an existing issue in another connected GitHub or GitLab repository of its project too, and keeps them in sync. Returns each repository and whether the issue is linked, pending, or not opened there.',
+        "Opens an existing issue in another connected GitHub or GitLab repository of its project too, and keeps them in sync. Returns each repository and whether the issue is linked, pending, or not opened there.",
       inputSchema: {
         key: issueKey,
         repository: z
@@ -173,7 +173,7 @@ export function registerConversationTools(server: McpServer, ctx: ToolContext): 
         );
         const lines = repositories.map((r) => `${r.repo}: ${r.state}`);
         return {
-          text: `${issue.key} repositories:\n${lines.join('\n')}`,
+          text: `${issue.key} repositories:\n${lines.join("\n")}`,
           data: {
             key: issue.key,
             repositories: repositories.map(({ repo, provider, state, externalUrl }) => ({

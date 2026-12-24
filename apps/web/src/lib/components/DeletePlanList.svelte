@@ -1,5 +1,5 @@
 <script lang="ts">
-import { describeCopy, type PlannedCopy } from '#lib/delete-plan.ts';
+import { describeCopy, type PlannedCopy } from "#lib/delete-plan.ts";
 
 let {
   plan,
@@ -24,7 +24,7 @@ const more = $derived(plan ? plan.total - plan.copies.length : 0);
         <li>{describeCopy(copy, withKeys)}</li>
       {/each}
       {#if more > 0}
-        <li>And {more} more {more === 1 ? 'copy' : 'copies'}, handled the same way.</li>
+        <li>And {more} more {more === 1 ? "copy" : "copies"}, handled the same way.</li>
       {/if}
     </ul>
   </div>

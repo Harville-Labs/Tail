@@ -1,20 +1,20 @@
-import { z } from 'zod';
-import { filterProblems, filtersToSearch, parseFilters } from './issue-query.ts';
+import { z } from "zod";
+import { filterProblems, filtersToSearch, parseFilters } from "./issue-query.ts";
 
 /** The pages a saved view belongs to. A My issues view spans projects; the others have one. */
-export const VIEW_PAGES = ['list', 'board', 'my-issues'] as const;
+export const VIEW_PAGES = ["list", "board", "my-issues"] as const;
 export const ViewPage = z.enum(VIEW_PAGES);
 export type ViewPage = z.infer<typeof ViewPage>;
 
-export const ViewName = z.string().trim().min(1, 'A view needs a name.').max(80);
+export const ViewName = z.string().trim().min(1, "A view needs a name.").max(80);
 
 /** The URL parameter naming the active view. It is never part of a view's own query. */
-export const VIEW_PARAM = 'view';
+export const VIEW_PARAM = "view";
 
 const MAX_QUERY = 2000;
 
 function paramsOf(query: string): URLSearchParams {
-  const params = new URLSearchParams(query.trim().replace(/^\?/, ''));
+  const params = new URLSearchParams(query.trim().replace(/^\?/, ""));
   params.delete(VIEW_PARAM);
   return params;
 }
@@ -40,7 +40,7 @@ export function viewQuery(
 export function canonicalQuery(query: string): string {
   const params = paramsOf(query);
   const others = new URLSearchParams([...params].sort(([a], [b]) => a.localeCompare(b)));
-  return filtersToSearch(parseFilters(params), others).replace(/^\?/, '');
+  return filtersToSearch(parseFilters(params), others).replace(/^\?/, "");
 }
 
 /** Whether the page's current query differs from the active view's saved one. */

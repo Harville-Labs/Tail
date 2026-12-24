@@ -1,4 +1,4 @@
-import type { ExternalAuthor, Source } from '@tail/domain';
+import type { ExternalAuthor, Source } from "@tail/domain";
 
 export type OriginIssue = {
   source: Source;
@@ -8,7 +8,7 @@ export type OriginIssue = {
 };
 
 export type OriginLink = {
-  provider: 'github' | 'gitlab';
+  provider: "github" | "gitlab";
   kind: string;
   repo: string;
   externalNumber: number | null;
@@ -25,23 +25,23 @@ export type Origin = {
   author?: ExternalAuthor;
 };
 
-const PROVIDERS = { github: 'GitHub', gitlab: 'GitLab' } as const;
+const PROVIDERS = { github: "GitHub", gitlab: "GitLab" } as const;
 
-const VIA: Record<Exclude<Source, 'github' | 'gitlab' | 'intake'>, string> = {
-  web: '',
-  api: ' through the API',
-  mcp: ' through MCP',
-  slack: ' from Slack',
-  discord: ' from Discord',
+const VIA: Record<Exclude<Source, "github" | "gitlab" | "intake">, string> = {
+  web: "",
+  api: " through the API",
+  mcp: " through MCP",
+  slack: " from Slack",
+  discord: " from Discord",
 };
 
 export function describeOrigin(issue: OriginIssue, links: readonly OriginLink[]): Origin {
   switch (issue.source) {
-    case 'github':
-    case 'gitlab': {
+    case "github":
+    case "gitlab": {
       const provider = PROVIDERS[issue.source];
       const author = issue.externalAuthor ? { author: issue.externalAuthor } : {};
-      const link = links.find((l) => l.kind === 'issue' && l.provider === issue.source);
+      const link = links.find((l) => l.kind === "issue" && l.provider === issue.source);
       if (!link) return { text: `Imported from ${provider}`, link: null, ...author };
       const label =
         link.externalNumber === null ? link.repo : `${link.repo}#${link.externalNumber}`;
@@ -51,16 +51,16 @@ export function describeOrigin(issue: OriginIssue, links: readonly OriginLink[])
         ...author,
       };
     }
-    case 'intake':
+    case "intake":
       return {
         text: issue.reporterEmail
           ? `${issue.reporterEmail} sent this through a feedback form`
-          : 'Sent through a feedback form',
+          : "Sent through a feedback form",
         link: null,
       };
     default:
       return {
-        text: `${issue.reporter?.name ?? 'A former member'} opened this${VIA[issue.source]}`,
+        text: `${issue.reporter?.name ?? "A former member"} opened this${VIA[issue.source]}`,
         link: null,
       };
   }

@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Button, Input } from '@sivir-ui/svelte';
-import { tick } from 'svelte';
-import IssueForm from './IssueForm.svelte';
+import { Button, Input } from "@sivir-ui/svelte";
+import { tick } from "svelte";
+import IssueForm from "./IssueForm.svelte";
 
 let {
   title,
@@ -12,7 +12,7 @@ let {
 
 let editing = $state(false);
 let field: HTMLInputElement | undefined = $state();
-let draft = $state({ title: '', version: 0 });
+let draft = $state({ title: "", version: 0 });
 
 async function edit() {
   draft = { title, version };
@@ -38,12 +38,14 @@ async function edit() {
         required
         maxlength={256}
         onkeydown={(e) => {
-          if (e.key === 'Escape') editing = false;
+          if (e.key === "Escape") editing = false;
         }}
       />
     </div>
     <Button type="submit" size="sm">Save</Button>
-    <Button type="button" size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
+    <Button type="button" size="sm" variant="ghost" onclick={() => (editing = false)}>
+      Cancel
+    </Button>
   </IssueForm>
 {:else}
   <div class="flex items-start gap-2">

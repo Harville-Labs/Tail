@@ -1,16 +1,16 @@
-import type { Actor, CommentId, IntegrationId, IssueId, PullRequestState } from '@tail/domain';
-import { and, count, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
-import type { Executor, Transaction } from '../db/client.ts';
+import type { Actor, CommentId, IntegrationId, IssueId, PullRequestState } from "@tail/domain";
+import { and, count, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import type { Executor, Transaction } from "../db/client.ts";
 import {
   externalLinks,
   issueEvents,
   issueRelations,
   issueSyncTargets,
   issues,
-} from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { ForbiddenError } from './errors.ts';
-import { announceChange } from './live.ts';
+} from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { ForbiddenError } from "./errors.ts";
+import { announceChange } from "./live.ts";
 
 export type NewExternalLink = {
   integrationId: IntegrationId;
@@ -24,8 +24,8 @@ export type NewExternalLink = {
 };
 
 export function assertCanLink(actor: Actor, link: NewExternalLink | undefined): void {
-  if (link && (actor.kind !== 'sync' || actor.integrationId !== link.integrationId)) {
-    throw new ForbiddenError('Only sync for this integration may link external records.');
+  if (link && (actor.kind !== "sync" || actor.integrationId !== link.integrationId)) {
+    throw new ForbiddenError("Only sync for this integration may link external records.");
   }
 }
 
@@ -44,7 +44,7 @@ export async function issueLinkCount(db: Executor, issueId: IssueId): Promise<nu
   const [row] = await db
     .select({ n: count() })
     .from(externalLinks)
-    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, "issue")));
   return row?.n ?? 0;
 }
 
@@ -54,7 +54,7 @@ export async function issueLinkCount(db: Executor, issueId: IssueId): Promise<nu
  */
 export async function pushIssuesRelatedTo(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   issueId: IssueId,
 ): Promise<void> {
   const rows = await tx
@@ -62,21 +62,19 @@ export async function pushIssuesRelatedTo(
     .from(issues)
     .innerJoin(
       externalLinks,
-      and(eq(externalLinks.issueId, issues.id), eq(externalLinks.kind, 'issue')),
+      and(eq(externalLinks.issueId, issues.id), eq(externalLinks.kind, "issue")),
     )
-    .where(
-      or(
-        eq(issues.parentId, issueId),
-        inArray(
-          issues.id,
-          tx
-            .select({ id: issueRelations.toIssueId })
-            .from(issueRelations)
-            .where(and(eq(issueRelations.fromIssueId, issueId), eq(issueRelations.kind, 'blocks'))),
-        ),
+    .where(or(
+      eq(issues.parentId, issueId),
+      inArray(
+        issues.id,
+        tx
+          .select({ id: issueRelations.toIssueId })
+          .from(issueRelations)
+          .where(and(eq(issueRelations.fromIssueId, issueId), eq(issueRelations.kind, "blocks"))),
       ),
-    );
-  for (const row of rows) await jobs.enqueue('sync.push-issue', { issueId: row.issueId }, { tx });
+    ));
+  for (const row of rows) await jobs.enqueue("sync.push-issue", { issueId: row.issueId }, { tx });
 }
 
 /**
@@ -86,14 +84,14 @@ export async function pushIssuesRelatedTo(
  */
 export async function linkIssue(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   issueId: IssueId,
   link: NewExternalLink,
 ): Promise<void> {
-  await tx.insert(externalLinks).values({ kind: 'issue', issueId, ...link });
-  await jobs.enqueue('notify.issue', { issueId, event: 'issue.synced' }, { tx });
+  await tx.insert(externalLinks).values({ kind: "issue", issueId, ...link });
+  await jobs.enqueue("notify.issue", { issueId, event: "issue.synced" }, { tx });
   if ((await issueLinkCount(tx, issueId)) > 1) {
-    await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+    await jobs.enqueue("sync.push-issue", { issueId }, { tx });
   }
   await pushIssuesRelatedTo(tx, jobs, issueId);
   await announceChange(tx, issueId);
@@ -104,7 +102,7 @@ export async function linkComment(
   commentId: CommentId,
   link: NewExternalLink,
 ): Promise<void> {
-  await tx.insert(externalLinks).values({ kind: 'comment', commentId, ...link });
+  await tx.insert(externalLinks).values({ kind: "comment", commentId, ...link });
 }
 
 /** Whether the issue is synced with a provider issue, so its edits are pushed there. */
@@ -112,7 +110,7 @@ export async function isSynced(db: Executor, issueId: IssueId): Promise<boolean>
   const [row] = await db
     .select({ id: externalLinks.id })
     .from(externalLinks)
-    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')))
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, "issue")))
     .limit(1);
   return row !== undefined;
 }
@@ -131,14 +129,14 @@ export type PullRequestLinkFields = {
 /** Links a pull request to an issue, or updates the link, and tells chat when anything shows. */
 export async function savePullRequestLink(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   issueId: IssueId,
   link: PullRequestLinkFields,
   previous: PullRequestLinkFields | null,
 ): Promise<void> {
   await tx
     .insert(externalLinks)
-    .values({ kind: 'pull_request', issueId, ...link })
+    .values({ kind: "pull_request", issueId, ...link })
     .onConflictDoUpdate({
       target: [externalLinks.integrationId, externalLinks.externalId, externalLinks.issueId],
       targetWhere: sql`${externalLinks.pullRequestState} is not null`,
@@ -158,14 +156,14 @@ export async function savePullRequestLink(
     previous.title !== link.title ||
     previous.externalUrl !== link.externalUrl;
   if (!shown) return;
-  await jobs.enqueue('notify.issue', { issueId }, { tx });
+  await jobs.enqueue("notify.issue", { issueId }, { tx });
   await announceChange(tx, issueId);
 }
 
 /** Removes the links of a pull request to issues it no longer refers to. */
 export async function unlinkPullRequest(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   integrationId: IntegrationId,
   externalId: string,
   issueIds: readonly IssueId[],
@@ -173,16 +171,14 @@ export async function unlinkPullRequest(
   if (issueIds.length === 0) return;
   await tx
     .delete(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.integrationId, integrationId),
-        eq(externalLinks.kind, 'pull_request'),
-        eq(externalLinks.externalId, externalId),
-        inArray(externalLinks.issueId, [...issueIds]),
-      ),
-    );
+    .where(and(
+      eq(externalLinks.integrationId, integrationId),
+      eq(externalLinks.kind, "pull_request"),
+      eq(externalLinks.externalId, externalId),
+      inArray(externalLinks.issueId, [...issueIds]),
+    ));
   for (const issueId of issueIds) {
-    await jobs.enqueue('notify.issue', { issueId }, { tx });
+    await jobs.enqueue("notify.issue", { issueId }, { tx });
     await announceChange(tx, issueId);
   }
 }

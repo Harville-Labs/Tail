@@ -1,13 +1,13 @@
-import { sql } from 'drizzle-orm';
-import { fromDrizzle, PgBoss, type SendOptions } from 'pg-boss';
-import type { Transaction } from '../db/client.ts';
-import { JOB_NAMES, JOBS, type JobName, type JobPayload, QUEUE_OPTIONS } from './definitions.ts';
+import { sql } from "drizzle-orm";
+import { fromDrizzle, PgBoss, type SendOptions } from "pg-boss";
+import type { Transaction } from "../db/client.ts";
+import { JOB_NAMES, JOBS, type JobName, type JobPayload, QUEUE_OPTIONS } from "./definitions.ts";
 
-export { JOB_NAMES, JOBS, type JobName, type JobPayload, QUEUE_OPTIONS } from './definitions.ts';
+export { JOB_NAMES, JOBS, type JobName, type JobPayload, QUEUE_OPTIONS } from "./definitions.ts";
 
 /** Thrown by a handler that cannot run yet: the job is sent again to start at `at`. */
 export class RetryLater extends Error {
-  override name = 'RetryLater';
+  override name = "RetryLater";
   constructor(
     readonly at: Date,
     message: string,
@@ -22,7 +22,7 @@ export type JobHandler<N extends JobName> = (
   context: JobContext,
 ) => Promise<void>;
 
-export type EnqueueOptions = Omit<SendOptions, 'db'> & { tx?: Transaction };
+export type EnqueueOptions = Omit<SendOptions, "db"> & { tx?: Transaction };
 
 export type Jobs = {
   boss: PgBoss;
@@ -44,7 +44,7 @@ export type Jobs = {
 
 export type StartJobsOptions = {
   databaseUrl: string;
-  role: 'web' | 'worker';
+  role: "web" | "worker";
   onError?: (error: Error) => void;
   /** Retries without delay, for the convergence harness. */
   fastRetries?: boolean;
@@ -55,7 +55,7 @@ export type StartJobsOptions = {
  * queues a fresh copy for the given time, so waiting out a rate limit spends no retries.
  */
 export async function runJob<N extends JobName>(
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   name: N,
   job: { id: string; data: unknown; retryCount: number; signal?: AbortSignal },
   handler: JobHandler<N>,
@@ -74,14 +74,14 @@ export async function runJob<N extends JobName>(
 }
 
 export async function startJobs(options: StartJobsOptions): Promise<Jobs> {
-  const worker = options.role === 'worker';
+  const worker = options.role === "worker";
   const boss = new PgBoss({
     connectionString: options.databaseUrl,
     max: worker ? 10 : 2,
     supervise: worker,
     schedule: worker,
   });
-  boss.on('error', options.onError ?? (() => {}));
+  boss.on("error", options.onError ?? (() => {}));
   await boss.start();
   for (const name of JOB_NAMES) {
     const policy = QUEUE_OPTIONS[name];

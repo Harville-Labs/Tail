@@ -1,6 +1,6 @@
 <script lang="ts">
-import X from '@lucide/svelte/icons/x';
-import { Button } from '@sivir-ui/svelte';
+import X from "@lucide/svelte/icons/x";
+import { Button } from "@sivir-ui/svelte";
 
 let { label, onclear }: { label: string; onclear: () => void } = $props();
 </script>

@@ -1,21 +1,21 @@
 <script lang="ts">
-import CircleAlert from '@lucide/svelte/icons/circle-alert';
-import { Button, Input, Textarea } from '@sivir-ui/svelte';
-import FormError from '#lib/components/FormError.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import { keyProblem, suggestKey } from '#lib/project-key.ts';
-import type { ActionData } from './$types';
+import CircleAlert from "@lucide/svelte/icons/circle-alert";
+import { Button, Input, Textarea } from "@sivir-ui/svelte";
+import FormError from "#lib/components/FormError.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import { keyProblem, suggestKey } from "#lib/project-key.ts";
+import type { ActionData } from "./$types";
 
 let { form }: { form: ActionData } = $props();
 
-let key = $derived(form?.values.key ?? '');
+let key = $derived(form?.values.key ?? "");
 let keyEdited = $derived(Boolean(form?.values.key));
 let keyInput = $state<HTMLInputElement>();
 let showError = $state(false);
-let errorText = $state('');
+let errorText = $state("");
 const problem = $derived(keyProblem(key));
 
-$effect(() => keyInput?.setCustomValidity(problem ?? ''));
+$effect(() => keyInput?.setCustomValidity(problem ?? ""));
 
 function revealProblem() {
   if (!problem) return;
@@ -40,14 +40,14 @@ function onKeyInput(event: Event & { currentTarget: HTMLInputElement }) {
   input.value = input.value.toUpperCase();
   input.setSelectionRange(selectionStart, selectionEnd);
   key = input.value;
-  keyEdited = key !== '';
+  keyEdited = key !== "";
   updateError();
 }
 
 function onKeyInvalid(event: Event & { currentTarget: HTMLInputElement }) {
   event.preventDefault();
   revealProblem();
-  if (event.currentTarget.form?.querySelector(':invalid') === event.currentTarget) {
+  if (event.currentTarget.form?.querySelector(":invalid") === event.currentTarget) {
     event.currentTarget.focus();
   }
 }
@@ -59,7 +59,7 @@ function onKeyInvalid(event: Event & { currentTarget: HTMLInputElement }) {
 
 <form method="POST" class="flex max-w-lg flex-col gap-4">
   <FormError message={form?.message} />
-  <Input label="Name" name="name" required value={form?.values.name ?? ''} oninput={onNameInput} />
+  <Input label="Name" name="name" required value={form?.values.name ?? ""} oninput={onNameInput} />
   <div class="flex flex-col">
     <Input
       label="Key"
@@ -74,8 +74,8 @@ function onKeyInvalid(event: Event & { currentTarget: HTMLInputElement }) {
       oninput={onKeyInput}
       onblur={revealProblem}
       oninvalid={onKeyInvalid}
-      aria-invalid={showError ? 'true' : undefined}
-      aria-describedby={showError ? 'key-error' : undefined}
+      aria-invalid={showError ? "true" : undefined}
+      aria-describedby={showError ? "key-error" : undefined}
       class="aria-[invalid=true]:border-error"
     />
     <div
@@ -83,7 +83,11 @@ function onKeyInvalid(event: Event & { currentTarget: HTMLInputElement }) {
         ? 'grid-rows-[1fr] opacity-100'
         : 'grid-rows-[0fr] opacity-0'}"
     >
-      <p id="key-error" aria-live="polite" class="flex min-h-0 items-center gap-1.5 overflow-hidden text-error">
+      <p
+        id="key-error"
+        aria-live="polite"
+        class="flex min-h-0 items-center gap-1.5 overflow-hidden text-error"
+      >
         {#if showError}
           <CircleAlert class="size-3.5 shrink-0" aria-hidden="true" />
           <span class="pt-1">{errorText}</span>
@@ -91,6 +95,6 @@ function onKeyInvalid(event: Event & { currentTarget: HTMLInputElement }) {
       </p>
     </div>
   </div>
-  <Textarea label="Description" name="description" value={form?.values.description ?? ''} />
+  <Textarea label="Description" name="description" value={form?.values.description ?? ""} />
   <div><Button type="submit">Create project</Button></div>
 </form>

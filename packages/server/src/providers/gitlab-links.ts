@@ -1,7 +1,7 @@
-import { type IssueRef, issueRef, parseIssueRef, type SyncedRelations } from '@tail/domain';
-import { z } from 'zod';
-import type { gitlabApi } from './gitlab-api.ts';
-import { ProviderError, type RelationSupport, type RelationsPatch } from './types.ts';
+import { type IssueRef, issueRef, parseIssueRef, type SyncedRelations } from "@tail/domain";
+import { z } from "zod";
+import type { gitlabApi } from "./gitlab-api.ts";
+import { ProviderError, type RelationSupport, type RelationsPatch } from "./types.ts";
 
 type Api = ReturnType<typeof gitlabApi>;
 
@@ -15,7 +15,7 @@ const Link = z.object({
 const Created = z.object({ link_type: z.string() });
 
 const BLOCKING_REFUSED =
-  'GitLab refused a blocking link. Blocking links need GitLab Premium or Ultimate, so blocked-by relations stay in Tail for this repository.';
+  "GitLab refused a blocking link. Blocking links need GitLab Premium or Ultimate, so blocked-by relations stay in Tail for this repository.";
 
 /**
  * GitLab's REST API has no way to set an issue's parent: issue-to-issue children are tasks,
@@ -23,12 +23,12 @@ const BLOCKING_REFUSED =
  * once GitLab refuses one, sync lists `blockedBy` as unsupported for the repository.
  */
 export function gitlabRelationSupport(unsupported: readonly string[] = []): RelationSupport {
-  return { parent: null, blockedBy: unsupported.includes('blockedBy') ? null : 'instance' };
+  return { parent: null, blockedBy: unsupported.includes("blockedBy") ? null : "instance" };
 }
 
 /** `group/project#12` from an issue's web URL, relative to the GitLab instance. */
 export function refFromWebUrl(baseUrl: string, webUrl: string): IssueRef | null {
-  const root = new URL(baseUrl).pathname.replace(/\/+$/, '');
+  const root = new URL(baseUrl).pathname.replace(/\/+$/, "");
   const match = /^(.+)\/-\/(?:issues|work_items)\/(\d+)$/.exec(new URL(webUrl).pathname);
   if (!match?.[1] || !match[2] || !match[1].startsWith(`${root}/`)) return null;
   return issueRef(match[1].slice(root.length + 1), Number(match[2]));
@@ -37,12 +37,12 @@ export function refFromWebUrl(baseUrl: string, webUrl: string): IssueRef | null 
 async function links(api: Api, iid: string) {
   const { data } = await api.get(`/issues/${iid}/links`);
   if (!Array.isArray(data)) {
-    throw new ProviderError('invalid', 'GitLab returned issue links that are not an array.');
+    throw new ProviderError("invalid", "GitLab returned issue links that are not an array.");
   }
   return data.map((row) => {
     const result = Link.safeParse(row);
     if (!result.success) {
-      throw new ProviderError('invalid', `GitLab returned an unexpected link: ${result.error}`);
+      throw new ProviderError("invalid", `GitLab returned an unexpected link: ${result.error}`);
     }
     return result.data;
   });
@@ -55,7 +55,7 @@ export async function readBlockers(
   iid: string,
 ): Promise<Partial<SyncedRelations>> {
   const blockedBy = (await links(api, iid)).flatMap((link) => {
-    const ref = link.link_type === 'is_blocked_by' ? refFromWebUrl(baseUrl, link.web_url) : null;
+    const ref = link.link_type === "is_blocked_by" ? refFromWebUrl(baseUrl, link.web_url) : null;
     return ref ? [ref] : [];
   });
   return { blockedBy };
@@ -73,11 +73,11 @@ export async function writeBlockers(
   patch: RelationsPatch,
 ): Promise<void> {
   if (patch.parent) {
-    throw new ProviderError('invalid', 'GitLab issues sync no parent: its REST API has none.');
+    throw new ProviderError("invalid", "GitLab issues sync no parent: its REST API has none.");
   }
   for (const ref of patch.blockedBy?.add ?? []) {
     const target = parseIssueRef(ref);
-    if (!target) throw new ProviderError('invalid', `"${ref}" is not a GitLab issue reference.`);
+    if (!target) throw new ProviderError("invalid", `"${ref}" is not a GitLab issue reference.`);
     const before = new Set((await links(api, iid)).map((link) => link.issue_link_id));
     let created: unknown;
     try {
@@ -86,26 +86,26 @@ export async function writeBlockers(
         {
           target_project_id: target.repo,
           target_issue_iid: target.number,
-          link_type: 'is_blocked_by',
+          link_type: "is_blocked_by",
         },
         { forbidden: BLOCKING_REFUSED },
       ));
     } catch (error) {
       if (
         error instanceof ProviderError &&
-        (error.kind === 'invalid' || error.kind === 'forbidden')
+        (error.kind === "invalid" || error.kind === "forbidden")
       ) {
-        throw new ProviderError('unsupported', BLOCKING_REFUSED, { cause: error });
+        throw new ProviderError("unsupported", BLOCKING_REFUSED, { cause: error });
       }
       throw error;
     }
-    if (Created.safeParse(created).data?.link_type !== 'is_blocked_by') {
+    if (Created.safeParse(created).data?.link_type !== "is_blocked_by") {
       await removeLink(api, baseUrl, iid, ref, (link) => !before.has(link.issue_link_id));
-      throw new ProviderError('unsupported', BLOCKING_REFUSED);
+      throw new ProviderError("unsupported", BLOCKING_REFUSED);
     }
   }
   for (const ref of patch.blockedBy?.remove ?? []) {
-    await removeLink(api, baseUrl, iid, ref, (link) => link.link_type === 'is_blocked_by');
+    await removeLink(api, baseUrl, iid, ref, (link) => link.link_type === "is_blocked_by");
   }
 }
 
@@ -121,7 +121,7 @@ async function removeLink(
     try {
       await api.delete(`/issues/${iid}/links/${link.issue_link_id}`);
     } catch (error) {
-      if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+      if (!(error instanceof ProviderError && error.kind === "not_found")) throw error;
     }
   }
 }

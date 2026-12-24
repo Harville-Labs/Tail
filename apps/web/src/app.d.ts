@@ -1,4 +1,4 @@
-import type { UserActor } from '@tail/domain';
+import type { UserActor } from "@tail/domain";
 
 declare global {
   namespace App {

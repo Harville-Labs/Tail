@@ -1,6 +1,6 @@
-import { type Actor, IssueId, MyIssueView, type UserId } from '@tail/domain';
-import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm';
-import { z } from 'zod';
+import { type Actor, IssueId, MyIssueView, type UserId } from "@tail/domain";
+import { and, asc, desc, eq, type SQL, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   comments,
   issueSubscriptions,
@@ -8,18 +8,18 @@ import {
   labels,
   memberships,
   notifications,
-} from '../db/schema/index.ts';
-import { requireUser, type ServiceContext } from './context.ts';
-import { InvalidInputError, parseInput } from './errors.ts';
-import { type IssueView, loadIssueViews } from './issue-view.ts';
-import { ListIssuesInput, listConditions } from './issues.ts';
+} from "../db/schema/index.ts";
+import { requireUser, type ServiceContext } from "./context.ts";
+import { InvalidInputError, parseInput } from "./errors.ts";
+import { type IssueView, loadIssueViews } from "./issue-view.ts";
+import { ListIssuesInput, listConditions } from "./issues.ts";
 
 export const MyIssuesInput = ListIssuesInput.omit({
   status: true,
   assigneeId: true,
   cursor: true,
 }).extend({
-  view: MyIssueView.default('assigned'),
+  view: MyIssueView.default("assigned"),
   cursor: z.string().max(80).optional(),
 });
 
@@ -32,7 +32,7 @@ function parseCursor(text: string): { micros: string; id: IssueId } {
   const match = CURSOR.exec(text);
   const id = IssueId.safeParse(match?.[2]);
   if (!match?.[1] || !id.success) {
-    throw new InvalidInputError('cursor must be the nextCursor of an earlier page.');
+    throw new InvalidInputError("cursor must be the nextCursor of an earlier page.");
   }
   return { micros: match[1], id: id.data };
 }
@@ -41,7 +41,7 @@ function watching(userId: UserId): SQL {
   return sql`exists (select 1 from ${issueSubscriptions} where ${issueSubscriptions.issueId} = ${issues.id} and ${issueSubscriptions.userId} = ${userId} and ${issueSubscriptions.subscribed})`;
 }
 
-function notified(userId: UserId, reason?: 'mentioned'): SQL {
+function notified(userId: UserId, reason?: "mentioned"): SQL {
   const why = reason ? sql` and ${notifications.reason} = ${reason}` : sql``;
   return sql`exists (select 1 from ${notifications} where ${notifications.issueId} = ${issues.id} and ${notifications.userId} = ${userId}${why})`;
 }
@@ -55,13 +55,13 @@ function viewCondition(view: MyIssueView, userId: UserId): SQL | undefined {
   const assigned = eq(issues.assigneeId, userId);
   const reported = eq(issues.reporterId, userId);
   switch (view) {
-    case 'assigned':
+    case "assigned":
       return assigned;
-    case 'reported':
+    case "reported":
       return reported;
-    case 'subscribed':
-      return sql`(${watching(userId)} or ${notified(userId, 'mentioned')})`;
-    case 'recent':
+    case "subscribed":
+      return sql`(${watching(userId)} or ${notified(userId, "mentioned")})`;
+    case "recent":
       return sql`(${assigned} or ${reported} or ${watching(userId)} or ${commented(userId)} or ${notified(userId)})`;
   }
 }
@@ -72,7 +72,7 @@ export function myIssueService(ctx: ServiceContext) {
 
   return {
     async list(actor: Actor, input: z.input<typeof MyIssuesInput> = {}): Promise<MyIssuePage> {
-      const me = requireUser(actor, 'list their issues');
+      const me = requireUser(actor, "list their issues");
       const f = parseInput(MyIssuesInput, input);
       const member = sql`${issues.projectId} in (select ${memberships.projectId} from ${memberships} where ${memberships.userId} = ${me.userId})`;
       const after = f.cursor ? parseCursor(f.cursor) : null;
@@ -103,7 +103,7 @@ export function myIssueService(ctx: ServiceContext) {
 
     /** Label names in the user's projects, for filtering My issues. */
     async labelNames(actor: Actor): Promise<string[]> {
-      const me = requireUser(actor, 'list their labels');
+      const me = requireUser(actor, "list their labels");
       const rows = await db
         .selectDistinct({ name: labels.name })
         .from(labels)
@@ -114,5 +114,3 @@ export function myIssueService(ctx: ServiceContext) {
     },
   };
 }
-
-export type MyIssueService = ReturnType<typeof myIssueService>;

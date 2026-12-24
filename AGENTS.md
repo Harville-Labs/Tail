@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`scripts/check.sh` runs everything CI runs: lint, type checks, boundary and migration checks, and tests. It must pass before every commit. DB tests use `TEST_DATABASE_URL` and empty every table, so never point it at data you want to keep.
+`xfmt .` formats and lints every language, and runs the type, boundary, and migration checks in `xfmt.toml`. `scripts/check.sh` runs `xfmt --check .` and the tests, and must pass before every commit. DB tests use `TEST_DATABASE_URL` and empty every table, so never point it at data you want to keep.
 
 | Path              | Owns                                                        |
 | ----------------- | ----------------------------------------------------------- |

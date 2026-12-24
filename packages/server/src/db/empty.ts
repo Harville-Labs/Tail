@@ -1,5 +1,5 @@
-import { sql } from 'drizzle-orm';
-import type { Database } from './client.ts';
+import { sql } from "drizzle-orm";
+import type { Database } from "./client.ts";
 
 /** Truncates every table in the public schema. Test databases only. */
 export async function emptyDatabase(db: Database): Promise<void> {

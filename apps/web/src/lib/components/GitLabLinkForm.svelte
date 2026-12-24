@@ -8,10 +8,10 @@ export type GitLabLinkResult = {
 </script>
 
 <script lang="ts">
-import { Button, Input } from '@sivir-ui/svelte';
-import FormError from '#lib/components/FormError.svelte';
-import FormSelect from '#lib/components/FormSelect.svelte';
-import { enhance } from '$app/forms';
+import { Button, Input } from "@sivir-ui/svelte";
+import FormError from "#lib/components/FormError.svelte";
+import FormSelect from "#lib/components/FormSelect.svelte";
+import { enhance } from "$app/forms";
 
 let {
   targets,
@@ -21,15 +21,15 @@ let {
 const options = $derived(
   targets.map((target) => ({ value: target.baseUrl, label: new URL(target.webUrl).host })),
 );
-let baseUrl = $derived(targets[0]?.baseUrl ?? '');
+let baseUrl = $derived(targets[0]?.baseUrl ?? "");
 const retry = $derived.by(() => {
   const values = result?.values;
   if (!values?.token) return null;
   return {
     token: values.token,
-    code: values.code ?? '',
-    username: values.username ?? '',
-    webUrl: values.webUrl ?? '',
+    code: values.code ?? "",
+    username: values.username ?? "",
+    webUrl: values.webUrl ?? "",
   };
 });
 const code = $derived(result?.gitlab ?? retry);
@@ -40,9 +40,21 @@ const code = $derived(result?.gitlab ?? retry);
   {#if code}
     <form method="POST" action="?/gitlabVerify" use:enhance class="flex flex-col gap-4">
       <p>
-        Set your status on <a class="text-primary underline-offset-2 hover:underline" href="{code.webUrl}/-/user_settings/profile" rel="noopener noreferrer" target="_blank">GitLab</a> to include this code, then press Verify:
+        Set your status on <a
+          class="text-primary underline-offset-2 hover:underline"
+          href="{code.webUrl}/-/user_settings/profile"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          GitLab
+        </a> to include this code, then press Verify:
       </p>
-      <code class="w-fit rounded-[var(--radius-md)] bg-card px-3 py-2 font-mono shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]" data-gitlab-code>{code.code}</code>
+      <code
+        class="w-fit rounded-[var(--radius-md)] bg-card px-3 py-2 font-mono shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+        data-gitlab-code
+      >
+        {code.code}
+      </code>
       <input type="hidden" name="token" value={code.token} />
       <input type="hidden" name="code" value={code.code} />
       <input type="hidden" name="username" value={code.username} />

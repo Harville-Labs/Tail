@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /** The SSE endpoint that streams issue changes the signed-in user may see. */
-const LIVE_PATH = '/live';
+const LIVE_PATH = "/live";
 
 const Change = z.object({
   projectId: z.string(),
@@ -18,7 +18,7 @@ export const statusesKey = (projectId: string) => `tail:statuses:${projectId}`;
 /** The `depends` key of an issue page's load. */
 export const issueKey = (issueId: string) => `tail:issue:${issueId}`;
 /** The `depends` key of loads that show the signed-in user's inbox or its unread count. */
-export const INBOX_KEY = 'tail:inbox';
+export const INBOX_KEY = "tail:inbox";
 
 export function changeKeys(change: LiveChange): string[] {
   const project = projectKey(change.projectId);
@@ -67,17 +67,17 @@ export function connectLive(handlers: LiveHandlers): () => void {
 
   function open() {
     source = new EventSource(LIVE_PATH);
-    source.addEventListener('ready', () => {
+    source.addEventListener("ready", () => {
       if (connectedBefore) handlers.resync();
       connectedBefore = true;
       attempt = 0;
     });
-    source.addEventListener('change', (event) => {
+    source.addEventListener("change", (event) => {
       const change = parseChange(event.data);
       if (change) handlers.change(change);
     });
-    source.addEventListener('inbox', () => handlers.inbox());
-    source.addEventListener('resync', () => handlers.resync());
+    source.addEventListener("inbox", () => handlers.inbox());
+    source.addEventListener("resync", () => handlers.resync());
     source.onerror = () => {
       source?.close();
       source = null;

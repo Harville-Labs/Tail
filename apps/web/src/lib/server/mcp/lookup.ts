@@ -5,7 +5,7 @@ import {
   SavedViewId,
   type UserActor,
   type UserId,
-} from '@tail/domain';
+} from "@tail/domain";
 import {
   findStatus,
   InvalidInputError,
@@ -14,7 +14,7 @@ import {
   type ProjectView,
   type SavedView,
   type Services,
-} from '@tail/server';
+} from "@tail/server";
 
 export type ToolContext = { services: Services; actor: UserActor };
 
@@ -32,7 +32,7 @@ export async function labelByName(
   const known = await services.labels.list(actor, project.id);
   const found = known.find((label) => label.name.toLowerCase() === name.toLowerCase());
   if (!found) {
-    const available = known.map((label) => label.name).join(', ') || 'none yet';
+    const available = known.map((label) => label.name).join(", ") || "none yet";
     throw new InvalidInputError(
       `${project.key} has no label named "${name}". Labels in ${project.key}: ${available}.`,
     );
@@ -49,9 +49,9 @@ export async function labelIds(
   const byName = new Map(known.map((label) => [label.name.toLowerCase(), label.id]));
   const missing = names.filter((name) => !byName.has(name.toLowerCase()));
   if (missing.length > 0) {
-    const available = known.map((label) => label.name).join(', ') || 'none yet';
+    const available = known.map((label) => label.name).join(", ") || "none yet";
     throw new InvalidInputError(
-      `${project.key} has no label named ${missing.map((n) => `"${n}"`).join(', ')}. Labels in ${project.key}: ${available}.`,
+      `${project.key} has no label named ${missing.map((n) => `"${n}"`).join(", ")}. Labels in ${project.key}: ${available}.`,
     );
   }
   return names.flatMap((name) => byName.get(name.toLowerCase()) ?? []);
@@ -71,8 +71,8 @@ export async function assigneeId(
   project: ProjectRef,
   value: string,
 ): Promise<UserId | null> {
-  if (value === 'none') return null;
-  if (value === 'me') return actor.userId;
+  if (value === "none") return null;
+  if (value === "me") return actor.userId;
   const wanted = value.trim().toLowerCase();
   const members = await services.memberships.list(actor, project.id);
   const byEmail = members.find((m) => m.userId === value || m.email.toLowerCase() === wanted);
@@ -105,22 +105,22 @@ export async function viewByRef(
   const id = SavedViewId.safeParse(ref);
   if (id.success) return services.views.get(actor, id.data);
   const scopes = project
-    ? (['list', 'board'] as const).map((page) => ({ projectId: project.id, page }))
-    : [{ projectId: null, page: 'my-issues' as const }];
+    ? (["list", "board"] as const).map((page) => ({ projectId: project.id, page }))
+    : [{ projectId: null, page: "my-issues" as const }];
   const visible = (await Promise.all(scopes.map((s) => services.views.list(actor, s)))).flat();
   const named = visible.filter((v) => v.name.toLowerCase() === ref.trim().toLowerCase());
   const mine = named.filter((v) => v.owner.id === actor.userId);
   const candidates = mine.length > 0 ? mine : named;
   const [only] = candidates;
-  const where = project ? `in ${project.key}` : 'in My issues';
+  const where = project ? `in ${project.key}` : "in My issues";
   if (candidates.length > 1) {
     throw new InvalidInputError(
-      `More than one view ${where} is named "${ref}": ${candidates.map((v) => `${v.page} view id ${v.id}`).join(', ')}. Pass the id.`,
+      `More than one view ${where} is named "${ref}": ${candidates.map((v) => `${v.page} view id ${v.id}`).join(", ")}. Pass the id.`,
     );
   }
   if (!only) {
     throw new NotFoundError(
-      `No saved view ${where} is named "${ref}". list_views lists them${project ? '' : '; pass project for a project view'}.`,
+      `No saved view ${where} is named "${ref}". list_views lists them${project ? "" : "; pass project for a project view"}.`,
     );
   }
   return only;

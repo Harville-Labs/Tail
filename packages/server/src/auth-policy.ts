@@ -1,10 +1,10 @@
-import type { InstanceRole } from '@tail/domain';
-import type { OidcProviderConfig } from './config.ts';
+import type { InstanceRole } from "@tail/domain";
+import type { OidcProviderConfig } from "./config.ts";
 
 /** Whether a new account with this email may be created. An empty allow-list admits every domain. */
 export function emailDomainAllowed(email: string, allowedDomains: readonly string[]): boolean {
   if (allowedDomains.length === 0) return true;
-  const domain = email.toLowerCase().split('@').at(-1) ?? '';
+  const domain = email.toLowerCase().split("@").at(-1) ?? "";
   return allowedDomains.includes(domain);
 }
 
@@ -14,11 +14,11 @@ export function emailDomainAllowed(email: string, allowedDomains: readonly strin
  */
 export function instanceRoleFromClaims(
   claims: Record<string, unknown>,
-  admin: NonNullable<OidcProviderConfig['admin']>,
+  admin: NonNullable<OidcProviderConfig["admin"]>,
 ): InstanceRole {
   const value = claims[admin.claim];
   const granted = Array.isArray(value) ? value : [value];
-  return granted.some((item) => typeof item === 'string' && admin.values.includes(item))
-    ? 'admin'
-    : 'user';
+  return granted.some((item) => typeof item === "string" && admin.values.includes(item))
+    ? "admin"
+    : "user";
 }

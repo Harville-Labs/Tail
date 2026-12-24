@@ -5,15 +5,15 @@ import type {
   ProjectId,
   UserActor,
   UserId,
-} from '@tail/domain';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { chatUserLinks, chatWorkspaces, user } from '../db/schema/index.ts';
-import { authorize, requireUser, type ServiceContext } from './context.ts';
-import { NotFoundError, parseInput } from './errors.ts';
+} from "@tail/domain";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { chatUserLinks, chatWorkspaces, user } from "../db/schema/index.ts";
+import { authorize, requireUser, type ServiceContext } from "./context.ts";
+import { NotFoundError, parseInput } from "./errors.ts";
 
 export const InstallWorkspaceInput = z.object({
-  provider: z.enum(['slack', 'discord']),
+  provider: z.enum(["slack", "discord"]),
   externalId: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(200),
   botToken: z.string().min(1).max(500),
@@ -39,11 +39,11 @@ export function chatService(ctx: ServiceContext) {
       .where(eq(user.id, userId));
     if (!row) return null;
     return {
-      kind: 'user',
+      kind: "user",
       userId: row.id,
       instanceRole: row.instanceRole,
       via: provider,
-      scopes: ['read', 'write'],
+      scopes: ["read", "write"],
     };
   }
 
@@ -82,8 +82,8 @@ export function chatService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof InstallWorkspaceInput>,
     ): Promise<ChatWorkspaceView> {
-      await authorize(db, actor, projectId, 'notification.manage');
-      const installer = requireUser(actor, 'connect a chat workspace');
+      await authorize(db, actor, projectId, "notification.manage");
+      const installer = requireUser(actor, "connect a chat workspace");
       const data = parseInput(InstallWorkspaceInput, input);
       const values = {
         provider: data.provider,
@@ -100,13 +100,13 @@ export function chatService(ctx: ServiceContext) {
           set: { ...values, updatedAt: new Date() },
         })
         .returning();
-      if (!row) throw new Error('Saving the chat workspace returned no row.');
+      if (!row) throw new Error("Saving the chat workspace returned no row.");
       return { id: row.id, provider: row.provider, externalId: row.externalId, name: row.name };
     },
 
     /** Workspaces connected to this Tail instance, which any project's channels may use. */
     async listWorkspaces(actor: Actor, projectId: ProjectId): Promise<ChatWorkspaceView[]> {
-      await authorize(db, actor, projectId, 'notification.manage');
+      await authorize(db, actor, projectId, "notification.manage");
       return db
         .select({
           id: chatWorkspaces.id,
@@ -135,7 +135,7 @@ export function chatService(ctx: ServiceContext) {
         .values({ provider, externalId, name })
         .onConflictDoNothing({ target: [chatWorkspaces.provider, chatWorkspaces.externalId] });
       const workspace = await findWorkspace(provider, externalId);
-      if (!workspace) throw new Error('Saving the chat workspace returned no row.');
+      if (!workspace) throw new Error("Saving the chat workspace returned no row.");
       return workspace;
     },
 
@@ -147,13 +147,11 @@ export function chatService(ctx: ServiceContext) {
       const [link] = await db
         .select({ userId: chatUserLinks.userId })
         .from(chatUserLinks)
-        .where(
-          and(
-            eq(chatUserLinks.provider, workspace.provider),
-            eq(chatUserLinks.workspaceId, workspace.id),
-            eq(chatUserLinks.externalUserId, externalUserId),
-          ),
-        );
+        .where(and(
+          eq(chatUserLinks.provider, workspace.provider),
+          eq(chatUserLinks.workspaceId, workspace.id),
+          eq(chatUserLinks.externalUserId, externalUserId),
+        ));
       return link ? actorFor(link.userId, workspace.provider) : null;
     },
 
@@ -183,7 +181,7 @@ export function chatService(ctx: ServiceContext) {
       workspaceId: ChatWorkspaceId,
       externalUserId: string,
     ): Promise<ChatWorkspaceView> {
-      const me = requireUser(actor, 'link a chat account');
+      const me = requireUser(actor, "link a chat account");
       const [row] = await db
         .select({
           id: chatWorkspaces.id,
@@ -193,11 +191,9 @@ export function chatService(ctx: ServiceContext) {
         })
         .from(chatWorkspaces)
         .where(eq(chatWorkspaces.id, workspaceId));
-      if (!row) throw new NotFoundError('That chat workspace is no longer connected to Tail.');
+      if (!row) throw new NotFoundError("That chat workspace is no longer connected to Tail.");
       await saveLink(row, externalUserId, me.userId);
       return row;
     },
   };
 }
-
-export type ChatService = ReturnType<typeof chatService>;

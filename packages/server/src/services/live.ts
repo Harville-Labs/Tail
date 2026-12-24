@@ -1,13 +1,13 @@
-import { type Actor, IssueId, ProjectId, UserId } from '@tail/domain';
-import { sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Transaction } from '../db/client.ts';
-import { issueRelations, issues } from '../db/schema/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { ServiceError } from './errors.ts';
+import { type Actor, IssueId, ProjectId, UserId } from "@tail/domain";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../db/client.ts";
+import { issueRelations, issues } from "../db/schema/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { ServiceError } from "./errors.ts";
 
 /** The Postgres channel that issue and comment changes are announced on. */
-export const LIVE_CHANNEL = 'tail_issue_changes';
+export const LIVE_CHANNEL = "tail_issue_changes";
 
 /** How many issue ids one announcement carries; Postgres caps a notification at 8000 bytes. */
 export const LIVE_IDS_PER_CHANGE = 150;
@@ -68,14 +68,14 @@ export async function announceBulk(
   )}]`;
   const rows = deleted
     ? issueIds.map((id) => ({ project_id: projectId, id }))
-    : ((await tx.execute(sql`
+    : await tx.execute<{ project_id: ProjectId; id: IssueId }>(sql`
         select i.project_id, i.id from ${issues} i
         where i.id = any(${ids})
           or i.id in (select parent_id from ${issues} where id = any(${ids}))
           or i.parent_id = any(${ids})
           or i.id in (select ${issueRelations.toIssueId} from ${issueRelations} where ${issueRelations.fromIssueId} = any(${ids}))
           or i.id in (select ${issueRelations.fromIssueId} from ${issueRelations} where ${issueRelations.toIssueId} = any(${ids}))
-        order by i.id`)) as unknown as { project_id: ProjectId; id: IssueId }[]);
+        order by i.id`);
   const byProject = new Map<ProjectId, IssueId[]>();
   for (const row of rows)
     byProject.set(row.project_id, [...(byProject.get(row.project_id) ?? []), row.id]);
@@ -92,7 +92,7 @@ export async function announceBulk(
 }
 
 /** The Postgres channel that changes to one user's inbox are announced on. */
-export const INBOX_CHANNEL = 'tail_inbox_changes';
+export const INBOX_CHANNEL = "tail_inbox_changes";
 
 /** An inbox announcement: whose inbox changed, never what is in it. */
 export const InboxChange = z.strictObject({ userId: UserId });
@@ -119,7 +119,7 @@ export function liveService(ctx: ServiceContext) {
     /** Whether the actor may hear about changes in the project: the rule for reading its issues. */
     async canWatch(actor: Actor, projectId: ProjectId): Promise<boolean> {
       try {
-        await authorize(ctx.db, actor, projectId, 'issue.read');
+        await authorize(ctx.db, actor, projectId, "issue.read");
         return true;
       } catch (caught) {
         if (caught instanceof ServiceError) return false;
@@ -128,5 +128,3 @@ export function liveService(ctx: ServiceContext) {
     },
   };
 }
-
-export type LiveService = ReturnType<typeof liveService>;
