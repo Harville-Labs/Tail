@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import type { IssueType, Source } from '../issue.ts';
-import { StatusCategory } from '../status.ts';
+import { z } from "zod";
+import type { IssueType, Source } from "../issue.ts";
+import { StatusCategory } from "../status.ts";
 
 /**
  * What a report knows about one issue: when it was created, its fields now, and the `changes`
@@ -36,13 +36,13 @@ export type IssueHistory = {
  * then store the name as a string; newer ones store an `{ id, name, category }` snapshot.
  */
 const LEGACY_STATUS_CATEGORIES: Record<string, StatusCategory> = {
-  triage: 'triage',
-  backlog: 'backlog',
-  todo: 'unstarted',
-  in_progress: 'started',
-  in_review: 'review',
-  done: 'completed',
-  canceled: 'canceled',
+  triage: "triage",
+  backlog: "backlog",
+  todo: "unstarted",
+  in_progress: "started",
+  in_review: "review",
+  done: "completed",
+  canceled: "canceled",
 };
 
 const StatusSnapshot = z.object({ category: StatusCategory });
@@ -53,7 +53,7 @@ const Changes = z.object({ status: Change, milestone: Change, estimate: Change }
 
 /** The category a status change recorded, in either stored shape; null when it can't tell. */
 export function statusCategoryOf(value: unknown): StatusCategory | null {
-  if (typeof value === 'string') return LEGACY_STATUS_CATEGORIES[value] ?? null;
+  if (typeof value === "string") return LEGACY_STATUS_CATEGORIES[value] ?? null;
   const parsed = StatusSnapshot.safeParse(value);
   return parsed.success ? parsed.data.category : null;
 }
@@ -109,13 +109,13 @@ export function historyOf(facts: IssueFacts): IssueHistory {
     type: facts.type,
     source: facts.source,
     createdAt,
-    category: timeline(createdAt, facts.category, fieldChanges(events, 'status', readCategory)),
+    category: timeline(createdAt, facts.category, fieldChanges(events, "status", readCategory)),
     milestone: timeline(
       createdAt,
       facts.milestoneId,
-      fieldChanges(events, 'milestone', milestoneIdOf),
+      fieldChanges(events, "milestone", milestoneIdOf),
     ),
-    estimate: timeline(createdAt, facts.estimate, fieldChanges(events, 'estimate', estimateOf)),
+    estimate: timeline(createdAt, facts.estimate, fieldChanges(events, "estimate", estimateOf)),
   };
 }
 
@@ -135,9 +135,9 @@ export function valueAt<T>(steps: readonly Step<T>[], at: number): T | undefined
  */
 export function completedAt(history: IssueHistory): number | null {
   const steps = history.category;
-  if (steps.at(-1)?.value !== 'completed') return null;
+  if (steps.at(-1)?.value !== "completed") return null;
   let index = steps.length - 1;
-  while (index > 0 && steps[index - 1]?.value === 'completed') index -= 1;
+  while (index > 0 && steps[index - 1]?.value === "completed") index -= 1;
   return steps[index]?.at ?? null;
 }
 
@@ -146,7 +146,7 @@ export function completedAt(history: IssueHistory): number | null {
  * that went straight to review. Null when it never did.
  */
 export function startedAt(history: IssueHistory): number | null {
-  const step = history.category.find((s) => s.value === 'started' || s.value === 'review');
+  const step = history.category.find((s) => s.value === "started" || s.value === "review");
   return step?.at ?? null;
 }
 
@@ -155,8 +155,8 @@ export function triageStays(history: IssueHistory): { start: number; end: number
   const stays: { start: number; end: number | null }[] = [];
   let start: number | null = null;
   for (const step of history.category) {
-    if (step.value === 'triage' && start === null) start = step.at;
-    if (step.value !== 'triage' && start !== null) {
+    if (step.value === "triage" && start === null) start = step.at;
+    if (step.value !== "triage" && start !== null) {
       stays.push({ start, end: step.at });
       start = null;
     }

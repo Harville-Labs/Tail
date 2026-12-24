@@ -1,30 +1,30 @@
-import { z } from 'zod';
+import { z } from "zod";
 import {
   type AlertActivity,
   type AlertFacts,
   describeIssueChange,
   type Relation,
   relationTo,
-} from './alerts.ts';
-import { describeRelated } from './hierarchy.ts';
-import type { UserId } from './ids.ts';
+} from "./alerts.ts";
+import { describeRelated } from "./hierarchy.ts";
+import type { UserId } from "./ids.ts";
 
 export const INBOX_REASONS = [
-  'mentioned',
-  'assigned',
-  'reported',
-  'commented',
-  'watching',
+  "mentioned",
+  "assigned",
+  "reported",
+  "commented",
+  "watching",
 ] as const;
 export const InboxReason = z.enum(INBOX_REASONS);
 export type InboxReason = z.infer<typeof InboxReason>;
 
 export const INBOX_REASON_LABELS: Record<InboxReason, string> = {
-  mentioned: 'Mentioned',
-  assigned: 'Assigned',
-  reported: 'Reported',
-  commented: 'Commented',
-  watching: 'Watching',
+  mentioned: "Mentioned",
+  assigned: "Assigned",
+  reported: "Reported",
+  commented: "Commented",
+  watching: "Watching",
 };
 
 /** How long a read inbox entry is kept before the daily cleanup deletes it. */
@@ -34,12 +34,12 @@ export type InboxRecipient = { userId: UserId; reason: InboxReason };
 
 /** The Participating rules, whatever the email level. A muted issue still delivers mentions. */
 function inboxReason(relation: Relation): InboxReason | null {
-  if (relation.mentioned) return 'mentioned';
+  if (relation.mentioned) return "mentioned";
   if (relation.subscription === false) return null;
-  if (relation.assignedNow || relation.assignee) return 'assigned';
-  if (relation.reporter) return 'reported';
-  if (relation.commenter) return 'commented';
-  if (relation.subscription) return 'watching';
+  if (relation.assignedNow || relation.assignee) return "assigned";
+  if (relation.reporter) return "reported";
+  if (relation.commenter) return "commented";
+  if (relation.subscription) return "watching";
   return null;
 }
 
@@ -64,15 +64,15 @@ export function inboxSummary(
   nameOf: (userId: UserId) => string,
 ): string {
   switch (activity?.kind) {
-    case 'issue.created':
-      return 'opened the issue';
-    case 'comment.created':
-      return 'commented';
-    case 'issue.changed':
+    case "issue.created":
+      return "opened the issue";
+    case "comment.created":
+      return "commented";
+    case "issue.changed":
       return describeIssueChange(activity, recipient, nameOf);
-    case 'issue.related':
-      return describeRelated(activity.related, 'it');
+    case "issue.related":
+      return describeRelated(activity.related, "it");
     default:
-      return 'updated the issue';
+      return "updated the issue";
   }
 }

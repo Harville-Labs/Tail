@@ -1,14 +1,14 @@
-import { z } from 'zod';
-import { gitlabApi } from './gitlab-api.ts';
-import { ProviderError } from './types.ts';
+import { z } from "zod";
+import { gitlabApi } from "./gitlab-api.ts";
+import { ProviderError } from "./types.ts";
 
 const GITLAB_ROLES = {
-  10: 'Guest',
-  15: 'Planner',
-  20: 'Reporter',
-  30: 'Developer',
-  40: 'Maintainer',
-  50: 'Owner',
+  10: "Guest",
+  15: "Planner",
+  20: "Reporter",
+  30: "Developer",
+  40: "Maintainer",
+  50: "Owner",
 } as const;
 
 const GITLAB_SYNC_LEVEL = 15;
@@ -39,8 +39,8 @@ function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const result = schema.safeParse(data);
   if (result.success) return result.data;
   throw new ProviderError(
-    'invalid',
-    'GitLab returned an unexpected response. Is this a GitLab URL?',
+    "invalid",
+    "GitLab returned an unexpected response. Is this a GitLab URL?",
   );
 }
 
@@ -56,15 +56,15 @@ export async function readGitLabAccount(input: {
   const api = gitlabApi(input.fetch, {
     baseUrl: input.baseUrl,
     repo: null,
-    auth: { kind: 'token', token: input.token },
+    auth: { kind: "token", token: input.token },
   });
-  const user = parse(User, (await api.get('/user')).data);
-  const { data } = await api.get('/projects', {
+  const user = parse(User, (await api.get("/user")).data);
+  const { data } = await api.get("/projects", {
     query: {
-      membership: 'true',
+      membership: "true",
       min_access_level: String(GITLAB_SYNC_LEVEL),
-      order_by: 'last_activity_at',
-      per_page: '100',
+      order_by: "last_activity_at",
+      per_page: "100",
     },
   });
   const projects = parse(z.array(Project), data).map((row) => {

@@ -1,7 +1,7 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import { onMount } from 'svelte';
-import OptionPopover from './OptionPopover.svelte';
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import { onMount } from "svelte";
+import OptionPopover from "./OptionPopover.svelte";
 
 export type PickedIssue = { id: string; key: string; title: string };
 
@@ -10,8 +10,8 @@ let {
   placeholder,
   exclude = [],
   open = $bindable(false),
-  triggerClass = '',
-  size = 'sm',
+  triggerClass = "",
+  size = "sm",
   onpick,
 }: {
   /** The candidates route, answering `{ issues }`. */
@@ -20,7 +20,7 @@ let {
   exclude?: readonly string[];
   open?: boolean;
   triggerClass?: string;
-  size?: 'sm' | 'md';
+  size?: "sm" | "md";
   onpick: (issue: PickedIssue) => void;
 } = $props();
 
@@ -51,7 +51,7 @@ $effect(() => {
   {size}
   searchable
   class="justify-between gap-2 text-foreground-muted {triggerClass}"
-  empty={issues === null ? 'Loading issues…' : 'No issues to pick.'}
+  empty={issues === null ? "Loading issues…" : "No issues to pick."}
   onpick={(id) => {
     const issue = shown.find((candidate) => candidate.id === id);
     if (issue) onpick(issue);

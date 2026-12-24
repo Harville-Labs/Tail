@@ -1,10 +1,10 @@
-import { describe, expect, test } from 'bun:test';
-import { testDatabaseUrl } from '../testing.ts';
-import { connect } from './client.ts';
-import { migrateDatabase, schemaReady } from './migrate.ts';
+import { describe, expect, test } from "bun:test";
+import { testDatabaseUrl } from "../testing.ts";
+import { connect } from "./client.ts";
+import { migrateDatabase, schemaReady } from "./migrate.ts";
 
-describe.skipIf(!testDatabaseUrl)('schemaReady', () => {
-  test('is false on an empty database and true once migrations ran', async () => {
+describe.skipIf(!testDatabaseUrl)("schemaReady", () => {
+  test("is false on an empty database and true once migrations ran", async () => {
     if (!testDatabaseUrl) return;
     const name = `tail_schema_ready_${process.pid}`;
     const admin = connect(testDatabaseUrl, { max: 1 });

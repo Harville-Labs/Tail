@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from './sync.ts';
+import { z } from "zod";
+import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from "./sync.ts";
 
 /** What sync keeps equal between a Tail comment and its copy: the text. */
 export const CommentFields = z.object({ body: z.string() });

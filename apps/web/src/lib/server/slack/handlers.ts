@@ -1,15 +1,15 @@
-import { issuePath, parseIssueKey } from '@tail/domain';
+import { issuePath, parseIssueKey } from "@tail/domain";
 import {
   escapeSlack,
   InvalidInputError,
   ServiceError,
   SLACK_SHORTCUT_ID,
   verifySlackRequest,
-} from '@tail/server';
-import { z } from 'zod';
-import { creatableProjects, NO_PROJECTS } from '../chat.ts';
-import { identifySlackUser, type SlackIdentityDeps } from './identity.ts';
-import { issueModal, MODAL_ID, ModalContext, parseSubmission } from './modal.ts';
+} from "@tail/server";
+import { z } from "zod";
+import { creatableProjects, NO_PROJECTS } from "../chat.ts";
+import { identifySlackUser, type SlackIdentityDeps } from "./identity.ts";
+import { issueModal, MODAL_ID, ModalContext, parseSubmission } from "./modal.ts";
 
 export type SlackRequest = { headers: Headers; rawBody: string };
 
@@ -23,27 +23,27 @@ const CommandForm = z.object({
   team_id: z.string().min(1),
   user_id: z.string().min(1),
   trigger_id: z.string().min(1),
-  text: z.string().default(''),
+  text: z.string().default(""),
   response_url: z.string().optional(),
 });
 
 const MessageAction = z.object({
-  type: z.literal('message_action'),
+  type: z.literal("message_action"),
   callback_id: z.string(),
   trigger_id: z.string().min(1),
   team: z.object({ id: z.string().min(1) }),
   user: z.object({ id: z.string().min(1) }),
-  message: z.object({ text: z.string().default('') }),
+  message: z.object({ text: z.string().default("") }),
   response_url: z.string().optional(),
 });
 
 const ViewSubmission = z.object({
-  type: z.literal('view_submission'),
+  type: z.literal("view_submission"),
   team: z.object({ id: z.string().min(1) }),
   user: z.object({ id: z.string().min(1) }),
   view: z.object({
     callback_id: z.string(),
-    private_metadata: z.string().default(''),
+    private_metadata: z.string().default(""),
     state: z.object({ values: z.unknown() }),
   }),
 });
@@ -51,12 +51,12 @@ const ViewSubmission = z.object({
 const Interaction = z.union([MessageAction, ViewSubmission, z.object({ type: z.string() })]);
 
 const unauthorized = () =>
-  new Response('The Slack signature is missing or wrong.', { status: 401 });
-const malformed = () => new Response('Tail could not read this Slack request.', { status: 400 });
+  new Response("The Slack signature is missing or wrong.", { status: 401 });
+const malformed = () => new Response("Tail could not read this Slack request.", { status: 400 });
 const ok = () => new Response(null, { status: 200 });
-const ephemeral = (text: string) => Response.json({ response_type: 'ephemeral', text });
+const ephemeral = (text: string) => Response.json({ response_type: "ephemeral", text });
 const fieldErrors = (errors: Record<string, string>) =>
-  Response.json({ response_action: 'errors', errors });
+  Response.json({ response_action: "errors", errors });
 
 function verified(req: SlackRequest, deps: SlackDeps): boolean {
   return verifySlackRequest({
@@ -71,7 +71,7 @@ function verified(req: SlackRequest, deps: SlackDeps): boolean {
 function isSlackResponseUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && /(^|\.)slack(-gov)?\.com$/.test(url.hostname);
+    return url.protocol === "https:" && /(^|\.)slack(-gov)?\.com$/.test(url.hostname);
   } catch {
     return false;
   }
@@ -80,9 +80,9 @@ function isSlackResponseUrl(value: string): boolean {
 async function tell(deps: SlackDeps, responseUrl: string | null | undefined, text: string) {
   if (!responseUrl || !isSlackResponseUrl(responseUrl)) return;
   const response = await deps.fetch(responseUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ response_type: 'ephemeral', replace_original: false, text }),
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ response_type: "ephemeral", replace_original: false, text }),
   });
   if (!response.ok) console.warn(`slack: response URL answered ${response.status}`);
 }
@@ -100,7 +100,7 @@ async function openIssueModal(
   },
 ): Promise<string | null> {
   const who = await identifySlackUser(deps, input.teamId, input.userId);
-  if (who.kind === 'message') return who.text;
+  if (who.kind === "message") return who.text;
   const projects = await creatableProjects(deps.services, who.actor);
   if (projects.length === 0) return NO_PROJECTS;
   await deps.slack.client(who.workspace.botToken ?? undefined).views.open({
@@ -126,7 +126,7 @@ export async function slackCommand(req: SlackRequest, deps: SlackDeps): Promise<
     userId: data.user_id,
     triggerId: data.trigger_id,
     title: data.text.trim(),
-    body: '',
+    body: "",
     responseUrl: data.response_url ?? null,
   });
   return message === null ? ok() : ephemeral(message);
@@ -134,7 +134,7 @@ export async function slackCommand(req: SlackRequest, deps: SlackDeps): Promise<
 
 function blockFor(error: ServiceError): string {
   const path = error instanceof InvalidInputError ? error.issues[0]?.path : undefined;
-  return path === 'body' || path === 'type' ? path : 'title';
+  return path === "body" || path === "type" ? path : "title";
 }
 
 async function submitIssue(
@@ -142,8 +142,8 @@ async function submitIssue(
   payload: z.infer<typeof ViewSubmission>,
 ): Promise<Response> {
   const who = await identifySlackUser(deps, payload.team.id, payload.user.id);
-  if (who.kind === 'message') {
-    return fieldErrors({ title: 'Link your Slack account to Tail first: run /tail for a link.' });
+  if (who.kind === "message") {
+    return fieldErrors({ title: "Link your Slack account to Tail first: run /tail for a link." });
   }
   const submission = parseSubmission(payload.view.state.values);
   if (!submission.ok) return fieldErrors(submission.errors);
@@ -179,7 +179,7 @@ function safeJson(text: string): unknown {
 /** `POST /integrations/slack/interactions`: the message shortcut and the modal's submit. */
 export async function slackInteraction(req: SlackRequest, deps: SlackDeps): Promise<Response> {
   if (!verified(req, deps)) return unauthorized();
-  const raw = new URLSearchParams(req.rawBody).get('payload');
+  const raw = new URLSearchParams(req.rawBody).get("payload");
   const parsed = Interaction.safeParse(raw ? safeJson(raw) : null);
   if (!parsed.success) return malformed();
   const payload = parsed.data;
@@ -191,7 +191,7 @@ export async function slackInteraction(req: SlackRequest, deps: SlackDeps): Prom
       teamId: data.team.id,
       userId: data.user.id,
       triggerId: data.trigger_id,
-      title: '',
+      title: "",
       body: data.message.text,
       responseUrl: data.response_url ?? null,
     });

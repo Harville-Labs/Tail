@@ -3,22 +3,22 @@ import {
   RateLimitedError,
   ServiceError,
   type ServiceErrorCode,
-} from '@tail/server';
+} from "@tail/server";
 
 export type ApiErrorCode =
   | ServiceErrorCode
-  | 'bad_request'
-  | 'unauthorized'
-  | 'payload_too_large'
-  | 'unsupported_media_type'
-  | 'rate_limited'
-  | 'internal';
+  | "bad_request"
+  | "unauthorized"
+  | "payload_too_large"
+  | "unsupported_media_type"
+  | "rate_limited"
+  | "internal";
 
 type ErrorIssue = { path: string; message: string };
 
 /** An error the API answers with its own status and code, for failures that happen before a service runs. */
 export class ApiError extends Error {
-  override name = 'ApiError';
+  override name = "ApiError";
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
@@ -53,15 +53,15 @@ export function errorResponse(caught: unknown): Response {
   if (caught instanceof ServiceError) {
     const issues = caught instanceof InvalidInputError ? caught.issues : undefined;
     const headers: Record<string, string> =
-      caught instanceof RateLimitedError ? { 'retry-after': String(caught.retryAfterSeconds) } : {};
+      caught instanceof RateLimitedError ? { "retry-after": String(caught.retryAfterSeconds) } : {};
     return Response.json(errorBody(caught.code, caught.message, issues), {
       status: SERVICE_STATUS[caught.code],
       headers,
     });
   }
-  console.error('api: unexpected error:', describeError(caught));
+  console.error("api: unexpected error:", describeError(caught));
   return Response.json(
-    errorBody('internal', 'Something went wrong on the server. Try again later.'),
+    errorBody("internal", "Something went wrong on the server. Try again later."),
     {
       status: 500,
     },
@@ -76,7 +76,7 @@ function describeError(caught: unknown): string {
   let error: unknown = caught;
   while (error instanceof Error && error.cause instanceof Error) error = error.cause;
   if (!(error instanceof Error)) return String(typeof error);
-  return `${error.name}: ${error.message}\n${error.stack?.split('\n').slice(1).join('\n') ?? ''}`;
+  return `${error.name}: ${error.message}\n${error.stack?.split("\n").slice(1).join("\n") ?? ""}`;
 }
 
 export async function respond(work: () => Promise<Response>): Promise<Response> {
@@ -92,13 +92,13 @@ export async function respond(work: () => Promise<Response>): Promise<Response> 
  * again while streaming, so a missing or false Content-Length cannot get past it.
  */
 export async function readJson(request: Request, limit: number): Promise<unknown> {
-  const type = request.headers.get('content-type') ?? '';
+  const type = request.headers.get("content-type") ?? "";
   if (!/^application\/json\s*(;|$)/i.test(type)) {
-    throw new ApiError(415, 'unsupported_media_type', 'Send the body as application/json.');
+    throw new ApiError(415, "unsupported_media_type", "Send the body as application/json.");
   }
   const tooLarge = () =>
-    new ApiError(413, 'payload_too_large', `The body must be at most ${limit} bytes.`);
-  const declared = Number(request.headers.get('content-length'));
+    new ApiError(413, "payload_too_large", `The body must be at most ${limit} bytes.`);
+  const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) throw tooLarge();
 
   const chunks: Uint8Array[] = [];
@@ -120,6 +120,6 @@ export async function readJson(request: Request, limit: number): Promise<unknown
   try {
     return JSON.parse(text);
   } catch {
-    throw new ApiError(400, 'bad_request', 'The body is not valid JSON.');
+    throw new ApiError(400, "bad_request", "The body is not valid JSON.");
   }
 }

@@ -8,19 +8,19 @@ import {
   ViewName,
   ViewPage,
   viewQuery,
-} from '@tail/domain';
-import { and, asc, eq, isNull, max, or, type SQL } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
-import { savedViews, user } from '../db/schema/index.ts';
-import { authorize, requireUser, requireWriteScope, type ServiceContext } from './context.ts';
+} from "@tail/domain";
+import { and, asc, eq, isNull, max, or, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
+import { savedViews, user } from "../db/schema/index.ts";
+import { authorize, requireUser, requireWriteScope, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
   parseInput,
-} from './errors.ts';
+} from "./errors.ts";
 
 const Query = z.string().max(4000);
 
@@ -28,7 +28,7 @@ export const CreateViewInput = z.strictObject({
   name: ViewName,
   page: ViewPage,
   /** The page's URL query string, like `priority=high&assignee=none`. */
-  query: Query.default(''),
+  query: Query.default(""),
   /** Shown to every member of the project. Needs `view.manage_shared`. */
   shared: z.boolean().default(false),
 });
@@ -57,7 +57,7 @@ type ViewRow = typeof savedViews.$inferSelect;
 function checkedQuery(query: string): string {
   const result = viewQuery(query);
   if (!result.ok) {
-    throw new InvalidInputError(`These filters can't be saved. ${result.problems.join(' ')}`);
+    throw new InvalidInputError(`These filters can't be saved. ${result.problems.join(" ")}`);
   }
   return result.query;
 }
@@ -80,8 +80,8 @@ export function viewService(ctx: ServiceContext) {
   const { db } = ctx;
 
   async function mayManageShared(actor: UserActor, projectId: ProjectId): Promise<boolean> {
-    const { access } = await authorize(db, actor, projectId, 'issue.read');
-    return allows(access, 'view.manage_shared');
+    const { access } = await authorize(db, actor, projectId, "issue.read");
+    return allows(access, "view.manage_shared");
   }
 
   async function toView(executor: Executor, me: UserActor, row: ViewRow): Promise<SavedView> {
@@ -101,33 +101,33 @@ export function viewService(ctx: ServiceContext) {
       query: row.query,
       shared: row.shared,
       position: row.position,
-      owner: { id: row.ownerId, name: owner?.name ?? 'A former member' },
+      owner: { id: row.ownerId, name: owner?.name ?? "A former member" },
       canManage,
     };
   }
 
   /** A view the actor can see, with the check that they may change it. */
   async function load(actor: Actor, id: SavedViewId) {
-    const me = requireUser(actor, 'use saved views');
+    const me = requireUser(actor, "use saved views");
     const [row] = await db
       .select()
       .from(savedViews)
       .where(eq(savedViews.id, parseInput(SavedViewId, id)));
     if (!row || (!row.shared && row.ownerId !== me.userId)) {
-      throw new NotFoundError('View not found.');
+      throw new NotFoundError("View not found.");
     }
-    if (row.projectId) await authorize(db, me, row.projectId, 'issue.read');
+    if (row.projectId) await authorize(db, me, row.projectId, "issue.read");
     return { me, row };
   }
 
   async function assertManage(me: UserActor, row: ViewRow, shared: boolean): Promise<void> {
-    requireWriteScope(me, 'change saved views');
+    requireWriteScope(me, "change saved views");
     const needsShared = row.shared || shared;
     if (needsShared && row.projectId && !(await mayManageShared(me, row.projectId))) {
-      throw new ForbiddenError('You may not manage shared views in this project.');
+      throw new ForbiddenError("You may not manage shared views in this project.");
     }
     if (!needsShared && row.ownerId !== me.userId) {
-      throw new NotFoundError('View not found.');
+      throw new NotFoundError("View not found.");
     }
   }
 
@@ -154,11 +154,11 @@ export function viewService(ctx: ServiceContext) {
       actor: Actor,
       scope: { projectId: ProjectId | null; page: ViewPage },
     ): Promise<SavedView[]> {
-      const me = requireUser(actor, 'use saved views');
+      const me = requireUser(actor, "use saved views");
       const page = parseInput(ViewPage, scope.page);
-      if (scope.projectId) await authorize(db, me, scope.projectId, 'issue.read');
-      else if (page !== 'my-issues')
-        throw new InvalidInputError('Only My issues has views without a project.');
+      if (scope.projectId) await authorize(db, me, scope.projectId, "issue.read");
+      else if (page !== "my-issues")
+        throw new InvalidInputError("Only My issues has views without a project.");
       const rows = await db
         .select()
         .from(savedViews)
@@ -178,21 +178,21 @@ export function viewService(ctx: ServiceContext) {
       projectId: ProjectId | null,
       input: z.input<typeof CreateViewInput>,
     ): Promise<SavedView> {
-      const me = requireUser(actor, 'save views');
-      requireWriteScope(me, 'save views');
+      const me = requireUser(actor, "save views");
+      requireWriteScope(me, "save views");
       const data = parseInput(CreateViewInput, input);
-      if ((data.page === 'my-issues') !== (projectId === null)) {
+      if ((data.page === "my-issues") !== (projectId === null)) {
         throw new InvalidInputError(
-          'A My issues view has no project; a list or board view belongs to one.',
+          "A My issues view has no project; a list or board view belongs to one.",
         );
       }
       if (data.shared && projectId === null) {
-        throw new InvalidInputError('Only a project view can be shared.');
+        throw new InvalidInputError("Only a project view can be shared.");
       }
       if (projectId) {
         const shareable = await mayManageShared(me, projectId);
         if (data.shared && !shareable) {
-          throw new ForbiddenError('You may not manage shared views in this project.');
+          throw new ForbiddenError("You may not manage shared views in this project.");
         }
       }
       const query = checkedQuery(data.query);
@@ -214,7 +214,7 @@ export function viewService(ctx: ServiceContext) {
             position: (last?.position ?? -1) + 1,
           })
           .returning();
-        if (!created) throw new Error('Inserting the view returned no row.');
+        if (!created) throw new Error("Inserting the view returned no row.");
         return created;
       });
       return toView(db, me, row);
@@ -230,7 +230,7 @@ export function viewService(ctx: ServiceContext) {
       const data = parseInput(UpdateViewInput, input);
       await assertManage(me, row, data.shared ?? row.shared);
       if (data.shared && !row.projectId) {
-        throw new InvalidInputError('Only a project view can be shared.');
+        throw new InvalidInputError("Only a project view can be shared.");
       }
       const query = data.query === undefined ? undefined : checkedQuery(data.query);
       const updated = await db.transaction(async (tx) => {
@@ -246,7 +246,7 @@ export function viewService(ctx: ServiceContext) {
           })
           .where(eq(savedViews.id, row.id))
           .returning();
-        if (!next) throw new NotFoundError('View not found.');
+        if (!next) throw new NotFoundError("View not found.");
         return next;
       });
       return toView(db, me, updated);

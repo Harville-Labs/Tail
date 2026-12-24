@@ -1,13 +1,13 @@
-import { json } from '@sveltejs/kit';
-import { errorResponse } from '#lib/server/api/http.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { RequestHandler } from './$types';
+import { json } from "@sveltejs/kit";
+import { errorResponse } from "#lib/server/api/http.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { RequestHandler } from "./$types";
 
 /** The project's connected repositories, for the new issue dialog, signed in by the session. */
 export const GET: RequestHandler = async ({ locals, params }) => {
   if (!locals.session) {
     return json(
-      { error: { code: 'unauthorized', message: 'Sign in to see repositories.' } },
+      { error: { code: "unauthorized", message: "Sign in to see repositories." } },
       { status: 401 },
     );
   }

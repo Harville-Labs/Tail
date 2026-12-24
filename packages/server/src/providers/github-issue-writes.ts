@@ -1,10 +1,10 @@
-import type { Octokit } from '@octokit/rest';
-import { ISSUE_TYPES, type IssueType, writeDescription } from '@tail/domain';
-import { z } from 'zod';
-import { call, parse } from './github-client.ts';
-import { toIssue } from './github-records.ts';
-import { duplicateClose, githubRelationSupport } from './github-relations.ts';
-import { type IssueProvider, type ProviderConnection, ProviderError } from './types.ts';
+import type { Octokit } from "@octokit/rest";
+import { ISSUE_TYPES, type IssueType, writeDescription } from "@tail/domain";
+import { z } from "zod";
+import { call, parse } from "./github-client.ts";
+import { toIssue } from "./github-records.ts";
+import { duplicateClose, githubRelationSupport } from "./github-relations.ts";
+import { type IssueProvider, type ProviderConnection, ProviderError } from "./types.ts";
 
 /** An authenticated client for one repository, with the app's own login. */
 export type IssueClient = (
@@ -17,7 +17,7 @@ const MAX_ASSIGNEES = 10;
 
 const RepositoryIssueType = z.object({ name: z.string(), is_enabled: z.boolean().optional() });
 
-const isNotFound = (error: unknown) => error instanceof ProviderError && error.kind === 'not_found';
+const isNotFound = (error: unknown) => error instanceof ProviderError && error.kind === "not_found";
 
 /**
  * The repository's name for each Tail issue type it has. Issue types belong to organizations, so
@@ -31,7 +31,7 @@ async function repositoryTypes(
   let data: unknown;
   try {
     ({ data } = await call(() =>
-      octokit.request('GET /repos/{owner}/{repo}/issue-types', { owner, repo }),
+      octokit.request("GET /repos/{owner}/{repo}/issue-types", { owner, repo }),
     ));
   } catch (error) {
     if (isNotFound(error)) return new Map();
@@ -83,14 +83,14 @@ export function githubIssueWriteMethods(client: IssueClient) {
         }),
       );
       const created = toIssue(data, bot);
-      if (fields.state === 'open') return created;
+      if (fields.state === "open") return created;
       const { data: closed } = await call(() =>
         octokit.rest.issues.update({
           owner,
           repo,
           issue_number: created.number,
-          state: 'closed',
-          state_reason: fields.closeReason ?? 'completed',
+          state: "closed",
+          state_reason: fields.closeReason ?? "completed",
         }),
       );
       return toIssue(closed, bot);
@@ -101,13 +101,11 @@ export function githubIssueWriteMethods(client: IssueClient) {
       const issue_number = Number(externalId);
       const reason = patch.closeReason ?? null;
       if (patch.state === undefined && reason !== null) {
-        // GitHub ignores state_reason unless the state changes, so a new reason on a closed
-        // issue needs a reopen first.
-        await call(() => octokit.rest.issues.update({ owner, repo, issue_number, state: 'open' }));
+        await call(() => octokit.rest.issues.update({ owner, repo, issue_number, state: "open" }));
       }
-      const closes = patch.state === 'closed' || (patch.state === undefined && reason !== null);
+      const closes = patch.state === "closed" || (patch.state === undefined && reason !== null);
       const duplicate =
-        patch.state === 'closed' && duplicateOf && githubRelationSupport(connection.baseUrl).parent
+        patch.state === "closed" && duplicateOf && githubRelationSupport(connection.baseUrl).parent
           ? await duplicateClose(octokit, duplicateOf)
           : {};
       const type = await typeBody(octokit, owner, repo, patch.type);
@@ -118,8 +116,8 @@ export function githubIssueWriteMethods(client: IssueClient) {
           issue_number,
           ...(patch.title !== undefined && { title: patch.title }),
           ...(patch.body !== undefined && { body: writeDescription(patch.body, { copies }) }),
-          ...(patch.state === 'open' && { state: 'open' as const }),
-          ...(closes && { state: 'closed' as const, state_reason: reason ?? 'completed' }),
+          ...(patch.state === "open" && { state: "open" as const }),
+          ...(closes && { state: "closed" as const, state_reason: reason ?? "completed" }),
           ...(closes && duplicate),
           ...(patch.labels !== undefined && { labels: patch.labels }),
           ...(patch.milestone !== undefined && {

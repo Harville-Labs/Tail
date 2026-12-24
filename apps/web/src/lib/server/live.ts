@@ -1,5 +1,5 @@
-import { createLiveHub, type LiveHub, listenForChanges } from '@tail/server';
-import { runtime } from './runtime.ts';
+import { createLiveHub, type LiveHub, listenForChanges } from "@tail/server";
+import { runtime } from "./runtime.ts";
 
 let started: Promise<LiveHub> | undefined;
 
@@ -9,12 +9,12 @@ async function start(): Promise<LiveHub> {
     listen: (handlers) => listenForChanges(config.listenUrl, handlers),
     canWatch: (actor, projectId) => services.live.canWatch(actor, projectId),
     onError: (error) =>
-      console.error('web: live updates error:', error instanceof Error ? error.message : error),
+      console.error("web: live updates error:", error instanceof Error ? error.message : error),
   });
   await hub.ready;
   const stop = () => void hub.close();
-  process.once('SIGTERM', stop);
-  process.once('SIGINT', stop);
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
   return hub;
 }
 

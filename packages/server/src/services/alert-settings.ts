@@ -8,9 +8,9 @@ import {
   type ProjectId,
   TimeZone,
   type UserId,
-} from '@tail/domain';
-import { and, asc, eq, isNull, or } from 'drizzle-orm';
-import { z } from 'zod';
+} from "@tail/domain";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { z } from "zod";
 import {
   alertPreferences,
   comments,
@@ -20,18 +20,18 @@ import {
   projectAlertSettings,
   projects,
   user,
-} from '../db/schema/index.ts';
-import { DEFAULT_DIGEST_HOUR, DEFAULT_TIME_ZONE } from '../mail/email.ts';
-import { DEFAULT_DELIVERY } from '../mail/facts.ts';
-import { unsubscribeTokens } from '../mail/unsubscribe.ts';
+} from "../db/schema/index.ts";
+import { DEFAULT_DIGEST_HOUR, DEFAULT_TIME_ZONE } from "../mail/email.ts";
+import { DEFAULT_DELIVERY } from "../mail/facts.ts";
+import { unsubscribeTokens } from "../mail/unsubscribe.ts";
 import {
   authorize,
   issueProjectId,
   requireUser,
   requireWriteScope,
   type ServiceContext,
-} from './context.ts';
-import { parseInput } from './errors.ts';
+} from "./context.ts";
+import { parseInput } from "./errors.ts";
 
 export const AlertPreferencesInput = z.object({
   level: AlertLevel,
@@ -59,7 +59,7 @@ export type AlertPreferencesView = z.output<typeof AlertPreferencesInput> & {
 };
 
 /** Whether a user hears about an issue, and why: their own Watch or Mute, or taking part in it. */
-export type IssueWatchState = 'watching' | 'muted' | 'participating' | 'not_watching';
+export type IssueWatchState = "watching" | "muted" | "participating" | "not_watching";
 
 export function alertSettingsService(ctx: ServiceContext) {
   const { db } = ctx;
@@ -83,7 +83,7 @@ export function alertSettingsService(ctx: ServiceContext) {
 
   return {
     async get(actor: Actor): Promise<AlertPreferencesView> {
-      const me = requireUser(actor, 'read email alert settings');
+      const me = requireUser(actor, "read email alert settings");
       const [prefs] = await db
         .select()
         .from(alertPreferences)
@@ -118,8 +118,8 @@ export function alertSettingsService(ctx: ServiceContext) {
     },
 
     async update(actor: Actor, input: z.input<typeof AlertPreferencesInput>): Promise<void> {
-      const me = requireUser(actor, 'change email alert settings');
-      requireWriteScope(me, 'change email alert settings');
+      const me = requireUser(actor, "change email alert settings");
+      requireWriteScope(me, "change email alert settings");
       await upsertPreferences(me.userId, parseInput(AlertPreferencesInput, input));
     },
 
@@ -128,9 +128,9 @@ export function alertSettingsService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ProjectAlertInput>,
     ): Promise<void> {
-      const me = requireUser(actor, 'change email alert settings');
-      requireWriteScope(me, 'change email alert settings');
-      await authorize(db, actor, projectId, 'issue.read');
+      const me = requireUser(actor, "change email alert settings");
+      requireWriteScope(me, "change email alert settings");
+      await authorize(db, actor, projectId, "issue.read");
       const data = parseInput(ProjectAlertInput, input);
       const set = {
         ...(data.level !== undefined && { level: data.level }),
@@ -146,53 +146,49 @@ export function alertSettingsService(ctx: ServiceContext) {
     },
 
     async projectWatching(actor: Actor, projectId: ProjectId): Promise<boolean> {
-      const me = requireUser(actor, 'watch projects');
-      await authorize(db, actor, projectId, 'issue.read');
+      const me = requireUser(actor, "watch projects");
+      await authorize(db, actor, projectId, "issue.read");
       const [row] = await db
         .select({ watching: projectAlertSettings.watching })
         .from(projectAlertSettings)
-        .where(
-          and(
-            eq(projectAlertSettings.projectId, projectId),
-            eq(projectAlertSettings.userId, me.userId),
-          ),
-        );
+        .where(and(
+          eq(projectAlertSettings.projectId, projectId),
+          eq(projectAlertSettings.userId, me.userId),
+        ));
       return row?.watching ?? false;
     },
 
     async issueWatch(actor: Actor, issueId: IssueId): Promise<IssueWatchState> {
-      const me = requireUser(actor, 'watch issues');
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      const me = requireUser(actor, "watch issues");
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       const [sub] = await db
         .select({ subscribed: issueSubscriptions.subscribed })
         .from(issueSubscriptions)
         .where(
           and(eq(issueSubscriptions.issueId, issueId), eq(issueSubscriptions.userId, me.userId)),
         );
-      if (sub) return sub.subscribed ? 'watching' : 'muted';
+      if (sub) return sub.subscribed ? "watching" : "muted";
       const [involved] = await db
         .select({ id: issues.id })
         .from(issues)
         .leftJoin(comments, and(eq(comments.issueId, issues.id), eq(comments.authorId, me.userId)))
-        .where(
-          and(
-            eq(issues.id, issueId),
-            or(
-              eq(issues.reporterId, me.userId),
-              eq(issues.assigneeId, me.userId),
-              eq(comments.authorId, me.userId),
-            ),
+        .where(and(
+          eq(issues.id, issueId),
+          or(
+            eq(issues.reporterId, me.userId),
+            eq(issues.assigneeId, me.userId),
+            eq(comments.authorId, me.userId),
           ),
-        )
+        ))
         .limit(1);
-      return involved ? 'participating' : 'not_watching';
+      return involved ? "participating" : "not_watching";
     },
 
     /** Watch (true), Mute (false), or go back to the default for this issue (null). */
     async setIssueWatch(actor: Actor, issueId: IssueId, subscribed: boolean | null): Promise<void> {
-      const me = requireUser(actor, 'watch issues');
-      requireWriteScope(me, 'watch issues');
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      const me = requireUser(actor, "watch issues");
+      requireWriteScope(me, "watch issues");
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       const mine = and(
         eq(issueSubscriptions.issueId, issueId),
         eq(issueSubscriptions.userId, me.userId),
@@ -216,7 +212,7 @@ export function alertSettingsService(ctx: ServiceContext) {
       if (!userId) return false;
       const [found] = await db.select({ id: user.id }).from(user).where(eq(user.id, userId));
       if (!found) return false;
-      await upsertPreferences(userId, { level: 'off' });
+      await upsertPreferences(userId, { level: "off" });
       return true;
     },
   };

@@ -5,16 +5,16 @@ import {
   normalizeLabels,
   normalizeLogins,
   readDescription,
-} from '@tail/domain';
-import { z } from 'zod';
-import { parse } from './github-client.ts';
-import { IssueRelationFields, parentOf } from './github-relations.ts';
+} from "@tail/domain";
+import { z } from "zod";
+import { parse } from "./github-client.ts";
+import { IssueRelationFields, parentOf } from "./github-relations.ts";
 import {
   type ExternalIssue,
   type ExternalMilestone,
   externalAuthor,
   type ProviderCloseReason,
-} from './types.ts';
+} from "./types.ts";
 
 const Label = z.union([z.string(), z.object({ name: z.string() })]);
 
@@ -23,7 +23,7 @@ export const Issue = IssueRelationFields.extend({
   html_url: z.string(),
   title: z.string(),
   body: z.string().nullish(),
-  state: z.enum(['open', 'closed']),
+  state: z.enum(["open", "closed"]),
   state_reason: z.string().nullish(),
   labels: z.array(Label),
   milestone: z.object({ number: z.number().int(), title: z.string() }).nullish(),
@@ -49,7 +49,7 @@ const Milestone = z.object({
   html_url: z.string(),
   title: z.string(),
   description: z.string().nullish(),
-  state: z.enum(['open', 'closed']),
+  state: z.enum(["open", "closed"]),
   due_on: z.string().nullish(),
   updated_at: z.string(),
 });
@@ -61,7 +61,7 @@ export function toMilestone(data: unknown): ExternalMilestone {
     url: milestone.html_url,
     fields: {
       title: milestone.title,
-      description: milestone.description ?? '',
+      description: milestone.description ?? "",
       dueDate: milestone.due_on ? milestone.due_on.slice(0, 10) : null,
       state: milestone.state,
     },
@@ -77,7 +77,7 @@ export function toMilestone(data: unknown): ExternalMilestone {
 export function milestoneBody(patch: Partial<MilestoneFields>): {
   title?: string;
   description?: string;
-  state?: 'open' | 'closed';
+  state?: "open" | "closed";
   due_on?: string;
 } {
   return {
@@ -90,13 +90,13 @@ export function milestoneBody(patch: Partial<MilestoneFields>): {
   };
 }
 
-const PROVIDER_REASONS: ReadonlySet<string> = new Set(['completed', 'not_planned', 'duplicate']);
+const PROVIDER_REASONS: ReadonlySet<string> = new Set(["completed", "not_planned", "duplicate"]);
 
 /** GitHub's `state_reason` of a closed issue; `reopened` and null on an open one are no reason. */
 function stateReasonOf(issue: z.infer<typeof Issue>): ProviderCloseReason | null {
-  if (issue.state !== 'closed') return null;
-  const reason = issue.state_reason ?? 'completed';
-  return PROVIDER_REASONS.has(reason) ? (reason as ProviderCloseReason) : 'completed';
+  if (issue.state !== "closed") return null;
+  const reason = issue.state_reason ?? "completed";
+  return PROVIDER_REASONS.has(reason) ? (reason as ProviderCloseReason) : "completed";
 }
 
 /**
@@ -105,8 +105,8 @@ function stateReasonOf(issue: z.infer<typeof Issue>): ProviderCloseReason | null
  */
 export function toIssue(data: unknown, bot: string | null): ExternalIssue {
   const issue = parse(Issue, data);
-  const { body, tailId, copies } = readDescription(issue.body ?? '');
-  const names = issue.labels.map((label) => (typeof label === 'string' ? label : label.name));
+  const { body, tailId, copies } = readDescription(issue.body ?? "");
+  const names = issue.labels.map((label) => (typeof label === "string" ? label : label.name));
   const stateReason = stateReasonOf(issue);
   return {
     externalId: String(issue.number),
@@ -117,7 +117,7 @@ export function toIssue(data: unknown, bot: string | null): ExternalIssue {
       body,
       state: issue.state,
       closeReason:
-        stateReason === null ? null : stateReason === 'completed' ? 'completed' : 'not_planned',
+        stateReason === null ? null : stateReason === "completed" ? "completed" : "not_planned",
       labels: normalizeLabels(names),
       milestone: issue.milestone?.title ?? null,
       ...(issue.assignees != null && {

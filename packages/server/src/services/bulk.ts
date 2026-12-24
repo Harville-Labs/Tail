@@ -17,14 +17,14 @@ import {
   type ResolvedChanges,
   toListInput,
   undoChanges,
-} from '@tail/domain';
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Transaction } from '../db/client.ts';
-import { bulkActions, issues } from '../db/schema/index.ts';
-import { lockIssue, resolveBulkChanges } from './bulk-changes.ts';
-import { authorize, instanceToday, type ServiceContext } from './context.ts';
-import { type DeletePlan, planDeletes } from './delete-plan.ts';
+} from "@tail/domain";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../db/client.ts";
+import { bulkActions, issues } from "../db/schema/index.ts";
+import { lockIssue, resolveBulkChanges } from "./bulk-changes.ts";
+import { authorize, instanceToday, type ServiceContext } from "./context.ts";
+import { type DeletePlan, planDeletes } from "./delete-plan.ts";
 import {
   ConflictError,
   ForbiddenError,
@@ -32,13 +32,13 @@ import {
   NotFoundError,
   parseInput,
   ServiceError,
-} from './errors.ts';
-import { ListIssuesInput, listConditions } from './issue-filters.ts';
-import { updateIssue } from './issue-update.ts';
-import { deleteIssue } from './issues.ts';
-import { announceBulk } from './live.ts';
-import { setIssueParent } from './relations.ts';
-import { loadStatuses } from './statuses.ts';
+} from "./errors.ts";
+import { ListIssuesInput, listConditions } from "./issue-filters.ts";
+import { updateIssue } from "./issue-update.ts";
+import { deleteIssue } from "./issues.ts";
+import { announceBulk } from "./live.ts";
+import { setIssueParent } from "./relations.ts";
+import { loadStatuses } from "./statuses.ts";
 
 /** How long after a bulk action its author may undo it. The web app offers Undo for 10 seconds. */
 export const UNDO_WINDOW_SECONDS = 60;
@@ -50,7 +50,7 @@ const Target = {
 };
 const oneTarget = (v: { ids?: unknown; query?: unknown }) =>
   (v.ids === undefined) !== (v.query === undefined);
-const TARGET_MESSAGE = 'Give either ids or a filter query, not both.';
+const TARGET_MESSAGE = "Give either ids or a filter query, not both.";
 
 export const BulkUpdateInput = z
   .strictObject({ ...Target, changes: BulkChanges, dryRun: z.boolean().default(false) })
@@ -82,13 +82,13 @@ export type BulkResult = {
 
 class DryRun extends Error {
   constructor(readonly result: BulkResult) {
-    super('dry run');
+    super("dry run");
   }
 }
 
 function skipReason(caught: ServiceError): string {
-  if (caught instanceof ForbiddenError) return 'no permission';
-  if (caught instanceof NotFoundError) return 'not in this project';
+  if (caught instanceof ForbiddenError) return "no permission";
+  if (caught instanceof NotFoundError) return "not in this project";
   return caught.message;
 }
 
@@ -140,10 +140,10 @@ export function bulkService(ctx: ServiceContext) {
       try {
         const result = await tx.transaction(async (sp): Promise<BulkIssueResult> => {
           const locked = await lockIssue(sp, projectId, issueId);
-          if (!locked) throw new NotFoundError('Issue not found.');
+          if (!locked) throw new NotFoundError("Issue not found.");
           const resolved = changes(locked.fields);
           const diff = planIssue(locked.fields, resolved);
-          if (isEmptyDiff(diff)) return { issueId, key: locked.key, outcome: 'unchanged' };
+          if (isEmptyDiff(diff)) return { issueId, key: locked.key, outcome: "unchanged" };
           const { parentId, labels, ...fields } = diff;
           const update = {
             version: locked.version,
@@ -165,12 +165,12 @@ export function bulkService(ctx: ServiceContext) {
           if (parentId) {
             await setIssueParent(sp, ctx, actor, issueId, parentId.to, bulkActionId);
           }
-          return { issueId, key: locked.key, outcome: 'changed', diff };
+          return { issueId, key: locked.key, outcome: "changed", diff };
         });
         results.push(result);
       } catch (caught) {
         if (!(caught instanceof ServiceError)) throw caught;
-        results.push({ issueId, key: null, outcome: 'skipped', reason: skipReason(caught) });
+        results.push({ issueId, key: null, outcome: "skipped", reason: skipReason(caught) });
       }
     }
     return results;
@@ -180,21 +180,21 @@ export function bulkService(ctx: ServiceContext) {
     bulkActionId: BulkActionId | null,
     dryRun: boolean,
     results: BulkIssueResult[],
-    describe: Omit<Parameters<typeof describeBulkResult>[0], 'changed' | 'skipped'>,
+    describe: Omit<Parameters<typeof describeBulkResult>[0], "changed" | "skipped">,
   ): BulkResult {
     const of = (outcome: BulkOutcome) => results.filter((r) => r.outcome === outcome);
-    const changed = of('changed').length;
-    const skipped = of('skipped');
+    const changed = of("changed").length;
+    const skipped = of("skipped");
     return {
       bulkActionId,
       dryRun,
       message: describeBulkResult({
         ...describe,
         changed,
-        skipped: skipped.map((r) => r.reason ?? 'skipped'),
+        skipped: skipped.map((r) => r.reason ?? "skipped"),
       }),
       changed,
-      unchanged: of('unchanged').length,
+      unchanged: of("unchanged").length,
       skipped: skipped.length,
       results,
     };
@@ -208,7 +208,7 @@ export function bulkService(ctx: ServiceContext) {
     tx: Transaction,
     actor: Actor,
     projectId: ProjectId,
-    kind: 'update' | 'undo',
+    kind: "update" | "undo",
     phrases: string[],
     plans: readonly Plan[],
     undoOf?: BulkActionId,
@@ -217,7 +217,7 @@ export function bulkService(ctx: ServiceContext) {
       .insert(bulkActions)
       .values({ projectId, actor: actorRef(actor), kind, phrases, items: [], undoOf })
       .returning({ id: bulkActions.id });
-    if (!row) throw new Error('Inserting the bulk action returned no row.');
+    if (!row) throw new Error("Inserting the bulk action returned no row.");
     const results = await run(tx, actor, projectId, row.id, plans);
     const items = results.flatMap((r) => (r.diff ? [{ issueId: r.issueId, diff: r.diff }] : []));
     if (items.length === 0) {
@@ -230,7 +230,7 @@ export function bulkService(ctx: ServiceContext) {
       projectId,
       items.map((i) => i.issueId),
     );
-    await jobs.enqueue('bulk-action.fan-out', { bulkActionId: row.id }, { tx });
+    await jobs.enqueue("bulk-action.fan-out", { bulkActionId: row.id }, { tx });
     return { id: row.id, results };
   }
 
@@ -245,7 +245,7 @@ export function bulkService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof BulkUpdateInput>,
     ): Promise<BulkResult> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const data = parseInput(BulkUpdateInput, input);
       const ids = await targets(projectId, data);
       const { resolved, phrases, movedTo } = await resolveBulkChanges(
@@ -255,10 +255,10 @@ export function bulkService(ctx: ServiceContext) {
         instanceToday(ctx),
       );
       const plans = ids.map((issueId) => ({ issueId, changes: () => resolved }));
-      const describe = { kind: 'update' as const, movedTo, phrases };
+      const describe = { kind: "update" as const, movedTo, phrases };
       try {
         return await db.transaction(async (tx) => {
-          const { id, results } = await record(tx, actor, projectId, 'update', phrases, plans);
+          const { id, results } = await record(tx, actor, projectId, "update", phrases, plans);
           if (data.dryRun) throw new DryRun(summarise(null, true, results, describe));
           return summarise(id, false, results, describe);
         });
@@ -274,7 +274,7 @@ export function bulkService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof BulkDeleteInput>,
     ): Promise<DeletePlan> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const ids = await targets(projectId, parseInput(BulkDeleteInput, input));
       return planDeletes(db, projectId, ids);
     },
@@ -285,7 +285,7 @@ export function bulkService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof BulkDeleteInput>,
     ): Promise<BulkResult> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const ids = await targets(projectId, parseInput(BulkDeleteInput, input));
       return db.transaction(async (tx) => {
         const results: BulkIssueResult[] = [];
@@ -293,20 +293,20 @@ export function bulkService(ctx: ServiceContext) {
           try {
             const key = await tx.transaction(async (sp) => {
               const locked = await lockIssue(sp, projectId, issueId);
-              if (!locked) throw new NotFoundError('Issue not found.');
-              await authorize(sp, actor, projectId, 'issue.delete');
+              if (!locked) throw new NotFoundError("Issue not found.");
+              await authorize(sp, actor, projectId, "issue.delete");
               await deleteIssue(sp, ctx, issueId);
               return locked.key;
             });
-            results.push({ issueId, key, outcome: 'changed' });
+            results.push({ issueId, key, outcome: "changed" });
           } catch (caught) {
             if (!(caught instanceof ServiceError)) throw caught;
-            results.push({ issueId, key: null, outcome: 'skipped', reason: skipReason(caught) });
+            results.push({ issueId, key: null, outcome: "skipped", reason: skipReason(caught) });
           }
         }
-        const deleted = results.filter((r) => r.outcome === 'changed').map((r) => r.issueId);
+        const deleted = results.filter((r) => r.outcome === "changed").map((r) => r.issueId);
         await announceBulk(tx, projectId, deleted, true);
-        return summarise(null, false, results, { kind: 'delete', phrases: [] });
+        return summarise(null, false, results, { kind: "delete", phrases: [] });
       });
     },
 
@@ -320,15 +320,15 @@ export function bulkService(ctx: ServiceContext) {
       const [original] = await db.select().from(bulkActions).where(eq(bulkActions.id, id));
       const mine =
         original &&
-        actor.kind === 'user' &&
-        original.actor.kind === 'user' &&
+        actor.kind === "user" &&
+        original.actor.kind === "user" &&
         original.actor.userId === actor.userId;
-      if (!original || !mine) throw new NotFoundError('Bulk action not found.');
-      await authorize(db, actor, original.projectId, 'issue.read');
-      if (original.kind !== 'update')
-        throw new InvalidInputError('Only a bulk edit can be undone.');
+      if (!original || !mine) throw new NotFoundError("Bulk action not found.");
+      await authorize(db, actor, original.projectId, "issue.read");
+      if (original.kind !== "update")
+        throw new InvalidInputError("Only a bulk edit can be undone.");
       if (now.getTime() - original.createdAt.getTime() > UNDO_WINDOW_SECONDS * 1000) {
-        throw new ConflictError('It is too late to undo this bulk action.');
+        throw new ConflictError("It is too late to undo this bulk action.");
       }
       const plans = original.items.map(({ issueId, diff }) => ({
         issueId,
@@ -341,18 +341,18 @@ export function bulkService(ctx: ServiceContext) {
           .where(and(eq(bulkActions.id, id), isNull(bulkActions.undoneAt)))
           .returning({ id: bulkActions.id });
         if (marked.length === 0) {
-          throw new ConflictError('This bulk action was already undone.');
+          throw new ConflictError("This bulk action was already undone.");
         }
         const { id: undoId, results } = await record(
           tx,
           actor,
           original.projectId,
-          'undo',
-          ['undid an earlier bulk change'],
+          "undo",
+          ["undid an earlier bulk change"],
           plans,
           id,
         );
-        return summarise(undoId, false, results, { kind: 'undo', phrases: [] });
+        return summarise(undoId, false, results, { kind: "undo", phrases: [] });
       });
     },
   };

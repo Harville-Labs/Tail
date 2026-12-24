@@ -16,20 +16,20 @@ import {
   syncStateOf,
   toWorkflow,
   type UserId,
-} from '@tail/domain';
-import { and, asc, eq, ne, not } from 'drizzle-orm';
-import { externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
-import type { ExternalIssue } from '../providers/types.ts';
-import { recordActivity } from '../services/activity.ts';
-import type { IssueView, NewExternalLink } from '../services/index.ts';
-import { linkIssue, unlinkedSinceChosen } from '../services/sync-links.ts';
-import { assignableLogin, mapAssignees } from './assignees.ts';
-import { carriedFields, creatableFields, rememberUnsupported } from './carried.ts';
-import { syncComments } from './comments.ts';
-import type { SyncEnv } from './context.ts';
-import { settleGone } from './issue-gone.ts';
-import { syncLabelsOnce } from './labels.ts';
-import { localMilestoneFor, remoteMilestoneFor } from './milestones.ts';
+} from "@tail/domain";
+import { and, asc, eq, ne, not } from "drizzle-orm";
+import { externalLinks, issueSyncTargets, issues } from "../db/schema/index.ts";
+import type { ExternalIssue } from "../providers/types.ts";
+import { recordActivity } from "../services/activity.ts";
+import type { IssueView, NewExternalLink } from "../services/index.ts";
+import { linkIssue, unlinkedSinceChosen } from "../services/sync-links.ts";
+import { assignableLogin, mapAssignees } from "./assignees.ts";
+import { carriedFields, creatableFields, rememberUnsupported } from "./carried.ts";
+import { syncComments } from "./comments.ts";
+import type { SyncEnv } from "./context.ts";
+import { settleGone } from "./issue-gone.ts";
+import { syncLabelsOnce } from "./labels.ts";
+import { localMilestoneFor, remoteMilestoneFor } from "./milestones.ts";
 import {
   applyLocalRelations,
   duplicateRef,
@@ -38,7 +38,7 @@ import {
   remoteRelations,
   sameRelations,
   writeRelations,
-} from './relations.ts';
+} from "./relations.ts";
 
 type LinkRow = typeof externalLinks.$inferSelect;
 
@@ -79,15 +79,13 @@ async function findLink(env: SyncEnv, where: { externalId: string } | { issueId:
   const [link] = await env.db
     .select()
     .from(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.integrationId, env.integration.id),
-        eq(externalLinks.kind, 'issue'),
-        'externalId' in where
-          ? eq(externalLinks.externalId, where.externalId)
-          : eq(externalLinks.issueId, where.issueId),
-      ),
-    );
+    .where(and(
+      eq(externalLinks.integrationId, env.integration.id),
+      eq(externalLinks.kind, "issue"),
+      "externalId" in where
+        ? eq(externalLinks.externalId, where.externalId)
+        : eq(externalLinks.issueId, where.issueId),
+    ));
   return link ?? null;
 }
 
@@ -96,13 +94,11 @@ async function copiesOf(env: SyncEnv, issueId: IssueId): Promise<string[]> {
   const rows = await env.db
     .select({ url: externalLinks.externalUrl })
     .from(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.issueId, issueId),
-        eq(externalLinks.kind, 'issue'),
-        ne(externalLinks.integrationId, env.integration.id),
-      ),
-    )
+    .where(and(
+      eq(externalLinks.issueId, issueId),
+      eq(externalLinks.kind, "issue"),
+      ne(externalLinks.integrationId, env.integration.id),
+    ))
     .orderBy(asc(externalLinks.createdAt), asc(externalLinks.externalUrl));
   return rows.map((row) => row.url);
 }
@@ -168,9 +164,9 @@ async function recordConflicts(
         projectId: env.projectId,
         issueId,
         actor: env.actor,
-        kind: 'sync.conflict',
+        kind: "sync.conflict",
         payload:
-          conflict.field === 'body'
+          conflict.field === "body"
             ? { field: conflict.field, winner: conflict.winner }
             : { ...conflict },
       });
@@ -181,7 +177,7 @@ async function recordConflicts(
 const isEmpty = (patch: object) => Object.keys(patch).length === 0;
 
 const sameLabels = (base: readonly string[], ...sides: (readonly string[])[]) =>
-  sides.every((side) => normalizeLabels(side).join('\n') === normalizeLabels(base).join('\n'));
+  sides.every((side) => normalizeLabels(side).join("\n") === normalizeLabels(base).join("\n"));
 
 const sameRemote = (a: ExternalIssue, b: ExternalIssue) =>
   a.updatedAt.getTime() === b.updatedAt.getTime() &&
@@ -255,7 +251,7 @@ async function reconcile(
   let latest = remote;
   if (!isEmpty(toRemote)) {
     const milestoneId = await milestoneIdFor(env, toRemote);
-    const duplicateOf = toRemote.state === 'closed' ? await duplicateRef(env, issue.id) : undefined;
+    const duplicateOf = toRemote.state === "closed" ? await duplicateRef(env, issue.id) : undefined;
     latest = await env.provider.updateIssue({
       connection: env.connection,
       externalId: remote.externalId,
@@ -420,13 +416,11 @@ async function isTarget(env: SyncEnv, issueId: IssueId): Promise<boolean> {
   const [row] = await env.db
     .select({ issueId: issueSyncTargets.issueId })
     .from(issueSyncTargets)
-    .where(
-      and(
-        eq(issueSyncTargets.issueId, issueId),
-        eq(issueSyncTargets.integrationId, env.integration.id),
-        not(unlinkedSinceChosen()),
-      ),
-    );
+    .where(and(
+      eq(issueSyncTargets.issueId, issueId),
+      eq(issueSyncTargets.integrationId, env.integration.id),
+      not(unlinkedSinceChosen()),
+    ));
   return row !== undefined;
 }
 

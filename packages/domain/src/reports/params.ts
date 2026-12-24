@@ -1,31 +1,31 @@
-import { z } from 'zod';
-import { CycleRefInput } from '../cycles.ts';
-import { UserId } from '../ids.ts';
-import { IssueType } from '../issue.ts';
-import { addDays, DueDate } from '../planning.ts';
-import { weekOf } from './stats.ts';
+import { z } from "zod";
+import { CycleRefInput } from "../cycles.ts";
+import { UserId } from "../ids.ts";
+import { IssueType } from "../issue.ts";
+import { addDays, DueDate } from "../planning.ts";
+import { weekOf } from "./stats.ts";
 
 export const REPORT_NAMES = [
-  'burndown',
-  'milestone',
-  'throughput',
-  'cycle-time',
-  'flow',
-  'intake',
+  "burndown",
+  "milestone",
+  "throughput",
+  "cycle-time",
+  "flow",
+  "intake",
 ] as const;
 export const ReportName = z.enum(REPORT_NAMES);
 export type ReportName = z.infer<typeof ReportName>;
 
 export const REPORT_TITLES: Record<ReportName, string> = {
-  burndown: 'Cycle burndown',
-  milestone: 'Milestone progress',
-  throughput: 'Throughput',
-  'cycle-time': 'Cycle time and lead time',
-  flow: 'Cumulative flow',
-  intake: 'Intake and triage',
+  burndown: "Cycle burndown",
+  milestone: "Milestone progress",
+  throughput: "Throughput",
+  "cycle-time": "Cycle time and lead time",
+  flow: "Cumulative flow",
+  intake: "Intake and triage",
 };
 
-export const REPORT_UNITS = ['issues', 'points'] as const;
+export const REPORT_UNITS = ["issues", "points"] as const;
 export const ReportUnit = z.enum(REPORT_UNITS);
 export type ReportUnit = z.infer<typeof ReportUnit>;
 
@@ -45,7 +45,7 @@ export const ReportParams = z.object({
   to: DueDate.optional(),
   label: z.string().trim().min(1).max(50).optional(),
   type: IssueType.optional(),
-  assignee: z.union([z.literal('none'), UserId]).optional(),
+  assignee: z.union([z.literal("none"), UserId]).optional(),
   cycle: CycleRefInput.optional(),
   milestone: z.string().trim().min(1).max(255).optional(),
   unit: ReportUnit.optional(),
@@ -60,12 +60,12 @@ export type DateRange = { from: string; to: string };
  * the range runs backwards or is too long.
  */
 export function resolveRange(
-  params: Pick<ReportParams, 'from' | 'to'>,
+  params: Pick<ReportParams, "from" | "to">,
   today: string,
 ): DateRange | { problem: string } {
   const to = params.to ?? today;
   const from = params.from ?? addDays(weekOf(to), -7 * (DEFAULT_WEEKS - 1));
-  if (from > to) return { problem: '`from` must be on or before `to`.' };
+  if (from > to) return { problem: "`from` must be on or before `to`." };
   if (addDays(from, MAX_RANGE_DAYS - 1) < to) {
     return { problem: `A report covers at most ${MAX_RANGE_DAYS} days; choose a shorter range.` };
   }

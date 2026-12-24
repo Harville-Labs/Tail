@@ -1,10 +1,10 @@
-import { type IssueProvider, ProviderError } from '../../providers/types.ts';
-import { type FakeProvider, fakeProvider } from '../fake-provider.ts';
-import type { Random } from './rng.ts';
+import { type IssueProvider, ProviderError } from "../../providers/types.ts";
+import { type FakeProvider, fakeProvider } from "../fake-provider.ts";
+import type { Random } from "./rng.ts";
 
 /** Thrown where the worker process dies: nothing after it in the job runs. */
 export class WorkerCrash extends Error {
-  override name = 'WorkerCrash';
+  override name = "WorkerCrash";
 }
 
 type Faults = {
@@ -30,13 +30,13 @@ const HEALTHY: Faults = {
   interleaveRate: 0,
 };
 
-const WRITES = new Set(['createIssue', 'updateIssue', 'createComment', 'updateComment']);
+const WRITES = new Set(["createIssue", "updateIssue", "createComment", "updateComment"]);
 const PASSTHROUGH = new Set([
-  'kind',
-  'closingSyntax',
-  'verifyWebhook',
-  'parseWebhook',
-  'relationSupport',
+  "kind",
+  "closingSyntax",
+  "verifyWebhook",
+  "parseWebhook",
+  "relationSupport",
 ]);
 
 /**
@@ -54,32 +54,32 @@ export function chaosProvider(random: Random) {
     calls.total += 1;
     if (faults.down) {
       calls.refused += 1;
-      throw new ProviderError('unavailable', `Fake provider is down (${method}).`);
+      throw new ProviderError("unavailable", `Fake provider is down (${method}).`);
     }
     if (faults.rateLimitedCalls > 0) {
       faults.rateLimitedCalls -= 1;
       calls.refused += 1;
-      throw new ProviderError('rate_limited', 'Fake provider rate limit reached.', {
+      throw new ProviderError("rate_limited", "Fake provider rate limit reached.", {
         retryAfter: new Date(Date.now() + random.int(20, 120)),
       });
     }
     if (random.chance(faults.errorRate)) {
       calls.refused += 1;
-      throw new ProviderError('unavailable', `Fake provider returned HTTP 502 (${method}).`);
+      throw new ProviderError("unavailable", `Fake provider returned HTTP 502 (${method}).`);
     }
   }
 
   function announce(method: string, result: unknown) {
     const item = result as { externalId: string; issueExternalId?: string };
-    if (method === 'createComment' || method === 'updateComment') {
-      webhooks.push({ issue: item.issueExternalId ?? '', comment: item.externalId });
+    if (method === "createComment" || method === "updateComment") {
+      webhooks.push({ issue: item.issueExternalId ?? "", comment: item.externalId });
     } else {
       webhooks.push({ issue: item.externalId });
     }
   }
 
   function interleave(name: string, args: unknown[]) {
-    if (name !== 'updateIssue' || !random.chance(faults.interleaveRate)) return;
+    if (name !== "updateIssue" || !random.chance(faults.interleaveRate)) return;
     const { externalId } = args[0] as { externalId: string };
     if (!fake.issues.has(externalId)) return;
     const title = `interleaved-${interleaved.length + 1}`;
@@ -91,12 +91,12 @@ export function chaosProvider(random: Random) {
   const target = fake.provider as unknown as Record<string, unknown>;
   const wrapped: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(target)) {
-    if (PASSTHROUGH.has(name) || typeof value !== 'function') {
+    if (PASSTHROUGH.has(name) || typeof value !== "function") {
       wrapped[name] = value;
       continue;
     }
     const method = value as (...args: unknown[]) => unknown;
-    if (name === 'listPullRequestsUpdatedSince') {
+    if (name === "listPullRequestsUpdatedSince") {
       wrapped[name] = async function* (...args: unknown[]) {
         gate(name);
         for await (const item of method(...args) as AsyncIterable<unknown>) {

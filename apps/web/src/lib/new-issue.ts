@@ -1,4 +1,4 @@
-import type { IssuePriority, IssueTemplate, IssueType, ProjectStatus } from '@tail/domain';
+import type { IssuePriority, IssueTemplate, IssueType, ProjectStatus } from "@tail/domain";
 
 /** What the new issue form starts with: blank, or filled from a template. */
 export type IssueDraft = {
@@ -14,15 +14,15 @@ export type IssueDraft = {
 /** The form's starting values; fields the template leaves unset take the project defaults. */
 export function draftFor(
   template: IssueTemplate | null,
-  statuses: readonly Pick<ProjectStatus, 'id' | 'category'>[],
+  statuses: readonly Pick<ProjectStatus, "id" | "category">[],
 ): IssueDraft {
-  const triage = statuses.find((s) => s.category === 'triage')?.id ?? '';
+  const triage = statuses.find((s) => s.category === "triage")?.id ?? "";
   return {
-    templateId: template?.id ?? '',
-    title: template?.titlePrefix ?? '',
-    body: template?.body ?? '',
-    type: template?.type ?? 'task',
-    priority: template?.priority ?? 'none',
+    templateId: template?.id ?? "",
+    title: template?.titlePrefix ?? "",
+    body: template?.body ?? "",
+    type: template?.type ?? "task",
+    priority: template?.priority ?? "none",
     statusId: template?.statusId ?? triage,
     labelIds: [...(template?.labelIds ?? [])],
   };

@@ -1,8 +1,8 @@
-import type { NotificationMessage } from '@tail/domain';
+import type { NotificationMessage } from "@tail/domain";
 
 /** Escapes text for Slack mrkdwn, so a title like `<!channel>` can't ping anyone. */
 export function escapeSlack(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function slackLink(url: string, label: string): string {
@@ -14,26 +14,26 @@ function slackLink(url: string, label: string): string {
 export function notificationBlocks(message: NotificationMessage) {
   const blocks: object[] = [
     {
-      type: 'section',
+      type: "section",
       text: {
-        type: 'mrkdwn',
+        type: "mrkdwn",
         text: `*${escapeSlack(message.heading)}*\n${slackLink(message.url, `${message.key}: ${message.title}`)}`,
       },
     },
     {
-      type: 'context',
+      type: "context",
       elements: message.fields.map((field) => ({
-        type: 'mrkdwn',
+        type: "mrkdwn",
         text: `*${escapeSlack(field.label)}:* ${escapeSlack(field.value)}`,
       })),
     },
   ];
   if (message.links.length > 0) {
     blocks.push({
-      type: 'section',
+      type: "section",
       text: {
-        type: 'mrkdwn',
-        text: message.links.map((link) => slackLink(link.url, link.label)).join('\n'),
+        type: "mrkdwn",
+        text: message.links.map((link) => slackLink(link.url, link.label)).join("\n"),
       },
     });
   }

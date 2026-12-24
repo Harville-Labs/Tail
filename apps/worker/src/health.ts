@@ -3,11 +3,11 @@ export function serveHealth(options: { port: number; healthy: () => Promise<bool
   return Bun.serve({
     port: options.port,
     routes: {
-      '/healthz': async () =>
+      "/healthz": async () =>
         (await options.healthy())
-          ? Response.json({ status: 'ok' })
-          : Response.json({ status: 'unavailable', reason: 'database' }, { status: 503 }),
+          ? Response.json({ status: "ok" })
+          : Response.json({ status: "unavailable", reason: "database" }, { status: 503 }),
     },
-    fetch: () => new Response('Not found', { status: 404 }),
+    fetch: () => new Response("Not found", { status: 404 }),
   });
 }

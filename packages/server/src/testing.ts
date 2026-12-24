@@ -1,33 +1,33 @@
-import { afterAll, beforeAll, beforeEach } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { InstanceRole, IntegrationId, ProjectId, UserActor, UserId } from '@tail/domain';
-import { type Auth, createAuth } from './auth.ts';
-import { type BlobStore, filesystemBlobStore } from './blobs/index.ts';
-import { type Config, getConfig, loadConfig } from './config.ts';
-import { createSecretBox, type SecretBox } from './crypto.ts';
-import { connect, type Database } from './db/client.ts';
-import { emptyDatabase } from './db/empty.ts';
-import { migrateDatabase } from './db/migrate.ts';
+import { afterAll, beforeAll, beforeEach } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { InstanceRole, IntegrationId, ProjectId, UserActor, UserId } from "@tail/domain";
+import { type Auth, createAuth } from "./auth.ts";
+import { type BlobStore, filesystemBlobStore } from "./blobs/index.ts";
+import { type Config, getConfig, loadConfig } from "./config.ts";
+import { createSecretBox, type SecretBox } from "./crypto.ts";
+import { connect, type Database } from "./db/client.ts";
+import { emptyDatabase } from "./db/empty.ts";
+import { migrateDatabase } from "./db/migrate.ts";
 import {
   githubApps,
   githubInstallationProjects,
   githubInstallations,
   integrations,
   user,
-} from './db/schema/index.ts';
-import { type Jobs, startJobs } from './jobs/index.ts';
-import type { GitHubAppClient } from './providers/github-app.ts';
-import type { ProviderRegistry } from './providers/registry.ts';
-import { createServices, type Services } from './services/index.ts';
-import { providerDeps } from './test-providers.ts';
+} from "./db/schema/index.ts";
+import { type Jobs, startJobs } from "./jobs/index.ts";
+import type { GitHubAppClient } from "./providers/github-app.ts";
+import type { ProviderRegistry } from "./providers/registry.ts";
+import { createServices, type Services } from "./services/index.ts";
+import { providerDeps } from "./test-providers.ts";
 
 export const testDatabaseUrl = getConfig().testDatabaseUrl;
 
 if (!testDatabaseUrl) {
   console.warn(
-    'Skipping database tests: TEST_DATABASE_URL is not set. scripts/check.sh starts Postgres and sets it.',
+    "Skipping database tests: TEST_DATABASE_URL is not set. scripts/check.sh starts Postgres and sets it.",
   );
 }
 
@@ -57,11 +57,11 @@ export function useTestDatabase(
     if (!testDatabaseUrl) return;
     const handle = connect(testDatabaseUrl, { max: 4 });
     await migrateDatabase(handle.db);
-    const jobs = await startJobs({ databaseUrl: testDatabaseUrl, role: 'web' });
+    const jobs = await startJobs({ databaseUrl: testDatabaseUrl, role: "web" });
     const secrets = createSecretBox(Buffer.alloc(32, 9));
     const config = loadConfig(options.env ?? {});
     const auth = createAuth({ config, db: handle.db });
-    const root = await mkdtemp(join(tmpdir(), 'tail-test-blobs-'));
+    const root = await mkdtemp(join(tmpdir(), "tail-test-blobs-"));
     const blobs = filesystemBlobStore(root);
     const { fetch: testFetch, github, providers } = providerDeps(handle.db, secrets, options.fetch);
     env = {
@@ -101,7 +101,7 @@ export function useTestDatabase(
     await close?.();
   });
   return () => {
-    if (!env) throw new Error('The test database is not ready. Is TEST_DATABASE_URL set?');
+    if (!env) throw new Error("The test database is not ready. Is TEST_DATABASE_URL set?");
     return env;
   };
 }
@@ -119,26 +119,26 @@ export async function createUser(
     .values({
       name: options.name ?? `User ${counter}`,
       email,
-      instanceRole: options.instanceRole ?? 'user',
+      instanceRole: options.instanceRole ?? "user",
       emailVerified: options.emailVerified ?? false,
     })
     .returning({ id: user.id, instanceRole: user.instanceRole });
-  if (!row) throw new Error('Inserting the test user returned no row.');
+  if (!row) throw new Error("Inserting the test user returned no row.");
   return {
-    kind: 'user',
+    kind: "user",
     userId: row.id,
     instanceRole: row.instanceRole,
-    via: 'web',
-    scopes: ['read', 'write'],
+    via: "web",
+    scopes: ["read", "write"],
     email,
   };
 }
 
-export { type DiscordCall, type FakeDiscord, fakeDiscord } from './chat/discord/fake-discord.ts';
-export { type FakeSlack, fakeSlack, type SlackCall } from './chat/slack/fake-slack.ts';
-export { seedReportHistory } from './report-history.ts';
+export { type DiscordCall, type FakeDiscord, fakeDiscord } from "./chat/discord/fake-discord.ts";
+export { type FakeSlack, fakeSlack, type SlackCall } from "./chat/slack/fake-slack.ts";
+export { seedReportHistory } from "./report-history.ts";
 
-export const TEST_APP_WEBHOOK_SECRET = 'app-webhook-secret';
+export const TEST_APP_WEBHOOK_SECRET = "app-webhook-secret";
 
 /**
  * Connects a GitHub repository the way the app does, without calling GitHub: stores a GitHub App
@@ -158,27 +158,27 @@ export async function connectGitHubRepository(
       await env.db
         .insert(githubApps)
         .values({
-          apiUrl: 'https://api.github.com',
-          webUrl: 'https://github.com',
+          apiUrl: "https://api.github.com",
+          webUrl: "https://github.com",
           appId: 1,
-          slug: 'tail-test',
-          name: 'Tail (test)',
-          htmlUrl: 'https://github.com/apps/tail-test',
-          clientId: 'Iv1.test',
-          clientSecretCiphertext: env.secrets.seal('client-secret'),
-          privateKeyCiphertext: env.secrets.seal(options.privateKey ?? 'not a key'),
+          slug: "tail-test",
+          name: "Tail (test)",
+          htmlUrl: "https://github.com/apps/tail-test",
+          clientId: "Iv1.test",
+          clientSecretCiphertext: env.secrets.seal("client-secret"),
+          privateKeyCiphertext: env.secrets.seal(options.privateKey ?? "not a key"),
           webhookSecretCiphertext: env.secrets.seal(TEST_APP_WEBHOOK_SECRET),
         })
         .returning({ id: githubApps.id })
     )[0]?.id;
-  if (!appRowId) throw new Error('Inserting the test GitHub App returned no row.');
+  if (!appRowId) throw new Error("Inserting the test GitHub App returned no row.");
   await env.db
     .insert(githubInstallations)
     .values({
       installationId,
       appId: appRowId,
-      accountLogin: 'acme',
-      accountType: 'Organization',
+      accountLogin: "acme",
+      accountType: "Organization",
       htmlUrl: `https://github.com/organizations/acme/settings/installations/${installationId}`,
     })
     .onConflictDoNothing();
@@ -190,14 +190,14 @@ export async function connectGitHubRepository(
     .insert(integrations)
     .values({
       projectId,
-      provider: 'github',
-      baseUrl: 'https://api.github.com',
+      provider: "github",
+      baseUrl: "https://api.github.com",
       repo,
       githubInstallationId: installationId,
       pushNewIssues: options.pushNewIssues ?? false,
     })
     .returning({ id: integrations.id });
-  if (!row) throw new Error('Inserting the test integration returned no row.');
+  if (!row) throw new Error("Inserting the test integration returned no row.");
   env.github.forget();
   return { integrationId: row.id, installationId };
 }

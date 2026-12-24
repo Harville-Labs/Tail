@@ -1,8 +1,8 @@
-import { expect } from 'bun:test';
-import type { Services } from '@tail/server';
-import type { z } from 'zod';
-import { respond } from './http.ts';
-import type { ApiRequest } from './resources.ts';
+import { expect } from "bun:test";
+import type { Services } from "@tail/server";
+import type { z } from "zod";
+import { respond } from "./http.ts";
+import type { ApiRequest } from "./resources.ts";
 
 export type Call = {
   method?: string;
@@ -16,19 +16,19 @@ export type Call = {
 
 /** Builds the request a route would see, with a real Request object. */
 export function apiRequest(call: Call): ApiRequest {
-  const url = new URL(`http://tail.test${call.path ?? '/api/v1'}`);
+  const url = new URL(`http://tail.test${call.path ?? "/api/v1"}`);
   const headers: Record<string, string> = { ...call.headers };
   if (call.token) headers.authorization = `Bearer ${call.token}`;
   let body: string | undefined;
   if (call.body !== undefined) {
-    body = typeof call.body === 'string' ? call.body : JSON.stringify(call.body);
-    headers['content-type'] ??= 'application/json';
+    body = typeof call.body === "string" ? call.body : JSON.stringify(call.body);
+    headers["content-type"] ??= "application/json";
   }
   return {
-    request: new Request(url, { method: call.method ?? 'GET', headers, body: body ?? null }),
+    request: new Request(url, { method: call.method ?? "GET", headers, body: body ?? null }),
     url,
     params: call.params ?? {},
-    clientAddress: call.clientAddress ?? '127.0.0.1',
+    clientAddress: call.clientAddress ?? "127.0.0.1",
   };
 }
 

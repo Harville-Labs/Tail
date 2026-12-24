@@ -1,8 +1,8 @@
-import { PROVIDER_LABELS } from '@tail/domain';
-import type { JobPayload } from '../jobs/index.ts';
-import { recordSyncAudit } from '../services/sync-audit.ts';
-import { rememberRefused } from './carried.ts';
-import type { SyncEnv } from './context.ts';
+import { PROVIDER_LABELS } from "@tail/domain";
+import type { JobPayload } from "../jobs/index.ts";
+import { recordSyncAudit } from "../services/sync-audit.ts";
+import { rememberRefused } from "./carried.ts";
+import type { SyncEnv } from "./context.ts";
 
 /** The comment left on a provider issue Tail closed because it could not delete it. */
 function refusedDeleteComment(env: SyncEnv): string {
@@ -17,13 +17,13 @@ function refusedDeleteComment(env: SyncEnv): string {
  */
 export async function deleteRemoteIssue(
   env: SyncEnv,
-  payload: JobPayload<'sync.delete-issue'>,
+  payload: JobPayload<"sync.delete-issue">,
 ): Promise<void> {
   const { connection } = env;
-  if (!env.integration.unsupportedFields.includes('issue.delete')) {
+  if (!env.integration.unsupportedFields.includes("issue.delete")) {
     const result = await env.provider.deleteIssue({ connection, externalId: payload.externalId });
-    if (result === 'deleted') return;
-    await rememberRefused(env, ['issue.delete']);
+    if (result === "deleted") return;
+    await rememberRefused(env, ["issue.delete"]);
   }
   const current = await env.provider.getIssue({ connection, externalId: payload.externalId });
   if (!current) return;
@@ -33,14 +33,14 @@ export async function deleteRemoteIssue(
   });
   if (comments.some((comment) => comment.tailId === payload.issueId)) return;
   const { state, closeReason } = current.fields;
-  if (state === 'open' || (closeReason !== undefined && closeReason !== 'not_planned')) {
+  if (state === "open" || (closeReason !== undefined && closeReason !== "not_planned")) {
     await env.provider.updateIssue({
       connection,
       externalId: payload.externalId,
       patch:
-        state === 'open'
-          ? { state: 'closed', closeReason: 'not_planned' }
-          : { closeReason: 'not_planned' },
+        state === "open"
+          ? { state: "closed", closeReason: "not_planned" }
+          : { closeReason: "not_planned" },
       copies: current.copies,
     });
   }
@@ -53,7 +53,7 @@ export async function deleteRemoteIssue(
   await recordSyncAudit(env.db, {
     projectId: env.projectId,
     integrationId: env.integration.id,
-    kind: 'issue.delete_refused',
+    kind: "issue.delete_refused",
     subject: payload.subject,
     externalUrl: payload.externalUrl,
   });

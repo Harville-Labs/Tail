@@ -1,12 +1,12 @@
-import { type ExternalComment, type IssueProvider, ProviderError } from '../providers/types.ts';
-import type { FakeParts } from './fake-milestones.ts';
+import { type ExternalComment, type IssueProvider, ProviderError } from "../providers/types.ts";
+import type { FakeParts } from "./fake-milestones.ts";
 
 /**
  * The fake provider's comments. Adding, editing, or deleting one touches its issue's update time,
  * as GitHub and GitLab do, so a poll by update time sees the change.
  */
 export function fakeComments(
-  parts: Pick<FakeParts, 'tick' | 'check' | 'record'> & {
+  parts: Pick<FakeParts, "tick" | "check" | "record"> & {
     web: string;
     refusesDeletes: () => boolean;
     requireIssue: (externalId: string) => void;
@@ -49,7 +49,7 @@ export function fakeComments(
 
   function edit(externalId: string, body: string): ExternalComment {
     const current = find(externalId);
-    if (!current) throw new ProviderError('not_found', `No fake comment ${externalId}.`);
+    if (!current) throw new ProviderError("not_found", `No fake comment ${externalId}.`);
     const now = tick();
     const edited = { ...current, body, updatedAt: now };
     const list = comments.get(current.issueExternalId) ?? [];
@@ -82,21 +82,21 @@ export function fakeComments(
     async createComment({ issueExternalId, body, tailId }) {
       check();
       requireIssue(issueExternalId);
-      const comment = add(issueExternalId, body, 'tail-bot', tailId);
-      record('createComment', comment.externalId);
+      const comment = add(issueExternalId, body, "tail-bot", tailId);
+      record("createComment", comment.externalId);
       return comment;
     },
     async updateComment({ externalId, body }) {
       check();
       const edited = edit(externalId, body);
-      record('updateComment', externalId);
+      record("updateComment", externalId);
       return edited;
     },
     async deleteComment({ externalId }) {
       check();
-      if (refusesDeletes()) return 'refused';
-      if (remove(externalId)) record('deleteComment', externalId);
-      return 'deleted';
+      if (refusesDeletes()) return "refused";
+      if (remove(externalId)) record("deleteComment", externalId);
+      return "deleted";
     },
   } satisfies Partial<IssueProvider>;
 

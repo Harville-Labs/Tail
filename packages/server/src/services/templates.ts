@@ -11,21 +11,21 @@ import {
   TemplateId,
   TemplateName,
   TitlePrefix,
-} from '@tail/domain';
-import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
-import { issueTemplates, labels } from '../db/schema/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
+} from "@tail/domain";
+import { and, asc, eq, inArray, max, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
+import { issueTemplates, labels } from "../db/schema/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   InvalidInputError,
   isUniqueViolation,
   NotFoundError,
   parseInput,
-} from './errors.ts';
-import { labelsInProject } from './labels.ts';
-import { findStatus, loadStatuses, StatusInput } from './statuses.ts';
+} from "./errors.ts";
+import { labelsInProject } from "./labels.ts";
+import { findStatus, loadStatuses, StatusInput } from "./statuses.ts";
 
 const fields = {
   name: TemplateName,
@@ -41,9 +41,9 @@ const fields = {
 
 export const CreateTemplateInput = z.object({
   name: fields.name,
-  description: fields.description.default(''),
-  titlePrefix: fields.titlePrefix.default(''),
-  body: fields.body.default(''),
+  description: fields.description.default(""),
+  titlePrefix: fields.titlePrefix.default(""),
+  body: fields.body.default(""),
   type: fields.type.default(null),
   priority: fields.priority.default(null),
   labelIds: fields.labelIds.default([]),
@@ -64,7 +64,7 @@ export const ReorderTemplatesInput = z.object({
   ids: z
     .array(TemplateId)
     .max(200)
-    .refine((ids) => new Set(ids).size === ids.length, 'must not repeat a template'),
+    .refine((ids) => new Set(ids).size === ids.length, "must not repeat a template"),
 });
 
 export type TemplateView = IssueTemplate;
@@ -92,7 +92,7 @@ async function templateProject(db: Executor, templateId: TemplateId): Promise<Pr
     .select({ projectId: issueTemplates.projectId })
     .from(issueTemplates)
     .where(eq(issueTemplates.id, templateId));
-  if (!row) throw new NotFoundError('Template not found.');
+  if (!row) throw new NotFoundError("Template not found.");
   return row.projectId;
 }
 
@@ -102,7 +102,7 @@ async function resolveDefaults(
   projectId: ProjectId,
   input: { labelIds?: LabelId[] | undefined; status?: string | null | undefined },
 ) {
-  const out: { labelIds?: LabelId[]; statusId?: IssueTemplate['statusId'] } = {};
+  const out: { labelIds?: LabelId[]; statusId?: IssueTemplate["statusId"] } = {};
   if (input.labelIds !== undefined) {
     out.labelIds = (await labelsInProject(db, projectId, input.labelIds)).map((l) => l.id);
   }
@@ -126,7 +126,7 @@ export async function templateDefaults(
     .select(columns)
     .from(issueTemplates)
     .where(and(eq(issueTemplates.id, templateId), eq(issueTemplates.projectId, projectId)));
-  if (!row) throw new InvalidInputError('No such template in this project.');
+  if (!row) throw new InvalidInputError("No such template in this project.");
   if (row.archived) throw new InvalidInputError(`The template "${row.name}" is archived.`);
   const live =
     row.labelIds.length === 0
@@ -143,8 +143,8 @@ export async function templateDefaults(
 export async function insertTemplate(
   executor: Executor,
   projectId: ProjectId,
-  data: Omit<z.output<typeof CreateTemplateInput>, 'status'> & {
-    statusId: IssueTemplate['statusId'];
+  data: Omit<z.output<typeof CreateTemplateInput>, "status"> & {
+    statusId: IssueTemplate["statusId"];
   },
 ): Promise<TemplateView> {
   const [last] = await executor
@@ -156,7 +156,7 @@ export async function insertTemplate(
       .insert(issueTemplates)
       .values({ projectId, ...data, position: (last?.position ?? -1) + 1 })
       .returning(columns);
-    if (!row) throw new Error('Inserting the template returned no row.');
+    if (!row) throw new Error("Inserting the template returned no row.");
     return row;
   } catch (error) {
     if (isUniqueViolation(error)) throw duplicateName(data.name, error);
@@ -182,41 +182,39 @@ export function templateService(ctx: ServiceContext) {
       projectId: ProjectId,
       options: { archived?: boolean } = {},
     ): Promise<TemplateView[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const all = await listIn(db, projectId);
       return options.archived ? all : all.filter((t) => !t.archived);
     },
 
     async get(actor: Actor, templateId: TemplateId): Promise<TemplateView> {
       const projectId = await templateProject(db, templateId);
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const [row] = await db
         .select(columns)
         .from(issueTemplates)
         .where(eq(issueTemplates.id, templateId));
-      if (!row) throw new NotFoundError('Template not found.');
+      if (!row) throw new NotFoundError("Template not found.");
       return row;
     },
 
     /** An active template by name, ignoring case, for callers that name templates. */
     async findByName(actor: Actor, projectId: ProjectId, name: string): Promise<TemplateView> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const [row] = await db
         .select(columns)
         .from(issueTemplates)
-        .where(
-          and(
-            eq(issueTemplates.projectId, projectId),
-            eq(issueTemplates.archived, false),
-            sql`lower(${issueTemplates.name}) = lower(${name.trim()})`,
-          ),
-        );
+        .where(and(
+          eq(issueTemplates.projectId, projectId),
+          eq(issueTemplates.archived, false),
+          sql`lower(${issueTemplates.name}) = lower(${name.trim()})`,
+        ));
       if (!row) {
         const names = (await listIn(db, projectId)).filter((t) => !t.archived).map((t) => t.name);
         throw new InvalidInputError(
           names.length > 0
-            ? `No template "${name}" in this project. Templates: ${names.join(', ')}.`
-            : 'This project has no issue templates.',
+            ? `No template "${name}" in this project. Templates: ${names.join(", ")}.`
+            : "This project has no issue templates.",
         );
       }
       return row;
@@ -227,7 +225,7 @@ export function templateService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof CreateTemplateInput>,
     ): Promise<TemplateView> {
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       const { status, ...data } = parseInput(CreateTemplateInput, input);
       const resolved = await resolveDefaults(db, projectId, { labelIds: data.labelIds, status });
       return insertTemplate(db, projectId, {
@@ -243,7 +241,7 @@ export function templateService(ctx: ServiceContext) {
       input: z.input<typeof UpdateTemplateInput>,
     ): Promise<TemplateView> {
       const projectId = await templateProject(db, templateId);
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       const { status, labelIds, ...data } = parseInput(UpdateTemplateInput, input);
       const resolved = await resolveDefaults(db, projectId, { labelIds, status });
       try {
@@ -252,10 +250,10 @@ export function templateService(ctx: ServiceContext) {
           .set({ ...data, ...resolved })
           .where(eq(issueTemplates.id, templateId))
           .returning(columns);
-        if (!row) throw new NotFoundError('Template not found.');
+        if (!row) throw new NotFoundError("Template not found.");
         return row;
       } catch (error) {
-        if (isUniqueViolation(error)) throw duplicateName(data.name ?? '', error);
+        if (isUniqueViolation(error)) throw duplicateName(data.name ?? "", error);
         throw error;
       }
     },
@@ -269,13 +267,13 @@ export function templateService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ReorderTemplatesInput>,
     ): Promise<TemplateView[]> {
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       const { ids } = parseInput(ReorderTemplatesInput, input);
       return db.transaction(async (tx) => {
         const all = await listIn(tx, projectId);
         const byId = new Map(all.map((t) => [t.id, t]));
         if (ids.some((id) => !byId.has(id))) {
-          throw new InvalidInputError('One or more templates are not in this project.');
+          throw new InvalidInputError("One or more templates are not in this project.");
         }
         const listed = new Set(ids);
         const ordered = [...ids.map((id) => byId.get(id)), ...all.filter((t) => !listed.has(t.id))];
@@ -293,7 +291,7 @@ export function templateService(ctx: ServiceContext) {
     /** Deletes a template. Issues made from it keep their fields and lose the link. */
     async remove(actor: Actor, templateId: TemplateId): Promise<void> {
       const projectId = await templateProject(db, templateId);
-      await authorize(db, actor, projectId, 'template.manage');
+      await authorize(db, actor, projectId, "template.manage");
       await db.delete(issueTemplates).where(eq(issueTemplates.id, templateId));
     },
   };

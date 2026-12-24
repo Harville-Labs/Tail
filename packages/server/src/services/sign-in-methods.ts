@@ -1,7 +1,7 @@
-import type { Actor } from '@tail/domain';
-import { oidcRedirectUri } from '../auth.ts';
-import type { ServiceContext } from './context.ts';
-import { ForbiddenError } from './errors.ts';
+import type { Actor } from "@tail/domain";
+import { oidcRedirectUri } from "../auth.ts";
+import type { ServiceContext } from "./context.ts";
+import { ForbiddenError } from "./errors.ts";
 
 export type SignInOptions = {
   passwordEnabled: boolean;
@@ -39,8 +39,8 @@ export function signInMethodService(ctx: ServiceContext) {
 
     /** The full sign-in configuration, without client secrets, for instance admins. */
     async settings(actor: Actor): Promise<SignInSettings> {
-      if (actor.kind !== 'user' || actor.instanceRole !== 'admin') {
-        throw new ForbiddenError('Only an instance admin may view sign-in settings.');
+      if (actor.kind !== "user" || actor.instanceRole !== "admin") {
+        throw new ForbiddenError("Only an instance admin may view sign-in settings.");
       }
       return {
         passwordEnabled: auth.passwordEnabled,

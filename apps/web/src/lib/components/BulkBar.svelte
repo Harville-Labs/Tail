@@ -1,13 +1,13 @@
 <script lang="ts">
-import X from '@lucide/svelte/icons/x';
-import { AlertDialog, Button } from '@sivir-ui/svelte';
-import { type BulkChanges, cycleLabel, type ProjectStatus } from '@tail/domain';
-import type { ComponentProps } from 'svelte';
-import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from '#lib/issues.ts';
-import BulkMenu from './BulkMenu.svelte';
-import BulkValue from './BulkValue.svelte';
-import DeletePlanList from './DeletePlanList.svelte';
-import IssuePicker from './IssuePicker.svelte';
+import X from "@lucide/svelte/icons/x";
+import { AlertDialog, Button } from "@sivir-ui/svelte";
+import { type BulkChanges, cycleLabel, type ProjectStatus } from "@tail/domain";
+import type { ComponentProps } from "svelte";
+import { PRIORITY_OPTIONS, statusOptions, TYPE_OPTIONS } from "#lib/issues.ts";
+import BulkMenu from "./BulkMenu.svelte";
+import BulkValue from "./BulkValue.svelte";
+import DeletePlanList from "./DeletePlanList.svelte";
+import IssuePicker from "./IssuePicker.svelte";
 
 let {
   count,
@@ -42,18 +42,18 @@ let {
 
 const labelOptions = $derived(labels.map((l) => ({ value: l.id, label: l.name })));
 const assignees = $derived([
-  { value: 'none', label: 'Unassigned' },
+  { value: "none", label: "Unassigned" },
   ...members.map((m) => ({ value: m.userId, label: m.name })),
 ]);
 const milestoneOptions = $derived([
-  { value: 'none', label: 'No milestone' },
+  { value: "none", label: "No milestone" },
   ...milestones.map((m) => ({ value: m.id, label: m.title })),
 ]);
 const cycleOptions = $derived([
-  { value: 'none', label: 'No cycle' },
+  { value: "none", label: "No cycle" },
   ...cycles.map((c) => ({ value: c.id, label: cycleLabel(c) })),
 ]);
-type Plan = NonNullable<ComponentProps<typeof DeletePlanList>['plan']>;
+type Plan = NonNullable<ComponentProps<typeof DeletePlanList>["plan"]>;
 let confirming = $state(false);
 let plan = $state<Plan | null>(null);
 let planFailed = $state(false);
@@ -67,7 +67,7 @@ async function confirmDelete() {
   else planFailed = true;
 }
 let picking = $state(false);
-const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
+const issues = $derived(count === 1 ? "1 issue" : `${count} issues`);
 </script>
 
 <div
@@ -76,29 +76,50 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
   class="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-0.5 overflow-x-auto overscroll-x-contain [&>*]:shrink-0 rounded-[var(--radius-lg)] bg-card px-3 py-2 shadow-[var(--elevation-3),inset_0_0_0_var(--border-size)_var(--color-border)]"
 >
   <p class="mr-2 font-medium tabular-nums" aria-live="polite">{count} selected</p>
-  <BulkMenu label="Status" options={statusOptions(statuses)} onpick={(status) => onapply({ status })} />
+  <BulkMenu
+    label="Status"
+    options={statusOptions(statuses)}
+    onpick={(status) => onapply({ status })}
+  />
   <BulkMenu
     label="Priority"
     options={PRIORITY_OPTIONS}
-    onpick={(v) => onapply({ priority: v as BulkChanges['priority'] })}
+    onpick={(v) => onapply({ priority: v as BulkChanges["priority"] })}
   />
-  <BulkMenu label="Type" options={TYPE_OPTIONS} onpick={(v) => onapply({ type: v as BulkChanges['type'] })} />
+  <BulkMenu
+    label="Type"
+    options={TYPE_OPTIONS}
+    onpick={(v) => onapply({ type: v as BulkChanges["type"] })}
+  />
   <BulkMenu
     label="Assignee"
     options={assignees}
-    onpick={(v) => onapply({ assigneeId: v === 'none' ? null : (v as BulkChanges['assigneeId']) })}
+    onpick={(v) => onapply({ assigneeId: v === "none" ? null : (v as BulkChanges["assigneeId"]) })}
   />
   <BulkMenu label="Add label" options={labelOptions} onpick={(v) => onapply({ addLabels: [v] })} />
-  <BulkMenu label="Remove label" options={labelOptions} onpick={(v) => onapply({ removeLabels: [v] })} />
+  <BulkMenu
+    label="Remove label"
+    options={labelOptions}
+    onpick={(v) => onapply({ removeLabels: [v] })}
+  />
   <BulkMenu
     label="Milestone"
     options={milestoneOptions}
-    onpick={(v) => onapply({ milestone: v === 'none' ? null : v })}
+    onpick={(v) => onapply({ milestone: v === "none" ? null : v })}
   />
   {#if cycles.length}
-    <BulkMenu label="Cycle" options={cycleOptions} onpick={(v) => onapply({ cycle: v === 'none' ? null : v })} />
+    <BulkMenu
+      label="Cycle"
+      options={cycleOptions}
+      onpick={(v) => onapply({ cycle: v === "none" ? null : v })}
+    />
   {/if}
-  <BulkValue label="Due date" type="date" clearLabel="Remove due date" onset={(v) => onapply({ dueDate: v })} />
+  <BulkValue
+    label="Due date"
+    type="date"
+    clearLabel="Remove due date"
+    onset={(v) => onapply({ dueDate: v })}
+  />
   <BulkValue
     label="Estimate"
     type="number"
@@ -111,7 +132,7 @@ const issues = $derived(count === 1 ? '1 issue' : `${count} issues`);
       placeholder="Parent"
       triggerClass="justify-center gap-1 text-[var(--color-button-foreground)]"
       bind:open={picking}
-      onpick={(issue) => onapply({ parentId: issue.id as BulkChanges['parentId'] })}
+      onpick={(issue) => onapply({ parentId: issue.id as BulkChanges["parentId"] })}
     />
   {/if}
   {#if canDelete}

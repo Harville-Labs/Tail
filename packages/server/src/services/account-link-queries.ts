@@ -1,22 +1,22 @@
-import type { AccountLinkId, AccountVerification, ProjectId, UserId } from '@tail/domain';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { Executor, Transaction } from '../db/client.ts';
+import type { AccountLinkId, AccountVerification, ProjectId, UserId } from "@tail/domain";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import type { Executor, Transaction } from "../db/client.ts";
 import {
   accountLinks,
   externalLinks,
   integrations,
   issues,
   memberships,
-} from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { DEFAULT_BASE_URLS, type ProviderKind } from '../providers/types.ts';
-import { ConflictError } from './errors.ts';
+} from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { DEFAULT_BASE_URLS, type ProviderKind } from "../providers/types.ts";
+import { ConflictError } from "./errors.ts";
 
 /** Where people open a provider, from the API root an integration stores. */
 export function webUrlOf(provider: ProviderKind, baseUrl: string): string {
-  const api = baseUrl.replace(/\/+$/, '');
-  if (provider === 'gitlab') return api;
-  return api === DEFAULT_BASE_URLS.github ? 'https://github.com' : api.replace(/\/api\/v3$/, '');
+  const api = baseUrl.replace(/\/+$/, "");
+  if (provider === "gitlab") return api;
+  return api === DEFAULT_BASE_URLS.github ? "https://github.com" : api.replace(/\/api\/v3$/, "");
 }
 
 /** The login linked to a user on a provider, or null. */
@@ -29,13 +29,11 @@ export async function linkedLogin(
   const [row] = await db
     .select({ login: accountLinks.login })
     .from(accountLinks)
-    .where(
-      and(
-        eq(accountLinks.userId, userId),
-        eq(accountLinks.provider, provider),
-        eq(accountLinks.baseUrl, baseUrl),
-      ),
-    );
+    .where(and(
+      eq(accountLinks.userId, userId),
+      eq(accountLinks.provider, provider),
+      eq(accountLinks.baseUrl, baseUrl),
+    ));
   return row?.login ?? null;
 }
 
@@ -55,13 +53,11 @@ export async function linkedMembers(
       memberships,
       and(eq(memberships.userId, accountLinks.userId), eq(memberships.projectId, projectId)),
     )
-    .where(
-      and(
-        eq(accountLinks.provider, provider),
-        eq(accountLinks.baseUrl, baseUrl),
-        inArray(accountLinks.login, [...logins]),
-      ),
-    );
+    .where(and(
+      eq(accountLinks.provider, provider),
+      eq(accountLinks.baseUrl, baseUrl),
+      inArray(accountLinks.login, [...logins]),
+    ));
   return new Map(rows.map((row) => [row.login, row.userId]));
 }
 
@@ -80,20 +76,18 @@ export type NewAccountLink = {
  */
 export async function saveAccountLink(
   db: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   link: NewAccountLink,
 ): Promise<void> {
   const login = link.login.toLowerCase();
   const [taken] = await db
     .select({ userId: accountLinks.userId })
     .from(accountLinks)
-    .where(
-      and(
-        eq(accountLinks.provider, link.provider),
-        eq(accountLinks.baseUrl, link.baseUrl),
-        eq(accountLinks.login, login),
-      ),
-    );
+    .where(and(
+      eq(accountLinks.provider, link.provider),
+      eq(accountLinks.baseUrl, link.baseUrl),
+      eq(accountLinks.login, login),
+    ));
   if (taken && taken.userId !== link.userId) {
     throw new ConflictError(
       `@${login} is already linked to another Tail user. An instance admin can remove that link in Admin → Users.`,
@@ -101,13 +95,11 @@ export async function saveAccountLink(
   }
   await db
     .delete(accountLinks)
-    .where(
-      and(
-        eq(accountLinks.userId, link.userId),
-        eq(accountLinks.provider, link.provider),
-        eq(accountLinks.baseUrl, link.baseUrl),
-      ),
-    );
+    .where(and(
+      eq(accountLinks.userId, link.userId),
+      eq(accountLinks.provider, link.provider),
+      eq(accountLinks.baseUrl, link.baseUrl),
+    ));
   await db.insert(accountLinks).values({ ...link, login });
   await pushAffected(db, jobs, link.userId, link.provider, link.baseUrl, login);
 }
@@ -115,14 +107,14 @@ export async function saveAccountLink(
 /** Synced issues on the provider assigned to the user in Tail, or to the login there. */
 async function pushAffected(
   db: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   userId: UserId,
   provider: ProviderKind,
   baseUrl: string,
   login: string,
 ): Promise<void> {
   const onProvider = and(
-    eq(externalLinks.kind, 'issue'),
+    eq(externalLinks.kind, "issue"),
     eq(integrations.provider, provider),
     eq(integrations.baseUrl, baseUrl),
   );
@@ -139,7 +131,7 @@ async function pushAffected(
     .where(and(onProvider, sql`${login} = any(${externalLinks.unmatchedAssignees})`));
   const ids = new Set([...assigned, ...named].map((row) => row.issueId));
   for (const issueId of ids) {
-    if (issueId) await jobs.enqueue('sync.push-issue', { issueId }, { tx: db });
+    if (issueId) await jobs.enqueue("sync.push-issue", { issueId }, { tx: db });
   }
 }
 
@@ -162,15 +154,13 @@ export async function removeAccountLink(
     .from(externalLinks)
     .innerJoin(issues, eq(issues.id, externalLinks.issueId))
     .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
-    .where(
-      and(
-        eq(externalLinks.kind, 'issue'),
-        eq(integrations.provider, link.provider),
-        eq(integrations.baseUrl, link.baseUrl),
-        eq(issues.assigneeId, link.userId),
-        sql`not ${link.login} = any(${externalLinks.unmatchedAssignees})`,
-      ),
-    );
+    .where(and(
+      eq(externalLinks.kind, "issue"),
+      eq(integrations.provider, link.provider),
+      eq(integrations.baseUrl, link.baseUrl),
+      eq(issues.assigneeId, link.userId),
+      sql`not ${link.login} = any(${externalLinks.unmatchedAssignees})`,
+    ));
   await db
     .update(externalLinks)
     .set({

@@ -1,27 +1,27 @@
-import type { ImportRule, IntegrationId, ProjectId, SyncActor } from '@tail/domain';
-import { eq, sql } from 'drizzle-orm';
-import type { Config } from '../config.ts';
-import type { SecretBox } from '../crypto.ts';
-import type { Database } from '../db/client.ts';
-import { integrations } from '../db/schema/index.ts';
-import { type Jobs, RetryLater } from '../jobs/index.ts';
-import type { GitHubAppClient } from '../providers/github-app.ts';
-import type { RateBudget } from '../providers/metered-fetch.ts';
-import type { ProviderRegistry } from '../providers/registry.ts';
-import type { IssueProvider, ProviderConnection } from '../providers/types.ts';
-import { ProviderError } from '../providers/types.ts';
-import type { Services } from '../services/index.ts';
-import { connectionFor } from '../services/integrations.ts';
+import type { ImportRule, IntegrationId, ProjectId, SyncActor } from "@tail/domain";
+import { eq, sql } from "drizzle-orm";
+import type { Config } from "../config.ts";
+import type { SecretBox } from "../crypto.ts";
+import type { Database } from "../db/client.ts";
+import { integrations } from "../db/schema/index.ts";
+import { type Jobs, RetryLater } from "../jobs/index.ts";
+import type { GitHubAppClient } from "../providers/github-app.ts";
+import type { RateBudget } from "../providers/metered-fetch.ts";
+import type { ProviderRegistry } from "../providers/registry.ts";
+import type { IssueProvider, ProviderConnection } from "../providers/types.ts";
+import { ProviderError } from "../providers/types.ts";
+import type { Services } from "../services/index.ts";
+import { connectionFor } from "../services/integrations.ts";
 
 export type SyncDeps = {
   db: Database;
-  jobs: Pick<Jobs, 'enqueue' | 'unschedule' | 'schedule'>;
+  jobs: Pick<Jobs, "enqueue" | "unschedule" | "schedule">;
   services: Services;
   secrets: SecretBox;
   providers: ProviderRegistry;
   /** The instance's GitHub App, whose secret signs deliveries to its webhook. */
-  githubApp?: Pick<GitHubAppClient, 'credentials'>;
-  config: Pick<Config, 'mail'>;
+  githubApp?: Pick<GitHubAppClient, "credentials">;
+  config: Pick<Config, "mail">;
   /** Tail's public origin, to find the provider's webhook that points at it. */
   origin?: string;
   /** The rate-limit budget last seen for a connection, from the provider's response headers. */
@@ -59,7 +59,7 @@ export function syncEnv(deps: SyncDeps, integration: IntegrationRow): SyncEnv {
     ...deps,
     integration,
     projectId: integration.projectId,
-    actor: { kind: 'sync', integrationId: integration.id, projectId: integration.projectId },
+    actor: { kind: "sync", integrationId: integration.id, projectId: integration.projectId },
     provider: deps.providers.get(integration.provider),
     connection: {
       ...connectionFor(deps.secrets, integration),
@@ -112,9 +112,9 @@ export async function recordingErrors(env: SyncEnv, work: () => Promise<void>): 
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const kind = error instanceof ProviderError ? error.kind : null;
-    const stops = kind === 'auth' || kind === 'repository_not_found';
+    const stops = kind === "auth" || kind === "repository_not_found";
     const at =
-      kind === 'rate_limited'
+      kind === "rate_limited"
         ? ((error as ProviderError).retryAfter ??
           new Date(env.now().getTime() + RATE_LIMIT_FALLBACK_MS))
         : null;
@@ -122,7 +122,7 @@ export async function recordingErrors(env: SyncEnv, work: () => Promise<void>): 
       .update(integrations)
       .set({
         lastError: at ? `${message} Sync continues at ${at.toISOString()}.` : message,
-        ...(stops && { status: 'error' as const }),
+        ...(stops && { status: "error" as const }),
       })
       .where(eq(integrations.id, env.integration.id));
     if (at) throw new RetryLater(at, message);

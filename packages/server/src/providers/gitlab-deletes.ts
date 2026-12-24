@@ -1,18 +1,18 @@
-import { type ProjectApi, unlessGone } from './gitlab-labels.ts';
-import { Issue, iidPath, notePath, parse } from './gitlab-records.ts';
-import { type IssueGone, type IssueProvider, ProviderError } from './types.ts';
+import { type ProjectApi, unlessGone } from "./gitlab-labels.ts";
+import { Issue, iidPath, notePath, parse } from "./gitlab-records.ts";
+import { type IssueGone, type IssueProvider, ProviderError } from "./types.ts";
 
 const DELETE_REFUSED =
-  'GitLab refused to delete the issue (HTTP 403). Deleting an issue takes the Planner or Owner role.';
+  "GitLab refused to delete the issue (HTTP 403). Deleting an issue takes the Planner or Owner role.";
 const COMMENT_DELETE_REFUSED =
   "GitLab refused to delete the comment (HTTP 403). Changing another person's comment takes the Maintainer role or higher.";
 
-async function refusable(work: () => Promise<void>): Promise<'deleted' | 'refused'> {
+async function refusable(work: () => Promise<void>): Promise<"deleted" | "refused"> {
   try {
     await work();
-    return 'deleted';
+    return "deleted";
   } catch (error) {
-    if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
+    if (error instanceof ProviderError && error.kind === "forbidden") return "refused";
     throw error;
   }
 }
@@ -27,11 +27,11 @@ export function gitlabDeleteMethods(api: ProjectApi) {
       try {
         const { data } = await api(connection, signal).get(iidPath(externalId));
         const issue = parse(Issue, data);
-        if (issue.moved_to_id != null) return { kind: 'transferred', repo: null, externalId: null };
-        return issue.confidential ? { kind: 'hidden' } : null;
+        if (issue.moved_to_id != null) return { kind: "transferred", repo: null, externalId: null };
+        return issue.confidential ? { kind: "hidden" } : null;
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found')
-          return { kind: 'deleted' };
+        if (error instanceof ProviderError && error.kind === "not_found")
+          return { kind: "deleted" };
         throw error;
       }
     },

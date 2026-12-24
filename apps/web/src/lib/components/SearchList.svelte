@@ -1,14 +1,14 @@
 <script lang="ts">
-import Check from '@lucide/svelte/icons/check';
-import Search from '@lucide/svelte/icons/search';
+import Check from "@lucide/svelte/icons/check";
+import Search from "@lucide/svelte/icons/search";
 import {
   filterOptions,
   matchRuns,
   type PickOption,
   SEARCH_THRESHOLD,
   stepIndex,
-} from '#lib/option-search.ts';
-import HighlightedText from './HighlightedText.svelte';
+} from "#lib/option-search.ts";
+import HighlightedText from "./HighlightedText.svelte";
 
 let {
   options,
@@ -17,7 +17,7 @@ let {
   label,
   onpick,
   searchable = options.length > SEARCH_THRESHOLD,
-  empty = 'Nothing to pick yet.',
+  empty = "Nothing to pick yet.",
 }: {
   options: readonly PickOption[];
   selected: readonly string[];
@@ -30,7 +30,7 @@ let {
 
 const id = $props.id();
 const listId = `${id}-list`;
-let query = $state('');
+let query = $state("");
 let activeValue = $state<string | null>(null);
 
 const shown = $derived(filterOptions(options, query));
@@ -41,7 +41,7 @@ const active = $derived(
     null,
 );
 const activeIndex = $derived(active ? shown.indexOf(active) : -1);
-const status = $derived(`${shown.length} ${shown.length === 1 ? 'option' : 'options'}.`);
+const status = $derived(`${shown.length} ${shown.length === 1 ? "option" : "options"}.`);
 
 function focusInput(node: HTMLInputElement) {
   node.focus({ preventScroll: true });
@@ -51,23 +51,29 @@ function goto(index: number) {
   const next = shown[index];
   if (!next) return;
   activeValue = next.value;
-  document.getElementById(`${id}-${index}`)?.scrollIntoView({ block: 'nearest' });
+  document.getElementById(`${id}-${index}`)?.scrollIntoView({ block: "nearest" });
 }
 
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'ArrowDown') goto(stepIndex(activeIndex, 1, shown.length));
-  else if (event.key === 'ArrowUp') goto(stepIndex(activeIndex, -1, shown.length));
-  else if (event.key === 'Home' && !query) goto(0);
-  else if (event.key === 'End' && !query) goto(shown.length - 1);
-  else if (event.key === 'Enter' && active) onpick(active.value);
+  if (event.key === "ArrowDown") goto(stepIndex(activeIndex, 1, shown.length));
+  else if (event.key === "ArrowUp") goto(stepIndex(activeIndex, -1, shown.length));
+  else if (event.key === "Home" && !query) goto(0);
+  else if (event.key === "End" && !query) goto(shown.length - 1);
+  else if (event.key === "Enter" && active) onpick(active.value);
   else return;
   event.preventDefault();
 }
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col" data-search-list>
-  <div class={searchable ? 'flex shrink-0 items-center gap-2 border-b border-border px-3' : 'sr-only'}>
-    {#if searchable}<Search size={14} class="shrink-0 text-foreground-muted" aria-hidden="true" />{/if}
+  <div
+    class={searchable ? "flex shrink-0 items-center gap-2 border-b border-border px-3" : "sr-only"}
+  >
+    {#if searchable}<Search
+        size={14}
+        class="shrink-0 text-foreground-muted"
+        aria-hidden="true"
+      />{/if}
     <input
       use:focusInput
       bind:value={query}
@@ -110,23 +116,35 @@ function keydown(event: KeyboardEvent) {
       >
         {#if multiple}
           <span
-            class="flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-sm)] {on ? 'bg-primary text-[var(--color-on-primary)]' : 'shadow-[inset_0_0_0_var(--border-size)_var(--color-border-strong)]'}"
+            class="flex size-4 shrink-0 items-center justify-center rounded-[var(--radius-sm)] {on
+              ? 'bg-primary text-[var(--color-on-primary)]'
+              : 'shadow-[inset_0_0_0_var(--border-size)_var(--color-border-strong)]'}"
             aria-hidden="true"
           >
             {#if on}<Check size={12} strokeWidth={3} />{/if}
           </span>
         {/if}
         {#if option.color}
-          <span class="size-2 shrink-0 rounded-full" style:background-color={option.color} aria-hidden="true"></span>
+          <span
+            class="size-2 shrink-0 rounded-full"
+            style:background-color={option.color}
+            aria-hidden="true"
+          ></span>
         {/if}
         <span class="min-w-0 flex-1 truncate" title={option.label}>
           <HighlightedText runs={matchRuns(option.label, query)} />
         </span>
-        {#if !multiple && on}<Check size={16} class="shrink-0 text-foreground-muted" aria-hidden="true" />{/if}
+        {#if !multiple && on}<Check
+            size={16}
+            class="shrink-0 text-foreground-muted"
+            aria-hidden="true"
+          />{/if}
       </div>
     {:else}
-      <p class="px-2 py-2.5 text-sm text-foreground-muted">{options.length === 0 ? empty : 'Nothing matches.'}</p>
+      <p class="px-2 py-2.5 text-sm text-foreground-muted">
+        {options.length === 0 ? empty : "Nothing matches."}
+      </p>
     {/each}
   </div>
-  <span class="sr-only" role="status" aria-live="polite">{searchable ? status : ''}</span>
+  <span class="sr-only" role="status" aria-live="polite">{searchable ? status : ""}</span>
 </div>

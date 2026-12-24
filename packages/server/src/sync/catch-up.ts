@@ -1,8 +1,8 @@
-import type { IssueId } from '@tail/domain';
-import { and, asc, eq, gt, not, notExists } from 'drizzle-orm';
-import { comments, externalLinks, issueSyncTargets, issues } from '../db/schema/index.ts';
-import { unlinkedSinceChosen } from '../services/sync-links.ts';
-import type { SyncEnv } from './context.ts';
+import type { IssueId } from "@tail/domain";
+import { and, asc, eq, gt, not, notExists } from "drizzle-orm";
+import { comments, externalLinks, issueSyncTargets, issues } from "../db/schema/index.ts";
+import { unlinkedSinceChosen } from "../services/sync-links.ts";
+import type { SyncEnv } from "./context.ts";
 
 /**
  * Tail issues the provider is behind on, found from state rather than from jobs, so a push that
@@ -15,7 +15,7 @@ export async function outboundBacklog(env: SyncEnv, limit: number): Promise<Issu
   const integrationId = env.integration.id;
   const issueLink = and(
     eq(externalLinks.integrationId, integrationId),
-    eq(externalLinks.kind, 'issue'),
+    eq(externalLinks.kind, "issue"),
   );
 
   const edited = await db
@@ -28,13 +28,11 @@ export async function outboundBacklog(env: SyncEnv, limit: number): Promise<Issu
   const commentLinks = db
     .select({ id: externalLinks.id })
     .from(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.integrationId, integrationId),
-        eq(externalLinks.kind, 'comment'),
-        eq(externalLinks.commentId, comments.id),
-      ),
-    );
+    .where(and(
+      eq(externalLinks.integrationId, integrationId),
+      eq(externalLinks.kind, "comment"),
+      eq(externalLinks.commentId, comments.id),
+    ));
   const uncommented = await db
     .selectDistinct({ id: comments.issueId })
     .from(comments)
@@ -49,7 +47,7 @@ export async function outboundBacklog(env: SyncEnv, limit: number): Promise<Issu
       externalLinks,
       and(
         eq(externalLinks.integrationId, integrationId),
-        eq(externalLinks.kind, 'comment'),
+        eq(externalLinks.kind, "comment"),
         eq(externalLinks.commentId, comments.id),
       ),
     )
@@ -68,13 +66,11 @@ export async function outboundBacklog(env: SyncEnv, limit: number): Promise<Issu
   const unpushed = await db
     .select({ id: issueSyncTargets.issueId })
     .from(issueSyncTargets)
-    .where(
-      and(
-        eq(issueSyncTargets.integrationId, integrationId),
-        notExists(linked),
-        not(unlinkedSinceChosen()),
-      ),
-    )
+    .where(and(
+      eq(issueSyncTargets.integrationId, integrationId),
+      notExists(linked),
+      not(unlinkedSinceChosen()),
+    ))
     .orderBy(asc(issueSyncTargets.createdAt))
     .limit(limit);
   for (const row of unpushed) found.add(row.id);

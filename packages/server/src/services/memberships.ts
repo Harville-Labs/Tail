@@ -1,10 +1,10 @@
-import { type Actor, type ProjectId, ProjectRole, type UserId } from '@tail/domain';
-import { and, asc, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Transaction } from '../db/client.ts';
-import { memberships, user } from '../db/schema/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from './errors.ts';
+import { type Actor, type ProjectId, ProjectRole, type UserId } from "@tail/domain";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../db/client.ts";
+import { memberships, user } from "../db/schema/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { ConflictError, isUniqueViolation, NotFoundError, parseInput } from "./errors.ts";
 
 export const AddMemberInput = z.object({
   email: z.email().trim().toLowerCase(),
@@ -26,10 +26,10 @@ async function assertOwnerRemains(
   const owners = await tx
     .select({ userId: memberships.userId })
     .from(memberships)
-    .where(and(eq(memberships.projectId, projectId), eq(memberships.role, 'owner')))
-    .for('update');
+    .where(and(eq(memberships.projectId, projectId), eq(memberships.role, "owner")))
+    .for("update");
   if (owners.every((owner) => owner.userId === leaving)) {
-    throw new ConflictError('A project needs at least one owner. Make someone else owner first.');
+    throw new ConflictError("A project needs at least one owner. Make someone else owner first.");
   }
 }
 
@@ -41,14 +41,14 @@ export function membershipService(ctx: ServiceContext) {
       .select()
       .from(memberships)
       .where(and(eq(memberships.projectId, projectId), eq(memberships.userId, userId)))
-      .for('update');
-    if (!row) throw new NotFoundError('That user is not a member of this project.');
+      .for("update");
+    if (!row) throw new NotFoundError("That user is not a member of this project.");
     return row;
   }
 
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<MemberView[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return db
         .select({
           userId: memberships.userId,
@@ -67,7 +67,7 @@ export function membershipService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof AddMemberInput>,
     ): Promise<MemberView> {
-      await authorize(db, actor, projectId, 'member.manage');
+      await authorize(db, actor, projectId, "member.manage");
       const data = parseInput(AddMemberInput, input);
       const [found] = await db.select().from(user).where(eq(user.email, data.email));
       if (!found) {
@@ -94,11 +94,11 @@ export function membershipService(ctx: ServiceContext) {
       userId: UserId,
       role: ProjectRole,
     ): Promise<void> {
-      await authorize(db, actor, projectId, 'member.manage');
+      await authorize(db, actor, projectId, "member.manage");
       const next = parseInput(ProjectRole, role);
       await db.transaction(async (tx) => {
         const current = await find(tx, projectId, userId);
-        if (current.role === 'owner' && next !== 'owner') {
+        if (current.role === "owner" && next !== "owner") {
           await assertOwnerRemains(tx, projectId, userId);
         }
         await tx.update(memberships).set({ role: next }).where(eq(memberships.id, current.id));
@@ -106,10 +106,10 @@ export function membershipService(ctx: ServiceContext) {
     },
 
     async remove(actor: Actor, projectId: ProjectId, userId: UserId): Promise<void> {
-      await authorize(db, actor, projectId, 'member.manage');
+      await authorize(db, actor, projectId, "member.manage");
       await db.transaction(async (tx) => {
         const current = await find(tx, projectId, userId);
-        if (current.role === 'owner') await assertOwnerRemains(tx, projectId, userId);
+        if (current.role === "owner") await assertOwnerRemains(tx, projectId, userId);
         await tx.delete(memberships).where(eq(memberships.id, current.id));
       });
     },

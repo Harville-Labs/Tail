@@ -6,9 +6,9 @@ import {
   linkTargetKey,
   relevantLinkTargets,
   type UserId,
-} from '@tail/domain';
-import { and, eq, gt, sql } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
+} from "@tail/domain";
+import { and, eq, gt, sql } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
 import {
   accountLinks,
   accountPrompts,
@@ -16,11 +16,11 @@ import {
   githubApps,
   integrations,
   memberships,
-} from '../db/schema/index.ts';
-import type { ProviderKind } from '../providers/types.ts';
-import { webUrlOf } from './account-link-queries.ts';
-import { authorize, issueProjectId, requireUser, type ServiceContext } from './context.ts';
-import { redirectUriReady } from './github-app-checklist.ts';
+} from "../db/schema/index.ts";
+import type { ProviderKind } from "../providers/types.ts";
+import { webUrlOf } from "./account-link-queries.ts";
+import { authorize, issueProjectId, requireUser, type ServiceContext } from "./context.ts";
+import { redirectUriReady } from "./github-app-checklist.ts";
 
 /** One provider on the link-your-accounts step, with the login linked there, if any. */
 export type LinkStep = LinkTarget & { webUrl: string; login: string | null };
@@ -102,7 +102,7 @@ export function accountPromptService(ctx: ServiceContext) {
 
   return {
     async status(actor: Actor): Promise<AccountPromptView> {
-      const user = requireUser(actor, 'link accounts');
+      const user = requireUser(actor, "link accounts");
       return view(user.userId);
     },
 
@@ -111,7 +111,7 @@ export function accountPromptService(ctx: ServiceContext) {
      * later, as when the user joins a project synced with another GitLab, brings it back.
      */
     async dismiss(actor: Actor): Promise<void> {
-      const user = requireUser(actor, 'skip linking accounts');
+      const user = requireUser(actor, "skip linking accounts");
       const relevant = (await relevantFor(db, user.userId)).map(linkTargetKey);
       const earlier = (await prompt(user.userId))?.dismissedTargets ?? [];
       const dismissedTargets = [...new Set([...earlier, ...relevant])].sort();
@@ -129,20 +129,18 @@ export function accountPromptService(ctx: ServiceContext) {
      * can't map to anyone and the viewer has no linked account, unless they hid the hint.
      */
     async issueHint(actor: Actor, issueId: IssueId): Promise<ProviderKind[]> {
-      const user = requireUser(actor, 'see account hints');
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      const user = requireUser(actor, "see account hints");
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       if ((await prompt(user.userId))?.issueHintDismissedAt) return [];
       const unmapped = await db
         .selectDistinct({ provider: integrations.provider, baseUrl: integrations.baseUrl })
         .from(externalLinks)
         .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
-        .where(
-          and(
-            eq(externalLinks.issueId, issueId),
-            eq(externalLinks.kind, 'issue'),
-            gt(sql`cardinality(${externalLinks.unmatchedAssignees})`, 0),
-          ),
-        );
+        .where(and(
+          eq(externalLinks.issueId, issueId),
+          eq(externalLinks.kind, "issue"),
+          gt(sql`cardinality(${externalLinks.unmatchedAssignees})`, 0),
+        ));
       if (unmapped.length === 0) return [];
       const links = (await linksOf(user.userId)).map(linkTargetKey);
       const kinds = unmapped
@@ -153,7 +151,7 @@ export function accountPromptService(ctx: ServiceContext) {
 
     /** Hides the issue hint for good; linking stays one click away in Settings. */
     async dismissIssueHint(actor: Actor): Promise<void> {
-      const user = requireUser(actor, 'hide account hints');
+      const user = requireUser(actor, "hide account hints");
       await db
         .insert(accountPrompts)
         .values({ userId: user.userId, issueHintDismissedAt: now() })

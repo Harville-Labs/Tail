@@ -1,5 +1,5 @@
-import type { MilestoneFields } from '@tail/domain';
-import { type ExternalMilestone, type IssueProvider, ProviderError } from '../providers/types.ts';
+import type { MilestoneFields } from "@tail/domain";
+import { type ExternalMilestone, type IssueProvider, ProviderError } from "../providers/types.ts";
 
 /** What the fake provider's parts share: its clock, its fault check, and its write log. */
 export type FakeParts = {
@@ -45,19 +45,19 @@ export function fakeMilestones(parts: FakeParts & { clear: (title: string) => vo
     async createMilestone({ fields }) {
       check();
       const milestone = save(String(next++), fields);
-      record('createMilestone', milestone.externalId);
+      record("createMilestone", milestone.externalId);
       return milestone;
     },
     async updateMilestone({ externalId, patch }) {
       check();
       const current = milestones.get(externalId);
-      if (!current) throw new ProviderError('not_found', `No fake milestone ${externalId}.`);
-      record('updateMilestone', externalId);
+      if (!current) throw new ProviderError("not_found", `No fake milestone ${externalId}.`);
+      record("updateMilestone", externalId);
       return save(externalId, { ...current.fields, ...patch });
     },
     async deleteMilestone({ externalId }) {
       check();
-      if (remove(externalId)) record('deleteMilestone', externalId);
+      if (remove(externalId)) record("deleteMilestone", externalId);
     },
   } satisfies Partial<IssueProvider>;
 
@@ -76,7 +76,7 @@ export function fakeMilestones(parts: FakeParts & { clear: (title: string) => vo
     },
     /** A milestone someone made on the provider. */
     milestone(fields: Partial<MilestoneFields> & { title: string }, updatedAt?: Date) {
-      const full = { description: '', dueDate: null, state: 'open' as const, ...fields };
+      const full = { description: "", dueDate: null, state: "open" as const, ...fields };
       return save(String(next++), full, updatedAt);
     },
     /** An edit someone made to a milestone on the provider. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Alert, Button, RadioGroup } from '@sivir-ui/svelte';
+import { Alert, Button, RadioGroup } from "@sivir-ui/svelte";
 import {
   ALERT_LEVEL_CHOICES,
   DELIVERY_CHOICES,
@@ -7,16 +7,16 @@ import {
   initialTimeZone,
   PROJECT_LEVEL_DEFAULT,
   PROJECT_LEVEL_OPTIONS,
-} from '#lib/alerts.ts';
-import AutoSubmitSelect from '#lib/components/AutoSubmitSelect.svelte';
-import AutoSubmitSwitch from '#lib/components/AutoSubmitSwitch.svelte';
-import FormError from '#lib/components/FormError.svelte';
-import FormSelect from '#lib/components/FormSelect.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import SettingsSection from '#lib/components/SettingsSection.svelte';
-import TimeZoneSelect from '#lib/components/TimeZoneSelect.svelte';
-import { enhance } from '$app/forms';
-import type { ActionData, PageData } from './$types';
+} from "#lib/alerts.ts";
+import AutoSubmitSelect from "#lib/components/AutoSubmitSelect.svelte";
+import AutoSubmitSwitch from "#lib/components/AutoSubmitSwitch.svelte";
+import FormError from "#lib/components/FormError.svelte";
+import FormSelect from "#lib/components/FormSelect.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import SettingsSection from "#lib/components/SettingsSection.svelte";
+import TimeZoneSelect from "#lib/components/TimeZoneSelect.svelte";
+import { enhance } from "$app/forms";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 const settings = $derived(data.settings);
@@ -39,7 +39,8 @@ $effect(() => {
   <div class="mb-6 max-w-2xl">
     <Alert.Root variant="info">
       <Alert.Description>
-        This Tail instance has no SMTP server, so it sends no email. You can still save your settings; they apply once an administrator sets up email.
+        This Tail instance has no SMTP server, so it sends no email. You can still save your
+        settings; they apply once an administrator sets up email.
       </Alert.Description>
     </Alert.Root>
   </div>
@@ -58,12 +59,16 @@ $effect(() => {
       };
     }}
   >
-    <FormError message={form && 'message' in form ? form.message : undefined} />
+    <FormError message={form && "message" in form ? form.message : undefined} />
     <fieldset class="flex flex-col gap-2">
       <legend class="mb-1 font-medium">Email me about</legend>
       <RadioGroup.Root name="level" bind:value={level}>
         {#each ALERT_LEVEL_CHOICES as choice (choice.value)}
-          <RadioGroup.Item value={choice.value} label={choice.label} description={choice.description} />
+          <RadioGroup.Item
+            value={choice.value}
+            label={choice.label}
+            description={choice.description}
+          />
         {/each}
       </RadioGroup.Root>
     </fieldset>
@@ -71,12 +76,21 @@ $effect(() => {
       <legend class="mb-1 font-medium">Send</legend>
       <RadioGroup.Root name="delivery" bind:value={delivery}>
         {#each DELIVERY_CHOICES as choice (choice.value)}
-          <RadioGroup.Item value={choice.value} label={choice.label} description={choice.description} />
+          <RadioGroup.Item
+            value={choice.value}
+            label={choice.label}
+            description={choice.description}
+          />
         {/each}
       </RadioGroup.Root>
     </fieldset>
     <div class="grid gap-4 sm:grid-cols-[10rem_1fr]">
-      <FormSelect label="Digest time" name="digestHour" options={DIGEST_HOUR_OPTIONS} bind:value={digestHour} />
+      <FormSelect
+        label="Digest time"
+        name="digestHour"
+        options={DIGEST_HOUR_OPTIONS}
+        bind:value={digestHour}
+      />
       <TimeZoneSelect
         label="Time zone"
         name="timeZone"
@@ -86,7 +100,9 @@ $effect(() => {
     </div>
     <div class="flex items-center gap-3">
       <Button type="submit" loading={saving}>Save</Button>
-      <span aria-live="polite" class="text-foreground-muted">{form && 'saved' in form ? 'Saved.' : ''}</span>
+      <span aria-live="polite" class="text-foreground-muted">
+        {form && "saved" in form ? "Saved." : ""}
+      </span>
     </div>
   </form>
 </SettingsSection>
@@ -98,17 +114,33 @@ $effect(() => {
   {#if settings.projects.length === 0}
     <p class="text-foreground-muted">You aren't in any projects yet.</p>
   {:else}
-    <ul class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+    <ul
+      class="divide-y divide-border overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+    >
       {#each settings.projects as project (project.projectId)}
         <li class="flex flex-wrap items-center gap-3 px-4 py-2.5" data-project={project.key}>
           <div class="flex min-w-0 flex-1 basis-48 items-baseline gap-2">
             <span class="font-mono text-xs text-foreground-muted">{project.key}</span>
-            <a class="truncate font-medium underline-offset-2 hover:underline" href="/projects/{project.key}">{project.name}</a>
+            <a
+              class="truncate font-medium underline-offset-2 hover:underline"
+              href="/projects/{project.key}"
+            >
+              {project.name}
+            </a>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-foreground-muted">Watch</span>
-            <AutoSubmitSwitch action="?/projectWatch" name="watching" label="Watch {project.name}" checked={project.watching}>
-              {#snippet fields()}<input type="hidden" name="projectId" value={project.projectId} />{/snippet}
+            <AutoSubmitSwitch
+              action="?/projectWatch"
+              name="watching"
+              label="Watch {project.name}"
+              checked={project.watching}
+            >
+              {#snippet fields()}<input
+                  type="hidden"
+                  name="projectId"
+                  value={project.projectId}
+                />{/snippet}
             </AutoSubmitSwitch>
           </div>
           <AutoSubmitSelect
@@ -118,7 +150,11 @@ $effect(() => {
             value={project.level ?? PROJECT_LEVEL_DEFAULT}
             options={PROJECT_LEVEL_OPTIONS}
           >
-            {#snippet fields()}<input type="hidden" name="projectId" value={project.projectId} />{/snippet}
+            {#snippet fields()}<input
+                type="hidden"
+                name="projectId"
+                value={project.projectId}
+              />{/snippet}
           </AutoSubmitSelect>
         </li>
       {/each}

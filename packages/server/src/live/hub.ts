@@ -1,14 +1,12 @@
-import type { ProjectId, UserActor, UserId } from '@tail/domain';
-import type { InboxChange, LiveChange } from '../services/live.ts';
+import type { ProjectId, UserActor, UserId } from "@tail/domain";
+import type { InboxChange, LiveChange } from "../services/live.ts";
 
 /**
  * `inbox`: the subscriber's own inbox changed. `resync`: changes may have been missed, so a page
  * should reload everything it shows.
  */
 export type LiveMessage =
-  | { kind: 'change'; change: LiveChange }
-  | { kind: 'inbox' }
-  | { kind: 'resync' };
+  { kind: "change"; change: LiveChange } | { kind: "inbox" } | { kind: "resync" };
 
 export type LiveFeedHandlers = {
   change(change: LiveChange): void;
@@ -83,18 +81,18 @@ export function createLiveHub(options: LiveHubOptions): LiveHub {
     change(change) {
       for (const entry of entries) {
         void allowed(entry.actor, change.projectId).then((ok) => {
-          if (ok && entries.has(entry)) deliver(entry, { kind: 'change', change });
+          if (ok && entries.has(entry)) deliver(entry, { kind: "change", change });
         });
       }
     },
     inbox(change) {
       for (const entry of entries) {
-        if (entry.actor.userId === change.userId) deliver(entry, { kind: 'inbox' });
+        if (entry.actor.userId === change.userId) deliver(entry, { kind: "inbox" });
       }
     },
     resync() {
       access.clear();
-      for (const entry of entries) deliver(entry, { kind: 'resync' });
+      for (const entry of entries) deliver(entry, { kind: "resync" });
     },
   });
 

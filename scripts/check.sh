@@ -1,5 +1,4 @@
 #!/bin/sh
-# Everything CI runs. Must pass before every commit.
 set -eu
 cd "$(dirname "$0")/.."
 

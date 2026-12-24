@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { and, eq, lt, sql } from 'drizzle-orm';
-import type { Database } from '../db/client.ts';
-import { leases } from '../db/schema/index.ts';
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { and, eq, lt, sql } from "drizzle-orm";
+import type { Database } from "../db/client.ts";
+import { leases } from "../db/schema/index.ts";
 
 const POLL_MS = 100;
 

@@ -1,10 +1,10 @@
-import { z } from 'zod';
-import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from './sync.ts';
+import { z } from "zod";
+import { type FieldEquality, mergeRecord, type RecordMerge, sameValue } from "./sync.ts";
 
 export const LabelName = z.string().trim().min(1).max(50);
 export const LabelColor = z
   .string()
-  .regex(/^#[0-9a-f]{6}$/i, 'must be a hex color like #6e56cf')
+  .regex(/^#[0-9a-f]{6}$/i, "must be a hex color like #6e56cf")
   .transform((c) => c.toLowerCase());
 /** GitHub refuses a label description over 100 characters. */
 export const LabelDescription = z.string().trim().max(100);

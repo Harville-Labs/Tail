@@ -1,7 +1,7 @@
-import type { Actor, ActorRef, IssueEventId, IssueEventKind, IssueId } from '@tail/domain';
-import { asc, eq } from 'drizzle-orm';
-import { issueEvents } from '../db/schema/index.ts';
-import { authorize, issueProjectId, type ServiceContext } from './context.ts';
+import type { Actor, ActorRef, IssueEventId, IssueEventKind, IssueId } from "@tail/domain";
+import { asc, eq } from "drizzle-orm";
+import { issueEvents } from "../db/schema/index.ts";
+import { authorize, issueProjectId, type ServiceContext } from "./context.ts";
 
 export type IssueEventView = {
   id: IssueEventId;
@@ -16,7 +16,7 @@ export function eventService(ctx: ServiceContext) {
   const { db } = ctx;
   return {
     async list(actor: Actor, issueId: IssueId): Promise<IssueEventView[]> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       return db
         .select()
         .from(issueEvents)

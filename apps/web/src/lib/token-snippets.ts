@@ -1,10 +1,10 @@
 /** Where this instance serves MCP and the REST API, for the API tokens page. */
 export function tokenEndpoints(origin: string): { mcp: string; rest: string } {
-  const base = origin.replace(/\/+$/, '');
+  const base = origin.replace(/\/+$/, "");
   return { mcp: `${base}/mcp`, rest: `${base}/api/v1` };
 }
 
-export const AUTH_HEADER_EXAMPLE = 'Authorization: Bearer tail_pat_…';
+export const AUTH_HEADER_EXAMPLE = "Authorization: Bearer tail_pat_…";
 
 /** An `mcpServers` entry for clients that take a URL and headers, such as Cursor. */
 export function mcpClientConfig(origin: string, token: string): string {
@@ -22,10 +22,10 @@ export function curlExample(origin: string, token: string): string {
 }
 
 export const TOKEN_EXPIRY_CHOICES = [
-  { value: '30', label: '30 days', days: 30 },
-  { value: '90', label: '90 days', days: 90 },
-  { value: '365', label: '1 year', days: 365 },
-  { value: 'never', label: 'Never', days: null },
+  { value: "30", label: "30 days", days: 30 },
+  { value: "90", label: "90 days", days: 90 },
+  { value: "365", label: "1 year", days: 365 },
+  { value: "never", label: "Never", days: null },
 ] as const;
 
 /**

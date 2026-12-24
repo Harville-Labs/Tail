@@ -1,8 +1,7 @@
-import { deserialize } from '$app/forms';
+import { deserialize } from "$app/forms";
 
 export type MoreResult<T, C = number> =
-  | { kind: 'page'; issues: T[]; cursor: C | null }
-  | { kind: 'failed'; message: string };
+  { kind: "page"; issues: T[]; cursor: C | null } | { kind: "failed"; message: string };
 
 /** Posts to the page's `more` action for the issues after `cursor` that match `search`. */
 export async function fetchMore<T, C extends string | number = number>(
@@ -10,27 +9,27 @@ export async function fetchMore<T, C extends string | number = number>(
   cursor: C,
 ): Promise<MoreResult<T, C>> {
   const body = new FormData();
-  body.set('search', search);
-  body.set('cursor', String(cursor));
+  body.set("search", search);
+  body.set("cursor", String(cursor));
   try {
-    const response = await fetch('?/more', {
-      method: 'POST',
+    const response = await fetch("?/more", {
+      method: "POST",
       body,
-      headers: { 'x-sveltekit-action': 'true' },
+      headers: { "x-sveltekit-action": "true" },
     });
     const result = deserialize(await response.text());
-    if (result.type === 'success' && result.data) {
+    if (result.type === "success" && result.data) {
       return {
-        kind: 'page',
+        kind: "page",
         issues: result.data.issues as T[],
         cursor: result.data.cursor as C | null,
       };
     }
     const message =
-      result.type === 'failure' ? String(result.data?.message) : 'Tail could not load more issues.';
-    return { kind: 'failed', message };
+      result.type === "failure" ? String(result.data?.message) : "Tail could not load more issues.";
+    return { kind: "failed", message };
   } catch {
-    return { kind: 'failed', message: 'Tail could not be reached. Check your connection.' };
+    return { kind: "failed", message: "Tail could not be reached. Check your connection." };
   }
 }
 
@@ -47,9 +46,9 @@ export async function fetchPages<T>(
   let next = cursor;
   while (next !== null && issues.length < count) {
     const page = await fetchMore<T>(search, next);
-    if (page.kind === 'failed') return page;
+    if (page.kind === "failed") return page;
     issues.push(...page.issues);
     next = page.cursor;
   }
-  return { kind: 'page', issues, cursor: next };
+  return { kind: "page", issues, cursor: next };
 }

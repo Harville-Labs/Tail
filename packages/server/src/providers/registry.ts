@@ -1,7 +1,7 @@
-import { createGitHubProvider } from './github.ts';
-import type { GitHubAppClient } from './github-app.ts';
-import { createGitLabProvider } from './gitlab.ts';
-import type { IssueProvider, ProviderKind } from './types.ts';
+import { createGitHubProvider } from "./github.ts";
+import type { GitHubAppClient } from "./github-app.ts";
+import { createGitLabProvider } from "./gitlab.ts";
+import type { IssueProvider, ProviderKind } from "./types.ts";
 
 export type ProviderRegistry = { get(kind: ProviderKind): IssueProvider };
 

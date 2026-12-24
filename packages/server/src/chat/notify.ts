@@ -3,22 +3,22 @@ import {
   issuePath,
   type NotificationChannelId,
   renderNotification,
-} from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import type { SecretBox } from '../crypto.ts';
-import type { Database } from '../db/client.ts';
+} from "@tail/domain";
+import { and, eq } from "drizzle-orm";
+import type { SecretBox } from "../crypto.ts";
+import type { Database } from "../db/client.ts";
 import {
   chatMessages,
   chatWorkspaces,
   issues,
   notificationChannels,
   projects,
-} from '../db/schema/index.ts';
-import type { JobPayload } from '../jobs/index.ts';
-import { withLease } from '../jobs/lease.ts';
-import { issueLinks } from '../services/external-links.ts';
-import { loadIssueViews } from '../services/issue-view.ts';
-import type { ChatNotifiers, ChatTarget } from './types.ts';
+} from "../db/schema/index.ts";
+import type { JobPayload } from "../jobs/index.ts";
+import { withLease } from "../jobs/lease.ts";
+import { issueLinks } from "../services/external-links.ts";
+import { loadIssueViews } from "../services/issue-view.ts";
+import type { ChatNotifiers, ChatTarget } from "./types.ts";
 
 export type NotifyDeps = {
   db: Database;
@@ -63,7 +63,7 @@ export function createNotify(deps: NotifyDeps) {
   }
 
   return {
-    async issue(payload: JobPayload<'notify.issue'>): Promise<void> {
+    async issue(payload: JobPayload<"notify.issue">): Promise<void> {
       const rendered = await render(payload.issueId);
       if (!rendered) return;
       const channels = await db
@@ -88,19 +88,17 @@ export function createNotify(deps: NotifyDeps) {
             const [existing] = await db
               .select()
               .from(chatMessages)
-              .where(
-                and(
-                  eq(chatMessages.notificationChannelId, channel.id),
-                  eq(chatMessages.issueId, payload.issueId),
-                ),
-              );
+              .where(and(
+                eq(chatMessages.notificationChannelId, channel.id),
+                eq(chatMessages.issueId, payload.issueId),
+              ));
             if (existing) {
               const edited = await notifier.update(
                 target,
                 existing.externalMessageId,
                 rendered.message,
               );
-              if (edited === 'updated') return;
+              if (edited === "updated") return;
             } else if (!payload.event || !channel.events.includes(payload.event)) {
               return;
             }

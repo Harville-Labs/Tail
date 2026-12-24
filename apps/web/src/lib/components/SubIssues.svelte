@@ -1,11 +1,11 @@
 <script lang="ts">
-import X from '@lucide/svelte/icons/x';
-import { Button, Input, Progress } from '@sivir-ui/svelte';
-import { formatPoints, type Progress as ProgressCounts } from '@tail/domain';
-import type { RelatedIssue } from '@tail/server';
-import { postAction } from '#lib/post-action.ts';
-import IssuePicker from './IssuePicker.svelte';
-import RelatedIssueLink from './RelatedIssueLink.svelte';
+import X from "@lucide/svelte/icons/x";
+import { Button, Input, Progress } from "@sivir-ui/svelte";
+import { formatPoints, type Progress as ProgressCounts } from "@tail/domain";
+import type { RelatedIssue } from "@tail/server";
+import { postAction } from "#lib/post-action.ts";
+import IssuePicker from "./IssuePicker.svelte";
+import RelatedIssueLink from "./RelatedIssueLink.svelte";
 
 let {
   subIssues,
@@ -28,22 +28,26 @@ const summary = $derived(
     : `${progress.closed} of ${progress.total} closed`,
 );
 
-let title = $state('');
+let title = $state("");
 let creating = $state(false);
 
 async function create() {
   const text = title.trim();
   if (!text) return;
   creating = true;
-  if (await postAction('?/createSubIssue', { title: text }, "Couldn't create the sub-issue")) {
-    title = '';
+  if (await postAction("?/createSubIssue", { title: text }, "Couldn't create the sub-issue")) {
+    title = "";
   }
   creating = false;
 }
 </script>
 
 {#if subIssues.length || editable}
-  <section aria-labelledby="sub-issues" class="flex flex-col gap-3 border-t border-border pt-6" data-sub-issues>
+  <section
+    aria-labelledby="sub-issues"
+    class="flex flex-col gap-3 border-t border-border pt-6"
+    data-sub-issues
+  >
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <h2 id="sub-issues" class="font-medium">Sub-issues</h2>
       {#if progress.total > 0}
@@ -65,7 +69,11 @@ async function create() {
                 class="size-7 shrink-0"
                 aria-label="Remove {child.key} from the sub-issues"
                 onclick={() =>
-                  postAction('?/removeSubIssue', { childId: child.id }, "Couldn't remove the sub-issue")}
+                  postAction(
+                    "?/removeSubIssue",
+                    { childId: child.id },
+                    "Couldn't remove the sub-issue",
+                  )}
               >
                 <X size={14} aria-hidden="true" />
               </Button>
@@ -84,15 +92,28 @@ async function create() {
           }}
         >
           <div class="min-w-0 flex-1">
-            <Input aria-label="New sub-issue title" placeholder="New sub-issue title" bind:value={title} />
+            <Input
+              aria-label="New sub-issue title"
+              placeholder="New sub-issue title"
+              bind:value={title}
+            />
           </div>
-          <Button type="submit" variant="secondary" size="sm" loading={creating} disabled={!title.trim()}>Create</Button>
+          <Button
+            type="submit"
+            variant="secondary"
+            size="sm"
+            loading={creating}
+            disabled={!title.trim()}
+          >
+            Create
+          </Button>
         </form>
         <IssuePicker
           url={candidates}
           placeholder="Add existing issue"
           {exclude}
-          onpick={(issue) => postAction('?/addSubIssue', { childId: issue.id }, "Couldn't add the sub-issue")}
+          onpick={(issue) =>
+            postAction("?/addSubIssue", { childId: issue.id }, "Couldn't add the sub-issue")}
         />
       </div>
     {/if}

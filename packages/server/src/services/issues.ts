@@ -16,25 +16,25 @@ import {
   type StatusId,
   TemplateId,
   UserId,
-} from '@tail/domain';
-import { and, count, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Transaction } from '../db/client.ts';
-import { externalLinks, intakeKeys, issueLabels, issues, projects } from '../db/schema/index.ts';
-import { recordActivity } from './activity.ts';
-import { claimAttachments } from './attachments.ts';
-import { authorize, instanceToday, issueProjectId, type ServiceContext } from './context.ts';
-import { resolveCycle } from './cycles.ts';
+} from "@tail/domain";
+import { and, count, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Transaction } from "../db/client.ts";
+import { externalLinks, intakeKeys, issueLabels, issues, projects } from "../db/schema/index.ts";
+import { recordActivity } from "./activity.ts";
+import { claimAttachments } from "./attachments.ts";
+import { authorize, instanceToday, issueProjectId, type ServiceContext } from "./context.ts";
+import { resolveCycle } from "./cycles.ts";
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
   parseInput,
-} from './errors.ts';
-import { ListIssuesInput, listConditions } from './issue-filters.ts';
-import { planningFields, resolveMilestone } from './issue-planning.ts';
-import { sourceFor } from './issue-source.ts';
+} from "./errors.ts";
+import { ListIssuesInput, listConditions } from "./issue-filters.ts";
+import { planningFields, resolveMilestone } from "./issue-planning.ts";
+import { sourceFor } from "./issue-source.ts";
 import {
   assertAssignable,
   showEmail,
@@ -42,19 +42,19 @@ import {
   type UpdateReason,
   updateIssue,
   viewById,
-} from './issue-update.ts';
-import { type IssueView, loadIssueViews } from './issue-view.ts';
-import { labelsInProject } from './labels.ts';
-import { announceChange } from './live.ts';
-import { addSyncTargets, chooseRepositories, RepositoryRefs } from './repositories.ts';
-import { findStatus, loadStatuses, loadWorkflow, StatusInput } from './statuses.ts';
+} from "./issue-update.ts";
+import { type IssueView, loadIssueViews } from "./issue-view.ts";
+import { labelsInProject } from "./labels.ts";
+import { announceChange } from "./live.ts";
+import { addSyncTargets, chooseRepositories, RepositoryRefs } from "./repositories.ts";
+import { findStatus, loadStatuses, loadWorkflow, StatusInput } from "./statuses.ts";
 import {
   assertCanLink,
   linkIssue,
   type NewExternalLink,
   pushIssuesRelatedTo,
-} from './sync-links.ts';
-import { templateDefaults } from './templates.ts';
+} from "./sync-links.ts";
+import { templateDefaults } from "./templates.ts";
 
 const Title = z.string().trim().min(1).max(256);
 const Body = z.string().max(65536);
@@ -93,9 +93,9 @@ export function issueService(ctx: ServiceContext) {
       input: z.input<typeof CreateIssueInput>,
       options: { link?: NewExternalLink } = {},
     ): Promise<IssueView> {
-      const { project, access } = await authorize(db, actor, projectId, 'issue.create');
+      const { project, access } = await authorize(db, actor, projectId, "issue.create");
       assertCanLink(actor, options.link);
-      if (project.archivedAt) throw new ConflictError('This project is archived.');
+      if (project.archivedAt) throw new ConflictError("This project is archived.");
       const given = parseInput(CreateIssueInput, input);
       const triages =
         given.status ??
@@ -105,31 +105,31 @@ export function issueService(ctx: ServiceContext) {
         given.milestone ??
         given.dueDate ??
         given.estimate;
-      if (triages !== undefined && !allows(access, 'issue.triage')) {
+      if (triages !== undefined && !allows(access, "issue.triage")) {
         throw new ForbiddenError(
-          'You may not set status, priority, assignee, labels, milestone, due date, or estimate.',
+          "You may not set status, priority, assignee, labels, milestone, due date, or estimate.",
         );
       }
-      if (given.cycle !== undefined && !allows(access, 'issue.edit')) {
-        throw new ForbiddenError('You may not put issues in a cycle.');
+      if (given.cycle !== undefined && !allows(access, "issue.edit")) {
+        throw new ForbiddenError("You may not put issues in a cycle.");
       }
-      if (given.reporterEmail !== undefined && actor.kind !== 'intake') {
-        throw new InvalidInputError('reporterEmail is only accepted from the intake endpoint.');
+      if (given.reporterEmail !== undefined && actor.kind !== "intake") {
+        throw new InvalidInputError("reporterEmail is only accepted from the intake endpoint.");
       }
-      if (given.intakeMeta !== undefined && actor.kind !== 'intake') {
-        throw new InvalidInputError('intakeMeta is only accepted from the intake endpoint.');
+      if (given.intakeMeta !== undefined && actor.kind !== "intake") {
+        throw new InvalidInputError("intakeMeta is only accepted from the intake endpoint.");
       }
-      if (given.externalAuthor !== undefined && actor.kind !== 'sync') {
-        throw new InvalidInputError('externalAuthor is only accepted from sync.');
+      if (given.externalAuthor !== undefined && actor.kind !== "sync") {
+        throw new InvalidInputError("externalAuthor is only accepted from sync.");
       }
       const data =
         given.templateId === undefined
           ? given
           : applyTemplate(await templateDefaults(db, projectId, given.templateId), given);
-      const body = data.body ?? '';
+      const body = data.body ?? "";
 
       let labelIds = data.labelIds ?? [];
-      if (actor.kind === 'intake') {
+      if (actor.kind === "intake") {
         const [key] = await db
           .select({ defaultLabelIds: intakeKeys.defaultLabelIds })
           .from(intakeKeys)
@@ -138,7 +138,7 @@ export function issueService(ctx: ServiceContext) {
       }
       const workflow = await loadWorkflow(db, projectId);
       const status =
-        actor.kind === 'intake' || data.status === undefined
+        actor.kind === "intake" || data.status === undefined
           ? workflow.defaults.triage
           : findStatus(workflow.statuses, data.status);
       const assigneeId = data.assigneeId ?? null;
@@ -147,7 +147,7 @@ export function issueService(ctx: ServiceContext) {
       const cycle = await resolveCycle(db, projectId, data.cycle, instanceToday(ctx));
       const source = await sourceFor(db, actor);
       const targets =
-        actor.kind === 'sync' ? [] : await chooseRepositories(db, projectId, data.repositories);
+        actor.kind === "sync" ? [] : await chooseRepositories(db, projectId, data.repositories);
 
       const created = await db.transaction(async (tx) => {
         const chosen = await labelsInProject(tx, projectId, labelIds);
@@ -156,7 +156,7 @@ export function issueService(ctx: ServiceContext) {
           .set({ nextIssueNumber: sql`${projects.nextIssueNumber} + 1` })
           .where(eq(projects.id, projectId))
           .returning({ number: sql<number>`${projects.nextIssueNumber} - 1` });
-        if (!counter) throw new NotFoundError('Project not found.');
+        if (!counter) throw new NotFoundError("Project not found.");
         const [row] = await tx
           .insert(issues)
           .values({
@@ -165,14 +165,14 @@ export function issueService(ctx: ServiceContext) {
             title: data.title,
             body,
             statusId: status.id,
-            priority: data.priority ?? 'none',
-            type: data.type ?? (actor.kind === 'intake' ? 'feedback' : 'task'),
+            priority: data.priority ?? "none",
+            type: data.type ?? (actor.kind === "intake" ? "feedback" : "task"),
             assigneeId,
             milestoneId: milestone?.id ?? null,
             dueDate: data.dueDate ?? null,
             estimate: data.estimate ?? null,
             cycleId: cycle?.id ?? null,
-            reporterId: actor.kind === 'user' ? actor.userId : null,
+            reporterId: actor.kind === "user" ? actor.userId : null,
             reporterEmail: data.reporterEmail ?? null,
             intakeMeta: storedIntakeMeta(data.intakeMeta),
             externalAuthor: data.externalAuthor ?? null,
@@ -181,7 +181,7 @@ export function issueService(ctx: ServiceContext) {
             closedAt: isClosedCategory(status.category) ? new Date() : null,
           })
           .returning({ id: issues.id });
-        if (!row) throw new Error('Inserting the issue returned no row.');
+        if (!row) throw new Error("Inserting the issue returned no row.");
         if (chosen.length > 0) {
           await tx
             .insert(issueLabels)
@@ -191,7 +191,7 @@ export function issueService(ctx: ServiceContext) {
           projectId,
           issueId: row.id,
           actor,
-          kind: 'issue.created',
+          kind: "issue.created",
           payload: { source },
         });
         await claimAttachments(tx, actor, projectId, { issueId: row.id }, body);
@@ -207,11 +207,11 @@ export function issueService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ListIssuesInput> = {},
     ): Promise<IssuePage> {
-      const { access } = await authorize(db, actor, projectId, 'issue.read');
+      const { access } = await authorize(db, actor, projectId, "issue.read");
       const parsed = parseInput(ListIssuesInput, input);
       const f = { ...parsed, today: parsed.today ?? instanceToday(ctx) };
       const conditions = listConditions(db, projectId, f, await loadStatuses(db, projectId));
-      const byDue = f.sort === 'due';
+      const byDue = f.sort === "due";
       if (f.cursor && !byDue) conditions.push(lt(issues.number, f.cursor));
       const offset = byDue ? (f.cursor ?? 0) : 0;
       const views = await loadIssueViews(db, {
@@ -239,7 +239,7 @@ export function issueService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof ListIssuesInput> = {},
     ): Promise<Record<StatusId, number>> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const parsed = parseInput(ListIssuesInput, input);
       const f = { ...parsed, today: parsed.today ?? instanceToday(ctx) };
       const statuses = await loadStatuses(db, projectId);
@@ -258,21 +258,21 @@ export function issueService(ctx: ServiceContext) {
         db,
         actor,
         await issueProjectId(db, issueId),
-        'issue.read',
+        "issue.read",
       );
       return viewById(db, issueId, access);
     },
 
     async getByKey(actor: Actor, key: string): Promise<IssueView> {
       const parsed = parseIssueKey(key.toUpperCase());
-      if (!parsed) throw new NotFoundError('Issue not found.');
+      if (!parsed) throw new NotFoundError("Issue not found.");
       const [row] = await db
         .select({ id: issues.id, projectId: issues.projectId })
         .from(issues)
         .innerJoin(projects, eq(projects.id, issues.projectId))
         .where(and(eq(projects.key, parsed.projectKey), eq(issues.number, parsed.number)));
-      if (!row) throw new NotFoundError('Issue not found.');
-      const { access } = await authorize(db, actor, row.projectId, 'issue.read');
+      if (!row) throw new NotFoundError("Issue not found.");
+      const { access } = await authorize(db, actor, row.projectId, "issue.read");
       return viewById(db, row.id, access);
     },
 
@@ -290,20 +290,18 @@ export function issueService(ctx: ServiceContext) {
 
     /** Records who opened an imported issue on the provider, for issues imported without one. */
     async attributeExternal(actor: Actor, issueId: IssueId, author: ExternalAuthor): Promise<void> {
-      if (actor.kind !== 'sync') throw new ForbiddenError('Only sync may set an external author.');
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.edit');
+      if (actor.kind !== "sync") throw new ForbiddenError("Only sync may set an external author.");
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.edit");
       const data = parseInput(ExternalAuthor, author);
       await db.transaction(async (tx) => {
         const set = await tx
           .update(issues)
           .set({ externalAuthor: data, updatedAt: sql`${issues.updatedAt}` })
-          .where(
-            and(
-              eq(issues.id, issueId),
-              isNull(issues.externalAuthor),
-              inArray(issues.source, ['github', 'gitlab']),
-            ),
-          )
+          .where(and(
+            eq(issues.id, issueId),
+            isNull(issues.externalAuthor),
+            inArray(issues.source, ["github", "gitlab"]),
+          ))
           .returning({ id: issues.id });
         if (set.length > 0) await announceChange(tx, issueId);
       });
@@ -311,7 +309,7 @@ export function issueService(ctx: ServiceContext) {
 
     async remove(actor: Actor, issueId: IssueId): Promise<void> {
       await db.transaction(async (tx) => {
-        await authorize(tx, actor, await issueProjectId(tx, issueId), 'issue.delete');
+        await authorize(tx, actor, await issueProjectId(tx, issueId), "issue.delete");
         await announceChange(tx, issueId);
         await deleteIssue(tx, ctx, issueId);
       });
@@ -326,7 +324,7 @@ export function issueService(ctx: ServiceContext) {
  */
 export async function deleteIssue(
   tx: Transaction,
-  ctx: Pick<ServiceContext, 'jobs'>,
+  ctx: Pick<ServiceContext, "jobs">,
   issueId: IssueId,
 ): Promise<void> {
   const [issue] = await tx
@@ -341,14 +339,14 @@ export async function deleteIssue(
       externalUrl: externalLinks.externalUrl,
     })
     .from(externalLinks)
-    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, "issue")));
   const subject = issue ? `${issue.projectKey}-${issue.number} ${issue.title}` : issueId;
   for (const link of links) {
-    await ctx.jobs.enqueue('sync.delete-issue', { ...link, issueId, subject }, { tx });
+    await ctx.jobs.enqueue("sync.delete-issue", { ...link, issueId, subject }, { tx });
   }
   await pushIssuesRelatedTo(tx, ctx.jobs, issueId);
   await tx.delete(issues).where(eq(issues.id, issueId));
-  await ctx.jobs.enqueue('attachments.cleanup', {}, { tx });
+  await ctx.jobs.enqueue("attachments.cleanup", {}, { tx });
 }
 
 export type IssueService = ReturnType<typeof issueService>;

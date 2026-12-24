@@ -9,10 +9,10 @@ import {
   type Source,
   type StatusRef,
   type UserId,
-} from '@tail/domain';
-import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
-import type { Executor } from '../db/client.ts';
+} from "@tail/domain";
+import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { Executor } from "../db/client.ts";
 import {
   cycles,
   issueLabels,
@@ -23,10 +23,10 @@ import {
   projectStatuses,
   projects,
   user,
-} from '../db/schema/index.ts';
-import type { CycleRef } from './cycles.ts';
-import type { LabelRef } from './labels.ts';
-import type { MilestoneRef } from './milestones.ts';
+} from "../db/schema/index.ts";
+import type { CycleRef } from "./cycles.ts";
+import type { LabelRef } from "./labels.ts";
+import type { MilestoneRef } from "./milestones.ts";
 
 export type UserRef = { id: UserId; name: string };
 
@@ -73,10 +73,10 @@ export type IssueView = {
 /** Another issue, as an issue names it: enough to link to it. */
 export type IssueLink = { id: IssueId; key: string; title: string };
 
-const assignee = alias(user, 'assignee');
-const reporter = alias(user, 'reporter');
-const parentIssue = alias(issues, 'parent_issue');
-const blocker = alias(issues, 'blocker');
+const assignee = alias(user, "assignee");
+const reporter = alias(user, "reporter");
+const parentIssue = alias(issues, "parent_issue");
+const blocker = alias(issues, "blocker");
 
 function ref(id: UserId | null, name: string | null): UserRef | null {
   return id && name !== null ? { id, name } : null;
@@ -162,13 +162,11 @@ export async function loadIssueViews(
     .selectDistinct({ issueId: issueRelations.toIssueId })
     .from(issueRelations)
     .innerJoin(blocker, eq(blocker.id, issueRelations.fromIssueId))
-    .where(
-      and(
-        inArray(issueRelations.toIssueId, ids),
-        eq(issueRelations.kind, 'blocks'),
-        isNull(blocker.closedAt),
-      ),
-    );
+    .where(and(
+      inArray(issueRelations.toIssueId, ids),
+      eq(issueRelations.kind, "blocks"),
+      isNull(blocker.closedAt),
+    ));
   const blocked = new Set(blockedRows.map((row) => row.issueId));
 
   return rows.map(

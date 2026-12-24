@@ -1,10 +1,10 @@
-import type { Actor, IssueId, NotificationLink } from '@tail/domain';
-import { and, asc, eq, sql } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
-import { externalLinks, integrations, pullOnOpen } from '../db/schema/index.ts';
-import { inReserve } from '../providers/metered-fetch.ts';
-import { authorize, issueProjectId, type ServiceContext } from './context.ts';
-import { type DeletePlan, planDeletes } from './delete-plan.ts';
+import type { Actor, IssueId, NotificationLink } from "@tail/domain";
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
+import { externalLinks, integrations, pullOnOpen } from "../db/schema/index.ts";
+import { inReserve } from "../providers/metered-fetch.ts";
+import { authorize, issueProjectId, type ServiceContext } from "./context.ts";
+import { type DeletePlan, planDeletes } from "./delete-plan.ts";
 
 /**
  * A linked provider issue, or a pull or merge request with its title, state, and whether it
@@ -46,14 +46,14 @@ export function externalLinkService(ctx: ServiceContext) {
   return {
     /** The GitHub and GitLab issues this issue is synced with, and the pull requests linked to it. */
     async listForIssue(actor: Actor, issueId: IssueId): Promise<ExternalLinkView[]> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       return issueLinks(db, issueId);
     },
 
     /** What deleting the issue does to each of its copies in GitHub and GitLab. */
     async deletePlan(actor: Actor, issueId: IssueId): Promise<DeletePlan> {
       const projectId = await issueProjectId(db, issueId);
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return planDeletes(db, projectId, [issueId]);
     },
 
@@ -64,7 +64,7 @@ export function externalLinkService(ctx: ServiceContext) {
      * or whose token is down to its rate-limit reserve. Returns how many pulls it queued.
      */
     async requestPull(actor: Actor, issueId: IssueId, now = new Date()): Promise<number> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       const links = await db
         .select({
           id: externalLinks.id,
@@ -74,13 +74,11 @@ export function externalLinkService(ctx: ServiceContext) {
         })
         .from(externalLinks)
         .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
-        .where(
-          and(
-            eq(externalLinks.issueId, issueId),
-            eq(externalLinks.kind, 'issue'),
-            eq(integrations.status, 'active'),
-          ),
-        );
+        .where(and(
+          eq(externalLinks.issueId, issueId),
+          eq(externalLinks.kind, "issue"),
+          eq(integrations.status, "active"),
+        ));
       let queued = 0;
       for (const link of links) {
         const budget = link.rateLimit;
@@ -97,7 +95,7 @@ export function externalLinkService(ctx: ServiceContext) {
             .returning({ id: pullOnOpen.externalLinkId });
           if (rows.length === 0) return false;
           const payload = { integrationId: link.integrationId, externalId: link.externalId };
-          await jobs.enqueue('sync.pull-issue', payload, { tx });
+          await jobs.enqueue("sync.pull-issue", payload, { tx });
           return true;
         });
         if (claimed) queued += 1;

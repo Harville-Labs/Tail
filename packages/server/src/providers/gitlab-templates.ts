@@ -1,10 +1,10 @@
-import { z } from 'zod';
-import type { gitlabApi } from './gitlab-api.ts';
-import { parse } from './gitlab-records.ts';
-import type { TemplateFile } from './issue-template-files.ts';
-import { ProviderError } from './types.ts';
+import { z } from "zod";
+import type { gitlabApi } from "./gitlab-api.ts";
+import { parse } from "./gitlab-records.ts";
+import type { TemplateFile } from "./issue-template-files.ts";
+import { ProviderError } from "./types.ts";
 
-export const TEMPLATE_FOLDER = '.gitlab/issue_templates';
+export const TEMPLATE_FOLDER = ".gitlab/issue_templates";
 
 const MAX_TEMPLATE_BYTES = 64 * 1024;
 
@@ -18,7 +18,7 @@ async function orNull<T>(work: () => Promise<T>): Promise<T | null> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof ProviderError && error.kind === 'not_found') return null;
+    if (error instanceof ProviderError && error.kind === "not_found") return null;
     throw error;
   }
 }
@@ -33,7 +33,7 @@ export async function listGitLabTemplateFiles(
   const listing = await orNull(async () => {
     const entries: z.infer<typeof Entry>[] = [];
     for await (const page of api.pages(
-      '/repository/tree',
+      "/repository/tree",
       { path: TEMPLATE_FOLDER },
       FILES_FORBIDDEN,
     )) {
@@ -44,19 +44,19 @@ export async function listGitLabTemplateFiles(
   if (!listing) return [];
   const files: TemplateFile[] = [];
   const markdown = listing
-    .filter((e) => e.type === 'blob' && /\.md$/i.test(e.name))
+    .filter((e) => e.type === "blob" && /\.md$/i.test(e.name))
     .sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of markdown) {
     const response = await orNull(() =>
       api.get(`/repository/files/${encodeURIComponent(entry.path)}`, {
-        query: { ref: 'HEAD' },
+        query: { ref: "HEAD" },
         forbidden: FILES_FORBIDDEN,
       }),
     );
     if (!response) continue;
     const file = parse(File, response.data);
-    if (file.encoding !== 'base64' || file.size > MAX_TEMPLATE_BYTES) continue;
-    files.push({ path: entry.path, text: Buffer.from(file.content, 'base64').toString('utf8') });
+    if (file.encoding !== "base64" || file.size > MAX_TEMPLATE_BYTES) continue;
+    files.push({ path: entry.path, text: Buffer.from(file.content, "base64").toString("utf8") });
   }
   return files;
 }

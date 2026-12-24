@@ -1,5 +1,5 @@
-import type { GitHubAppClient } from './github-app.ts';
-import { APP_EVENTS } from './github-app-manifest.ts';
+import type { GitHubAppClient } from "./github-app.ts";
+import { APP_EVENTS } from "./github-app-manifest.ts";
 
 export type Exchange = {
   method: string;
@@ -35,14 +35,14 @@ export function replayFetch(exchanges: readonly Exchange[]) {
         `Unexpected ${request.method} ${path}; expected ${next?.method} ${next?.path}`,
       );
     }
-    const text = request.body ? await request.text() : '';
+    const text = request.body ? await request.text() : "";
     sent.push({
       method: request.method,
       path,
       body: text ? JSON.parse(text) : null,
-      authorization: request.headers.get('authorization'),
-      version: request.headers.get('x-github-api-version'),
-      ifNoneMatch: request.headers.get('if-none-match'),
+      authorization: request.headers.get("authorization"),
+      version: request.headers.get("x-github-api-version"),
+      ifNoneMatch: request.headers.get("if-none-match"),
     });
     return new Response(next.body === null ? null : JSON.stringify(next.body), {
       status: next.status,
@@ -68,21 +68,21 @@ export function stubGitHubApp(
   } = {},
 ): GitHubAppClient {
   const credentials = {
-    apiUrl: 'https://api.github.com',
-    webUrl: 'https://github.com',
+    apiUrl: "https://api.github.com",
+    webUrl: "https://github.com",
     appId: 1,
-    slug: 'tail-test',
-    privateKey: 'unused',
-    webhookSecret: options.secret ?? 'app-secret',
+    slug: "tail-test",
+    privateKey: "unused",
+    webhookSecret: options.secret ?? "app-secret",
   };
   return {
     credentials: async () => credentials,
-    installationToken: async () => options.token ?? 'ghs_installation',
+    installationToken: async () => options.token ?? "ghs_installation",
     forget: () => {},
-    cachedToken: () => options.token ?? 'ghs_installation',
+    cachedToken: () => options.token ?? "ghs_installation",
     installation: async () => null,
     repositories: async () => [],
-    app: async () => ({ slug: 'tail-test', owner: null, events: [...APP_EVENTS] }),
+    app: async () => ({ slug: "tail-test", owner: null, events: [...APP_EVENTS] }),
     webhook: async () => options.webhook ?? { url: null, lastStatus: null },
   };
 }

@@ -1,8 +1,8 @@
-import type { CycleDay, Tally } from '../cycles.ts';
-import { isClosedCategory } from '../status.ts';
-import { type IssueHistory, valueAt } from './history.ts';
-import type { ReportUnit } from './params.ts';
-import { daysBetween, endOfDay, round } from './stats.ts';
+import type { CycleDay, Tally } from "../cycles.ts";
+import { isClosedCategory } from "../status.ts";
+import { type IssueHistory, valueAt } from "./history.ts";
+import type { ReportUnit } from "./params.ts";
+import { daysBetween, endOfDay, round } from "./stats.ts";
 
 /** One day of a cycle's burndown and burnup. Days the daily job didn't record are null. */
 export type BurndownDay = {
@@ -14,7 +14,7 @@ export type BurndownDay = {
   ideal: number | null;
 };
 
-const pick = (tally: Tally, unit: ReportUnit) => (unit === 'issues' ? tally.issues : tally.points);
+const pick = (tally: Tally, unit: ReportUnit) => (unit === "issues" ? tally.issues : tally.points);
 
 /**
  * Every day of a cycle with its recorded scope and completed work in `unit`, and the ideal line
@@ -76,11 +76,11 @@ export function milestoneDays(
       const category = valueAt(history.category, at);
       const estimate = valueAt(history.estimate, at) ?? null;
       if (estimate !== null) estimated = true;
-      const amount = unit === 'issues' ? 1 : (estimate ?? 0);
+      const amount = unit === "issues" ? 1 : (estimate ?? 0);
       scope += amount;
       if (category && isClosedCategory(category)) done += amount;
     }
-    if (unit === 'points' && !estimated) return { date, scope: null, done: null };
+    if (unit === "points" && !estimated) return { date, scope: null, done: null };
     return { date, scope, done };
   });
 }

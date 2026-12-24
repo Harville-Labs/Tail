@@ -1,10 +1,3 @@
-# Tail on one host. From this directory:
-#
-#   cp .env.example .env    # then fill in TAIL_SECRET_KEY, POSTGRES_PASSWORD, and ORIGIN
-#   docker compose up -d --wait
-#
-# docs/self-hosting/compose.md covers TLS, upgrades, and backups.
-
 name: tail
 
 x-image: &image
@@ -22,8 +15,6 @@ x-hardening: &hardening
   tmpfs:
     - /tmp:size=64m,mode=1777
 
-# Compose resolves a bare name from the shell or .env and leaves it unset
-# when neither has it, so optional settings never arrive as empty strings.
 x-app-env: &app-env
   DATABASE_URL: postgres://tail:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/tail
   TAIL_SECRET_KEY: ${TAIL_SECRET_KEY:?set TAIL_SECRET_KEY in .env; generate one with openssl rand -base64 32}
@@ -128,5 +119,4 @@ services:
 
 volumes:
   postgres:
-  # Attachment files for STORAGE_DRIVER=filesystem, the default. Back it up with Postgres.
   attachments:

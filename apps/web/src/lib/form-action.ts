@@ -3,6 +3,6 @@ export function actionKeepingNext(
   action: string,
   url: { searchParams: { get(name: string): string | null } },
 ): string {
-  const next = url.searchParams.get('next');
+  const next = url.searchParams.get("next");
   return next ? `?/${action}&next=${encodeURIComponent(next)}` : `?/${action}`;
 }

@@ -12,7 +12,7 @@ import {
   StatusCategory,
   SyncState,
   UserId,
-} from '@tail/domain';
+} from "@tail/domain";
 import {
   and,
   eq,
@@ -26,9 +26,9 @@ import {
   or,
   type SQL,
   sql,
-} from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor } from '../db/client.ts';
+} from "drizzle-orm";
+import { z } from "zod";
+import type { Executor } from "../db/client.ts";
 import {
   cycles,
   issueLabels,
@@ -37,10 +37,10 @@ import {
   labels,
   milestones,
   projectStatuses,
-} from '../db/schema/index.ts';
-import { escapeLike } from './like.ts';
-import { MilestoneInput } from './milestones.ts';
-import { findStatus, StatusInput } from './statuses.ts';
+} from "../db/schema/index.ts";
+import { escapeLike } from "./like.ts";
+import { MilestoneInput } from "./milestones.ts";
+import { findStatus, StatusInput } from "./statuses.ts";
 
 export const ListIssuesInput = z.object({
   /** Status ids or names. */
@@ -62,7 +62,7 @@ export const ListIssuesInput = z.object({
   /** The caller's date for `due` and the current cycle; today in UTC when omitted. */
   today: DueDate.optional(),
   /** `due` sorts by due date, soonest first and undated last; its cursor is an offset. */
-  sort: z.enum(['number', 'due']).default('number'),
+  sort: z.enum(["number", "due"]).default("number"),
   /** Only sub-issues (true) or only top-level issues (false). */
   hasParent: z.boolean().optional(),
   /** Only issues with sub-issues (true) or without (false). */
@@ -77,17 +77,17 @@ export type ListFilters = z.output<typeof ListIssuesInput>;
 
 function dueCondition(due: DueFilter, today: string): SQL | undefined {
   switch (due) {
-    case 'overdue':
+    case "overdue":
       return and(isNull(issues.closedAt), lt(issues.dueDate, today));
-    case 'soon':
+    case "soon":
       return and(
         isNull(issues.closedAt),
         gte(issues.dueDate, today),
         lte(issues.dueDate, addDays(today, DUE_SOON_DAYS)),
       );
-    case 'set':
+    case "set":
       return isNotNull(issues.dueDate);
-    case 'none':
+    case "none":
       return isNull(issues.dueDate);
     default: {
       const _exhaustive: never = due;
@@ -103,11 +103,11 @@ function cycleCondition(
   today: string,
 ): SQL | undefined {
   const match =
-    ref === 'current'
+    ref === "current"
       ? and(lte(cycles.startDate, today), gte(cycles.endDate, today))
-      : typeof ref === 'number'
-        ? eq(cycles.number, ref)
-        : sql`${cycles.id}::text = ${ref}`;
+      : typeof ref === "number"
+      ? eq(cycles.number, ref)
+      : sql`${cycles.id}::text = ${ref}`;
   const named = db
     .select({ id: cycles.id })
     .from(cycles)
@@ -122,17 +122,15 @@ function cycleCondition(
 export function listConditions(
   db: Executor,
   projectId: ProjectId | null,
-  f: Omit<Partial<ListFilters>, 'cursor'>,
+  f: Omit<Partial<ListFilters>, "cursor">,
   statuses: readonly ProjectStatus[] = [],
 ): (SQL | undefined)[] {
   const conditions: (SQL | undefined)[] = [projectId ? eq(issues.projectId, projectId) : undefined];
   if (f.status) {
-    conditions.push(
-      inArray(
-        issues.statusId,
-        f.status.map((ref) => findStatus(statuses, ref).id),
-      ),
-    );
+    conditions.push(inArray(
+      issues.statusId,
+      f.status.map((ref) => findStatus(statuses, ref).id),
+    ));
   }
   if (f.category) {
     const inCategory = db
@@ -141,8 +139,8 @@ export function listConditions(
       .where(inArray(projectStatuses.category, f.category));
     conditions.push(inArray(issues.statusId, inCategory));
   }
-  if (f.state === 'closed') conditions.push(isNotNull(issues.closedAt));
-  if (f.state === 'open') conditions.push(isNull(issues.closedAt));
+  if (f.state === "closed") conditions.push(isNotNull(issues.closedAt));
+  if (f.state === "open") conditions.push(isNull(issues.closedAt));
   if (f.priority) conditions.push(inArray(issues.priority, f.priority));
   if (f.type) conditions.push(inArray(issues.type, f.type));
   if (f.assigneeId === null) conditions.push(isNull(issues.assigneeId));
@@ -157,12 +155,10 @@ export function listConditions(
     const named = db
       .select({ id: milestones.id })
       .from(milestones)
-      .where(
-        and(
-          projectId ? eq(milestones.projectId, projectId) : undefined,
-          or(eq(milestones.title, ref), sql`${milestones.id}::text = ${ref}`),
-        ),
-      );
+      .where(and(
+        projectId ? eq(milestones.projectId, projectId) : undefined,
+        or(eq(milestones.title, ref), sql`${milestones.id}::text = ${ref}`),
+      ));
     conditions.push(inArray(issues.milestoneId, named));
   }
   const today = f.today ?? new Date().toISOString().slice(0, 10);

@@ -1,13 +1,13 @@
-import { error } from '@sveltejs/kit';
-import { ChatProvider } from '@tail/domain';
-import { LINK_PURPOSE, LinkToken, PROVIDER_NAMES } from '#lib/server/chat.ts';
-import { failAction, formText, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { error } from "@sveltejs/kit";
+import { ChatProvider } from "@tail/domain";
+import { LINK_PURPOSE, LinkToken, PROVIDER_NAMES } from "#lib/server/chat.ts";
+import { failAction, formText, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 async function resolveLink(providerParam: string, token: string) {
   const provider = ChatProvider.safeParse(providerParam);
-  if (!provider.success) error(404, 'Not found');
+  if (!provider.success) error(404, "Not found");
   const rt = await runtime();
   if (!rt.config[provider.data]) {
     error(404, `${PROVIDER_NAMES[provider.data]} is not configured on this Tail server.`);
@@ -28,7 +28,7 @@ async function resolveLink(providerParam: string, token: string) {
 
 export const load: PageServerLoad = async ({ locals, url, params }) => {
   requireSession(locals, url);
-  const token = url.searchParams.get('token') ?? '';
+  const token = url.searchParams.get("token") ?? "";
   const { link, workspace } = await resolveLink(params.provider, token);
   return {
     token,
@@ -43,7 +43,7 @@ export const actions: Actions = {
     const actor = requireSession(locals, url);
     const { services, link, workspace } = await resolveLink(
       params.provider,
-      formText(await request.formData(), 'token'),
+      formText(await request.formData(), "token"),
     );
     try {
       await services.chat.linkToMe(actor, workspace.id, link.user);

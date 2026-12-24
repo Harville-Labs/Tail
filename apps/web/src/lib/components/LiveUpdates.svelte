@@ -1,6 +1,6 @@
 <script lang="ts">
-import { changeKeys, connectLive, INBOX_KEY } from '#lib/live.ts';
-import { invalidate } from '$app/navigation';
+import { changeKeys, connectLive, INBOX_KEY } from "#lib/live.ts";
+import { invalidate } from "$app/navigation";
 
 const BATCH_MS = 100;
 
@@ -14,7 +14,7 @@ function flush() {
   const all = everything;
   pending = new Set();
   everything = false;
-  void invalidate((url) => (all ? url.protocol === 'tail:' : keys.has(url.href)));
+  void invalidate((url) => (all ? url.protocol === "tail:" : keys.has(url.href)));
 }
 
 function schedule() {

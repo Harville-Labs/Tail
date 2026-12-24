@@ -1,11 +1,11 @@
-import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from '@tail/domain';
-import { z } from 'zod';
-import { gitlabApi } from './gitlab-api.ts';
-import { gitlabDeleteMethods } from './gitlab-deletes.ts';
-import { gitlabHookMethods } from './gitlab-hooks.ts';
-import { gitlabIssueWriteMethods } from './gitlab-issue-writes.ts';
-import { gitlabLabelMethods } from './gitlab-labels.ts';
-import { gitlabRelationSupport, readBlockers, writeBlockers } from './gitlab-links.ts';
+import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from "@tail/domain";
+import { z } from "zod";
+import { gitlabApi } from "./gitlab-api.ts";
+import { gitlabDeleteMethods } from "./gitlab-deletes.ts";
+import { gitlabHookMethods } from "./gitlab-hooks.ts";
+import { gitlabIssueWriteMethods } from "./gitlab-issue-writes.ts";
+import { gitlabLabelMethods } from "./gitlab-labels.ts";
+import { gitlabRelationSupport, readBlockers, writeBlockers } from "./gitlab-links.ts";
 import {
   Issue,
   iidPath,
@@ -16,9 +16,9 @@ import {
   syncable,
   toIssue,
   toMilestone,
-} from './gitlab-records.ts';
-import { listGitLabTemplateFiles } from './gitlab-templates.ts';
-import { parseGitLabWebhook, verifyGitLabToken } from './gitlab-webhook.ts';
+} from "./gitlab-records.ts";
+import { listGitLabTemplateFiles } from "./gitlab-templates.ts";
+import { parseGitLabWebhook, verifyGitLabToken } from "./gitlab-webhook.ts";
 import {
   type ExternalComment,
   type ExternalMilestone,
@@ -27,14 +27,14 @@ import {
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
-} from './types.ts';
+} from "./types.ts";
 
 const MergeRequest = z.object({
   iid: z.number().int(),
   web_url: z.string(),
   title: z.string(),
   description: z.string().nullish(),
-  state: z.enum(['opened', 'closed', 'locked', 'merged']),
+  state: z.enum(["opened", "closed", "locked", "merged"]),
   draft: z.boolean().optional(),
   work_in_progress: z.boolean().optional(),
   source_branch: z.string(),
@@ -45,21 +45,21 @@ type MergeRequest = z.infer<typeof MergeRequest>;
 /** https://docs.gitlab.com/user/project/issues/managing_issues/#default-closing-pattern */
 const CLOSING_SYNTAX: ClosingSyntax = {
   keywords: [
-    ...['close', 'closes', 'closed', 'closing', 'fix', 'fixes', 'fixed', 'fixing'],
-    ...['resolve', 'resolves', 'resolved', 'resolving'],
-    ...['implement', 'implements', 'implemented', 'implementing'],
+    ...["close", "closes", "closed", "closing", "fix", "fixes", "fixed", "fixing"],
+    ...["resolve", "resolves", "resolved", "resolving"],
+    ...["implement", "implements", "implemented", "implementing"],
   ],
-  case: 'first-letter',
+  case: "first-letter",
   lists: true,
 };
 
 const MERGE_REQUESTS_FORBIDDEN =
-  'GitLab refused to show merge requests (HTTP 403). Check that merge requests are enabled on the project and the token can read them.';
+  "GitLab refused to show merge requests (HTTP 403). Check that merge requests are enabled on the project and the token can read them.";
 
 function mergeRequestState(mr: MergeRequest): PullRequestState {
-  if (mr.state === 'merged') return 'merged';
-  if (mr.state === 'closed') return 'closed';
-  return mr.draft || mr.work_in_progress ? 'draft' : 'open';
+  if (mr.state === "merged") return "merged";
+  if (mr.state === "closed") return "closed";
+  return mr.draft || mr.work_in_progress ? "draft" : "open";
 }
 
 function toPullRequest(data: unknown): ExternalPullRequest {
@@ -69,10 +69,10 @@ function toPullRequest(data: unknown): ExternalPullRequest {
     number: mr.iid,
     url: mr.web_url,
     title: mr.title,
-    body: mr.description ?? '',
+    body: mr.description ?? "",
     sourceBranch: mr.source_branch,
     state: mergeRequestState(mr),
-    issueUrlPrefix: mr.web_url.replace(/\/-\/merge_requests\/\d+$/, '/-/issues/'),
+    issueUrlPrefix: mr.web_url.replace(/\/-\/merge_requests\/\d+$/, "/-/issues/"),
     updatedAt: new Date(mr.updated_at),
   };
 }
@@ -99,12 +99,12 @@ function toComment(
   issueExternalId: string,
   note: Note,
 ): ExternalComment {
-  const base = connection.baseUrl.replace(/\/+$/, '');
-  const { body, tailId } = readMarker(note.body ?? '');
+  const base = connection.baseUrl.replace(/\/+$/, "");
+  const { body, tailId } = readMarker(note.body ?? "");
   return {
     externalId: String(note.id),
     issueExternalId,
-    author: note.author?.username ?? 'ghost',
+    author: note.author?.username ?? "ghost",
     body,
     tailId,
     url: `${base}/${connection.repo}/-/issues/${issueExternalId}#note_${note.id}`,
@@ -125,7 +125,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     gitlabApi(options.fetch, connection, signal);
 
   return {
-    kind: 'gitlab',
+    kind: "gitlab",
     closingSyntax: CLOSING_SYNTAX,
     verifyWebhook: ({ request, secret }) => verifyGitLabToken(request, secret),
     parseWebhook: ({ request }) => parseGitLabWebhook(request),
@@ -140,25 +140,25 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         const relations = await readBlockers(client, connection.baseUrl, externalId);
         return { ...toIssue(issue), relations };
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        if (error instanceof ProviderError && error.kind === "not_found") return null;
         throw error;
       }
     },
 
     async listIssuePage({ connection, signal, since, page, openOnly }): Promise<IssuePage> {
-      const { data } = await api(connection, signal).get('/issues', {
+      const { data } = await api(connection, signal).get("/issues", {
         query: {
-          scope: 'all',
-          order_by: 'updated_at',
-          sort: 'asc',
+          scope: "all",
+          order_by: "updated_at",
+          sort: "asc",
           ...(since && { updated_after: since.toISOString() }),
-          ...(openOnly && { state: 'opened' }),
+          ...(openOnly && { state: "opened" }),
           per_page: String(PAGE_SIZE),
           page: String(page),
         },
       });
       if (!Array.isArray(data)) {
-        throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');
+        throw new ProviderError("invalid", "GitLab returned a listing that is not an array.");
       }
       const rows = data.map((row) => parse(Issue, row));
       const last = rows.at(-1);
@@ -170,16 +170,16 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     },
 
     async listRecentIssues({ connection, signal }) {
-      const { data } = await api(connection, signal).get('/issues', {
+      const { data } = await api(connection, signal).get("/issues", {
         query: {
-          scope: 'all',
-          order_by: 'created_at',
-          sort: 'desc',
+          scope: "all",
+          order_by: "created_at",
+          sort: "desc",
           per_page: String(RECENT_ISSUES),
         },
       });
       if (!Array.isArray(data)) {
-        throw new ProviderError('invalid', 'GitLab returned a listing that is not an array.');
+        throw new ProviderError("invalid", "GitLab returned a listing that is not an array.");
       }
       return data
         .map((row) => parse(Issue, row))
@@ -189,11 +189,11 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     async checkRepository({ connection, signal }) {
       try {
-        await api(connection, signal).get('');
+        await api(connection, signal).get("");
       } catch (error) {
-        if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+        if (!(error instanceof ProviderError && error.kind === "not_found")) throw error;
         throw new ProviderError(
-          'repository_not_found',
+          "repository_not_found",
           `GitLab has no project ${connection.repo} that this token can see. It was deleted, moved, or the token lost access. Fix that or save a new token, then resume sync.`,
           { cause: error },
         );
@@ -206,13 +206,13 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     webhookUrl: ({ origin, integrationId }) => `${origin}/webhooks/gitlab/${integrationId}`,
 
-    issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, '')}/${repo}/-/issues/`,
+    issueUrlPrefix: ({ baseUrl, repo }) => `${baseUrl.replace(/\/+$/, "")}/${repo}/-/issues/`,
 
     ...gitlabIssueWriteMethods(options.fetch, api),
 
     async listMilestones({ connection, signal }) {
       const milestones: ExternalMilestone[] = [];
-      for await (const page of api(connection, signal).pages('/milestones', {})) {
+      for await (const page of api(connection, signal).pages("/milestones", {})) {
         for (const data of page) milestones.push(toMilestone(data));
       }
       return milestones;
@@ -221,11 +221,11 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     async createMilestone({ connection, signal, fields }) {
       const client = api(connection, signal);
       const { state, ...open } = fields;
-      const { data } = await client.post('/milestones', milestoneBody(open));
+      const { data } = await client.post("/milestones", milestoneBody(open));
       const created = toMilestone(data);
-      if (state === 'open') return created;
+      if (state === "open") return created;
       const { data: closed } = await client.put(milestonePath(created.externalId), {
-        state_event: 'close',
+        state_event: "close",
       });
       return toMilestone(closed);
     },
@@ -249,7 +249,7 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
 
     async getPullRequest({ connection, signal, externalId }) {
       if (!/^\d+$/.test(externalId)) {
-        throw new ProviderError('invalid', `"${externalId}" is not a GitLab merge request number.`);
+        throw new ProviderError("invalid", `"${externalId}" is not a GitLab merge request number.`);
       }
       try {
         const { data } = await api(connection, signal).get(`/merge_requests/${externalId}`, {
@@ -257,19 +257,19 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
         });
         return toPullRequest(data);
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        if (error instanceof ProviderError && error.kind === "not_found") return null;
         throw error;
       }
     },
 
     async *listPullRequestsUpdatedSince({ connection, signal, since }) {
       const pages = api(connection, signal).pages(
-        '/merge_requests',
+        "/merge_requests",
         {
-          scope: 'all',
-          state: 'all',
-          order_by: 'updated_at',
-          sort: 'desc',
+          scope: "all",
+          state: "all",
+          order_by: "updated_at",
+          sort: "desc",
           updated_after: since.toISOString(),
         },
         MERGE_REQUESTS_FORBIDDEN,
@@ -282,8 +282,8 @@ export function createGitLabProvider(options: GitLabProviderOptions): IssueProvi
     async listComments({ connection, signal, issueExternalId }) {
       const comments: ExternalComment[] = [];
       const pages = api(connection, signal).pages(`${iidPath(issueExternalId)}/notes`, {
-        order_by: 'created_at',
-        sort: 'asc',
+        order_by: "created_at",
+        sort: "asc",
       });
       for await (const page of pages) {
         for (const data of page) {

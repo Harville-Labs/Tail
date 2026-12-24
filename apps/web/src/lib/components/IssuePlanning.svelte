@@ -1,8 +1,8 @@
 <script lang="ts">
-import IterationCw from '@lucide/svelte/icons/iteration-cw';
-import Milestone from '@lucide/svelte/icons/milestone';
-import { formatPoints, isClosedCategory, type StatusCategory } from '@tail/domain';
-import DueDate from './DueDate.svelte';
+import IterationCw from "@lucide/svelte/icons/iteration-cw";
+import Milestone from "@lucide/svelte/icons/milestone";
+import { formatPoints, isClosedCategory, type StatusCategory } from "@tail/domain";
+import DueDate from "./DueDate.svelte";
 
 let {
   issue,
@@ -25,7 +25,10 @@ const cycle = $derived(showCycle ? (issue.cycle ?? null) : null);
 {#if (showMilestone && issue.milestone) || cycle || issue.dueDate || issue.estimate !== null}
   <span class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-foreground-muted">
     {#if showMilestone && issue.milestone}
-      <span class="inline-flex min-w-0 items-center gap-1" title="Milestone {issue.milestone.title}">
+      <span
+        class="inline-flex min-w-0 items-center gap-1"
+        title="Milestone {issue.milestone.title}"
+      >
         <Milestone size={12} aria-hidden="true" />
         <span class="max-w-32 truncate">{issue.milestone.title}</span>
       </span>
@@ -40,7 +43,9 @@ const cycle = $derived(showCycle ? (issue.cycle ?? null) : null);
       <DueDate dueDate={issue.dueDate} closed={isClosedCategory(issue.status.category)} />
     {/if}
     {#if issue.estimate !== null}
-      <span class="rounded-sm bg-secondary px-1.5 tabular-nums whitespace-nowrap" title="Estimate">{formatPoints(issue.estimate)}</span>
+      <span class="rounded-sm bg-secondary px-1.5 tabular-nums whitespace-nowrap" title="Estimate">
+        {formatPoints(issue.estimate)}
+      </span>
     {/if}
   </span>
 {/if}

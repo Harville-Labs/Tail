@@ -4,19 +4,19 @@ import {
   nextCursor,
   type PollCursor,
   webhookHealth,
-} from '@tail/domain';
-import { and, asc, eq, lt } from 'drizzle-orm';
-import { externalLinks, integrations } from '../db/schema/index.ts';
-import { reserveFor } from '../providers/metered-fetch.ts';
-import { ProviderError } from '../providers/types.ts';
-import { schedulePoll } from '../services/integrations.ts';
-import { outboundBacklog } from './catch-up.ts';
-import type { IntegrationRow, SyncEnv } from './context.ts';
-import { withIntegrationLock } from './context.ts';
-import { pushLocalIssue, syncRemoteIssue } from './issues.ts';
-import { syncLabels } from './labels.ts';
-import { syncMilestoneLinks } from './milestones.ts';
-import { syncPullRequest } from './pull-requests.ts';
+} from "@tail/domain";
+import { and, asc, eq, lt } from "drizzle-orm";
+import { externalLinks, integrations } from "../db/schema/index.ts";
+import { reserveFor } from "../providers/metered-fetch.ts";
+import { ProviderError } from "../providers/types.ts";
+import { schedulePoll } from "../services/integrations.ts";
+import { outboundBacklog } from "./catch-up.ts";
+import type { IntegrationRow, SyncEnv } from "./context.ts";
+import { withIntegrationLock } from "./context.ts";
+import { pushLocalIssue, syncRemoteIssue } from "./issues.ts";
+import { syncLabels } from "./labels.ts";
+import { syncMilestoneLinks } from "./milestones.ts";
+import { syncPullRequest } from "./pull-requests.ts";
 
 const POLL_OVERLAP_MS = 60_000;
 const PULL_REQUEST_LOOKBACK_MS = 14 * 24 * 60 * 60 * 1000;
@@ -67,7 +67,7 @@ async function pullPages(env: SyncEnv, row: IntegrationRow) {
         openOnly: cursor.openOnly,
       })
       .catch(async (error: unknown) => {
-        if (error instanceof ProviderError && error.kind === 'not_found') {
+        if (error instanceof ProviderError && error.kind === "not_found") {
           await env.provider.checkRepository({ connection: env.connection });
         }
         throw error;
@@ -116,13 +116,11 @@ async function recheckLinks(env: SyncEnv) {
   const stale = await env.db
     .select({ issueId: externalLinks.issueId })
     .from(externalLinks)
-    .where(
-      and(
-        eq(externalLinks.integrationId, env.integration.id),
-        eq(externalLinks.kind, 'issue'),
-        lt(externalLinks.updatedAt, before),
-      ),
-    )
+    .where(and(
+      eq(externalLinks.integrationId, env.integration.id),
+      eq(externalLinks.kind, "issue"),
+      lt(externalLinks.updatedAt, before),
+    ))
     .orderBy(asc(externalLinks.updatedAt))
     .limit(RECHECKS_PER_RUN);
   for (const { issueId } of stale) {
@@ -143,7 +141,7 @@ async function linkPullRequests(env: SyncEnv, row: IntegrationRow, startedAt: Da
     }
     return null;
   } catch (error) {
-    if (!(error instanceof ProviderError && error.kind === 'forbidden')) throw error;
+    if (!(error instanceof ProviderError && error.kind === "forbidden")) throw error;
     return error.message;
   }
 }
@@ -159,7 +157,7 @@ async function checkWebhook(env: SyncEnv, row: IntegrationRow) {
   const status = await env.provider.getWebhookStatus({ connection: env.connection, url });
   return {
     webhookCheckedAt: now,
-    webhookProblem: status.state === 'problem' ? status.detail : null,
+    webhookProblem: status.state === "problem" ? status.detail : null,
   };
 }
 
@@ -180,7 +178,7 @@ export async function pollOnce(env: SyncEnv, row: IntegrationRow): Promise<void>
   }
   if (!pulled.done) {
     await env.jobs.enqueue(
-      'sync.poll',
+      "sync.poll",
       { integrationId: row.id },
       { startAfter: followUpAt(env), singletonKey: `poll-follow-up:${row.id}` },
     );
@@ -197,13 +195,13 @@ export async function pollOnce(env: SyncEnv, row: IntegrationRow): Promise<void>
       ...webhook,
     })
     .where(eq(integrations.id, row.id));
-  const before = webhookHealth(row).state === 'degraded';
+  const before = webhookHealth(row).state === "degraded";
   const after =
     webhookHealth({
       lastWebhookAt: row.lastWebhookAt,
       webhookMissedAt: missedAt,
       webhookProblem:
-        'webhookProblem' in webhook ? (webhook.webhookProblem ?? null) : row.webhookProblem,
-    }).state === 'degraded';
+        "webhookProblem" in webhook ? (webhook.webhookProblem ?? null) : row.webhookProblem,
+    }).state === "degraded";
   if (before !== after) await schedulePoll(env.jobs, row.id, after);
 }

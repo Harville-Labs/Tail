@@ -1,11 +1,11 @@
 <script lang="ts">
-import type { ComponentProps } from 'svelte';
-import type { ActivityEntry, TimelineComment as Comment } from '#lib/activity.ts';
-import AttachmentList from '#lib/components/AttachmentList.svelte';
-import CommentCard from '#lib/components/CommentCard.svelte';
-import { formatDate, formatRelative } from '#lib/issues.ts';
+import type { ComponentProps } from "svelte";
+import type { ActivityEntry, TimelineComment as Comment } from "#lib/activity.ts";
+import AttachmentList from "#lib/components/AttachmentList.svelte";
+import CommentCard from "#lib/components/CommentCard.svelte";
+import { formatDate, formatRelative } from "#lib/issues.ts";
 
-type Attached = ComponentProps<typeof AttachmentList>['attachments'][number] & {
+type Attached = ComponentProps<typeof AttachmentList>["attachments"][number] & {
   commentId: string | null;
 };
 
@@ -26,13 +26,13 @@ let {
 } = $props();
 
 type Item =
-  | { kind: 'comment'; at: Date; comment: Comment }
-  | { kind: 'event'; at: Date; entry: ActivityEntry };
+  | { kind: "comment"; at: Date; comment: Comment }
+  | { kind: "event"; at: Date; entry: ActivityEntry };
 
 const items = $derived(
   [
-    ...comments.map((comment): Item => ({ kind: 'comment', at: comment.createdAt, comment })),
-    ...activity.map((entry): Item => ({ kind: 'event', at: entry.at, entry })),
+    ...comments.map((comment): Item => ({ kind: "comment", at: comment.createdAt, comment })),
+    ...activity.map((entry): Item => ({ kind: "event", at: entry.at, entry })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime()),
 );
 const now = new Date();
@@ -41,8 +41,8 @@ const now = new Date();
 <ol
   class="relative flex flex-col gap-4 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-border before:content-['']"
 >
-  {#each items as item (item.kind === 'comment' ? item.comment.id : item.entry.id)}
-    {#if item.kind === 'comment'}
+  {#each items as item (item.kind === "comment" ? item.comment.id : item.entry.id)}
+    {#if item.kind === "comment"}
       {@const c = item.comment}
       <li class="relative pl-8">
         <span
@@ -67,7 +67,9 @@ const now = new Date();
         <span class="font-medium text-foreground">{item.entry.actor}</span>
         {item.entry.text}
         <span aria-hidden="true">·</span>
-        <time datetime={item.at.toISOString()} title={formatDate(item.at)}>{formatRelative(item.at, now)}</time>
+        <time datetime={item.at.toISOString()} title={formatDate(item.at)}>
+          {formatRelative(item.at, now)}
+        </time>
       </li>
     {/if}
   {/each}

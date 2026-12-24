@@ -1,13 +1,13 @@
-import type { Octokit } from '@octokit/rest';
-import { type IssueRef, issueRef, parseIssueRef, type SyncedRelations } from '@tail/domain';
-import { z } from 'zod';
-import { call, parse, repoParts } from './github-client.ts';
+import type { Octokit } from "@octokit/rest";
+import { type IssueRef, issueRef, parseIssueRef, type SyncedRelations } from "@tail/domain";
+import { z } from "zod";
+import { call, parse, repoParts } from "./github-client.ts";
 import {
   DEFAULT_BASE_URLS,
   ProviderError,
   type RelationSupport,
   type RelationsPatch,
-} from './types.ts';
+} from "./types.ts";
 
 /** The relation fields of a GitHub issue that Tail reads. */
 export const IssueRelationFields = z.object({
@@ -34,8 +34,8 @@ function refFrom(url: string, pattern: RegExp): IssueRef | null {
  * repository owner as its parent. The dependency docs set no such rule.
  */
 export function githubRelationSupport(baseUrl: string): RelationSupport {
-  return baseUrl.replace(/\/+$/, '') === DEFAULT_BASE_URLS.github
-    ? { parent: 'owner', blockedBy: 'instance' }
+  return baseUrl.replace(/\/+$/, "") === DEFAULT_BASE_URLS.github
+    ? { parent: "owner", blockedBy: "instance" }
     : { parent: null, blockedBy: null };
 }
 
@@ -48,7 +48,7 @@ export function parentOf(fields: IssueRelationFields): Partial<SyncedRelations> 
 }
 
 const RELATIONS_REFUSED =
-  'GitHub refused to change a sub-issue or dependency. A sub-issue must be in a repository with the same owner as its parent, and the Tail GitHub App needs Issues write access to both repositories.';
+  "GitHub refused to change a sub-issue or dependency. A sub-issue must be in a repository with the same owner as its parent, and the Tail GitHub App needs Issues write access to both repositories.";
 
 type Client = { octokit: Octokit; owner: string; repo: string };
 
@@ -62,7 +62,7 @@ export async function blockersOf(
   if (!summary) return {};
   if (summary.total_blocked_by === 0) return { blockedBy: [] };
   const rows = await call(() =>
-    octokit.paginate('GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by', {
+    octokit.paginate("GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by", {
       owner,
       repo,
       issue_number: number,
@@ -80,10 +80,10 @@ export async function blockersOf(
 /** GitHub's numeric id for an issue, which the sub-issue and dependency endpoints take. */
 async function idOf(octokit: Octokit, ref: IssueRef | string): Promise<number> {
   const parsed = parseIssueRef(ref);
-  if (!parsed) throw new ProviderError('invalid', `"${ref}" is not a GitHub issue reference.`);
+  if (!parsed) throw new ProviderError("invalid", `"${ref}" is not a GitHub issue reference.`);
   const { owner, repo } = repoParts(parsed.repo);
   const { data } = await call(() =>
-    octokit.request('GET /repos/{owner}/{repo}/issues/{issue_number}', {
+    octokit.request("GET /repos/{owner}/{repo}/issues/{issue_number}", {
       owner,
       repo,
       issue_number: parsed.number,
@@ -96,9 +96,9 @@ async function refusing<T>(work: () => Promise<T>): Promise<T | null> {
   try {
     return await call(work);
   } catch (error) {
-    if (error instanceof ProviderError && error.kind === 'not_found') return null;
-    if (error instanceof ProviderError && error.kind === 'invalid') {
-      throw new ProviderError('forbidden', RELATIONS_REFUSED, { cause: error });
+    if (error instanceof ProviderError && error.kind === "not_found") return null;
+    if (error instanceof ProviderError && error.kind === "invalid") {
+      throw new ProviderError("forbidden", RELATIONS_REFUSED, { cause: error });
     }
     throw error;
   }
@@ -106,7 +106,7 @@ async function refusing<T>(work: () => Promise<T>): Promise<T | null> {
 
 /** The closing fields that mark an issue a duplicate of `ref`. */
 export async function duplicateClose(octokit: Octokit, ref: IssueRef) {
-  return { state_reason: 'duplicate' as const, duplicate_issue_id: await idOf(octokit, ref) };
+  return { state_reason: "duplicate" as const, duplicate_issue_id: await idOf(octokit, ref) };
 }
 
 /**
@@ -129,21 +129,21 @@ export async function writeRelations(
       const where = { ...parent, issue_number: parsed.number, sub_issue_id: subIssueId };
       if (to) {
         await refusing(() =>
-          octokit.request('POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues', {
+          octokit.request("POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues", {
             ...where,
             replace_parent: true,
           }),
         );
       } else {
         await refusing(() =>
-          octokit.request('DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue', where),
+          octokit.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue", where),
         );
       }
     }
   }
   for (const ref of patch.blockedBy?.add ?? []) {
     await refusing(async () =>
-      octokit.request('POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by', {
+      octokit.request("POST /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by", {
         owner,
         repo,
         issue_number: number,
@@ -154,7 +154,7 @@ export async function writeRelations(
   for (const ref of patch.blockedBy?.remove ?? []) {
     await refusing(async () =>
       octokit.request(
-        'DELETE /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by/{issue_id}',
+        "DELETE /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by/{issue_id}",
         { owner, repo, issue_number: number, issue_id: await idOf(octokit, ref) },
       ),
     );

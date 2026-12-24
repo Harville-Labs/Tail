@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash } from "node:crypto";
 
 export type RateBudget = { limit: number; remaining: number; resetAt: Date; observedAt: Date };
 
@@ -8,19 +8,19 @@ type Cached = { etag: string; status: number; headers: [string, string][]; body:
 
 const MAX_CACHED = 500;
 const MAX_CACHED_BYTES = 2 * 1024 * 1024;
-const RATE_HEADERS = ['x-ratelimit-', 'ratelimit-'] as const;
-const BODY_HEADERS = new Set(['content-encoding', 'content-length', 'transfer-encoding']);
+const RATE_HEADERS = ["x-ratelimit-", "ratelimit-"] as const;
+const BODY_HEADERS = new Set(["content-encoding", "content-length", "transfer-encoding"]);
 
 /** Requests kept back for user edits and webhooks once a budget runs low: a tenth of it. */
 export const reserveFor = (limit: number) => Math.max(10, Math.ceil(limit * 0.1));
 
 /** Whether only the reserve is left of a budget that has not reset yet. */
-export const inReserve = (budget: Pick<RateBudget, 'limit' | 'remaining' | 'resetAt'>, at: Date) =>
+export const inReserve = (budget: Pick<RateBudget, "limit" | "remaining" | "resetAt">, at: Date) =>
   budget.remaining <= reserveFor(budget.limit) && budget.resetAt > at;
 
 function fingerprint(authorization: string | null): string {
-  const token = (authorization ?? '').replace(/^\S+\s+/, '');
-  return createHash('sha256').update(token).digest('hex').slice(0, 32);
+  const token = (authorization ?? "").replace(/^\S+\s+/, "");
+  return createHash("sha256").update(token).digest("hex").slice(0, 32);
 }
 
 const storable = (headers: Headers): [string, string][] =>
@@ -31,8 +31,8 @@ const storable = (headers: Headers): [string, string][] =>
  * only `core`, which issue sync spends, is tracked.
  */
 function readBudget(headers: Headers, now: Date): RateBudget | null {
-  const resource = headers.get('x-ratelimit-resource');
-  if (resource && resource !== 'core') return null;
+  const resource = headers.get("x-ratelimit-resource");
+  if (resource && resource !== "core") return null;
   for (const prefix of RATE_HEADERS) {
     const limit = Number(headers.get(`${prefix}limit`));
     const remaining = Number(headers.get(`${prefix}remaining`));
@@ -63,7 +63,7 @@ function readBudget(headers: Headers, now: Date): RateBudget | null {
  */
 function withUrl(response: Response, url: string): Response {
   if (response.url) return response;
-  Object.defineProperty(response, 'url', { value: url });
+  Object.defineProperty(response, "url", { value: url });
   return response;
 }
 
@@ -85,13 +85,13 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
   function remember(key: string, entry: Cached) {
     cache.delete(key);
     cache.set(key, entry);
-    if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value ?? '');
+    if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value ?? "");
   }
 
   async function metered(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const request =
       input instanceof Request ? new Request(input, init) : new Request(String(input), init);
-    const token = fingerprint(request.headers.get('authorization'));
+    const token = fingerprint(request.headers.get("authorization"));
     const tally = countsFor(token);
     const budget = budgets.get(token);
     const at = now();
@@ -100,18 +100,18 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
       const seconds = Math.ceil((budget.resetAt.getTime() - at.getTime()) / 1000);
       return withUrl(
         new Response(
-          JSON.stringify({ message: 'Tail is holding requests until the rate limit resets.' }),
+          JSON.stringify({ message: "Tail is holding requests until the rate limit resets." }),
           {
             status: 429,
-            headers: { 'content-type': 'application/json', 'retry-after': String(seconds) },
+            headers: { "content-type": "application/json", "retry-after": String(seconds) },
           },
         ),
         request.url,
       );
     }
     const cacheKey = `${token} ${request.url}`;
-    const cached = request.method === 'GET' ? cache.get(cacheKey) : undefined;
-    if (cached) request.headers.set('if-none-match', cached.etag);
+    const cached = request.method === "GET" ? cache.get(cacheKey) : undefined;
+    if (cached) request.headers.set("if-none-match", cached.etag);
     tally.sent += 1;
     const response = await options.fetch(request);
     const observed = readBudget(response.headers, now());
@@ -128,8 +128,8 @@ export function meteredFetch(options: { fetch: typeof fetch; now?: () => Date })
         request.url,
       );
     }
-    const etag = response.headers.get('etag');
-    if (request.method === 'GET' && response.status === 200 && etag) {
+    const etag = response.headers.get("etag");
+    if (request.method === "GET" && response.status === 200 && etag) {
       const body = await response.arrayBuffer();
       if (body.byteLength <= MAX_CACHED_BYTES) {
         remember(cacheKey, { etag, status: 200, headers: storable(response.headers), body });

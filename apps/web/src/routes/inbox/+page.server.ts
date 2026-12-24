@@ -1,9 +1,9 @@
-import { fail, redirect } from '@sveltejs/kit';
-import { IssueId, issuePath, parseIssueKey } from '@tail/domain';
-import { INBOX_KEY } from '#lib/live.ts';
-import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { fail, redirect } from "@sveltejs/kit";
+import { IssueId, issuePath, parseIssueKey } from "@tail/domain";
+import { INBOX_KEY } from "#lib/live.ts";
+import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 const SHOWN = 200;
 
@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ depends, locals, url }) => {
 };
 
 function issueId(form: FormData) {
-  return IssueId.safeParse(formText(form, 'issueId'));
+  return IssueId.safeParse(formText(form, "issueId"));
 }
 
 export const actions: Actions = {
@@ -24,7 +24,7 @@ export const actions: Actions = {
   open: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const id = issueId(await request.formData());
-    if (!id.success) return fail(400, { message: 'Choose an issue to open.', values: {} });
+    if (!id.success) return fail(400, { message: "Choose an issue to open.", values: {} });
     const { services } = await runtime();
     let key: ReturnType<typeof parseIssueKey>;
     try {
@@ -33,14 +33,14 @@ export const actions: Actions = {
     } catch (caught) {
       return failAction(caught, {});
     }
-    if (!key) return fail(404, { message: 'That issue no longer exists.', values: {} });
+    if (!key) return fail(404, { message: "That issue no longer exists.", values: {} });
     redirect(303, issuePath(key));
   },
 
   archive: async ({ locals, request, url }) => {
     const actor = requireSession(locals, url);
     const id = issueId(await request.formData());
-    if (!id.success) return fail(400, { message: 'Choose an issue to archive.', values: {} });
+    if (!id.success) return fail(400, { message: "Choose an issue to archive.", values: {} });
     const { services } = await runtime();
     try {
       await services.inbox.archive(actor, id.data);

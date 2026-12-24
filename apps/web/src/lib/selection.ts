@@ -42,7 +42,7 @@ export function keepLoaded(selection: Selection, order: readonly string[]): Sele
   const loaded = new Set(order);
   const ids = new Set([...selection.ids].filter((id) => loaded.has(id)));
   if (ids.size === selection.ids.size) return selection;
-  return { ...selection, ids, anchor: ids.has(selection.anchor ?? '') ? selection.anchor : null };
+  return { ...selection, ids, anchor: ids.has(selection.anchor ?? "") ? selection.anchor : null };
 }
 
 export function selectedCount(selection: Selection, total: number): number {
@@ -54,5 +54,5 @@ export function bulkTarget(
   selection: Selection,
   search: string,
 ): { ids: string[] } | { query: string } {
-  return selection.allMatching ? { query: search.replace(/^\?/, '') } : { ids: [...selection.ids] };
+  return selection.allMatching ? { query: search.replace(/^\?/, "") } : { ids: [...selection.ids] };
 }

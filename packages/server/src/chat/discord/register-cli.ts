@@ -1,10 +1,10 @@
-import { getConfig } from '../../config.ts';
-import { registerDiscordCommands } from './commands.ts';
+import { getConfig } from "../../config.ts";
+import { registerDiscordCommands } from "./commands.ts";
 
 const config = getConfig();
 if (!config.discord?.botToken) {
   console.error(
-    'Registering /tail needs DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY, and DISCORD_BOT_TOKEN. See docs/integrations/discord.md.',
+    "Registering /tail needs DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY, and DISCORD_BOT_TOKEN. See docs/integrations/discord.md.",
   );
   process.exit(1);
 }
@@ -15,5 +15,5 @@ const names = await registerDiscordCommands({
   fetch: globalThis.fetch,
 });
 console.log(
-  `Registered ${names.map((name) => `/${name}`).join(', ')} for application ${config.discord.applicationId}.`,
+  `Registered ${names.map((name) => `/${name}`).join(", ")} for application ${config.discord.applicationId}.`,
 );

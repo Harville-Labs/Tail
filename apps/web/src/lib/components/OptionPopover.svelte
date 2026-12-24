@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Popover } from '@sivir-ui/svelte';
-import type { ComponentProps, Snippet } from 'svelte';
-import type { PickOption } from '#lib/option-search.ts';
-import SearchList from './SearchList.svelte';
+import { Popover } from "@sivir-ui/svelte";
+import type { ComponentProps, Snippet } from "svelte";
+import type { PickOption } from "#lib/option-search.ts";
+import SearchList from "./SearchList.svelte";
 
 let {
   options,
@@ -15,10 +15,10 @@ let {
   trigger,
   searchable,
   empty,
-  variant = 'ghost',
-  size = 'sm',
-  class: triggerClass = '',
-  placement = 'bottom-start',
+  variant = "ghost",
+  size = "sm",
+  class: triggerClass = "",
+  placement = "bottom-start",
   disabled = false,
   open = $bindable(false),
 }: {
@@ -34,17 +34,24 @@ let {
   trigger: Snippet;
   searchable?: boolean;
   empty?: string;
-  variant?: ComponentProps<typeof Popover.Trigger>['variant'];
-  size?: ComponentProps<typeof Popover.Trigger>['size'];
+  variant?: ComponentProps<typeof Popover.Trigger>["variant"];
+  size?: ComponentProps<typeof Popover.Trigger>["size"];
   class?: string;
-  placement?: ComponentProps<typeof Popover.Root>['placement'];
+  placement?: ComponentProps<typeof Popover.Root>["placement"];
   disabled?: boolean;
   open?: boolean;
 } = $props();
 </script>
 
 <Popover.Root bind:open {placement} onOpenChange={onopenchange}>
-  <Popover.Trigger {variant} {size} {disabled} aria-label={triggerLabel} aria-haspopup="listbox" class={triggerClass}>
+  <Popover.Trigger
+    {variant}
+    {size}
+    {disabled}
+    aria-label={triggerLabel}
+    aria-haspopup="listbox"
+    class={triggerClass}
+  >
     {@render trigger()}
   </Popover.Trigger>
   <Popover.Content

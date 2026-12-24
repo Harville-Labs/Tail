@@ -1,8 +1,8 @@
-import { failAction, formText, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { Actions } from './$types';
+import { failAction, formText, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { Actions } from "./$types";
 
-const NUMBERS = ['lengthWeeks', 'startWeekday', 'upcoming', 'cooldownDays'] as const;
+const NUMBERS = ["lengthWeeks", "startWeekday", "upcoming", "cooldownDays"] as const;
 
 export const actions: Actions = {
   default: async ({ locals, params, request, url }) => {
@@ -10,7 +10,7 @@ export const actions: Actions = {
     const form = await request.formData();
     const values = Object.fromEntries(NUMBERS.map((name) => [name, formText(form, name)]));
     const input = {
-      enabled: formText(form, 'enabled') === 'on',
+      enabled: formText(form, "enabled") === "on",
       ...Object.fromEntries(NUMBERS.map((name) => [name, Number(values[name] || Number.NaN)])),
     };
     const { services } = await runtime();

@@ -1,15 +1,15 @@
-import { error, fail } from '@sveltejs/kit';
-import { type IssueFilters, MyIssueView, parseFilters, toListInput } from '@tail/domain';
-import { failAction, formText, orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import { loadViews, viewActions } from '#lib/server/views.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { error, fail } from "@sveltejs/kit";
+import { type IssueFilters, MyIssueView, parseFilters, toListInput } from "@tail/domain";
+import { failAction, formText, orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import { loadViews, viewActions } from "#lib/server/views.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 const PAGE_SIZE = 50;
 
 function viewFrom(param: string | undefined): MyIssueView {
-  const view = MyIssueView.safeParse(param ?? 'assigned');
-  if (!view.success) error(404, 'There is no such My issues tab.');
+  const view = MyIssueView.safeParse(param ?? "assigned");
+  if (!view.success) error(404, "There is no such My issues tab.");
   return view.data;
 }
 
@@ -24,7 +24,7 @@ function filtersFrom(params: URLSearchParams): IssueFilters {
     assignee: null,
     milestone: null,
     due: null,
-    sort: 'number',
+    sort: "number",
   };
 }
 
@@ -33,13 +33,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   const view = viewFrom(params.view);
   const filters = filtersFrom(url.searchParams);
   const { services } = await runtime();
-  const [page, labels, views] = await orHttpError(
-    Promise.all([
-      services.myIssues.list(actor, { ...toListInput(filters), view, limit: PAGE_SIZE }),
-      services.myIssues.labelNames(actor),
-      loadViews(services, actor, { projectId: null, page: 'my-issues' }, url),
-    ]),
-  );
+  const [page, labels, views] = await orHttpError(Promise.all([
+    services.myIssues.list(actor, { ...toListInput(filters), view, limit: PAGE_SIZE }),
+    services.myIssues.labelNames(actor),
+    loadViews(services, actor, { projectId: null, page: "my-issues" }, url),
+  ]));
   return {
     view,
     issues: page.issues,
@@ -51,13 +49,13 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 };
 
 export const actions: Actions = {
-  ...viewActions(async () => ({ projectId: null, page: 'my-issues' })),
+  ...viewActions(async () => ({ projectId: null, page: "my-issues" })),
   more: async ({ locals, params, request, url }) => {
     const actor = requireSession(locals, url);
     const form = await request.formData();
-    const cursor = formText(form, 'cursor');
-    if (!cursor) return fail(400, { message: 'Load more needs a cursor.', values: {} });
-    const filters = filtersFrom(new URLSearchParams(formText(form, 'search')));
+    const cursor = formText(form, "cursor");
+    if (!cursor) return fail(400, { message: "Load more needs a cursor.", values: {} });
+    const filters = filtersFrom(new URLSearchParams(formText(form, "search")));
     const { services } = await runtime();
     try {
       const page = await services.myIssues.list(actor, {

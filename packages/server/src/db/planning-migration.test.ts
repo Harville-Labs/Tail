@@ -1,41 +1,41 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { sql } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import { testDatabaseUrl } from '../testing.ts';
-import { connect } from './client.ts';
-import { migrationsFolder } from './migrate.ts';
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { testDatabaseUrl } from "../testing.ts";
+import { connect } from "./client.ts";
+import { migrationsFolder } from "./migrate.ts";
 
-const DATABASE = 'tail_test_planning_migration';
+const DATABASE = "tail_test_planning_migration";
 
 /** The migrations up to, but not including, the one that adds planning fields. */
 async function foldersBeforePlanning(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'tail-migrations-'));
+  const folder = await mkdtemp(join(tmpdir(), "tail-migrations-"));
   await cp(migrationsFolder, folder, { recursive: true });
-  const journalPath = join(folder, 'meta', '_journal.json');
-  const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
+  const journalPath = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
     entries: { tag: string }[];
   };
-  const planning = journal.entries.findIndex((e) => e.tag.endsWith('_planning_fields'));
-  if (planning < 1) throw new Error('No planning fields migration.');
+  const planning = journal.entries.findIndex((e) => e.tag.endsWith("_planning_fields"));
+  if (planning < 1) throw new Error("No planning fields migration.");
   journal.entries = journal.entries.slice(0, planning);
   await writeFile(journalPath, JSON.stringify(journal));
   return folder;
 }
 
-describe.skipIf(!testDatabaseUrl)('the planning fields migration', () => {
-  let url = '';
-  let oldFolder = '';
-  const admin = () => connect(testDatabaseUrl ?? '', { max: 1 });
+describe.skipIf(!testDatabaseUrl)("the planning fields migration", () => {
+  let url = "";
+  let oldFolder = "";
+  const admin = () => connect(testDatabaseUrl ?? "", { max: 1 });
 
   beforeAll(async () => {
     const handle = admin();
     await handle.db.execute(sql.raw(`drop database if exists ${DATABASE} with (force)`));
     await handle.db.execute(sql.raw(`create database ${DATABASE}`));
     await handle.close();
-    const target = new URL(testDatabaseUrl ?? '');
+    const target = new URL(testDatabaseUrl ?? "");
     target.pathname = `/${DATABASE}`;
     url = target.toString();
     oldFolder = await foldersBeforePlanning();
@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)('the planning fields migration', () => {
     await handle.close();
   });
 
-  test('existing issues get no milestone, due date, or estimate, and negative estimates are refused', async () => {
+  test("existing issues get no milestone, due date, or estimate, and negative estimates are refused", async () => {
     const handle = connect(url, { max: 1 });
     try {
       await migrate(handle.db, { migrationsFolder: oldFolder });
@@ -71,8 +71,8 @@ describe.skipIf(!testDatabaseUrl)('the planning fields migration', () => {
       expect(milestones?.n).toBe(0);
       const negative = handle.db
         .execute(sql`update issues set estimate = -1 where number = 1`)
-        .then(() => 'saved');
-      expect(await negative.catch(() => 'refused')).toBe('refused');
+        .then(() => "saved");
+      expect(await negative.catch(() => "refused")).toBe("refused");
     } finally {
       await handle.close();
     }

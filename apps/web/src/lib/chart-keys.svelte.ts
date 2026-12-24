@@ -1,19 +1,19 @@
-import type { ChartState } from 'layerchart';
+import type { ChartState } from "layerchart";
 
 /** The point a key moves the reader to, from `index` among `count` points; null keeps it. */
 export function stepIndex(key: string, index: number | null, count: number): number | null {
   if (count === 0) return null;
   const last = count - 1;
   switch (key) {
-    case 'ArrowRight':
-    case 'ArrowDown':
+    case "ArrowRight":
+    case "ArrowDown":
       return index === null ? last : Math.min(last, index + 1);
-    case 'ArrowLeft':
-    case 'ArrowUp':
+    case "ArrowLeft":
+    case "ArrowUp":
       return index === null ? last : Math.max(0, index - 1);
-    case 'Home':
+    case "Home":
       return 0;
-    case 'End':
+    case "End":
       return last;
     default:
       return null;

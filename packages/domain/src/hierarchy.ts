@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { IssueId, type ProjectId } from './ids.ts';
-import { isClosedCategory, type StatusCategory } from './status.ts';
+import { z } from "zod";
+import { IssueId, type ProjectId } from "./ids.ts";
+import { isClosedCategory, type StatusCategory } from "./status.ts";
 
 /** Why an issue can't take a parent, or null when it can. */
 export function parentProblem(input: {
@@ -10,30 +10,30 @@ export function parentProblem(input: {
   parentAncestors: readonly IssueId[];
 }): string | null {
   const { child, parent, parentAncestors } = input;
-  if (child.id === parent.id) return 'An issue cannot be its own parent.';
+  if (child.id === parent.id) return "An issue cannot be its own parent.";
   if (child.projectId !== parent.projectId) {
-    return 'A parent must be an issue in the same project.';
+    return "A parent must be an issue in the same project.";
   }
   if (parentAncestors.includes(child.id)) {
-    return 'That parent is already a sub-issue of this issue, so it would make a loop.';
+    return "That parent is already a sub-issue of this issue, so it would make a loop.";
   }
   return null;
 }
 
-export const RELATION_KINDS = ['blocks', 'duplicates'] as const;
+export const RELATION_KINDS = ["blocks", "duplicates"] as const;
 export const RelationKind = z.enum(RELATION_KINDS);
 export type RelationKind = z.infer<typeof RelationKind>;
 
 /** A relation as one issue sees it: the stored direction or its reverse. */
-export const RELATION_SIDES = ['blocks', 'blocked_by', 'duplicate_of', 'duplicated_by'] as const;
+export const RELATION_SIDES = ["blocks", "blocked_by", "duplicate_of", "duplicated_by"] as const;
 export const RelationSide = z.enum(RELATION_SIDES);
 export type RelationSide = z.infer<typeof RelationSide>;
 
 export const RELATION_SIDE_LABELS: Record<RelationSide, string> = {
-  blocks: 'Blocks',
-  blocked_by: 'Blocked by',
-  duplicate_of: 'Duplicate of',
-  duplicated_by: 'Duplicated by',
+  blocks: "Blocks",
+  blocked_by: "Blocked by",
+  duplicate_of: "Duplicate of",
+  duplicated_by: "Duplicated by",
 };
 
 /** The stored `from → to` row a side names, with `issue` the one the side is read from. */
@@ -43,14 +43,14 @@ export function storedRelation(
   other: IssueId,
 ): { from: IssueId; to: IssueId; kind: RelationKind } {
   switch (side) {
-    case 'blocks':
-      return { from: issue, to: other, kind: 'blocks' };
-    case 'blocked_by':
-      return { from: other, to: issue, kind: 'blocks' };
-    case 'duplicate_of':
-      return { from: issue, to: other, kind: 'duplicates' };
-    case 'duplicated_by':
-      return { from: other, to: issue, kind: 'duplicates' };
+    case "blocks":
+      return { from: issue, to: other, kind: "blocks" };
+    case "blocked_by":
+      return { from: other, to: issue, kind: "blocks" };
+    case "duplicate_of":
+      return { from: issue, to: other, kind: "duplicates" };
+    case "duplicated_by":
+      return { from: other, to: issue, kind: "duplicates" };
     default: {
       const _exhaustive: never = side;
       return _exhaustive;
@@ -60,8 +60,8 @@ export function storedRelation(
 
 /** How a stored relation reads from `viewer`, one of its ends. */
 export function sideFor(kind: RelationKind, viewerIsFrom: boolean): RelationSide {
-  if (kind === 'blocks') return viewerIsFrom ? 'blocks' : 'blocked_by';
-  return viewerIsFrom ? 'duplicate_of' : 'duplicated_by';
+  if (kind === "blocks") return viewerIsFrom ? "blocks" : "blocked_by";
+  return viewerIsFrom ? "duplicate_of" : "duplicated_by";
 }
 
 /** Why two issues can't be related this way, or null when they can. */
@@ -72,9 +72,9 @@ export function relationProblem(input: {
   /** What `from` already duplicates, for a duplicates relation. */
   fromDuplicates: IssueId | null;
 }): string | null {
-  if (input.from === input.to) return 'An issue cannot be related to itself.';
-  if (input.kind === 'duplicates' && input.fromDuplicates && input.fromDuplicates !== input.to) {
-    return 'An issue can be a duplicate of only one issue. Remove the other one first.';
+  if (input.from === input.to) return "An issue cannot be related to itself.";
+  if (input.kind === "duplicates" && input.fromDuplicates && input.fromDuplicates !== input.to) {
+    return "An issue can be a duplicate of only one issue. Remove the other one first.";
   }
   return null;
 }
@@ -92,7 +92,7 @@ export const IssueRef = z
   .string()
   .regex(
     /^[^\s#]+#[1-9][0-9]*$/,
-    'An issue reference is a repository path and number, like acme/app#12.',
+    "An issue reference is a repository path and number, like acme/app#12.",
   )
   .transform((ref) => ref.toLowerCase());
 export type IssueRef = z.infer<typeof IssueRef>;
@@ -102,7 +102,7 @@ export function issueRef(repo: string, number: number): IssueRef {
 }
 
 export function parseIssueRef(ref: string): { repo: string; number: number } | null {
-  const at = ref.lastIndexOf('#');
+  const at = ref.lastIndexOf("#");
   const number = Number(ref.slice(at + 1));
   if (at <= 0 || !Number.isSafeInteger(number) || number < 1) return null;
   return { repo: ref.slice(0, at), number };
@@ -113,7 +113,7 @@ export function normalizeRefs(refs: readonly string[]): IssueRef[] {
 }
 
 /** How the other issue in an `issue.related` event stands to the issue the event is on. */
-export const RELATED_AS = ['parent', 'sub_issue', ...RELATION_SIDES] as const;
+export const RELATED_AS = ["parent", "sub_issue", ...RELATION_SIDES] as const;
 export const RelatedAs = z.enum(RELATED_AS);
 export type RelatedAs = z.infer<typeof RelatedAs>;
 
@@ -123,7 +123,7 @@ export type RelatedAs = z.infer<typeof RelatedAs>;
  */
 export const RelatedPayload = z.object({
   relation: RelatedAs,
-  action: z.enum(['added', 'removed']),
+  action: z.enum(["added", "removed"]),
   issue: z.object({ id: IssueId, key: z.string() }),
 });
 export type RelatedPayload = z.infer<typeof RelatedPayload>;
@@ -158,6 +158,6 @@ const RELATED_TEXT: Record<RelatedAs, { added: Phrase; removed: Phrase }> = {
 };
 
 /** What a relation event did, as a phrase after the actor's name, naming the issue `subject`. */
-export function describeRelated(payload: RelatedPayload, subject = 'this issue'): string {
+export function describeRelated(payload: RelatedPayload, subject = "this issue"): string {
   return RELATED_TEXT[payload.relation][payload.action](subject, payload.issue.key);
 }

@@ -5,40 +5,40 @@ import {
   type RelationMergeResult,
   refChanges,
   type SyncedRelations,
-} from '@tail/domain';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
-import { externalLinks, integrations, issueRelations, issues } from '../db/schema/index.ts';
+} from "@tail/domain";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { externalLinks, integrations, issueRelations, issues } from "../db/schema/index.ts";
 import {
   type ExternalIssue,
   ProviderError,
   type RelationReach,
   type RelationSupport,
   type RelationsPatch,
-} from '../providers/types.ts';
-import { InvalidInputError } from '../services/errors.ts';
-import { rememberRefused } from './carried.ts';
-import type { SyncEnv } from './context.ts';
+} from "../providers/types.ts";
+import { InvalidInputError } from "../services/errors.ts";
+import { rememberRefused } from "./carried.ts";
+import type { SyncEnv } from "./context.ts";
 
 /** What the provider supports for this repository, less what it has refused here. */
 export function relationSupportFor(env: SyncEnv): RelationSupport {
   const support = env.provider.relationSupport(env.connection);
   const refused = env.integration.unsupportedFields;
   return {
-    parent: refused.includes('parent') ? null : support.parent,
-    blockedBy: refused.includes('blockedBy') ? null : support.blockedBy,
+    parent: refused.includes("parent") ? null : support.parent,
+    blockedBy: refused.includes("blockedBy") ? null : support.blockedBy,
   };
 }
 
 /** The repository's owner: the first part of its path. */
-const ownerOf = (repo: string) => repo.split('/')[0]?.toLowerCase() ?? '';
+const ownerOf = (repo: string) => repo.split("/")[0]?.toLowerCase() ?? "";
 
 function inReach(env: SyncEnv, reach: RelationReach, repo: string, integrationId: string) {
   switch (reach) {
-    case 'repository':
+    case "repository":
       return integrationId === env.integration.id;
-    case 'owner':
+    case "owner":
       return ownerOf(repo) === ownerOf(env.integration.repo);
-    case 'instance':
+    case "instance":
       return true;
     default: {
       const _exhaustive: never = reach;
@@ -57,7 +57,7 @@ async function linkedOnInstance(
   env: SyncEnv,
   where: { issueIds: readonly IssueId[] } | { refs: readonly IssueRef[] },
 ): Promise<LinkedIssue[]> {
-  if ('issueIds' in where ? where.issueIds.length === 0 : where.refs.length === 0) return [];
+  if ("issueIds" in where ? where.issueIds.length === 0 : where.refs.length === 0) return [];
   const rows = await env.db
     .select({
       issueId: externalLinks.issueId,
@@ -67,29 +67,25 @@ async function linkedOnInstance(
     })
     .from(externalLinks)
     .innerJoin(integrations, eq(integrations.id, externalLinks.integrationId))
-    .where(
-      and(
-        eq(externalLinks.kind, 'issue'),
-        isNotNull(externalLinks.externalNumber),
-        eq(integrations.projectId, env.projectId),
-        eq(integrations.provider, env.integration.provider),
-        eq(integrations.baseUrl, env.integration.baseUrl),
-        'issueIds' in where ? inArray(externalLinks.issueId, [...where.issueIds]) : undefined,
-      ),
-    );
+    .where(and(
+      eq(externalLinks.kind, "issue"),
+      isNotNull(externalLinks.externalNumber),
+      eq(integrations.projectId, env.projectId),
+      eq(integrations.provider, env.integration.provider),
+      eq(integrations.baseUrl, env.integration.baseUrl),
+      "issueIds" in where ? inArray(externalLinks.issueId, [...where.issueIds]) : undefined,
+    ));
   const linked = rows.flatMap((row) =>
     row.issueId && row.number !== null
-      ? [
-          {
-            issueId: row.issueId,
-            ref: issueRef(row.repo, row.number),
-            repo: row.repo,
-            integrationId: row.integrationId,
-          },
-        ]
+      ? [{
+          issueId: row.issueId,
+          ref: issueRef(row.repo, row.number),
+          repo: row.repo,
+          integrationId: row.integrationId,
+        }]
       : [],
   );
-  if ('issueIds' in where) return linked;
+  if ("issueIds" in where) return linked;
   const wanted = new Set(where.refs);
   return linked.filter((link) => wanted.has(link.ref));
 }
@@ -138,13 +134,11 @@ export async function localRelations(
       .select({ id: issueRelations.fromIssueId })
       .from(issueRelations)
       .innerJoin(issues, eq(issues.id, issueRelations.fromIssueId))
-      .where(
-        and(
-          eq(issueRelations.toIssueId, issueId),
-          eq(issueRelations.kind, 'blocks'),
-          eq(issues.projectId, env.projectId),
-        ),
-      );
+      .where(and(
+        eq(issueRelations.toIssueId, issueId),
+        eq(issueRelations.kind, "blocks"),
+        eq(issues.projectId, env.projectId),
+      ));
     const refs = await refsFor(
       env,
       blockers.map((b) => b.id),
@@ -223,7 +217,7 @@ export async function applyLocalRelations(
       const other = byRef.get(ref);
       if (other) {
         await env.services.relations.add(env.actor, issueId, {
-          side: 'blocked_by',
+          side: "blocked_by",
           issueId: other,
         });
       }
@@ -232,7 +226,7 @@ export async function applyLocalRelations(
       const other = byRef.get(ref);
       if (other) {
         await env.services.relations.remove(env.actor, issueId, {
-          side: 'blocked_by',
+          side: "blocked_by",
           issueId: other,
         });
       }
@@ -245,16 +239,16 @@ export async function duplicateRef(env: SyncEnv, issueId: IssueId): Promise<Issu
   const [row] = await env.db
     .select({ id: issueRelations.toIssueId })
     .from(issueRelations)
-    .where(and(eq(issueRelations.fromIssueId, issueId), eq(issueRelations.kind, 'duplicates')));
+    .where(and(eq(issueRelations.fromIssueId, issueId), eq(issueRelations.kind, "duplicates")));
   if (!row) return undefined;
-  return (await refsFor(env, [row.id], 'instance')).get(row.id);
+  return (await refsFor(env, [row.id], "instance")).get(row.id);
 }
 
 /** Whether two reads agree on every relation both of them read. */
 export function sameRelations(a: ExternalIssue, b: ExternalIssue): boolean {
   const x = a.relations ?? {};
   const y = b.relations ?? {};
-  return (['parent', 'blockedBy'] as const).every(
+  return (["parent", "blockedBy"] as const).every(
     (key) =>
       x[key] === undefined ||
       y[key] === undefined ||
@@ -287,12 +281,12 @@ export async function writeRelations(
     return merged.nextBase;
   } catch (error) {
     if (!(error instanceof ProviderError)) throw error;
-    if (error.kind === 'unsupported') {
+    if (error.kind === "unsupported") {
       await rememberRefused(env, [
-        ...(patch.parent ? (['parent'] as const) : []),
-        ...(patch.blockedBy ? (['blockedBy'] as const) : []),
+        ...(patch.parent ? (["parent"] as const) : []),
+        ...(patch.blockedBy ? (["blockedBy"] as const) : []),
       ]);
-    } else if (error.kind === 'forbidden') {
+    } else if (error.kind === "forbidden") {
       await env.db
         .update(integrations)
         .set({ lastError: error.message })

@@ -1,6 +1,6 @@
 <script lang="ts">
-import { Button, Input, RadioGroup } from '@sivir-ui/svelte';
-import { enhance } from '$app/forms';
+import { Button, Input, RadioGroup } from "@sivir-ui/svelte";
+import { enhance } from "$app/forms";
 
 /**
  * Creates the GitHub App: the admin picks the account it belongs to, Tail signs a manifest, and
@@ -8,9 +8,9 @@ import { enhance } from '$app/forms';
  */
 let { action }: { action: string } = $props();
 
-let owner = $state<'user' | 'organization'>('organization');
+let owner = $state<"user" | "organization">("organization");
 let prepared = $state<{ action: string; manifest: string } | null>(null);
-let message = $state('');
+let message = $state("");
 let submitting = $state(false);
 let toGitHub: HTMLFormElement | undefined = $state();
 
@@ -25,13 +25,13 @@ $effect(() => {
   class="flex flex-col gap-4"
   use:enhance={() => {
     submitting = true;
-    message = '';
+    message = "";
     return async ({ result, update }) => {
       submitting = false;
-      if (result.type === 'success' && result.data?.prepared) {
+      if (result.type === "success" && result.data?.prepared) {
         prepared = result.data.prepared as { action: string; manifest: string };
-      } else if (result.type === 'failure') {
-        message = String(result.data?.message ?? 'Tail could not prepare the app.');
+      } else if (result.type === "failure") {
+        message = String(result.data?.message ?? "Tail could not prepare the app.");
       } else {
         await update({ reset: false });
       }
@@ -41,12 +41,22 @@ $effect(() => {
   <fieldset class="flex flex-col gap-2">
     <legend class="mb-1 font-medium">Who owns the app</legend>
     <RadioGroup.Root bind:value={owner} name="owner" class="flex flex-col gap-2">
-      <RadioGroup.Item value="organization" label="An organization" description="Recommended: the app outlives any one person’s account." />
+      <RadioGroup.Item
+        value="organization"
+        label="An organization"
+        description="Recommended: the app outlives any one person’s account."
+      />
       <RadioGroup.Item value="user" label="My personal account" />
     </RadioGroup.Root>
   </fieldset>
-  {#if owner === 'organization'}
-    <Input label="Organization name" name="organization" required placeholder="acme" autocomplete="off" />
+  {#if owner === "organization"}
+    <Input
+      label="Organization name"
+      name="organization"
+      required
+      placeholder="acme"
+      autocomplete="off"
+    />
   {/if}
   <Input
     label="GitHub Enterprise Server URL"
@@ -57,7 +67,7 @@ $effect(() => {
   {#if message}<p class="text-sm text-error" role="alert">{message}</p>{/if}
   <div>
     <Button type="submit" disabled={submitting || prepared !== null}>
-      {prepared ? 'Opening GitHub…' : 'Create GitHub App'}
+      {prepared ? "Opening GitHub…" : "Create GitHub App"}
     </Button>
   </div>
 </form>

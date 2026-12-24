@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Button } from '@sivir-ui/svelte';
-import FormError from '#lib/components/FormError.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import type { PageData } from './$types';
+import { Button } from "@sivir-ui/svelte";
+import FormError from "#lib/components/FormError.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 </script>

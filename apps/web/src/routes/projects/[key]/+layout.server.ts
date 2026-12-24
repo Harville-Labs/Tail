@@ -1,7 +1,7 @@
-import { statusesKey } from '#lib/live.ts';
-import { orHttpError, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { LayoutServerLoad } from './$types';
+import { statusesKey } from "#lib/live.ts";
+import { orHttpError, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ depends, locals, params, url }) => {
   const actor = requireSession(locals, url);

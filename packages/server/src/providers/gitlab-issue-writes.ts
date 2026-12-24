@@ -1,13 +1,13 @@
-import { writeDescription } from '@tail/domain';
-import { z } from 'zod';
-import { gitlabApi } from './gitlab-api.ts';
-import type { ProjectApi } from './gitlab-labels.ts';
-import { Issue, iidPath, issueBody, parse, toIssue, writeIssue } from './gitlab-records.ts';
-import { type IssueProvider, type ProviderConnection, ProviderError } from './types.ts';
+import { writeDescription } from "@tail/domain";
+import { z } from "zod";
+import { gitlabApi } from "./gitlab-api.ts";
+import type { ProjectApi } from "./gitlab-labels.ts";
+import { Issue, iidPath, issueBody, parse, toIssue, writeIssue } from "./gitlab-records.ts";
+import { type IssueProvider, type ProviderConnection, ProviderError } from "./types.ts";
 
 const User = z.object({ id: z.number().int(), username: z.string() });
 
-const isNotFound = (error: unknown) => error instanceof ProviderError && error.kind === 'not_found';
+const isNotFound = (error: unknown) => error instanceof ProviderError && error.kind === "not_found";
 
 /**
  * GitLab assigns by user id, so each username is looked up with `GET /users?username=`. A
@@ -22,7 +22,7 @@ async function userIds(
   const instance = gitlabApi(fetcher, { ...connection, repo: null }, signal);
   const ids: number[] = [];
   for (const login of logins) {
-    const { data } = await instance.get('/users', { query: { username: login } });
+    const { data } = await instance.get("/users", { query: { username: login } });
     const [user] = parse(z.array(User), data);
     if (user) ids.push(user.id);
   }
@@ -59,7 +59,7 @@ export function gitlabIssueWriteMethods(fetcher: typeof fetch, api: ProjectApi) 
       } = fields;
       const people =
         assignees && assignees.length > 0 ? await assigneeBody(connection, assignees, signal) : {};
-      const created = await writeIssue((body) => client.post('/issues', body), {
+      const created = await writeIssue((body) => client.post("/issues", body), {
         ...issueBody(
           {
             ...open,
@@ -72,9 +72,9 @@ export function gitlabIssueWriteMethods(fetcher: typeof fetch, api: ProjectApi) 
         ),
         ...people,
       });
-      if (state === 'open') return created;
+      if (state === "open") return created;
       const { data: closed } = await client.put(iidPath(created.externalId), {
-        state_event: 'close',
+        state_event: "close",
       });
       return toIssue(parse(Issue, closed));
     },

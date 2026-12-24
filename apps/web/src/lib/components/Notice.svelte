@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Alert, type AlertVariant } from '@sivir-ui/svelte';
+import { Alert, type AlertVariant } from "@sivir-ui/svelte";
 
-let { message, variant = 'success' }: { message: string; variant?: AlertVariant } = $props();
+let { message, variant = "success" }: { message: string; variant?: AlertVariant } = $props();
 </script>
 
 <div aria-live="polite">

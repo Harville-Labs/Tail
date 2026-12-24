@@ -1,7 +1,7 @@
-import postgres from 'postgres';
-import type { z } from 'zod';
-import { INBOX_CHANNEL, InboxChange, LIVE_CHANNEL, LiveChange } from '../services/live.ts';
-import type { LiveFeed, LiveFeedHandlers } from './hub.ts';
+import postgres from "postgres";
+import type { z } from "zod";
+import { INBOX_CHANNEL, InboxChange, LIVE_CHANNEL, LiveChange } from "../services/live.ts";
+import type { LiveFeed, LiveFeedHandlers } from "./hub.ts";
 
 function parse<T>(schema: z.ZodType<T>, payload: string): T | null {
   try {

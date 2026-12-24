@@ -1,14 +1,4 @@
 #!/bin/sh
-# Install the Helm chart on the current kubectl cluster (CI's kind) with the image tail:ci
-# already loaded, then check it works: the migration Job succeeded, /healthz answers on every
-# web and worker pod, and a client in the cluster signs up, creates a project, a token, and an
-# issue through REST. The ha configuration also deletes a web pod while requests run and
-# fails if any request fails.
-#
-#   scripts/kind-e2e.sh bundled   # bundled Postgres, 1 web, 1 worker, attachments on a volume
-#   scripts/kind-e2e.sh ha        # external Postgres, SeaweedFS S3, 3 web, 2 worker
-#
-# Never point this at a cluster you care about: it creates the namespaces tail and deps.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -111,23 +101,23 @@ EOF
 
 kubectl create namespace "$ns"
 case "$config" in
-  bundled)
-    web_replicas=1
-    worker_replicas=1
-    set --
-    ;;
-  ha)
-    web_replicas=3
-    worker_replicas=2
-    step "starting external Postgres and SeaweedFS"
-    deps
-    set -- \
-      --set postgresql.enabled=false --set database.existingSecret=tail-database \
-      --set storage.driver=s3 --set storage.s3.endpoint=http://s3.deps.svc:8333 \
-      --set storage.s3.bucket=tail --set storage.s3.forcePathStyle=true \
-      --set storage.s3.existingSecret=tail-s3
-    ;;
-  *) fail "unknown configuration $config; use bundled or ha" ;;
+bundled)
+  web_replicas=1
+  worker_replicas=1
+  set --
+  ;;
+ha)
+  web_replicas=3
+  worker_replicas=2
+  step "starting external Postgres and SeaweedFS"
+  deps
+  set -- \
+    --set postgresql.enabled=false --set database.existingSecret=tail-database \
+    --set storage.driver=s3 --set storage.s3.endpoint=http://s3.deps.svc:8333 \
+    --set storage.s3.bucket=tail --set storage.s3.forcePathStyle=true \
+    --set storage.s3.existingSecret=tail-s3
+  ;;
+*) fail "unknown configuration $config; use bundled or ha" ;;
 esac
 
 step "installing the chart ($config)"
@@ -136,8 +126,8 @@ helm install tail deploy/helm/tail -n "$ns" --wait --wait-for-jobs --timeout 6m 
   --set image.repository=tail --set image.tag=ci --set image.pullPolicy=Never \
   --set web.replicas="$web_replicas" --set worker.replicas="$worker_replicas" "$@"
 
-[ "$(kubectl -n "$ns" get job tail-migrate -o jsonpath='{.status.succeeded}')" = 1 ] \
-  || fail "the migration Job did not succeed"
+[ "$(kubectl -n "$ns" get job tail-migrate -o jsonpath='{.status.succeeded}')" = 1 ] ||
+  fail "the migration Job did not succeed"
 step "migration Job succeeded"
 
 check_health() {
@@ -148,8 +138,8 @@ check_health() {
   [ "$count" -eq "$want" ] || fail "$count $component pods are running, want $want"
   for pod in $pods; do
     kubectl -n "$ns" exec "$pod" -- bun -e \
-      "const r = await fetch('http://127.0.0.1:$port/healthz'); process.exit(r.ok ? 0 : 1)" \
-      || fail "$pod /healthz did not return 2xx"
+      "const r = await fetch('http://127.0.0.1:$port/healthz'); process.exit(r.ok ? 0 : 1)" ||
+      fail "$pod /healthz did not return 2xx"
     step "$pod /healthz ok"
   done
 }

@@ -1,46 +1,44 @@
 <script lang="ts">
-import { Button, toast } from '@sivir-ui/svelte';
+import { Button, toast } from "@sivir-ui/svelte";
 import {
   activeFilterCount,
   filtersToSearch,
   MY_ISSUE_VIEW_LABELS,
   MY_ISSUE_VIEWS,
   type MyIssueView,
-} from '@tail/domain';
-import EmptyState from '#lib/components/EmptyState.svelte';
-import FilterBar from '#lib/components/FilterBar.svelte';
-import IssueRow from '#lib/components/IssueRow.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import TabNav from '#lib/components/TabNav.svelte';
-import ViewsControl from '#lib/components/ViewsControl.svelte';
-import { whenVisible } from '#lib/infinite-scroll.ts';
-import { issueHref } from '#lib/issues.ts';
-import { fetchMore } from '#lib/load-more.ts';
-import { appendPage } from '#lib/paging.ts';
-import type { PageData } from './$types';
+} from "@tail/domain";
+import EmptyState from "#lib/components/EmptyState.svelte";
+import FilterBar from "#lib/components/FilterBar.svelte";
+import IssueRow from "#lib/components/IssueRow.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import TabNav from "#lib/components/TabNav.svelte";
+import ViewsControl from "#lib/components/ViewsControl.svelte";
+import { whenVisible } from "#lib/infinite-scroll.ts";
+import { issueHref } from "#lib/issues.ts";
+import { fetchMore } from "#lib/load-more.ts";
+import { appendPage } from "#lib/paging.ts";
+import type { PageData } from "./$types";
 
-type Issue = PageData['issues'][number];
+type Issue = PageData["issues"][number];
 type Loaded = { base: PageData; issues: Issue[]; cursor: string | null };
 
 const EMPTY: Record<MyIssueView, string> = {
-  assigned: 'Issues assigned to you in any of your projects show up here.',
-  reported: 'Issues you file in any of your projects show up here.',
-  subscribed: 'Issues you watch or are mentioned on show up here.',
+  assigned: "Issues assigned to you in any of your projects show up here.",
+  reported: "Issues you file in any of your projects show up here.",
+  subscribed: "Issues you watch or are mentioned on show up here.",
   recent:
-    'Issues you’re assigned, reported, watch, were mentioned on, or commented on show up here, most recently updated first.',
+    "Issues you’re assigned, reported, watch, were mentioned on, or commented on show up here, most recently updated first.",
 };
 
 let { data }: { data: PageData } = $props();
 
 const search = $derived(filtersToSearch(data.filters));
 const filtered = $derived(activeFilterCount(data.filters) > 0);
-const tabs = $derived(
-  MY_ISSUE_VIEWS.map((view) => ({
-    href: `/my-issues/${view}${search}`,
-    label: MY_ISSUE_VIEW_LABELS[view],
-    active: view === data.view,
-  })),
-);
+const tabs = $derived(MY_ISSUE_VIEWS.map((view) => ({
+  href: `/my-issues/${view}${search}`,
+  label: MY_ISSUE_VIEW_LABELS[view],
+  active: view === data.view,
+})));
 
 let loaded = $state<Loaded | null>(null);
 let loading = $state(false);
@@ -55,7 +53,7 @@ async function more() {
   const result = await fetchMore<Issue, string>(search, cursor);
   loading = false;
   if (from !== data) return;
-  if (result.kind === 'failed') {
+  if (result.kind === "failed") {
     toast.error("Couldn't load more issues", { description: result.message });
     return;
   }
@@ -88,10 +86,15 @@ async function more() {
   {/snippet}
 </FilterBar>
 
-<div class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]">
+<div
+  class="overflow-hidden rounded-[var(--radius-lg)] bg-card shadow-[inset_0_0_0_var(--border-size)_var(--color-border)]"
+>
   {#if issues.length === 0}
     {#if filtered}
-      <EmptyState title="No issues match these filters" description="Clear a filter or search for different words." />
+      <EmptyState
+        title="No issues match these filters"
+        description="Clear a filter or search for different words."
+      />
     {:else}
       <EmptyState title="Nothing here yet" description={EMPTY[data.view]} />
     {/if}

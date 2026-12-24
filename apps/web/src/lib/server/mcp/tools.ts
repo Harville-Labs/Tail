@@ -1,19 +1,19 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerAttachmentTools } from './attachment-tools.ts';
-import { registerBulkTools } from './bulk-tools.ts';
-import { registerConversationTools } from './conversation-tools.ts';
-import { registerInboxTools } from './inbox-tools.ts';
-import { registerIssueTools } from './issue-tools.ts';
-import type { ToolContext } from './lookup.ts';
-import { registerPlanningTools } from './planning-tools.ts';
-import { registerProjectTools } from './project-tools.ts';
-import { registerRelationTools } from './relation-tools.ts';
-import { registerReportTools } from './report-tools.ts';
-import { registerSettingsTools } from './settings-tools.ts';
-import { registerTemplateTools } from './template-tools.ts';
-import { canWrite } from './tool-kit.ts';
-import { registerViewTools } from './view-tools.ts';
-import { registerWorkflowTools } from './workflow-tools.ts';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAttachmentTools } from "./attachment-tools.ts";
+import { registerBulkTools } from "./bulk-tools.ts";
+import { registerConversationTools } from "./conversation-tools.ts";
+import { registerInboxTools } from "./inbox-tools.ts";
+import { registerIssueTools } from "./issue-tools.ts";
+import type { ToolContext } from "./lookup.ts";
+import { registerPlanningTools } from "./planning-tools.ts";
+import { registerProjectTools } from "./project-tools.ts";
+import { registerRelationTools } from "./relation-tools.ts";
+import { registerReportTools } from "./report-tools.ts";
+import { registerSettingsTools } from "./settings-tools.ts";
+import { registerTemplateTools } from "./template-tools.ts";
+import { canWrite } from "./tool-kit.ts";
+import { registerViewTools } from "./view-tools.ts";
+import { registerWorkflowTools } from "./workflow-tools.ts";
 
 /**
  * Registers the tools this actor may use. A read-only token sees only the tools that read, and

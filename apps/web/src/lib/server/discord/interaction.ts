@@ -1,13 +1,13 @@
-import { ProjectId } from '@tail/domain';
-import { escapeDiscord } from '@tail/server';
-import { z } from 'zod';
+import { ProjectId } from "@tail/domain";
+import { escapeDiscord } from "@tail/server";
+import { z } from "zod";
 
 export const InteractionType = { ping: 1, command: 2, autocomplete: 4, modalSubmit: 5 } as const;
 const ResponseType = { pong: 1, message: 4, autocomplete: 8, modal: 9 } as const;
 const EPHEMERAL = 1 << 6;
 const NO_MENTIONS = { parse: [] };
 
-export const MODAL_PREFIX = 'tail_issue:';
+export const MODAL_PREFIX = "tail_issue:";
 const TITLE_MAX = 256;
 const BODY_MAX = 4000;
 const MODAL_TITLE_MAX = 45;
@@ -51,7 +51,7 @@ export function sender(interaction: Interaction) {
 
 export function optionValue(data: CommandData, name: string): string {
   const value = data.options.find((o) => o.name === name)?.value;
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === "string" ? value.trim() : "";
 }
 
 export const pong = () => Response.json({ type: ResponseType.pong });
@@ -88,31 +88,27 @@ export function issueModal(project: { id: ProjectId; key: string }, title: strin
       components: [
         {
           type: 1,
-          components: [
-            {
-              type: 4,
-              custom_id: 'title',
-              label: 'Title',
-              style: 1,
-              min_length: 1,
-              max_length: TITLE_MAX,
-              required: true,
-              ...(title && { value: clip(title, TITLE_MAX) }),
-            },
-          ],
+          components: [{
+            type: 4,
+            custom_id: "title",
+            label: "Title",
+            style: 1,
+            min_length: 1,
+            max_length: TITLE_MAX,
+            required: true,
+            ...(title && { value: clip(title, TITLE_MAX) }),
+          }],
         },
         {
           type: 1,
-          components: [
-            {
-              type: 4,
-              custom_id: 'body',
-              label: 'Description',
-              style: 2,
-              max_length: BODY_MAX,
-              required: false,
-            },
-          ],
+          components: [{
+            type: 4,
+            custom_id: "body",
+            label: "Description",
+            style: 2,
+            max_length: BODY_MAX,
+            required: false,
+          }],
         },
       ],
     },
@@ -123,9 +119,9 @@ export function issueModal(project: { id: ProjectId; key: string }, title: strin
 function inputValues(components: unknown, into = new Map<string, string>()) {
   if (Array.isArray(components)) {
     for (const item of components) inputValues(item, into);
-  } else if (components && typeof components === 'object') {
+  } else if (components && typeof components === "object") {
     const c = components as Record<string, unknown>;
-    if (typeof c.custom_id === 'string' && typeof c.value === 'string') {
+    if (typeof c.custom_id === "string" && typeof c.value === "string") {
       into.set(c.custom_id, c.value);
     }
     inputValues(c.components, into);
@@ -142,7 +138,7 @@ export function parseModal(data: z.infer<typeof ModalData>) {
   const values = inputValues(data.components);
   return {
     projectId: projectId.data,
-    title: values.get('title') ?? '',
-    body: values.get('body') ?? '',
+    title: values.get("title") ?? "",
+    body: values.get("body") ?? "",
   };
 }

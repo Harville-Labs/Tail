@@ -1,8 +1,8 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StatusCategory } from '@tail/domain';
-import { z } from 'zod';
-import { labelsOutput, statusesOutput } from './format.ts';
-import { labelByName, projectByKey, statusByName, type ToolContext } from './lookup.ts';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StatusCategory } from "@tail/domain";
+import { z } from "zod";
+import { labelsOutput, statusesOutput } from "./format.ts";
+import { labelByName, projectByKey, statusByName, type ToolContext } from "./lookup.ts";
 import {
   ADD,
   CHANGE,
@@ -15,7 +15,7 @@ import {
   REMOVE,
   respond,
   statusName,
-} from './tool-kit.ts';
+} from "./tool-kit.ts";
 
 const newName = z.string().min(1).max(64);
 
@@ -33,11 +33,11 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   }
 
   server.registerTool(
-    'list_labels',
+    "list_labels",
     {
-      title: 'List labels',
+      title: "List labels",
       description:
-        'Lists a project’s labels with their colors. Use these names for labels in create_issue, update_issue, and search_issues.',
+        "Lists a project’s labels with their colors. Use these names for labels in create_issue, update_issue, and search_issues.",
       inputSchema: { project: projectKey },
       annotations: READ,
     },
@@ -45,11 +45,11 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'list_statuses',
+    "list_statuses",
     {
-      title: 'List statuses',
+      title: "List statuses",
       description:
-        'Lists a project’s workflow statuses in board order, each with its category: triage, backlog, unstarted, started, review, completed, or canceled. Completed and canceled statuses close an issue. Use these names for status in other tools.',
+        "Lists a project’s workflow statuses in board order, each with its category: triage, backlog, unstarted, started, review, completed, or canceled. Completed and canceled statuses close an issue. Use these names for status in other tools.",
       inputSchema: { project: projectKey },
       annotations: READ,
     },
@@ -59,11 +59,11 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   if (!canWrite(ctx)) return;
 
   server.registerTool(
-    'create_label',
+    "create_label",
     {
-      title: 'Create label',
+      title: "Create label",
       description:
-        'Adds a label to a project. Needs the maintainer role. Returns the project’s labels.',
+        "Adds a label to a project. Needs the maintainer role. Returns the project’s labels.",
       inputSchema: {
         project: projectKey,
         name: labelName,
@@ -85,15 +85,15 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'update_label',
+    "update_label",
     {
-      title: 'Update label',
+      title: "Update label",
       description:
-        'Renames a label or changes its color or description; issues keep it. Needs the maintainer role. Returns the project’s labels.',
+        "Renames a label or changes its color or description; issues keep it. Needs the maintainer role. Returns the project’s labels.",
       inputSchema: {
         project: projectKey,
         label: labelName,
-        name: labelName.optional().describe('The new name.'),
+        name: labelName.optional().describe("The new name."),
         color: color.optional(),
         description: labelDescription.optional(),
       },
@@ -113,11 +113,11 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'delete_label',
+    "delete_label",
     {
-      title: 'Delete label',
+      title: "Delete label",
       description:
-        'Deletes a label and removes it from every issue. Needs the maintainer role. Returns the project’s labels.',
+        "Deletes a label and removes it from every issue. Needs the maintainer role. Returns the project’s labels.",
       inputSchema: { project: projectKey, label: labelName },
       annotations: REMOVE,
     },
@@ -131,16 +131,16 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'create_status',
+    "create_status",
     {
-      title: 'Create status',
+      title: "Create status",
       description:
-        'Adds a workflow status to a project, at the end of its category on the board. Needs the maintainer role. Returns the project’s statuses.',
+        "Adds a workflow status to a project, at the end of its category on the board. Needs the maintainer role. Returns the project’s statuses.",
       inputSchema: {
         project: projectKey,
         name: newName,
         category: StatusCategory.describe(
-          'triage, backlog, unstarted, started, review, completed, or canceled.',
+          "triage, backlog, unstarted, started, review, completed, or canceled.",
         ),
         color: color.optional(),
       },
@@ -159,15 +159,15 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'update_status',
+    "update_status",
     {
-      title: 'Update status',
+      title: "Update status",
       description:
-        'Renames a status, changes its color, or moves it within its category (position 0 is first). Its category cannot change. Needs the maintainer role. Returns the project’s statuses.',
+        "Renames a status, changes its color, or moves it within its category (position 0 is first). Its category cannot change. Needs the maintainer role. Returns the project’s statuses.",
       inputSchema: {
         project: projectKey,
         status: statusName,
-        name: newName.optional().describe('The new name.'),
+        name: newName.optional().describe("The new name."),
         color: color.optional(),
         position: z.number().int().min(0).max(1000).optional(),
       },
@@ -188,15 +188,15 @@ export function registerWorkflowTools(server: McpServer, ctx: ToolContext): void
   );
 
   server.registerTool(
-    'delete_status',
+    "delete_status",
     {
-      title: 'Delete status',
+      title: "Delete status",
       description:
-        'Deletes a status. If issues are in it, move_to names the status they move to. A category’s last required status cannot be deleted. Needs the maintainer role. Returns the project’s statuses.',
+        "Deletes a status. If issues are in it, move_to names the status they move to. A category’s last required status cannot be deleted. Needs the maintainer role. Returns the project’s statuses.",
       inputSchema: {
         project: projectKey,
         status: statusName,
-        move_to: statusName.optional().describe('Where its issues go.'),
+        move_to: statusName.optional().describe("Where its issues go."),
       },
       annotations: REMOVE,
     },

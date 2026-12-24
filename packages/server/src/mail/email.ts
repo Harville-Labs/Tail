@@ -5,22 +5,22 @@ import {
   digestDue,
   type IssueEventId,
   type UserId,
-} from '@tail/domain';
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Config } from '../config.ts';
-import type { SecretBox } from '../crypto.ts';
-import type { Database, Transaction } from '../db/client.ts';
-import { alertPreferences, emailAlerts, user } from '../db/schema/index.ts';
-import type { JobPayload, Jobs } from '../jobs/index.ts';
-import { withLease } from '../jobs/lease.ts';
-import { DEFAULT_DELIVERY, loadAlertItem } from './facts.ts';
-import { type Footer, type RenderedEmail, renderAlert, renderDigest } from './render.ts';
-import type { Mailer, MailMessage } from './transport.ts';
-import { unsubscribeTokens, unsubscribeUrl } from './unsubscribe.ts';
+} from "@tail/domain";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
+import type { Config } from "../config.ts";
+import type { SecretBox } from "../crypto.ts";
+import type { Database, Transaction } from "../db/client.ts";
+import { alertPreferences, emailAlerts, user } from "../db/schema/index.ts";
+import type { JobPayload, Jobs } from "../jobs/index.ts";
+import { withLease } from "../jobs/lease.ts";
+import { DEFAULT_DELIVERY, loadAlertItem } from "./facts.ts";
+import { type Footer, type RenderedEmail, renderAlert, renderDigest } from "./render.ts";
+import type { Mailer, MailMessage } from "./transport.ts";
+import { unsubscribeTokens, unsubscribeUrl } from "./unsubscribe.ts";
 
 export const DEFAULT_DIGEST_HOUR = 8;
-export const DEFAULT_TIME_ZONE = 'UTC';
+export const DEFAULT_TIME_ZONE = "UTC";
 
 /** Ten times SMTP_TIMEOUTS' longest wait, so a live lease never lapses mid-send. */
 const DELIVER_LEASE = { seconds: 600, waitMs: 15_000 };
@@ -34,10 +34,10 @@ const SealedMessage = z.object({
 
 export type EmailDeps = {
   db: Database;
-  jobs: Pick<Jobs, 'enqueue'>;
+  jobs: Pick<Jobs, "enqueue">;
   secrets: SecretBox;
   mailer: Mailer;
-  config: Pick<Config, 'origin' | 'secretKey'>;
+  config: Pick<Config, "origin" | "secretKey">;
   now?: () => Date;
 };
 
@@ -46,12 +46,12 @@ export type EmailDeps = {
  * TAIL_SECRET_KEY because it carries a sign-in link, and pg-boss keeps job data for days.
  */
 export function enqueueAccountEmail(
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   secrets: SecretBox,
   to: string,
   email: RenderedEmail,
 ): Promise<string | null> {
-  return jobs.enqueue('email.send', { sealed: secrets.seal(JSON.stringify({ to, ...email })) });
+  return jobs.enqueue("email.send", { sealed: secrets.seal(JSON.stringify({ to, ...email })) });
 }
 
 /**
@@ -61,19 +61,19 @@ export function enqueueAccountEmail(
  */
 export async function queueEmailAlerts(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   alerts: readonly (AlertRecipient & { eventId: IssueEventId })[],
   delivery: ReadonlyMap<UserId, AlertDelivery>,
   bulkActionId: BulkActionId | null = null,
 ): Promise<void> {
   for (const { userId, reason, eventId } of alerts) {
-    const digest = (delivery.get(userId) ?? DEFAULT_DELIVERY) === 'digest';
+    const digest = (delivery.get(userId) ?? DEFAULT_DELIVERY) === "digest";
     const [row] = await tx
       .insert(emailAlerts)
       .values({ userId, issueEventId: eventId, reason, digest, bulkActionId })
       .onConflictDoNothing()
       .returning({ id: emailAlerts.id });
-    if (row && !digest) await jobs.enqueue('email.deliver', { alertId: row.id }, { tx });
+    if (row && !digest) await jobs.enqueue("email.deliver", { alertId: row.id }, { tx });
   }
 }
 
@@ -96,15 +96,15 @@ export function createEmail(deps: EmailDeps) {
       to,
       ...email,
       headers: {
-        'List-Unsubscribe': `<${url}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        "List-Unsubscribe": `<${url}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     };
   }
 
   return {
     /** Holds a lease, not a row lock, across the SMTP call, so a slow server pins no connection. */
-    async deliver(payload: JobPayload<'email.deliver'>): Promise<void> {
+    async deliver(payload: JobPayload<"email.deliver">): Promise<void> {
       await withLease(db, `email.deliver:${payload.alertId}`, DELIVER_LEASE, async () => {
         const [row] = await db
           .select({ alert: emailAlerts, email: user.email })
@@ -146,33 +146,31 @@ export function createEmail(deps: EmailDeps) {
           now(),
         );
         if (due) {
-          await jobs.enqueue('email.digest', { userId: row.userId, date });
+          await jobs.enqueue("email.digest", { userId: row.userId, date });
         }
       }
     },
 
     /** Sends one digest per user per local date, holding the user's row so two runs can't both send. */
-    async digest(payload: JobPayload<'email.digest'>): Promise<void> {
+    async digest(payload: JobPayload<"email.digest">): Promise<void> {
       await db.transaction(async (tx) => {
         const [prefs] = await tx
           .select({ lastDigestOn: alertPreferences.lastDigestOn, email: user.email })
           .from(user)
           .leftJoin(alertPreferences, eq(alertPreferences.userId, user.id))
           .where(eq(user.id, payload.userId))
-          .for('update', { of: user });
+          .for("update", { of: user });
         if (!prefs || prefs.lastDigestOn === payload.date) return;
         const alerts = await tx
           .select()
           .from(emailAlerts)
-          .where(
-            and(
-              eq(emailAlerts.userId, payload.userId),
-              eq(emailAlerts.digest, true),
-              isNull(emailAlerts.sentAt),
-            ),
-          )
+          .where(and(
+            eq(emailAlerts.userId, payload.userId),
+            eq(emailAlerts.digest, true),
+            isNull(emailAlerts.sentAt),
+          ))
           .orderBy(asc(emailAlerts.createdAt))
-          .for('update');
+          .for("update");
         if (alerts.length === 0) return;
         const items = [];
         for (const alert of alerts) {
@@ -194,7 +192,7 @@ export function createEmail(deps: EmailDeps) {
       });
     },
 
-    async send(payload: JobPayload<'email.send'>): Promise<void> {
+    async send(payload: JobPayload<"email.send">): Promise<void> {
       const message = SealedMessage.parse(JSON.parse(deps.secrets.open(payload.sealed)));
       await mailer.send(message);
     },

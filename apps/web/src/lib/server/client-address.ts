@@ -1,4 +1,4 @@
-import { CLIENT_ADDRESS_HEADER } from '@tail/server';
+import { CLIENT_ADDRESS_HEADER } from "@tail/server";
 
 /**
  * The client's address. Behind a trusted proxy that names the client in `header`, it is the
@@ -10,7 +10,7 @@ export function clientAddress(
   direct: () => string,
 ): string {
   const value = header ? headers.get(header) : null;
-  const last = value?.split(',').at(-1)?.trim();
+  const last = value?.split(",").at(-1)?.trim();
   return last || direct();
 }
 

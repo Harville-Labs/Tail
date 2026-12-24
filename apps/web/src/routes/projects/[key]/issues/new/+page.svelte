@@ -1,11 +1,11 @@
 <script lang="ts">
-import { Button } from '@sivir-ui/svelte';
-import type { IssueTemplate } from '@tail/domain';
-import FormError from '#lib/components/FormError.svelte';
-import NewIssueFields from '#lib/components/NewIssueFields.svelte';
-import TemplateChoice from '#lib/components/TemplateChoice.svelte';
-import { draftFor, templateById } from '#lib/new-issue.ts';
-import type { ActionData, PageData } from './$types';
+import { Button } from "@sivir-ui/svelte";
+import type { IssueTemplate } from "@tail/domain";
+import FormError from "#lib/components/FormError.svelte";
+import NewIssueFields from "#lib/components/NewIssueFields.svelte";
+import TemplateChoice from "#lib/components/TemplateChoice.svelte";
+import { draftFor, templateById } from "#lib/new-issue.ts";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -22,9 +22,9 @@ const draft = $derived({
   ...draftFor(picked, data.statuses),
   ...(returned && { title: returned.title, body: returned.body }),
 });
-const step = $derived(data.templates.length > 0 && choosing ? 'choose' : 'write');
+const step = $derived(data.templates.length > 0 && choosing ? "choose" : "write");
 
-let templateId = $derived(picked?.id ?? '');
+let templateId = $derived(picked?.id ?? "");
 
 function choose() {
   picked = templateById(data.templates, templateId);
@@ -35,7 +35,7 @@ function choose() {
 <svelte:head><title>New issue · {data.project.name} · Tail</title></svelte:head>
 
 <h1 class="mb-4 text-title font-semibold">New issue</h1>
-{#if step === 'choose'}
+{#if step === "choose"}
   <div class="flex max-w-2xl flex-col gap-4">
     <TemplateChoice templates={data.templates} bind:value={templateId} oncontinue={choose} />
     <div><Button type="button" onclick={choose}>Continue</Button></div>

@@ -8,14 +8,14 @@ import {
   type RemoteFields,
   type SyncedFields,
   type SyncedRelations,
-} from '@tail/domain';
-import type { TemplateFile } from './issue-template-files.ts';
+} from "@tail/domain";
+import type { TemplateFile } from "./issue-template-files.ts";
 
-export type ProviderKind = 'github' | 'gitlab';
+export type ProviderKind = "github" | "gitlab";
 
 export const DEFAULT_BASE_URLS: Record<ProviderKind, string> = {
-  github: 'https://api.github.com',
-  gitlab: 'https://gitlab.com',
+  github: "https://api.github.com",
+  gitlab: "https://gitlab.com",
 };
 
 /**
@@ -24,8 +24,7 @@ export const DEFAULT_BASE_URLS: Record<ProviderKind, string> = {
  * uninstalled on GitHub.
  */
 export type ProviderAuth =
-  | { kind: 'token'; token: string }
-  | { kind: 'installation'; installationId: number | null };
+  { kind: "token"; token: string } | { kind: "installation"; installationId: number | null };
 
 export type ProviderConnection = {
   baseUrl: string;
@@ -39,7 +38,7 @@ export type ProviderConnection = {
  * Which issues a provider relation may point at, from this repository: issues in it, in
  * repositories with the same owner, or anywhere on the same instance.
  */
-export type RelationReach = 'repository' | 'owner' | 'instance';
+export type RelationReach = "repository" | "owner" | "instance";
 
 /** The relations a provider can read and write for a connection; null where it can't. */
 export type RelationSupport = { parent: RelationReach | null; blockedBy: RelationReach | null };
@@ -51,10 +50,10 @@ export type RelationsPatch = {
 };
 
 /** What `ensureWebhook` did: added one, turned on triggers an older one lacked, found one, or nothing because the provider routes them itself. */
-export type WebhookSetup = 'created' | 'updated' | 'exists' | 'managed';
+export type WebhookSetup = "created" | "updated" | "exists" | "managed";
 
 /** How the provider says a closed issue closed. GitHub only; GitLab has no close reason. */
-export type ProviderCloseReason = 'completed' | 'not_planned' | 'duplicate';
+export type ProviderCloseReason = "completed" | "not_planned" | "duplicate";
 
 export type ExternalIssue = {
   externalId: string;
@@ -113,9 +112,9 @@ export type ExternalLabel = {
  * not synced, like a confidential GitLab issue.
  */
 export type IssueGone =
-  | { kind: 'deleted' }
-  | { kind: 'transferred'; repo: string | null; externalId: string | null }
-  | { kind: 'hidden' };
+  | { kind: "deleted" }
+  | { kind: "transferred"; repo: string | null; externalId: string | null }
+  | { kind: "hidden" };
 
 /** One page of issues by update time, oldest first. Pull requests are left out of `issues`. */
 export type IssuePage = {
@@ -128,9 +127,7 @@ export type IssuePage = {
 
 /** What the provider says about the webhook pointing at Tail, when the token may read it. */
 export type WebhookStatus =
-  | { state: 'ok' }
-  | { state: 'problem'; detail: string }
-  | { state: 'unknown' };
+  { state: "ok" } | { state: "problem"; detail: string } | { state: "unknown" };
 
 export type ExternalComment = {
   externalId: string;
@@ -161,12 +158,12 @@ export type ExternalPullRequest = {
 export type WebhookRequest = { headers: Headers; rawBody: string };
 
 export type WebhookEvent =
-  | { kind: 'issue'; externalId: string }
-  | { kind: 'comment'; issueExternalId: string; externalId: string }
-  | { kind: 'pull_request'; externalId: string }
-  | { kind: 'labels' }
-  | { kind: 'milestones' }
-  | { kind: 'ignored'; reason: string };
+  | { kind: "issue"; externalId: string }
+  | { kind: "comment"; issueExternalId: string; externalId: string }
+  | { kind: "pull_request"; externalId: string }
+  | { kind: "labels" }
+  | { kind: "milestones" }
+  | { kind: "ignored"; reason: string };
 
 /**
  * `auth`: the token is refused, so sync stops. `forbidden`: the token works but may not read or
@@ -175,17 +172,17 @@ export type WebhookEvent =
  * `repository_not_found`: the repository is gone or out of the token's reach, so sync stops.
  */
 export type ProviderErrorKind =
-  | 'auth'
-  | 'repository_not_found'
-  | 'forbidden'
-  | 'not_found'
-  | 'rate_limited'
-  | 'invalid'
-  | 'unavailable'
-  | 'unsupported';
+  | "auth"
+  | "repository_not_found"
+  | "forbidden"
+  | "not_found"
+  | "rate_limited"
+  | "invalid"
+  | "unavailable"
+  | "unsupported";
 
 export class ProviderError extends Error {
-  override name = 'ProviderError';
+  override name = "ProviderError";
   constructor(
     readonly kind: ProviderErrorKind,
     message: string,
@@ -226,7 +223,7 @@ export interface IssueProvider {
    * Deletes the issue; one already gone counts as deleted. `refused` when the provider does not
    * let Tail delete issues in this repository.
    */
-  deleteIssue(input: Call & { externalId: string }): Promise<'deleted' | 'refused'>;
+  deleteIssue(input: Call & { externalId: string }): Promise<"deleted" | "refused">;
   /** Throws `repository_not_found` when the repository is gone or the token cannot see it. */
   checkRepository(input: Call): Promise<void>;
   getWebhookStatus(input: Call & { url: string }): Promise<WebhookStatus>;
@@ -235,7 +232,7 @@ export interface IssueProvider {
   /** Adds Tail's webhook to the repository when it is missing. */
   ensureWebhook(input: Call & { url: string; secret: string }): Promise<WebhookSetup>;
   /** The web URL an issue number is appended to, like `https://github.com/acme/app/issues/`. */
-  issueUrlPrefix(connection: Pick<ProviderConnection, 'baseUrl' | 'repo'>): string;
+  issueUrlPrefix(connection: Pick<ProviderConnection, "baseUrl" | "repo">): string;
   /**
    * Creates the issue with a footer listing `copies` and a hidden marker naming `tailId`. The
    * footer and marker are Tail's: reads strip them from the body.
@@ -308,7 +305,7 @@ export interface IssueProvider {
   /** Deletes the comment; one already gone counts as deleted. `refused` when not allowed to. */
   deleteComment(
     input: Call & { issueExternalId: string; externalId: string },
-  ): Promise<'deleted' | 'refused'>;
+  ): Promise<"deleted" | "refused">;
   /**
    * The repository's issue template files: `.github/ISSUE_TEMPLATE` on GitHub, and
    * `.gitlab/issue_templates` on GitLab. None when the folder is missing.

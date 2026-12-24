@@ -1,41 +1,41 @@
-import type { WebhookHealth } from '@tail/domain';
-import { formatRelative } from '#lib/issues.ts';
+import type { WebhookHealth } from "@tail/domain";
+import { formatRelative } from "#lib/issues.ts";
 
-export type ProviderName = 'github' | 'gitlab';
+export type ProviderName = "github" | "gitlab";
 
-export type Notice = { tone: 'success' | 'warning' | 'neutral'; text: string; steps: string[] };
+export type Notice = { tone: "success" | "warning" | "neutral"; text: string; steps: string[] };
 
 const FIX_STEPS: Record<ProviderName, string[]> = {
   github: [
-    'On GitHub, open the Tail GitHub App’s settings, then Advanced → Recent Deliveries, and look for failed deliveries.',
-    'Check that the app’s webhook URL is this server’s /webhooks/github address and that GitHub can reach it.',
-    'Fix what the failed delivery’s response says (usually the URL or a firewall), then use Redeliver on it.',
+    "On GitHub, open the Tail GitHub App’s settings, then Advanced → Recent Deliveries, and look for failed deliveries.",
+    "Check that the app’s webhook URL is this server’s /webhooks/github address and that GitHub can reach it.",
+    "Fix what the failed delivery’s response says (usually the URL or a firewall), then use Redeliver on it.",
   ],
   gitlab: [
-    'On GitLab, open the project’s Settings → Webhooks and find the webhook with the URL below.',
-    'If it is missing, add it with the URL and the secret below as the secret token, with Issues, Comments, Merge request, and Milestone events.',
-    'If GitLab shows it as disabled, fix what its recent events say, then use Test → Issue events to re-enable it.',
+    "On GitLab, open the project’s Settings → Webhooks and find the webhook with the URL below.",
+    "If it is missing, add it with the URL and the secret below as the secret token, with Issues, Comments, Merge request, and Milestone events.",
+    "If GitLab shows it as disabled, fix what its recent events say, then use Test → Issue events to re-enable it.",
   ],
 };
 
 /** What the integrations page says about webhooks, with fix steps when they are not arriving. */
 export function webhookNotice(health: WebhookHealth, provider: ProviderName, now: Date): Notice {
   switch (health.state) {
-    case 'healthy':
+    case "healthy":
       return {
-        tone: 'success',
+        tone: "success",
         text: `Webhooks are arriving. Last delivery ${formatRelative(health.lastDeliveryAt, now)}.`,
         steps: [],
       };
-    case 'unknown':
+    case "unknown":
       return {
-        tone: 'neutral',
-        text: 'No webhook has arrived yet. Changes still sync through the poll every 5 minutes.',
+        tone: "neutral",
+        text: "No webhook has arrived yet. Changes still sync through the poll every 5 minutes.",
         steps: [],
       };
-    case 'degraded':
+    case "degraded":
       return {
-        tone: 'warning',
+        tone: "warning",
         text: `Webhooks are not arriving: ${health.detail} Tail polls every minute until one does.`,
         steps: FIX_STEPS[provider],
       };
@@ -51,14 +51,14 @@ export type RateLimitView = { limit: number; remaining: number; resetAt: string 
 /** "4,812 of 5,000 API requests left, resets in 12 minutes", or null before the first call. */
 export function budgetText(rateLimit: RateLimitView | null, now: Date): string | null {
   if (!rateLimit) return null;
-  const count = new Intl.NumberFormat('en');
+  const count = new Intl.NumberFormat("en");
   const resetAt = new Date(rateLimit.resetAt);
-  const resets = resetAt > now ? `resets ${formatRelative(resetAt, now)}` : 'reset since';
+  const resets = resetAt > now ? `resets ${formatRelative(resetAt, now)}` : "reset since";
   return `${count.format(rateLimit.remaining)} of ${count.format(rateLimit.limit)} API requests left, ${resets}.`;
 }
 
 export const IMPORT_SCOPE_OPTIONS = [
-  { value: 'open', label: 'Open issues only' },
-  { value: 'since', label: 'Issues updated since a date' },
-  { value: 'all', label: 'All issues, open and closed' },
+  { value: "open", label: "Open issues only" },
+  { value: "since", label: "Issues updated since a date" },
+  { value: "all", label: "All issues, open and closed" },
 ] as const;

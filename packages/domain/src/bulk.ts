@@ -1,9 +1,9 @@
-import { z } from 'zod';
-import { CycleRefInput } from './cycles.ts';
-import type { CycleId, LabelId, MilestoneId, StatusId } from './ids.ts';
-import { IssueId, UserId } from './ids.ts';
-import { IssuePriority, IssueType } from './issue.ts';
-import { DueDate, Estimate } from './planning.ts';
+import { z } from "zod";
+import { CycleRefInput } from "./cycles.ts";
+import type { CycleId, LabelId, MilestoneId, StatusId } from "./ids.ts";
+import { IssueId, UserId } from "./ids.ts";
+import { IssuePriority, IssueType } from "./issue.ts";
+import { DueDate, Estimate } from "./planning.ts";
 
 /** The most issues one bulk action may change. A query matching more is refused, not cut. */
 export const BULK_LIMIT = 1000;
@@ -29,7 +29,7 @@ export const BulkChanges = z
     /** `current`, a cycle number, or a cycle id; null takes the issues out of their cycle. */
     cycle: CycleRefInput.nullable().optional(),
   })
-  .refine((c) => Object.values(c).some((v) => v !== undefined), 'Choose at least one change.');
+  .refine((c) => Object.values(c).some((v) => v !== undefined), "Choose at least one change.");
 export type BulkChanges = z.infer<typeof BulkChanges>;
 
 /** The fields a bulk action can change, as one issue holds them. */
@@ -47,15 +47,15 @@ export type BulkFields = {
 };
 
 export const SCALAR_FIELDS = [
-  'statusId',
-  'priority',
-  'type',
-  'assigneeId',
-  'milestoneId',
-  'dueDate',
-  'estimate',
-  'parentId',
-  'cycleId',
+  "statusId",
+  "priority",
+  "type",
+  "assigneeId",
+  "milestoneId",
+  "dueDate",
+  "estimate",
+  "parentId",
+  "cycleId",
 ] as const;
 type Scalar = (typeof SCALAR_FIELDS)[number];
 
@@ -129,7 +129,7 @@ export function undoChanges(current: BulkFields, diff: FieldDiff): ResolvedChang
   return changes;
 }
 
-export const BULK_OUTCOMES = ['changed', 'unchanged', 'skipped'] as const;
+export const BULK_OUTCOMES = ["changed", "unchanged", "skipped"] as const;
 export type BulkOutcome = (typeof BULK_OUTCOMES)[number];
 
 /** Why an issue was skipped, in a few words: "no permission", "not in this project". */
@@ -142,30 +142,30 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * permission". `phrases` describe the change, like "priority to High" or "added label bug".
  */
 export function describeBulkResult(input: {
-  kind: 'update' | 'delete' | 'undo';
+  kind: "update" | "delete" | "undo";
   changed: number;
   /** The new status's name, when the action changed only the status. */
   movedTo?: string | undefined;
   phrases: readonly string[];
   skipped: readonly SkipReason[];
 }): string {
-  const issues = plural(input.changed, 'issue');
+  const issues = plural(input.changed, "issue");
   let head: string;
-  if (input.kind === 'delete') head = `Deleted ${issues}`;
-  else if (input.kind === 'undo') head = `Undid the change on ${issues}`;
+  if (input.kind === "delete") head = `Deleted ${issues}`;
+  else if (input.kind === "undo") head = `Undid the change on ${issues}`;
   else if (input.movedTo !== undefined) head = `Moved ${issues} to ${input.movedTo}`;
-  else head = `Updated ${issues}${input.phrases.length ? `: ${input.phrases.join(', ')}` : ''}`;
+  else head = `Updated ${issues}${input.phrases.length ? `: ${input.phrases.join(", ")}` : ""}`;
   if (input.skipped.length === 0) return head;
   const counts = new Map<SkipReason, number>();
   for (const reason of input.skipped) counts.set(reason, (counts.get(reason) ?? 0) + 1);
   const reasons = [...counts].map(([reason, n]) => (counts.size === 1 ? reason : `${n} ${reason}`));
-  return `${head}; ${input.skipped.length} skipped: ${reasons.join(', ')}`;
+  return `${head}; ${input.skipped.length} skipped: ${reasons.join(", ")}`;
 }
 
 /** The phrase for a bulk action in an inbox entry or email: "changed 23 issues: status to Done". */
 export function describeBulkChange(count: number, phrases: readonly string[]): string {
-  const issues = plural(count, 'issue');
-  return phrases.length ? `changed ${issues}: ${phrases.join(', ')}` : `changed ${issues}`;
+  const issues = plural(count, "issue");
+  return phrases.length ? `changed ${issues}: ${phrases.join(", ")}` : `changed ${issues}`;
 }
 
 /**

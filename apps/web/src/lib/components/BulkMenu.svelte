@@ -1,6 +1,6 @@
 <script lang="ts">
-import ChevronDown from '@lucide/svelte/icons/chevron-down';
-import OptionPopover from './OptionPopover.svelte';
+import ChevronDown from "@lucide/svelte/icons/chevron-down";
+import OptionPopover from "./OptionPopover.svelte";
 
 let {
   label,

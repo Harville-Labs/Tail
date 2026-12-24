@@ -1,8 +1,8 @@
-import { redirect } from '@sveltejs/kit';
-import { failAction, requireSession } from '#lib/server/guards.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import { welcomePath } from '#lib/welcome.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { redirect } from "@sveltejs/kit";
+import { failAction, requireSession } from "#lib/server/guards.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import { welcomePath } from "#lib/welcome.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   const { services } = await runtime();
@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     signedInAs: locals.session?.email ?? null,
     signUpHref: invite
       ? `/sign-up?next=${next}&email=${encodeURIComponent(invite.email)}`
-      : '/sign-up',
+      : "/sign-up",
     signInHref: `/sign-in?next=${next}`,
   };
 };

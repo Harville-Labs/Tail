@@ -3,11 +3,11 @@ import {
   type SyncJobHandlers,
   type SyncJobName,
   syncJobHandlers,
-} from '../../jobs/handlers.ts';
-import { type Jobs, runJob, startJobs } from '../../jobs/index.ts';
-import type { Sync } from '../index.ts';
-import { WorkerCrash } from './chaos-provider.ts';
-import type { Random } from './rng.ts';
+} from "../../jobs/handlers.ts";
+import { type Jobs, runJob, startJobs } from "../../jobs/index.ts";
+import type { Sync } from "../index.ts";
+import { WorkerCrash } from "./chaos-provider.ts";
+import type { Random } from "./rng.ts";
 
 /**
  * Jobs whose pg-boss instance the harness can kill and start again. Services hold this object,
@@ -30,7 +30,7 @@ export function restartableJobs(databaseUrl: string, first: Jobs) {
     /** Kills pg-boss without waiting for anything, then starts a fresh instance. */
     async restart() {
       await current.boss.stop({ graceful: false, close: true });
-      current = await startJobs({ databaseUrl, role: 'web', fastRetries: true });
+      current = await startJobs({ databaseUrl, role: "web", fastRetries: true });
     },
   };
 }
@@ -103,7 +103,7 @@ export function harnessWorker(options: {
         if (!(await waiting())) return;
         await Bun.sleep(25);
       }
-      log('  drain deadline passed with jobs still queued');
+      log("  drain deadline passed with jobs still queued");
     },
   };
 }

@@ -1,37 +1,37 @@
-import { z } from 'zod';
+import { z } from "zod";
 
-export const ISSUE_PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
+export const ISSUE_PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
 export const IssuePriority = z.enum(ISSUE_PRIORITIES);
 export type IssuePriority = z.infer<typeof IssuePriority>;
 
-export const ISSUE_TYPES = ['bug', 'feature', 'task', 'feedback'] as const;
+export const ISSUE_TYPES = ["bug", "feature", "task", "feedback"] as const;
 export const IssueType = z.enum(ISSUE_TYPES);
 export type IssueType = z.infer<typeof IssueType>;
 
 export const TYPE_LABELS: Record<IssueType, string> = {
-  bug: 'Bug',
-  feature: 'Feature',
-  task: 'Task',
-  feedback: 'Feedback',
+  bug: "Bug",
+  feature: "Feature",
+  task: "Task",
+  feedback: "Feedback",
 };
 
 export const SOURCES = [
-  'web',
-  'api',
-  'mcp',
-  'slack',
-  'discord',
-  'intake',
-  'github',
-  'gitlab',
+  "web",
+  "api",
+  "mcp",
+  "slack",
+  "discord",
+  "intake",
+  "github",
+  "gitlab",
 ] as const;
 export const Source = z.enum(SOURCES);
 export type Source = z.infer<typeof Source>;
 
 export const ProjectKey = z
   .string()
-  .regex(/^[A-Z]{2,10}$/, 'A project key is 2 to 10 uppercase letters, like TAIL.')
-  .brand('ProjectKey');
+  .regex(/^[A-Z]{2,10}$/, "A project key is 2 to 10 uppercase letters, like TAIL.")
+  .brand("ProjectKey");
 export type ProjectKey = z.infer<typeof ProjectKey>;
 
 export type IssueKey = { projectKey: ProjectKey; number: number };
@@ -67,7 +67,7 @@ export type IntakeMetaValue = z.infer<typeof IntakeMetaValue>;
 /** The `meta` a feedback form sends with a submission: up to 20 named values. */
 export const IntakeMeta = z
   .record(z.string().trim().min(1).max(64), IntakeMetaValue)
-  .refine((meta) => Object.keys(meta).length <= 20, 'meta may have at most 20 fields');
+  .refine((meta) => Object.keys(meta).length <= 20, "meta may have at most 20 fields");
 export type IntakeMeta = z.infer<typeof IntakeMeta>;
 
 /** One `meta` field as an issue stores it. Issues keep a list, because jsonb objects reorder keys. */
@@ -80,14 +80,14 @@ export function intakeMetaEntries(meta: IntakeMeta): IntakeMetaEntry[] {
 }
 
 export const ISSUE_EVENT_KINDS = [
-  'issue.created',
-  'issue.updated',
-  'issue.related',
-  'comment.created',
-  'comment.edited',
-  'comment.deleted',
-  'sync.conflict',
-  'sync.unlinked',
-  'sync.transferred',
+  "issue.created",
+  "issue.updated",
+  "issue.related",
+  "comment.created",
+  "comment.edited",
+  "comment.deleted",
+  "sync.conflict",
+  "sync.unlinked",
+  "sync.transferred",
 ] as const;
 export type IssueEventKind = (typeof ISSUE_EVENT_KINDS)[number];

@@ -14,18 +14,18 @@ import {
   relationProblem,
   sideFor,
   storedRelation,
-} from '@tail/domain';
-import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor, Transaction } from '../db/client.ts';
-import { issueRelations, issues, projectStatuses, projects } from '../db/schema/index.ts';
-import { recordActivity } from './activity.ts';
-import { authorize, issueProjectId, loadAccess, type ServiceContext } from './context.ts';
-import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
-import type { IssueStatusView } from './issue-view.ts';
-import type { IssueService } from './issues.ts';
-import { loadWorkflow } from './statuses.ts';
-import { isSynced } from './sync-links.ts';
+} from "@tail/domain";
+import { and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor, Transaction } from "../db/client.ts";
+import { issueRelations, issues, projectStatuses, projects } from "../db/schema/index.ts";
+import { recordActivity } from "./activity.ts";
+import { authorize, issueProjectId, loadAccess, type ServiceContext } from "./context.ts";
+import { InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
+import type { IssueStatusView } from "./issue-view.ts";
+import type { IssueService } from "./issues.ts";
+import { loadWorkflow } from "./statuses.ts";
+import { isSynced } from "./sync-links.ts";
 
 /** Another issue in a relation, with what the issue page draws for it. */
 export type RelatedIssue = {
@@ -101,27 +101,27 @@ async function issueRow(db: Executor, issueId: IssueId) {
     .select({ id: issues.id, projectId: issues.projectId })
     .from(issues)
     .where(eq(issues.id, issueId));
-  if (!row) throw new NotFoundError('Issue not found.');
+  if (!row) throw new NotFoundError("Issue not found.");
   return row;
 }
 
 async function noteRelated(
   tx: Transaction,
-  ctx: Pick<ServiceContext, 'jobs'>,
+  ctx: Pick<ServiceContext, "jobs">,
   actor: Actor,
   on: { id: IssueId; projectId: ProjectId },
   relation: RelatedAs,
-  action: 'added' | 'removed',
+  action: "added" | "removed",
   other: IssueId,
   bulkActionId?: BulkActionId,
 ): Promise<void> {
   const [row] = await related(tx, [other]);
-  if (!row) throw new NotFoundError('Issue not found.');
+  if (!row) throw new NotFoundError("Issue not found.");
   await recordActivity(tx, ctx, {
     projectId: on.projectId,
     issueId: on.id,
     actor,
-    kind: 'issue.related',
+    kind: "issue.related",
     payload: { relation, action, issue: { id: other, key: row.key } },
     bulkActionId,
   });
@@ -129,10 +129,10 @@ async function noteRelated(
 
 async function pushIfIssueSynced(
   tx: Transaction,
-  ctx: Pick<ServiceContext, 'jobs'>,
+  ctx: Pick<ServiceContext, "jobs">,
   issueId: IssueId,
 ): Promise<void> {
-  if (await isSynced(tx, issueId)) await ctx.jobs.enqueue('sync.push-issue', { issueId }, { tx });
+  if (await isSynced(tx, issueId)) await ctx.jobs.enqueue("sync.push-issue", { issueId }, { tx });
 }
 
 /**
@@ -141,14 +141,14 @@ async function pushIfIssueSynced(
  */
 export async function setIssueParent(
   tx: Transaction,
-  ctx: Pick<ServiceContext, 'jobs'>,
+  ctx: Pick<ServiceContext, "jobs">,
   actor: Actor,
   childId: IssueId,
   parentId: IssueId | null,
   bulkActionId?: BulkActionId,
 ): Promise<void> {
   const child = await issueRow(tx, childId);
-  await authorize(tx, actor, child.projectId, 'issue.edit');
+  await authorize(tx, actor, child.projectId, "issue.edit");
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${child.projectId}, 2))`);
   const [current] = await tx
     .select({ parentId: issues.parentId })
@@ -169,16 +169,16 @@ export async function setIssueParent(
   const note = (
     on: { id: IssueId; projectId: ProjectId },
     relation: RelatedAs,
-    action: 'added' | 'removed',
+    action: "added" | "removed",
     other: IssueId,
   ) => noteRelated(tx, ctx, actor, on, relation, action, other, bulkActionId);
   if (before) {
-    await note(child, 'parent', 'removed', before);
-    await note({ id: before, projectId: child.projectId }, 'sub_issue', 'removed', childId);
+    await note(child, "parent", "removed", before);
+    await note({ id: before, projectId: child.projectId }, "sub_issue", "removed", childId);
   }
   if (parentId) {
-    await note(child, 'parent', 'added', parentId);
-    await note({ id: parentId, projectId: child.projectId }, 'sub_issue', 'added', childId);
+    await note(child, "parent", "added", parentId);
+    await note({ id: parentId, projectId: child.projectId }, "sub_issue", "added", childId);
   }
   await pushIfIssueSynced(tx, ctx, childId);
 }
@@ -195,7 +195,7 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
     actor: Actor,
     on: { id: IssueId; projectId: ProjectId },
     relation: RelatedAs,
-    action: 'added' | 'removed',
+    action: "added" | "removed",
     other: IssueId,
   ) => noteRelated(tx, ctx, actor, on, relation, action, other);
 
@@ -205,7 +205,7 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
   async function visible(actor: Actor, list: RelatedIssue[]) {
     const access = new Map<ProjectId, boolean>();
     for (const projectId of new Set(list.map((issue) => issue.projectId))) {
-      access.set(projectId, allows(await loadAccess(db, actor, projectId), 'issue.read'));
+      access.set(projectId, allows(await loadAccess(db, actor, projectId), "issue.read"));
     }
     const shown = list.filter((issue) => access.get(issue.projectId));
     return { shown, hidden: list.length - shown.length };
@@ -222,13 +222,13 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
       options: { sameProject: boolean },
     ): Promise<RelatedIssue[]> {
       const projectId = await issueProjectId(db, issueId);
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       const projectIds = options.sameProject
         ? [projectId]
         : (await db.select({ id: projects.id }).from(projects)).map((p) => p.id);
       const readable: ProjectId[] = [];
       for (const id of projectIds) {
-        if (allows(await loadAccess(db, actor, id), 'issue.read')) readable.push(id);
+        if (allows(await loadAccess(db, actor, id), "issue.read")) readable.push(id);
       }
       const rows = await db
         .select({ id: issues.id })
@@ -243,7 +243,7 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
     },
 
     async forIssue(actor: Actor, issueId: IssueId): Promise<IssueRelationsView> {
-      await authorize(db, actor, await issueProjectId(db, issueId), 'issue.read');
+      await authorize(db, actor, await issueProjectId(db, issueId), "issue.read");
       const [self] = await db
         .select({ parentId: issues.parentId })
         .from(issues)
@@ -307,14 +307,14 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
       const { from, to, kind } = storedRelation(data.side, issueId, data.issueId);
       const self = await issueRow(db, issueId);
       const other = await issueRow(db, data.issueId);
-      await authorize(db, actor, self.projectId, 'issue.edit');
-      await authorize(db, actor, other.projectId, 'issue.read');
+      await authorize(db, actor, self.projectId, "issue.edit");
+      await authorize(db, actor, other.projectId, "issue.read");
       const duplicate = from === issueId ? self : other;
-      if (kind === 'duplicates') await authorize(db, actor, duplicate.projectId, 'issue.edit');
+      if (kind === "duplicates") await authorize(db, actor, duplicate.projectId, "issue.edit");
       const [existing] = await db
         .select({ toIssueId: issueRelations.toIssueId })
         .from(issueRelations)
-        .where(and(eq(issueRelations.fromIssueId, from), eq(issueRelations.kind, 'duplicates')));
+        .where(and(eq(issueRelations.fromIssueId, from), eq(issueRelations.kind, "duplicates")));
       const problem = relationProblem({
         from,
         to,
@@ -323,7 +323,7 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
       });
       if (problem) throw new InvalidInputError(problem);
 
-      const closing = kind === 'duplicates' ? await issueService.get(actor, duplicate.id) : null;
+      const closing = kind === "duplicates" ? await issueService.get(actor, duplicate.id) : null;
       const reopenTo =
         closing && !isClosedCategory(closing.status.category) ? closing.status.id : null;
       const added = await db.transaction(async (tx) => {
@@ -334,16 +334,16 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
             toIssueId: to,
             kind,
             previousStatusId: reopenTo,
-            createdBy: actor.kind === 'user' ? actor.userId : null,
+            createdBy: actor.kind === "user" ? actor.userId : null,
           })
           .onConflictDoNothing()
           .returning({ id: issueRelations.id });
         if (rows.length === 0) return false;
         const fromIssue = from === issueId ? self : other;
         const toIssue = from === issueId ? other : self;
-        await note(tx, actor, fromIssue, sideFor(kind, true), 'added', to);
-        await note(tx, actor, toIssue, sideFor(kind, false), 'added', from);
-        if (kind === 'blocks') await pushIfSynced(tx, to);
+        await note(tx, actor, fromIssue, sideFor(kind, true), "added", to);
+        await note(tx, actor, toIssue, sideFor(kind, false), "added", from);
+        if (kind === "blocks") await pushIfSynced(tx, to);
         return true;
       });
       if (added && closing && reopenTo) {
@@ -364,32 +364,30 @@ export function relationService(ctx: ServiceContext, issueService: IssueService)
       const { from, to, kind } = storedRelation(data.side, issueId, data.issueId);
       const self = await issueRow(db, issueId);
       const other = await issueRow(db, data.issueId);
-      await authorize(db, actor, self.projectId, 'issue.edit');
-      await authorize(db, actor, other.projectId, 'issue.read');
+      await authorize(db, actor, self.projectId, "issue.edit");
+      await authorize(db, actor, other.projectId, "issue.read");
       const duplicate = from === issueId ? self : other;
-      if (kind === 'duplicates') await authorize(db, actor, duplicate.projectId, 'issue.edit');
+      if (kind === "duplicates") await authorize(db, actor, duplicate.projectId, "issue.edit");
       const removed = await db.transaction(async (tx) => {
         const [row] = await tx
           .delete(issueRelations)
-          .where(
-            and(
-              eq(issueRelations.fromIssueId, from),
-              eq(issueRelations.toIssueId, to),
-              eq(issueRelations.kind, kind),
-            ),
-          )
+          .where(and(
+            eq(issueRelations.fromIssueId, from),
+            eq(issueRelations.toIssueId, to),
+            eq(issueRelations.kind, kind),
+          ))
           .returning();
         if (!row) return null;
         const fromIssue = from === issueId ? self : other;
         const toIssue = from === issueId ? other : self;
-        await note(tx, actor, fromIssue, sideFor(kind, true), 'removed', to);
-        await note(tx, actor, toIssue, sideFor(kind, false), 'removed', from);
-        if (kind === 'blocks') await pushIfSynced(tx, to);
+        await note(tx, actor, fromIssue, sideFor(kind, true), "removed", to);
+        await note(tx, actor, toIssue, sideFor(kind, false), "removed", from);
+        if (kind === "blocks") await pushIfSynced(tx, to);
         return row;
       });
       if (!removed?.previousStatusId) return;
       const current = await issueService.get(actor, duplicate.id);
-      if (current.status.category !== 'canceled') return;
+      if (current.status.category !== "canceled") return;
       await issueService.update(actor, duplicate.id, {
         version: current.version,
         status: removed.previousStatusId,

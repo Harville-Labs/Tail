@@ -1,13 +1,13 @@
-import { fail, type RequestEvent } from '@sveltejs/kit';
-import { BulkActionId, IssueId, type ProjectId } from '@tail/domain';
-import { failAction, formText, requireSession } from './guards.ts';
-import { runtime } from './runtime.ts';
+import { fail, type RequestEvent } from "@sveltejs/kit";
+import { BulkActionId, IssueId, type ProjectId } from "@tail/domain";
+import { failAction, formText, requireSession } from "./guards.ts";
+import { runtime } from "./runtime.ts";
 
 /** `ids` as a comma-separated list, or `query` for every issue the filters match. */
 function target(form: FormData) {
-  if (form.has('query')) return { query: formText(form, 'query') };
-  const ids = formText(form, 'ids')
-    .split(',')
+  if (form.has("query")) return { query: formText(form, "query") };
+  const ids = formText(form, "ids")
+    .split(",")
     .flatMap((id) => {
       const parsed = IssueId.safeParse(id.trim());
       return parsed.success ? [parsed.data] : [];
@@ -17,7 +17,7 @@ function target(form: FormData) {
 
 function changesOf(form: FormData): unknown {
   try {
-    return JSON.parse(formText(form, 'changes'));
+    return JSON.parse(formText(form, "changes"));
   } catch {
     return {};
   }
@@ -64,8 +64,8 @@ export function bulkActions(projectOf: (event: RequestEvent) => Promise<ProjectI
     },
     undo: async (event: RequestEvent) => {
       const actor = requireSession(event.locals, event.url);
-      const id = BulkActionId.safeParse(formText(await event.request.formData(), 'id'));
-      if (!id.success) return fail(400, { message: 'Undo needs a bulk action id.', values: {} });
+      const id = BulkActionId.safeParse(formText(await event.request.formData(), "id"));
+      if (!id.success) return fail(400, { message: "Undo needs a bulk action id.", values: {} });
       const { services } = await runtime();
       try {
         return { bulk: await services.bulk.undo(actor, id.data) };

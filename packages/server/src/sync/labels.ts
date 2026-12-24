@@ -1,13 +1,13 @@
-import { type LabelFields, LabelFields as LabelFieldsSchema, mergeLabel } from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import { labelLinks, labels } from '../db/schema/index.ts';
-import { type ExternalLabel, ProviderError } from '../providers/types.ts';
-import { ConflictError, ServiceError } from '../services/errors.ts';
-import { recordSyncAudit } from '../services/sync-audit.ts';
-import type { SyncEnv } from './context.ts';
+import { type LabelFields, LabelFields as LabelFieldsSchema, mergeLabel } from "@tail/domain";
+import { and, eq } from "drizzle-orm";
+import { labelLinks, labels } from "../db/schema/index.ts";
+import { type ExternalLabel, ProviderError } from "../providers/types.ts";
+import { ConflictError, ServiceError } from "../services/errors.ts";
+import { recordSyncAudit } from "../services/sync-audit.ts";
+import type { SyncEnv } from "./context.ts";
 
 type LabelLinkRow = typeof labelLinks.$inferSelect;
-type LabelRow = { id: LabelLinkRow['labelId']; name: string; color: string; description: string };
+type LabelRow = { id: LabelLinkRow["labelId"]; name: string; color: string; description: string };
 
 const fieldsOf = (row: LabelRow): LabelFields => ({
   name: row.name,
@@ -29,7 +29,7 @@ function difference(from: LabelFields, to: LabelFields): Partial<LabelFields> {
 
 async function saveBase(
   env: SyncEnv,
-  linkId: LabelLinkRow['id'],
+  linkId: LabelLinkRow["id"],
   base: LabelFields,
   remote: ExternalLabel,
 ) {
@@ -81,7 +81,7 @@ async function applyRemote(
     });
     return true;
   } catch (error) {
-    if (!(error instanceof ProviderError && error.kind === 'invalid') || patch.name === undefined) {
+    if (!(error instanceof ProviderError && error.kind === "invalid") || patch.name === undefined) {
       throw error;
     }
     const taken = remotes.find(
@@ -134,12 +134,10 @@ async function linkOf(env: SyncEnv, where: { externalId: string }) {
   const [row] = await env.db
     .select()
     .from(labelLinks)
-    .where(
-      and(
-        eq(labelLinks.integrationId, env.integration.id),
-        eq(labelLinks.externalId, where.externalId),
-      ),
-    );
+    .where(and(
+      eq(labelLinks.integrationId, env.integration.id),
+      eq(labelLinks.externalId, where.externalId),
+    ));
   return row ?? null;
 }
 
@@ -179,7 +177,7 @@ async function removeGone(env: SyncEnv, row: LabelLinkRow, local: LabelRow | und
   await recordSyncAudit(env.db, {
     projectId: env.projectId,
     integrationId: env.integration.id,
-    kind: 'label.deleted',
+    kind: "label.deleted",
     subject: local.name,
     externalUrl: null,
   });
@@ -253,7 +251,7 @@ async function createRemote(env: SyncEnv, local: LabelRow): Promise<ExternalLabe
   try {
     return await env.provider.createLabel({ connection: env.connection, fields: fieldsOf(local) });
   } catch (error) {
-    if (error instanceof ProviderError && error.kind === 'invalid') return null;
+    if (error instanceof ProviderError && error.kind === "invalid") return null;
     throw error;
   }
 }

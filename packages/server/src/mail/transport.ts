@@ -1,5 +1,5 @@
-import nodemailer from 'nodemailer';
-import type { MailConfig } from '../config.ts';
+import nodemailer from "nodemailer";
+import type { MailConfig } from "../config.ts";
 
 export type MailMessage = {
   to: string;
@@ -24,7 +24,7 @@ export const SMTP_TIMEOUTS = {
 export function smtpMailer(config: MailConfig): Mailer {
   const transport = nodemailer.createTransport({
     ...SMTP_TIMEOUTS,
-    ...('url' in config.transport
+    ...("url" in config.transport
       ? { url: config.transport.url }
       : {
           host: config.transport.host,
@@ -41,7 +41,7 @@ export function smtpMailer(config: MailConfig): Mailer {
         subject: message.subject,
         text: message.text,
         html: message.html,
-        headers: { 'Auto-Submitted': 'auto-generated', ...message.headers },
+        headers: { "Auto-Submitted": "auto-generated", ...message.headers },
         ...(message.thread && { references: [message.thread], inReplyTo: message.thread }),
       });
     },

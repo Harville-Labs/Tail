@@ -6,36 +6,36 @@ import {
   type NotificationChannelId,
   NotificationEvent,
   type ProjectId,
-} from '@tail/domain';
-import { asc, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import { DiscordWebhookUrl } from '../chat/discord/webhook-url.ts';
-import type { Executor, Transaction } from '../db/client.ts';
-import { chatWorkspaces, notificationChannels } from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import { authorize, type ServiceContext } from './context.ts';
-import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
+} from "@tail/domain";
+import { asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { DiscordWebhookUrl } from "../chat/discord/webhook-url.ts";
+import type { Executor, Transaction } from "../db/client.ts";
+import { chatWorkspaces, notificationChannels } from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import { authorize, type ServiceContext } from "./context.ts";
+import { InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
 
 const Events = z
   .array(NotificationEvent)
-  .min(1, 'Choose at least one event.')
+  .min(1, "Choose at least one event.")
   .transform((events) => [...new Set(events)]);
 
-export const AddChannelInput = z.discriminatedUnion('provider', [
+export const AddChannelInput = z.discriminatedUnion("provider", [
   z.object({
-    provider: z.literal('slack'),
+    provider: z.literal("slack"),
     workspaceId: ChatWorkspaceId,
     channelId: z
       .string()
       .trim()
       .regex(
         /^[CG][A-Z0-9]{8,}$/,
-        'must be a Slack channel ID like C0123ABCDEF. In Slack, open the channel details; the ID is at the bottom.',
+        "must be a Slack channel ID like C0123ABCDEF. In Slack, open the channel details; the ID is at the bottom.",
       ),
     events: Events,
   }),
   z.object({
-    provider: z.literal('discord'),
+    provider: z.literal("discord"),
     webhookUrl: DiscordWebhookUrl,
     events: Events,
   }),
@@ -56,13 +56,13 @@ export type NotificationChannelView = {
  */
 export async function notifyChat(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   projectId: ProjectId,
   issueId: IssueId,
   event?: NotificationEvent,
 ): Promise<void> {
   if (await hasChannels(tx, projectId)) {
-    await jobs.enqueue('notify.issue', { issueId, ...(event && { event }) }, { tx });
+    await jobs.enqueue("notify.issue", { issueId, ...(event && { event }) }, { tx });
   }
 }
 
@@ -83,15 +83,15 @@ export function notificationChannelService(ctx: ServiceContext) {
       .select({ provider: chatWorkspaces.provider })
       .from(chatWorkspaces)
       .where(eq(chatWorkspaces.id, workspaceId));
-    if (workspace?.provider !== 'slack') {
-      throw new InvalidInputError('Connect that Slack workspace before adding its channels.');
+    if (workspace?.provider !== "slack") {
+      throw new InvalidInputError("Connect that Slack workspace before adding its channels.");
     }
     return { workspaceId, externalChannelId: channelId, webhookUrlCiphertext: null };
   }
 
   return {
     async list(actor: Actor, projectId: ProjectId): Promise<NotificationChannelView[]> {
-      await authorize(db, actor, projectId, 'notification.manage');
+      await authorize(db, actor, projectId, "notification.manage");
       return db
         .select({
           id: notificationChannels.id,
@@ -112,10 +112,10 @@ export function notificationChannelService(ctx: ServiceContext) {
       projectId: ProjectId,
       input: z.input<typeof AddChannelInput>,
     ): Promise<NotificationChannelId> {
-      await authorize(db, actor, projectId, 'notification.manage');
+      await authorize(db, actor, projectId, "notification.manage");
       const data = parseInput(AddChannelInput, input);
       const destination =
-        data.provider === 'slack'
+        data.provider === "slack"
           ? await slackDestination(data.workspaceId, data.channelId)
           : {
               workspaceId: null,
@@ -129,10 +129,10 @@ export function notificationChannelService(ctx: ServiceContext) {
           provider: data.provider,
           ...destination,
           events: data.events,
-          createdBy: actor.kind === 'user' ? actor.userId : null,
+          createdBy: actor.kind === "user" ? actor.userId : null,
         })
         .returning({ id: notificationChannels.id });
-      if (!row) throw new Error('Inserting the notification channel returned no row.');
+      if (!row) throw new Error("Inserting the notification channel returned no row.");
       return row.id;
     },
 
@@ -141,8 +141,8 @@ export function notificationChannelService(ctx: ServiceContext) {
         .select({ projectId: notificationChannels.projectId })
         .from(notificationChannels)
         .where(eq(notificationChannels.id, channelId));
-      if (!row) throw new NotFoundError('Notification channel not found.');
-      await authorize(db, actor, row.projectId, 'notification.manage');
+      if (!row) throw new NotFoundError("Notification channel not found.");
+      await authorize(db, actor, row.projectId, "notification.manage");
       await db.delete(notificationChannels).where(eq(notificationChannels.id, channelId));
     },
   };

@@ -1,10 +1,10 @@
 <script lang="ts">
-import Calendar from '@lucide/svelte/icons/calendar';
-import { Button } from '@sivir-ui/svelte';
-import { formatDueDate } from '@tail/domain';
-import DueDate from './DueDate.svelte';
-import FieldClear from './FieldClear.svelte';
-import IssueForm from './IssueForm.svelte';
+import Calendar from "@lucide/svelte/icons/calendar";
+import { Button } from "@sivir-ui/svelte";
+import { formatDueDate } from "@tail/domain";
+import DueDate from "./DueDate.svelte";
+import FieldClear from "./FieldClear.svelte";
+import IssueForm from "./IssueForm.svelte";
 
 let {
   value,
@@ -15,7 +15,7 @@ let {
 
 let form: HTMLFormElement | undefined = $state();
 let picker: HTMLInputElement | undefined = $state();
-let current = $derived(value ?? '');
+let current = $derived(value ?? "");
 
 function save(next: string) {
   if (next === current) return;
@@ -60,15 +60,18 @@ function openPicker() {
         type="button"
         variant="ghost"
         class="relative w-full justify-start pr-9"
-        aria-label={current ? `Due date ${formatDueDate(current)}, change` : 'Set a due date'}
+        aria-label={current ? `Due date ${formatDueDate(current)}, change` : "Set a due date"}
         onclick={openPicker}
       >
         {@render shown()}
         {#if !current}
-          <Calendar class="absolute right-[var(--padding-button-x,calc(var(--spacing)*3+var(--size-hairline)))] size-4 text-foreground-muted" aria-hidden="true" />
+          <Calendar
+            class="absolute right-[var(--padding-button-x,calc(var(--spacing)*3+var(--size-hairline)))] size-4 text-foreground-muted"
+            aria-hidden="true"
+          />
         {/if}
       </Button>
-      {#if current}<FieldClear label="Remove the due date" onclear={() => save('')} />{/if}
+      {#if current}<FieldClear label="Remove the due date" onclear={() => save("")} />{/if}
     </IssueForm>
   {/if}
 </div>

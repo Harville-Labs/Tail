@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Checkbox } from '@sivir-ui/svelte';
+import { Checkbox } from "@sivir-ui/svelte";
 
 let {
   label,
@@ -9,4 +9,4 @@ let {
 </script>
 
 <Checkbox {label} bind:checked />
-<input type="hidden" {name} value={checked ? 'on' : ''} />
+<input type="hidden" {name} value={checked ? "on" : ""} />

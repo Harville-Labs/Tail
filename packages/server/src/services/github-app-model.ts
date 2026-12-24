@@ -1,10 +1,10 @@
-import { ProjectId, UserId } from '@tail/domain';
-import { z } from 'zod';
-import type { SecretBox } from '../crypto.ts';
-import type { Database } from '../db/client.ts';
-import { githubApps, type githubInstallations } from '../db/schema/index.ts';
-import type { GitHubAppCredentials, InstallationRepository } from '../providers/github-app.ts';
-import { ImportOptions } from './integrations.ts';
+import { ProjectId, UserId } from "@tail/domain";
+import { z } from "zod";
+import type { SecretBox } from "../crypto.ts";
+import type { Database } from "../db/client.ts";
+import { githubApps, type githubInstallations } from "../db/schema/index.ts";
+import type { GitHubAppCredentials, InstallationRepository } from "../providers/github-app.ts";
+import { ImportOptions } from "./integrations.ts";
 
 /** How long the browser may take on GitHub before the signed state expires. */
 export const GITHUB_STATE_TTL_MS = 30 * 60_000;
@@ -14,7 +14,7 @@ export const CLOCK_SKEW_MS = 2 * 60_000;
 export const ManifestState = z.object({
   userId: UserId,
   webUrl: z.string(),
-  returnTo: z.enum(['admin', 'setup']),
+  returnTo: z.enum(["admin", "setup"]),
 });
 export const InstallState = z.object({
   userId: UserId,
@@ -26,22 +26,22 @@ export const StartManifestInput = z.object({
   webUrl: z
     .url({
       protocol: /^https?$/,
-      error: 'must be an https:// URL, like https://github.example.com',
+      error: "must be an https:// URL, like https://github.example.com",
     })
-    .transform((url) => url.replace(/\/+$/, ''))
+    .transform((url) => url.replace(/\/+$/, ""))
     .optional(),
   organization: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9-]{1,39}$/, 'must be an organization name, like acme')
+    .regex(/^[A-Za-z0-9-]{1,39}$/, "must be an organization name, like acme")
     .optional(),
-  returnTo: z.enum(['admin', 'setup']).default('admin'),
+  returnTo: z.enum(["admin", "setup"]).default("admin"),
 });
 
 export const ConnectRepositoriesInput = z.object({
   installationId: z.number().int().positive(),
-  repos: z.array(z.string().min(1)).min(1, 'Choose at least one repository.'),
-  options: ImportOptions.default({ pushNewIssues: false, importScope: 'open' }),
+  repos: z.array(z.string().min(1)).min(1, "Choose at least one repository."),
+  options: ImportOptions.default({ pushNewIssues: false, importScope: "open" }),
 });
 
 export type GitHubAppView = {

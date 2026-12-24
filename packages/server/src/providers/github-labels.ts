@@ -1,13 +1,13 @@
-import type { Octokit } from '@octokit/rest';
-import type { LabelFields } from '@tail/domain';
-import { z } from 'zod';
-import { call, parse } from './github-client.ts';
+import type { Octokit } from "@octokit/rest";
+import type { LabelFields } from "@tail/domain";
+import { z } from "zod";
+import { call, parse } from "./github-client.ts";
 import {
   type ExternalLabel,
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
-} from './types.ts';
+} from "./types.ts";
 
 /** An authenticated client for one repository. */
 export type RepositoryClient = (
@@ -30,8 +30,8 @@ function toLabel(data: unknown): ExternalLabel {
     externalId: String(label.id),
     fields: {
       name: label.name,
-      color: HEX.test(label.color) ? `#${label.color.toLowerCase()}` : '#8b8d98',
-      description: label.description ?? '',
+      color: HEX.test(label.color) ? `#${label.color.toLowerCase()}` : "#8b8d98",
+      description: label.description ?? "",
     },
   };
 }
@@ -44,7 +44,7 @@ function labelBody(patch: Partial<LabelFields>) {
   };
 }
 
-const isGone = (error: unknown) => error instanceof ProviderError && error.kind === 'not_found';
+const isGone = (error: unknown) => error instanceof ProviderError && error.kind === "not_found";
 
 /** Labels through `/repos/{owner}/{repo}/labels`, which address a label by its name. */
 export function githubLabelMethods(client: RepositoryClient) {

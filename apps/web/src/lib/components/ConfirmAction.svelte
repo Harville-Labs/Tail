@@ -1,9 +1,9 @@
 <script lang="ts">
-import { AlertDialog } from '@sivir-ui/svelte';
-import type { Snippet } from 'svelte';
-import { toastFailure } from '#lib/toast-failure.ts';
-import { enhance } from '$app/forms';
-import { invalidateAll } from '$app/navigation';
+import { AlertDialog } from "@sivir-ui/svelte";
+import type { Snippet } from "svelte";
+import { toastFailure } from "#lib/toast-failure.ts";
+import { enhance } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
 
 let {
   action,

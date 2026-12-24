@@ -1,8 +1,8 @@
-import { z } from 'zod';
-import type { SyncState } from './sync.ts';
+import { z } from "zod";
+import type { SyncState } from "./sync.ts";
 
 /** Which provider issues the first poll imports: open ones, ones updated since a date, or all. */
-export const IMPORT_SCOPES = ['open', 'since', 'all'] as const;
+export const IMPORT_SCOPES = ["open", "since", "all"] as const;
 export const ImportScope = z.enum(IMPORT_SCOPES);
 export type ImportScope = z.infer<typeof ImportScope>;
 
@@ -11,11 +11,11 @@ export type ImportRule = { scope: ImportScope; since: Date | null };
 /** Whether an unlinked provider issue is brought into Tail. Linked issues always sync. */
 export function shouldImport(rule: ImportRule, remote: { state: SyncState; updatedAt: Date }) {
   switch (rule.scope) {
-    case 'all':
+    case "all":
       return true;
-    case 'open':
-      return remote.state === 'open';
-    case 'since':
+    case "open":
+      return remote.state === "open";
+    case "since":
       return rule.since === null || remote.updatedAt >= rule.since;
     default: {
       const _exhaustive: never = rule.scope;
@@ -39,9 +39,9 @@ export type PollCursor = z.infer<typeof PollCursor>;
 
 export function initialCursor(rule: ImportRule): PollCursor {
   return {
-    since: rule.scope === 'since' && rule.since ? rule.since.toISOString() : null,
+    since: rule.scope === "since" && rule.since ? rule.since.toISOString() : null,
     page: 1,
-    openOnly: rule.scope === 'open',
+    openOnly: rule.scope === "open",
   };
 }
 
@@ -109,9 +109,9 @@ export function missedByWebhook(input: {
 }
 
 export type WebhookHealth =
-  | { state: 'unknown' }
-  | { state: 'healthy'; lastDeliveryAt: Date }
-  | { state: 'degraded'; reason: 'missed' | 'reported'; detail: string };
+  | { state: "unknown" }
+  | { state: "healthy"; lastDeliveryAt: Date }
+  | { state: "degraded"; reason: "missed" | "reported"; detail: string };
 
 export function webhookHealth(input: {
   lastWebhookAt: Date | null;
@@ -119,18 +119,18 @@ export function webhookHealth(input: {
   webhookProblem: string | null;
 }): WebhookHealth {
   if (input.webhookProblem) {
-    return { state: 'degraded', reason: 'reported', detail: input.webhookProblem };
+    return { state: "degraded", reason: "reported", detail: input.webhookProblem };
   }
   if (input.webhookMissedAt) {
     const detail = input.lastWebhookAt
-      ? 'The poll found changes no webhook announced.'
-      : 'No webhook has arrived yet, and the poll found changes.';
-    return { state: 'degraded', reason: 'missed', detail };
+      ? "The poll found changes no webhook announced."
+      : "No webhook has arrived yet, and the poll found changes.";
+    return { state: "degraded", reason: "missed", detail };
   }
-  if (input.lastWebhookAt) return { state: 'healthy', lastDeliveryAt: input.lastWebhookAt };
-  return { state: 'unknown' };
+  if (input.lastWebhookAt) return { state: "healthy", lastDeliveryAt: input.lastWebhookAt };
+  return { state: "unknown" };
 }
 
-export const POLL_CRON = '*/5 * * * *';
+export const POLL_CRON = "*/5 * * * *";
 /** While webhooks are degraded the poll is the only fast path, so it runs every minute. */
-export const DEGRADED_POLL_CRON = '* * * * *';
+export const DEGRADED_POLL_CRON = "* * * * *";

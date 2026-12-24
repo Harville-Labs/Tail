@@ -1,15 +1,15 @@
 <script lang="ts">
-import { Button, Input, Switch } from '@sivir-ui/svelte';
-import { WEEKDAY_LABELS, WEEKDAYS } from '@tail/domain';
-import { allowed } from '#lib/access.ts';
-import FormError from '#lib/components/FormError.svelte';
-import FormSelect from '#lib/components/FormSelect.svelte';
-import SettingsSection from '#lib/components/SettingsSection.svelte';
-import { enhance } from '$app/forms';
-import type { ActionData, PageData } from './$types';
+import { Button, Input, Switch } from "@sivir-ui/svelte";
+import { WEEKDAY_LABELS, WEEKDAYS } from "@tail/domain";
+import { allowed } from "#lib/access.ts";
+import FormError from "#lib/components/FormError.svelte";
+import FormSelect from "#lib/components/FormSelect.svelte";
+import SettingsSection from "#lib/components/SettingsSection.svelte";
+import { enhance } from "$app/forms";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
-const editable = $derived(allowed(data.project.role, 'cycle.manage'));
+const editable = $derived(allowed(data.project.role, "cycle.manage"));
 const settings = $derived(data.cycleSettings);
 let enabled = $derived(settings.enabled);
 let lengthWeeks = $derived(form?.values?.lengthWeeks ?? String(settings.lengthWeeks));
@@ -17,7 +17,7 @@ let startWeekday = $derived(form?.values?.startWeekday ?? String(settings.startW
 let saving = $state(false);
 const lengths = [1, 2, 3, 4].map((n) => ({
   value: String(n),
-  label: n === 1 ? '1 week' : `${n} weeks`,
+  label: n === 1 ? "1 week" : `${n} weeks`,
 }));
 const weekdays = WEEKDAYS.map((day) => ({ value: String(day), label: WEEKDAY_LABELS[day] }));
 </script>
@@ -41,10 +41,19 @@ const weekdays = WEEKDAYS.map((day) => ({ value: String(day), label: WEEKDAY_LAB
       }}
     >
       <FormError message={form?.message} />
-      <input type="hidden" name="enabled" value={enabled ? 'on' : ''} />
-      <Switch checked={enabled} label="Run cycles in this project" onclick={() => (enabled = !enabled)} />
+      <input type="hidden" name="enabled" value={enabled ? "on" : ""} />
+      <Switch
+        checked={enabled}
+        label="Run cycles in this project"
+        onclick={() => (enabled = !enabled)}
+      />
       <FormSelect label="Length" name="lengthWeeks" options={lengths} bind:value={lengthWeeks} />
-      <FormSelect label="Starts on" name="startWeekday" options={weekdays} bind:value={startWeekday} />
+      <FormSelect
+        label="Starts on"
+        name="startWeekday"
+        options={weekdays}
+        bind:value={startWeekday}
+      />
       <Input
         label="Upcoming cycles to keep ahead"
         name="upcoming"
@@ -67,13 +76,15 @@ const weekdays = WEEKDAYS.map((day) => ({ value: String(day), label: WEEKDAY_LAB
       />
       <div class="flex items-center gap-3">
         <Button type="submit" loading={saving}>Save</Button>
-        <span aria-live="polite" class="text-foreground-muted">{form?.saved ? 'Saved.' : ''}</span>
+        <span aria-live="polite" class="text-foreground-muted">{form?.saved ? "Saved." : ""}</span>
       </div>
     </form>
   {:else}
     <p class="text-foreground-muted">
       {#if settings.enabled}
-        Cycles run every {settings.lengthWeeks === 1 ? 'week' : `${settings.lengthWeeks} weeks`}, starting on {weekdays.find((w) => w.value === String(settings.startWeekday))?.label}. Maintainers and owners change this.
+        Cycles run every {settings.lengthWeeks === 1 ? "week" : `${settings.lengthWeeks} weeks`},
+        starting on {weekdays.find((w) => w.value === String(settings.startWeekday))?.label}.
+        Maintainers and owners change this.
       {:else}
         Cycles are off. Maintainers and owners can turn them on.
       {/if}

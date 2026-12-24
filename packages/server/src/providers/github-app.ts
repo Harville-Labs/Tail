@@ -1,7 +1,7 @@
-import { createAppAuth } from '@octokit/auth-app';
-import { z } from 'zod';
-import { call, httpStatus, octokit, parse, toProviderError } from './github-client.ts';
-import { ProviderError } from './types.ts';
+import { createAppAuth } from "@octokit/auth-app";
+import { z } from "zod";
+import { call, httpStatus, octokit, parse, toProviderError } from "./github-client.ts";
+import { ProviderError } from "./types.ts";
 
 /** The stored GitHub App, with its secrets opened. */
 export type GitHubAppCredentials = {
@@ -78,15 +78,15 @@ export async function convertManifest(input: {
 }): Promise<ConvertedApp> {
   const client = octokit({ baseUrl: input.apiUrl, fetch: input.fetch });
   try {
-    const { data } = await client.request('POST /app-manifests/{code}/conversions', {
+    const { data } = await client.request("POST /app-manifests/{code}/conversions", {
       code: input.code,
     });
     return parse(ConvertedApp, data);
   } catch (error) {
     if (httpStatus(error) === 404 || httpStatus(error) === 422) {
       throw new ProviderError(
-        'invalid',
-        'GitHub did not accept the app code. It is good for one hour and one use; start creating the app again.',
+        "invalid",
+        "GitHub did not accept the app code. It is good for one hour and one use; start creating the app again.",
         { cause: error },
       );
     }
@@ -101,7 +101,7 @@ export async function convertManifest(input: {
  */
 function installationTokenCache(now: () => Date) {
   const entries = new Map<string, string>();
-  const expiresAt = (value: string) => Date.parse(value.split('|')[2] ?? '');
+  const expiresAt = (value: string) => Date.parse(value.split("|")[2] ?? "");
   const fresh = (key: string) => {
     const value = entries.get(key);
     if (value === undefined) return undefined;
@@ -114,7 +114,7 @@ function installationTokenCache(now: () => Date) {
   return {
     scoped(prefix: string) {
       return {
-        get: (key: string) => fresh(`${prefix}|${key}`) ?? '',
+        get: (key: string) => fresh(`${prefix}|${key}`) ?? "",
         set: (key: string, value: string) => {
           entries.set(`${prefix}|${key}`, value);
         },
@@ -122,7 +122,7 @@ function installationTokenCache(now: () => Date) {
     },
     /** The token cached for an installation, or null when it has none or it is near expiry. */
     peek(prefix: string, installationId: number): string | null {
-      return fresh(`${prefix}|${installationId}`)?.split('|')[0] ?? null;
+      return fresh(`${prefix}|${installationId}`)?.split("|")[0] ?? null;
     },
   };
 }
@@ -149,8 +149,8 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
     }
     if (!loaded.credentials) {
       throw new ProviderError(
-        'auth',
-        'This Tail instance has no GitHub App. An instance admin creates it under Admin → GitHub App, then the repository can be connected again.',
+        "auth",
+        "This Tail instance has no GitHub App. An instance admin creates it under Admin → GitHub App, then the repository can be connected again.",
       );
     }
     return loaded.credentials;
@@ -169,20 +169,20 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
   /** An Octokit authenticated as the app itself, for the `/app` endpoints. */
   async function asApp() {
     const app = await credentials();
-    const { token } = await call(() => auth(app)({ type: 'app' }));
+    const { token } = await call(() => auth(app)({ type: "app" }));
     return octokit({ baseUrl: app.apiUrl, fetch: options.fetch, token });
   }
 
   async function installationToken(installationId: number): Promise<string> {
     const app = await credentials();
     try {
-      const result = await auth(app)({ type: 'installation', installationId });
+      const result = await auth(app)({ type: "installation", installationId });
       return result.token;
     } catch (error) {
       const status = httpStatus(error);
       if (status === 404 || status === 403 || status === 401) {
         throw new ProviderError(
-          'auth',
+          "auth",
           `GitHub has no installation ${installationId} of the Tail GitHub App, or it is suspended. Install the app again from the project's Integrations settings, then resume sync.`,
           { cause: error },
         );
@@ -216,14 +216,14 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
         if (row.app_id !== app.appId) return null;
         return {
           installationId: row.id,
-          accountLogin: row.account?.login ?? 'unknown',
-          accountType: row.account?.type ?? 'User',
+          accountLogin: row.account?.login ?? "unknown",
+          accountType: row.account?.type ?? "User",
           htmlUrl: row.html_url,
           createdAt: new Date(row.created_at),
           suspendedAt: row.suspended_at ? new Date(row.suspended_at) : null,
         };
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        if (error instanceof ProviderError && error.kind === "not_found") return null;
         throw error;
       }
     },
@@ -245,7 +245,7 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
     /** The app as GitHub has it now: its owner and the webhook events it is subscribed to. */
     async app(): Promise<AppInfo> {
       const client = await asApp();
-      const { data } = await call(() => client.request('GET /app'));
+      const { data } = await call(() => client.request("GET /app"));
       const row = parse(AppInfo, data);
       return { slug: row.slug, owner: row.owner ?? null, events: row.events };
     },
@@ -253,9 +253,9 @@ export function createGitHubAppClient(options: GitHubAppClientOptions) {
     /** Where the app sends webhooks, and how GitHub's latest delivery went. */
     async webhook(): Promise<{ url: string | null; lastStatus: number | null }> {
       const client = await asApp();
-      const { data: config } = await call(() => client.request('GET /app/hook/config'));
+      const { data: config } = await call(() => client.request("GET /app/hook/config"));
       const { data: deliveries } = await call(() =>
-        client.request('GET /app/hook/deliveries', { per_page: 1 }),
+        client.request("GET /app/hook/deliveries", { per_page: 1 }),
       );
       const latest = z.array(Delivery).safeParse(deliveries);
       return {

@@ -1,14 +1,14 @@
-import type { Actor, ProjectId, UserActor } from '@tail/domain';
-import { and, asc, eq } from 'drizzle-orm';
-import type { z } from 'zod';
-import { createSigner, deriveKey, randomToken } from '../crypto.ts';
+import type { Actor, ProjectId, UserActor } from "@tail/domain";
+import { and, asc, eq } from "drizzle-orm";
+import type { z } from "zod";
+import { createSigner, deriveKey, randomToken } from "../crypto.ts";
 import {
   githubApps,
   githubInstallationProjects,
   githubInstallations,
   integrations,
-} from '../db/schema/index.ts';
-import { convertManifest, type InstallationRepository } from '../providers/github-app.ts';
+} from "../db/schema/index.ts";
+import { convertManifest, type InstallationRepository } from "../providers/github-app.ts";
 import {
   appManifest,
   GITHUB_WEB_URL,
@@ -16,16 +16,16 @@ import {
   installUrl,
   MANIFEST_VERSION,
   manifestFormUrl,
-} from '../providers/github-app-manifest.ts';
-import { ProviderError } from '../providers/types.ts';
-import { authorize, requireAdmin, requireUser, type ServiceContext } from './context.ts';
+} from "../providers/github-app-manifest.ts";
+import { ProviderError } from "../providers/types.ts";
+import { authorize, requireAdmin, requireUser, type ServiceContext } from "./context.ts";
 import {
   ConflictError,
   ForbiddenError,
   InvalidInputError,
   NotFoundError,
   parseInput,
-} from './errors.ts';
+} from "./errors.ts";
 import {
   appColumns,
   CLOCK_SKEW_MS,
@@ -38,13 +38,13 @@ import {
   ManifestState,
   type RepositoryChoice,
   StartManifestInput,
-} from './github-app-model.ts';
+} from "./github-app-model.ts";
 import {
   type IntegrationView,
   integrationColumns,
   integrationView,
   schedulePoll,
-} from './integrations.ts';
+} from "./integrations.ts";
 
 /**
  * The instance's GitHub App: an admin registers it from a manifest, maintainers add it to
@@ -52,13 +52,13 @@ import {
  */
 export function githubAppService(ctx: ServiceContext) {
   const { db, secrets, github, jobs } = ctx;
-  const signer = createSigner(deriveKey(ctx.config.secretKey, 'github-app'));
+  const signer = createSigner(deriveKey(ctx.config.secretKey, "github-app"));
 
   async function requireApp() {
     const [row] = await db.select(appColumns).from(githubApps);
     if (!row) {
       throw new NotFoundError(
-        'This instance has no GitHub App yet. An instance admin creates it under Admin → GitHub App.',
+        "This instance has no GitHub App yet. An instance admin creates it under Admin → GitHub App.",
       );
     }
     return row;
@@ -66,26 +66,24 @@ export function githubAppService(ctx: ServiceContext) {
 
   /** Who may connect an installation's repositories: an admin, or a project it was added for. */
   async function mayUse(actor: UserActor, projectId: ProjectId | null, installationId: number) {
-    if (actor.instanceRole === 'admin') return true;
+    if (actor.instanceRole === "admin") return true;
     if (!projectId) return false;
     const [row] = await db
       .select({ projectId: githubInstallationProjects.projectId })
       .from(githubInstallationProjects)
-      .where(
-        and(
-          eq(githubInstallationProjects.installationId, installationId),
-          eq(githubInstallationProjects.projectId, projectId),
-        ),
-      );
+      .where(and(
+        eq(githubInstallationProjects.installationId, installationId),
+        eq(githubInstallationProjects.projectId, projectId),
+      ));
     return Boolean(row);
   }
 
   async function authorizeTarget(actor: Actor, projectId: ProjectId | null) {
     if (projectId) {
-      await authorize(db, actor, projectId, 'integration.manage');
-      return requireUser(actor, 'connect GitHub repositories');
+      await authorize(db, actor, projectId, "integration.manage");
+      return requireUser(actor, "connect GitHub repositories");
     }
-    return requireAdmin(actor, 'set up Tail');
+    return requireAdmin(actor, "set up Tail");
   }
 
   async function requireInstallation(
@@ -99,7 +97,7 @@ export function githubAppService(ctx: ServiceContext) {
       .from(githubInstallations)
       .where(eq(githubInstallations.installationId, installationId));
     if (!row || !(await mayUse(user, projectId, installationId))) {
-      throw new NotFoundError('GitHub installation not found. Add the app to GitHub again.');
+      throw new NotFoundError("GitHub installation not found. Add the app to GitHub again.");
     }
     return row;
   }
@@ -116,13 +114,13 @@ export function githubAppService(ctx: ServiceContext) {
   return {
     /** The app, for instance admins; null before one is created. */
     async get(actor: Actor): Promise<GitHubAppView | null> {
-      requireAdmin(actor, 'manage the GitHub App');
+      requireAdmin(actor, "manage the GitHub App");
       const [row] = await db.select(appColumns).from(githubApps);
       return row ?? null;
     },
 
     /** Whether the app exists, and its public name, for anyone who may connect repositories. */
-    async available(): Promise<Pick<GitHubAppView, 'slug' | 'name' | 'webUrl'> | null> {
+    async available(): Promise<Pick<GitHubAppView, "slug" | "name" | "webUrl"> | null> {
       const [row] = await db
         .select({ slug: githubApps.slug, name: githubApps.name, webUrl: githubApps.webUrl })
         .from(githubApps);
@@ -137,20 +135,20 @@ export function githubAppService(ctx: ServiceContext) {
       actor: Actor,
       input: z.input<typeof StartManifestInput>,
     ): Promise<{ action: string; manifest: string }> {
-      const admin = requireAdmin(actor, 'create the GitHub App');
+      const admin = requireAdmin(actor, "create the GitHub App");
       const data = parseInput(StartManifestInput, input);
       const [existing] = await db.select({ id: githubApps.id }).from(githubApps);
-      if (existing) throw new ConflictError('This instance already has a GitHub App.');
+      if (existing) throw new ConflictError("This instance already has a GitHub App.");
       const webUrl = data.webUrl ?? GITHUB_WEB_URL;
       const state = signer.sign(
-        'manifest',
+        "manifest",
         { userId: admin.userId, webUrl, returnTo: data.returnTo },
         GITHUB_STATE_TTL_MS,
       );
       return {
         action: manifestFormUrl({ webUrl, organization: data.organization ?? null, state }),
         manifest: JSON.stringify(
-          appManifest({ origin: ctx.config.origin, suffix: randomToken('', 3).toLowerCase() }),
+          appManifest({ origin: ctx.config.origin, suffix: randomToken("", 3).toLowerCase() }),
         ),
       };
     },
@@ -159,12 +157,12 @@ export function githubAppService(ctx: ServiceContext) {
     async finishManifest(
       actor: Actor,
       input: { code: string; state: string },
-    ): Promise<{ returnTo: 'admin' | 'setup' }> {
-      const admin = requireAdmin(actor, 'create the GitHub App');
-      const state = signer.verify('manifest', input.state, ManifestState);
+    ): Promise<{ returnTo: "admin" | "setup" }> {
+      const admin = requireAdmin(actor, "create the GitHub App");
+      const state = signer.verify("manifest", input.state, ManifestState);
       if (!state || state.userId !== admin.userId) {
         throw new ForbiddenError(
-          'This GitHub App link expired or was started by someone else. Start again from Admin → GitHub App.',
+          "This GitHub App link expired or was started by someone else. Start again from Admin → GitHub App.",
         );
       }
       const apiUrl = githubApiUrl(state.webUrl);
@@ -208,16 +206,16 @@ export function githubAppService(ctx: ServiceContext) {
      * app itself stays on GitHub until someone deletes it there.
      */
     async remove(actor: Actor): Promise<void> {
-      requireAdmin(actor, 'remove the GitHub App');
+      requireAdmin(actor, "remove the GitHub App");
       await db.transaction(async (tx) => {
         await tx
           .update(integrations)
           .set({
-            status: 'paused',
+            status: "paused",
             lastError:
-              'The Tail GitHub App was removed from this instance, so sync is paused. An instance admin creates a new app, then add it to GitHub and connect this repository again.',
+              "The Tail GitHub App was removed from this instance, so sync is paused. An instance admin creates a new app, then add it to GitHub and connect this repository again.",
           })
-          .where(eq(integrations.provider, 'github'));
+          .where(eq(integrations.provider, "github"));
         await tx.delete(githubApps);
       });
       github.forget();
@@ -228,7 +226,7 @@ export function githubAppService(ctx: ServiceContext) {
       const user = await authorizeTarget(actor, projectId);
       const app = await requireApp();
       const state = signer.sign(
-        'install',
+        "install",
         { userId: user.userId, projectId, issuedAt: Date.now() },
         GITHUB_STATE_TTL_MS,
       );
@@ -244,11 +242,11 @@ export function githubAppService(ctx: ServiceContext) {
       actor: Actor,
       input: { installationId: number; state: string },
     ): Promise<{ projectId: ProjectId | null; installationId: number }> {
-      const user = requireUser(actor, 'install the GitHub App');
-      const state = signer.verify('install', input.state, InstallState);
+      const user = requireUser(actor, "install the GitHub App");
+      const state = signer.verify("install", input.state, InstallState);
       if (!state || state.userId !== user.userId) {
         throw new ForbiddenError(
-          'This GitHub install link expired or was started by someone else. Start again with Add to GitHub.',
+          "This GitHub install link expired or was started by someone else. Start again with Add to GitHub.",
         );
       }
       await authorizeTarget(actor, state.projectId);
@@ -263,7 +261,7 @@ export function githubAppService(ctx: ServiceContext) {
         );
       }
       const [stored] = await db.select({ id: githubApps.id }).from(githubApps);
-      if (!stored) throw new NotFoundError('The GitHub App was removed. Create it again.');
+      if (!stored) throw new NotFoundError("The GitHub App was removed. Create it again.");
       await db
         .insert(githubInstallations)
         .values({
@@ -302,7 +300,7 @@ export function githubAppService(ctx: ServiceContext) {
     async installations(actor: Actor, projectId: ProjectId | null): Promise<InstallationView[]> {
       const user = await authorizeTarget(actor, projectId);
       const rows =
-        user.instanceRole === 'admin' || !projectId
+        user.instanceRole === "admin" || !projectId
           ? await db
               .select()
               .from(githubInstallations)
@@ -332,7 +330,7 @@ export function githubAppService(ctx: ServiceContext) {
         ? await db
             .select({ repo: integrations.repo })
             .from(integrations)
-            .where(and(eq(integrations.projectId, projectId), eq(integrations.provider, 'github')))
+            .where(and(eq(integrations.projectId, projectId), eq(integrations.provider, "github")))
         : [];
       const names = new Set(connected.map((row) => row.repo.toLowerCase()));
       return repos.map((repo) => ({ ...repo, connected: names.has(repo.fullName.toLowerCase()) }));
@@ -359,7 +357,7 @@ export function githubAppService(ctx: ServiceContext) {
       const missing = data.repos.filter((repo) => !visible.has(repo.toLowerCase()));
       if (missing.length > 0) {
         throw new InvalidInputError(
-          `The Tail GitHub App cannot see ${missing.join(', ')}. Grant it access with Manage on GitHub first.`,
+          `The Tail GitHub App cannot see ${missing.join(", ")}. Grant it access with Manage on GitHub first.`,
         );
       }
       const { options } = data;
@@ -375,13 +373,13 @@ export function githubAppService(ctx: ServiceContext) {
             .insert(integrations)
             .values({
               projectId,
-              provider: 'github',
+              provider: "github",
               baseUrl: githubApiUrl(app.webUrl),
               repo,
               githubInstallationId: data.installationId,
               pushNewIssues: options.pushNewIssues,
               importScope: options.importScope,
-              importSince: options.importScope === 'since' ? (options.importSince ?? null) : null,
+              importSince: options.importScope === "since" ? (options.importSince ?? null) : null,
             })
             .onConflictDoUpdate({
               target: [
@@ -390,11 +388,11 @@ export function githubAppService(ctx: ServiceContext) {
                 integrations.baseUrl,
                 integrations.repo,
               ],
-              set: { githubInstallationId: data.installationId, status: 'active', lastError: null },
+              set: { githubInstallationId: data.installationId, status: "active", lastError: null },
             })
             .returning(integrationColumns);
-          if (!row) throw new Error('Saving the integration returned no row.');
-          await jobs.enqueue('sync.poll', { integrationId: row.id }, { tx });
+          if (!row) throw new Error("Saving the integration returned no row.");
+          await jobs.enqueue("sync.poll", { integrationId: row.id }, { tx });
           saved.push(row);
         }
         return saved;
@@ -408,13 +406,13 @@ export function githubAppService(ctx: ServiceContext) {
      * installation on GitHub: the first project they manage that uses it.
      */
     async landing(actor: Actor, installationId: number): Promise<string | null> {
-      requireUser(actor, 'open a project');
+      requireUser(actor, "open a project");
       const linked = await db
         .select({ projectId: githubInstallationProjects.projectId })
         .from(githubInstallationProjects)
         .where(eq(githubInstallationProjects.installationId, installationId));
       for (const { projectId } of linked) {
-        const allowed = await authorize(db, actor, projectId, 'integration.manage').catch(
+        const allowed = await authorize(db, actor, projectId, "integration.manage").catch(
           () => null,
         );
         if (allowed) return allowed.project.key;

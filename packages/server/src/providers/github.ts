@@ -1,20 +1,20 @@
-import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from '@tail/domain';
-import { z } from 'zod';
-import type { GitHubAppClient } from './github-app.ts';
-import { botLogin, GITHUB_APP_ROUTES } from './github-app-manifest.ts';
-import { call, octokit, parse, repoParts } from './github-client.ts';
-import { githubDeleteMethods } from './github-deletes.ts';
-import { githubIssueWriteMethods } from './github-issue-writes.ts';
-import { githubLabelMethods } from './github-labels.ts';
-import { Issue, milestoneBody, toIssue, toMilestone } from './github-records.ts';
+import { type ClosingSyntax, type PullRequestState, readMarker, withMarker } from "@tail/domain";
+import { z } from "zod";
+import type { GitHubAppClient } from "./github-app.ts";
+import { botLogin, GITHUB_APP_ROUTES } from "./github-app-manifest.ts";
+import { call, octokit, parse, repoParts } from "./github-client.ts";
+import { githubDeleteMethods } from "./github-deletes.ts";
+import { githubIssueWriteMethods } from "./github-issue-writes.ts";
+import { githubLabelMethods } from "./github-labels.ts";
+import { Issue, milestoneBody, toIssue, toMilestone } from "./github-records.ts";
 import {
   blockersOf,
   githubRelationSupport,
   type IssueRelationFields,
   writeRelations,
-} from './github-relations.ts';
-import { listGitHubTemplateFiles } from './github-templates.ts';
-import { parseGitHubWebhook, verifyGitHubSignature } from './github-webhook.ts';
+} from "./github-relations.ts";
+import { listGitHubTemplateFiles } from "./github-templates.ts";
+import { parseGitHubWebhook, verifyGitHubSignature } from "./github-webhook.ts";
 import {
   DEFAULT_BASE_URLS,
   type ExternalComment,
@@ -24,14 +24,14 @@ import {
   type IssueProvider,
   type ProviderConnection,
   ProviderError,
-} from './types.ts';
+} from "./types.ts";
 
 const PullRequest = z.object({
   number: z.number().int(),
   html_url: z.string(),
   title: z.string(),
   body: z.string().nullish(),
-  state: z.enum(['open', 'closed']),
+  state: z.enum(["open", "closed"]),
   draft: z.boolean().optional(),
   merged_at: z.string().nullish(),
   head: z.object({ ref: z.string() }),
@@ -41,24 +41,24 @@ const PullRequest = z.object({
 /** https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue */
 const CLOSING_SYNTAX: ClosingSyntax = {
   keywords: [
-    'close',
-    'closes',
-    'closed',
-    'fix',
-    'fixes',
-    'fixed',
-    'resolve',
-    'resolves',
-    'resolved',
+    "close",
+    "closes",
+    "closed",
+    "fix",
+    "fixes",
+    "fixed",
+    "resolve",
+    "resolves",
+    "resolved",
   ],
-  case: 'any',
+  case: "any",
   lists: false,
 };
 
 function pullRequestState(pr: z.infer<typeof PullRequest>): PullRequestState {
-  if (pr.merged_at) return 'merged';
-  if (pr.state === 'closed') return 'closed';
-  return pr.draft ? 'draft' : 'open';
+  if (pr.merged_at) return "merged";
+  if (pr.state === "closed") return "closed";
+  return pr.draft ? "draft" : "open";
 }
 
 function toPullRequest(data: unknown): ExternalPullRequest {
@@ -68,10 +68,10 @@ function toPullRequest(data: unknown): ExternalPullRequest {
     number: pr.number,
     url: pr.html_url,
     title: pr.title,
-    body: pr.body ?? '',
+    body: pr.body ?? "",
     sourceBranch: pr.head.ref,
     state: pullRequestState(pr),
-    issueUrlPrefix: pr.html_url.replace(/\/pull\/\d+$/, '/issues/'),
+    issueUrlPrefix: pr.html_url.replace(/\/pull\/\d+$/, "/issues/"),
     updatedAt: new Date(pr.updated_at),
   };
 }
@@ -101,11 +101,11 @@ const RECENT_ISSUES = 50;
 
 function toComment(data: unknown): ExternalComment {
   const comment = parse(Comment, data);
-  const { body, tailId } = readMarker(comment.body ?? '');
+  const { body, tailId } = readMarker(comment.body ?? "");
   return {
     externalId: String(comment.id),
-    issueExternalId: comment.issue_url.slice(comment.issue_url.lastIndexOf('/') + 1),
-    author: comment.user?.login ?? 'ghost',
+    issueExternalId: comment.issue_url.slice(comment.issue_url.lastIndexOf("/") + 1),
+    author: comment.user?.login ?? "ghost",
     body,
     url: comment.html_url,
     createdAt: new Date(comment.created_at),
@@ -125,16 +125,16 @@ export type GitHubProviderOptions = { fetch: typeof fetch; app: GitHubAppClient 
  */
 export function createGitHubProvider(options: GitHubProviderOptions): IssueProvider {
   async function client(connection: ProviderConnection, signal?: AbortSignal) {
-    if (connection.auth.kind !== 'installation') {
+    if (connection.auth.kind !== "installation") {
       throw new ProviderError(
-        'auth',
-        'GitHub repositories connect through the Tail GitHub App. Remove this integration and connect the repository again.',
+        "auth",
+        "GitHub repositories connect through the Tail GitHub App. Remove this integration and connect the repository again.",
       );
     }
     const { installationId } = connection.auth;
     if (installationId === null) {
       throw new ProviderError(
-        'auth',
+        "auth",
         `The Tail GitHub App is no longer installed for ${connection.repo}. Add it to GitHub again from Settings → Integrations and connect the repository, which resumes sync.`,
       );
     }
@@ -153,7 +153,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
   }
 
   return {
-    kind: 'github',
+    kind: "github",
     closingSyntax: CLOSING_SYNTAX,
     verifyWebhook: ({ request, secret }) => verifyGitHubSignature(request, secret),
     parseWebhook: ({ request }) => parseGitHubWebhook(request),
@@ -171,7 +171,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         if (issue.pull_request !== undefined || moved) return null;
         return withBlockers({ octokit, owner, repo }, toIssue(data, bot), issue);
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        if (error instanceof ProviderError && error.kind === "not_found") return null;
         throw error;
       }
     },
@@ -182,9 +182,9 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         octokit.rest.issues.listForRepo({
           owner,
           repo,
-          state: openOnly ? 'open' : 'all',
-          sort: 'updated',
-          direction: 'asc',
+          state: openOnly ? "open" : "all",
+          sort: "updated",
+          direction: "asc",
           per_page: PAGE_SIZE,
           ...(since && { since: since.toISOString() }),
           ...(page > 1 && { page }),
@@ -210,9 +210,9 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         octokit.rest.issues.listForRepo({
           owner,
           repo,
-          state: 'all',
-          sort: 'created',
-          direction: 'desc',
+          state: "all",
+          sort: "created",
+          direction: "desc",
           per_page: RECENT_ISSUES,
         }),
       );
@@ -228,16 +228,16 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         const { data } = await call(() => octokit.rest.repos.get({ owner, repo }));
         hasIssues = data.has_issues !== false;
       } catch (error) {
-        if (!(error instanceof ProviderError && error.kind === 'not_found')) throw error;
+        if (!(error instanceof ProviderError && error.kind === "not_found")) throw error;
         throw new ProviderError(
-          'repository_not_found',
+          "repository_not_found",
           `GitHub has no repository ${connection.repo} that the Tail GitHub App can see. It was deleted, renamed, or removed from the app's installation. Grant the app access with Manage on GitHub, then resume sync.`,
           { cause: error },
         );
       }
       if (!hasIssues) {
         throw new ProviderError(
-          'repository_not_found',
+          "repository_not_found",
           `Issues are turned off for ${connection.repo} on GitHub, so Tail stopped syncing it rather than read its issues as deleted. Turn Issues back on in the repository's settings, then resume sync.`,
         );
       }
@@ -246,38 +246,38 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
     ...githubDeleteMethods(client),
 
     async getWebhookStatus({ url }) {
-      let hook: Awaited<ReturnType<GitHubAppClient['webhook']>>;
+      let hook: Awaited<ReturnType<GitHubAppClient["webhook"]>>;
       try {
         hook = await options.app.webhook();
       } catch (error) {
-        if (error instanceof ProviderError && error.kind !== 'rate_limited') {
-          return { state: 'unknown' };
+        if (error instanceof ProviderError && error.kind !== "rate_limited") {
+          return { state: "unknown" };
         }
         throw error;
       }
       if (hook.url !== url) {
         return {
-          state: 'problem',
-          detail: `The Tail GitHub App sends webhooks to ${hook.url ?? 'nowhere'}, not ${url}. Change the webhook URL in the app's settings on GitHub.`,
+          state: "problem",
+          detail: `The Tail GitHub App sends webhooks to ${hook.url ?? "nowhere"}, not ${url}. Change the webhook URL in the app's settings on GitHub.`,
         };
       }
       const code = hook.lastStatus;
       if (code && (code < 200 || code >= 300)) {
         return {
-          state: 'problem',
+          state: "problem",
           detail: `GitHub's last delivery to Tail failed with HTTP ${code}. The app's Advanced settings on GitHub list each delivery.`,
         };
       }
-      return { state: 'ok' };
+      return { state: "ok" };
     },
 
     webhookUrl: ({ origin }) => `${origin}${GITHUB_APP_ROUTES.webhook}`,
-    ensureWebhook: async () => 'managed',
+    ensureWebhook: async () => "managed",
 
     issueUrlPrefix: ({ baseUrl, repo }) => {
-      const api = baseUrl.replace(/\/+$/, '');
+      const api = baseUrl.replace(/\/+$/, "");
       const web =
-        api === DEFAULT_BASE_URLS.github ? 'https://github.com' : api.replace(/\/api\/v3$/, '');
+        api === DEFAULT_BASE_URLS.github ? "https://github.com" : api.replace(/\/api\/v3$/, "");
       return `${web}/${repo}/issues/`;
     },
 
@@ -289,7 +289,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         octokit.paginate(octokit.rest.issues.listMilestones, {
           owner,
           repo,
-          state: 'all',
+          state: "all",
           per_page: 100,
         }),
       );
@@ -314,7 +314,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
     async updateMilestone({ connection, signal, externalId, patch }) {
       const { octokit, owner, repo } = await client(connection, signal);
       const { data } = await call(() =>
-        octokit.request('PATCH /repos/{owner}/{repo}/milestones/{milestone_number}', {
+        octokit.request("PATCH /repos/{owner}/{repo}/milestones/{milestone_number}", {
           owner,
           repo,
           milestone_number: Number(externalId),
@@ -342,7 +342,7 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
         );
         return toPullRequest(data);
       } catch (error) {
-        if (error instanceof ProviderError && error.kind === 'not_found') return null;
+        if (error instanceof ProviderError && error.kind === "not_found") return null;
         throw error;
       }
     },
@@ -352,9 +352,9 @@ export function createGitHubProvider(options: GitHubProviderOptions): IssueProvi
       const pages = octokit.paginate.iterator(octokit.rest.pulls.list, {
         owner,
         repo,
-        state: 'all',
-        sort: 'updated',
-        direction: 'desc',
+        state: "all",
+        sort: "updated",
+        direction: "desc",
         per_page: 100,
       });
       const iterator = pages[Symbol.asyncIterator]();

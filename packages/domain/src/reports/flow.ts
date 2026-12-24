@@ -1,7 +1,7 @@
-import { ISSUE_TYPES, type IssueType } from '../issue.ts';
-import { STATUS_CATEGORIES, type StatusCategory } from '../status.ts';
-import { completedAt, type IssueHistory, startedAt, triageStays, valueAt } from './history.ts';
-import type { DateRange } from './params.ts';
+import { ISSUE_TYPES, type IssueType } from "../issue.ts";
+import { STATUS_CATEGORIES, type StatusCategory } from "../status.ts";
+import { completedAt, type IssueHistory, startedAt, triageStays, valueAt } from "./history.ts";
+import type { DateRange } from "./params.ts";
 import {
   dayOf,
   daysBetween,
@@ -14,7 +14,7 @@ import {
   startOfDay,
   weekOf,
   weeksBetween,
-} from './stats.ts';
+} from "./stats.ts";
 
 const within = (at: number, range: DateRange) =>
   at >= startOfDay(range.from) && at <= endOfDay(range.to);
@@ -154,7 +154,7 @@ export function intake(
   const waits: { week: string; days: number }[] = [];
   let waitingNow = 0;
   for (const history of histories) {
-    if (history.source === 'intake' && within(history.createdAt, range)) {
+    if (history.source === "intake" && within(history.createdAt, range)) {
       const week = weekOf(dayOf(history.createdAt));
       received.set(week, (received.get(week) ?? 0) + 1);
     }

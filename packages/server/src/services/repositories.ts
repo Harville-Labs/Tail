@@ -1,13 +1,13 @@
-import type { Actor, IntegrationId, IssueId, ProjectId } from '@tail/domain';
-import { and, asc, eq, not, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import type { Executor, Transaction } from '../db/client.ts';
-import { externalLinks, integrations, issueSyncTargets } from '../db/schema/index.ts';
-import type { Jobs } from '../jobs/index.ts';
-import type { ProviderKind } from '../providers/types.ts';
-import { authorize, issueProjectId, type ServiceContext } from './context.ts';
-import { ConflictError, InvalidInputError, parseInput } from './errors.ts';
-import { unlinkedSinceChosen } from './sync-links.ts';
+import type { Actor, IntegrationId, IssueId, ProjectId } from "@tail/domain";
+import { and, asc, eq, not, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Executor, Transaction } from "../db/client.ts";
+import { externalLinks, integrations, issueSyncTargets } from "../db/schema/index.ts";
+import type { Jobs } from "../jobs/index.ts";
+import type { ProviderKind } from "../providers/types.ts";
+import { authorize, issueProjectId, type ServiceContext } from "./context.ts";
+import { ConflictError, InvalidInputError, parseInput } from "./errors.ts";
+import { unlinkedSinceChosen } from "./sync-links.ts";
 
 /** A repository named by its integration id or by its path, like `owner/name`. */
 export const RepositoryRef = z.string().trim().min(1).max(300);
@@ -27,7 +27,7 @@ export type RepositoryView = {
  * creates one, or `available` to open it there.
  */
 export type IssueRepositoryView = RepositoryView & {
-  state: 'linked' | 'pending' | 'available';
+  state: "linked" | "pending" | "available";
   externalUrl: string | null;
 };
 
@@ -61,7 +61,7 @@ export function resolveRepositories(
     }
     const [row] = found;
     if (!row) {
-      const known = rows.map((r) => r.repo).join(', ') || 'none';
+      const known = rows.map((r) => r.repo).join(", ") || "none";
       throw new InvalidInputError(
         `${ref} is not a repository connected to this project. Connected repositories: ${known}.`,
       );
@@ -93,7 +93,7 @@ export async function chooseRepositories(
  */
 export async function addSyncTargets(
   tx: Transaction,
-  jobs: Pick<Jobs, 'enqueue'>,
+  jobs: Pick<Jobs, "enqueue">,
   issueId: IssueId,
   integrationIds: readonly IntegrationId[],
 ): Promise<void> {
@@ -105,7 +105,7 @@ export async function addSyncTargets(
       target: [issueSyncTargets.issueId, issueSyncTargets.integrationId],
       set: { createdAt: sql`now()` },
     });
-  await jobs.enqueue('sync.push-issue', { issueId }, { tx });
+  await jobs.enqueue("sync.push-issue", { issueId }, { tx });
 }
 
 async function issueRepositories(db: Executor, issueId: IssueId, projectId: ProjectId) {
@@ -113,7 +113,7 @@ async function issueRepositories(db: Executor, issueId: IssueId, projectId: Proj
   const links = await db
     .select({ integrationId: externalLinks.integrationId, url: externalLinks.externalUrl })
     .from(externalLinks)
-    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, 'issue')));
+    .where(and(eq(externalLinks.issueId, issueId), eq(externalLinks.kind, "issue")));
   const live = await db
     .select({ integrationId: issueSyncTargets.integrationId })
     .from(issueSyncTargets)
@@ -121,7 +121,7 @@ async function issueRepositories(db: Executor, issueId: IssueId, projectId: Proj
   return rows.map((row): IssueRepositoryView => {
     const link = links.find((l) => l.integrationId === row.id);
     const pending = live.some((t) => t.integrationId === row.id);
-    const state = link ? 'linked' : pending ? 'pending' : 'available';
+    const state = link ? "linked" : pending ? "pending" : "available";
     return { ...row, state, externalUrl: link?.url ?? null };
   });
 }
@@ -132,14 +132,14 @@ export function repositoryService(ctx: ServiceContext) {
   return {
     /** The repositories connected to the project, for choosing where a new issue goes. */
     async listForProject(actor: Actor, projectId: ProjectId): Promise<RepositoryView[]> {
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return projectRepositories(db, projectId);
     },
 
     /** Each connected repository and whether the issue is in it. */
     async listForIssue(actor: Actor, issueId: IssueId): Promise<IssueRepositoryView[]> {
       const projectId = await issueProjectId(db, issueId);
-      await authorize(db, actor, projectId, 'issue.read');
+      await authorize(db, actor, projectId, "issue.read");
       return issueRepositories(db, issueId, projectId);
     },
 
@@ -150,13 +150,13 @@ export function repositoryService(ctx: ServiceContext) {
       repository: string,
     ): Promise<IssueRepositoryView[]> {
       const projectId = await issueProjectId(db, issueId);
-      const { project } = await authorize(db, actor, projectId, 'issue.edit');
-      if (project.archivedAt) throw new ConflictError('This project is archived.');
+      const { project } = await authorize(db, actor, projectId, "issue.edit");
+      if (project.archivedAt) throw new ConflictError("This project is archived.");
       const ref = parseInput(RepositoryRef, repository);
       const current = await issueRepositories(db, issueId, projectId);
       const [integrationId] = resolveRepositories(current, [ref]);
       const row = current.find((r) => r.id === integrationId);
-      if (integrationId && row?.state === 'available') {
+      if (integrationId && row?.state === "available") {
         await db.transaction((tx) => addSyncTargets(tx, jobs, issueId, [integrationId]));
       }
       return issueRepositories(db, issueId, projectId);

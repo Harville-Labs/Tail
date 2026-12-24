@@ -1,41 +1,41 @@
-import { z } from 'zod';
-import { StatusId } from './ids.ts';
-import type { CloseReason, SyncState } from './sync.ts';
+import { z } from "zod";
+import { StatusId } from "./ids.ts";
+import type { CloseReason, SyncState } from "./sync.ts";
 
 /** The fixed categories every project status belongs to, in board order. */
 export const STATUS_CATEGORIES = [
-  'triage',
-  'backlog',
-  'unstarted',
-  'started',
-  'review',
-  'completed',
-  'canceled',
+  "triage",
+  "backlog",
+  "unstarted",
+  "started",
+  "review",
+  "completed",
+  "canceled",
 ] as const;
 export const StatusCategory = z.enum(STATUS_CATEGORIES);
 export type StatusCategory = z.infer<typeof StatusCategory>;
 
 export const CATEGORY_LABELS: Record<StatusCategory, string> = {
-  triage: 'Triage',
-  backlog: 'Backlog',
-  unstarted: 'Unstarted',
-  started: 'Started',
-  review: 'Review',
-  completed: 'Completed',
-  canceled: 'Canceled',
+  triage: "Triage",
+  backlog: "Backlog",
+  unstarted: "Unstarted",
+  started: "Started",
+  review: "Review",
+  completed: "Completed",
+  canceled: "Canceled",
 };
 
 export const CATEGORY_DESCRIPTIONS: Record<StatusCategory, string> = {
-  triage: 'New and reported issues wait here until someone accepts them.',
-  backlog: 'Accepted issues nobody plans to start yet.',
-  unstarted: 'Planned work, ready to pick up. Reopened issues land here.',
-  started: 'Work in progress.',
-  review: 'Waiting on review. A ready pull request moves its issue here.',
-  completed: 'Finished. A merged pull request that closes an issue moves it here.',
+  triage: "New and reported issues wait here until someone accepts them.",
+  backlog: "Accepted issues nobody plans to start yet.",
+  unstarted: "Planned work, ready to pick up. Reopened issues land here.",
+  started: "Work in progress.",
+  review: "Waiting on review. A ready pull request moves its issue here.",
+  completed: "Finished. A merged pull request that closes an issue moves it here.",
   canceled: "Closed without doing it: duplicates and won't-fix.",
 };
 
-const CLOSED_CATEGORIES: ReadonlySet<StatusCategory> = new Set(['completed', 'canceled']);
+const CLOSED_CATEGORIES: ReadonlySet<StatusCategory> = new Set(["completed", "canceled"]);
 
 export function isClosedCategory(category: StatusCategory): boolean {
   return CLOSED_CATEGORIES.has(category);
@@ -43,11 +43,11 @@ export function isClosedCategory(category: StatusCategory): boolean {
 
 /** Categories a project must always have a status in. `started` and `review` may be empty. */
 export const REQUIRED_CATEGORIES = [
-  'triage',
-  'backlog',
-  'unstarted',
-  'completed',
-  'canceled',
+  "triage",
+  "backlog",
+  "unstarted",
+  "completed",
+  "canceled",
 ] as const satisfies readonly StatusCategory[];
 type RequiredCategory = (typeof REQUIRED_CATEGORIES)[number];
 
@@ -56,8 +56,8 @@ export const StatusName = z
   .trim()
   .min(1)
   .max(40)
-  .refine((name) => !name.includes(','), 'must not contain a comma');
-export const StatusColor = z.string().regex(/^#[0-9a-f]{6}$/i, 'must be a hex color like #6e56cf');
+  .refine((name) => !name.includes(","), "must not contain a comma");
+export const StatusColor = z.string().regex(/^#[0-9a-f]{6}$/i, "must be a hex color like #6e56cf");
 
 /** The statuses a new project starts with: one per category. */
 export const DEFAULT_STATUSES: readonly {
@@ -65,13 +65,13 @@ export const DEFAULT_STATUSES: readonly {
   category: StatusCategory;
   color: string;
 }[] = [
-  { name: 'Triage', category: 'triage', color: '#e5a50a' },
-  { name: 'Backlog', category: 'backlog', color: '#8b8d98' },
-  { name: 'Todo', category: 'unstarted', color: '#8b8d98' },
-  { name: 'In progress', category: 'started', color: '#6e56cf' },
-  { name: 'In review', category: 'review', color: '#12a594' },
-  { name: 'Done', category: 'completed', color: '#30a46c' },
-  { name: 'Canceled', category: 'canceled', color: '#8b8d98' },
+  { name: "Triage", category: "triage", color: "#e5a50a" },
+  { name: "Backlog", category: "backlog", color: "#8b8d98" },
+  { name: "Todo", category: "unstarted", color: "#8b8d98" },
+  { name: "In progress", category: "started", color: "#6e56cf" },
+  { name: "In review", category: "review", color: "#12a594" },
+  { name: "Done", category: "completed", color: "#30a46c" },
+  { name: "Canceled", category: "canceled", color: "#8b8d98" },
 ];
 
 /** A status as issues, events, and the API name it. Events keep the name it had at the time. */
@@ -99,7 +99,7 @@ export function boardOrder<S extends Ordered>(statuses: readonly S[]): S[] {
 export type Workflow = {
   statuses: readonly ProjectStatus[];
   defaults: Record<RequiredCategory, ProjectStatus> &
-    Partial<Record<'started' | 'review', ProjectStatus>>;
+    Partial<Record<"started" | "review", ProjectStatus>>;
 };
 
 /** Builds a workflow, or throws when a required category has no status. */
@@ -108,31 +108,29 @@ export function toWorkflow(statuses: readonly ProjectStatus[]): Workflow {
   const first = (category: StatusCategory) => ordered.find((s) => s.category === category);
   const missing = REQUIRED_CATEGORIES.filter((category) => !first(category));
   if (missing.length > 0) {
-    throw new Error(`The project has no status in ${missing.join(', ')}.`);
+    throw new Error(`The project has no status in ${missing.join(", ")}.`);
   }
-  const defaults = Object.fromEntries(
-    STATUS_CATEGORIES.flatMap((category) => {
-      const found = first(category);
-      return found ? [[category, found]] : [];
-    }),
-  ) as Workflow['defaults'];
+  const defaults = Object.fromEntries(STATUS_CATEGORIES.flatMap((category) => {
+    const found = first(category);
+    return found ? [[category, found]] : [];
+  })) as Workflow["defaults"];
   return { statuses: ordered, defaults };
 }
 
 export function syncStateOf(status: { category: StatusCategory }): SyncState {
-  return isClosedCategory(status.category) ? 'closed' : 'open';
+  return isClosedCategory(status.category) ? "closed" : "open";
 }
 
 /** Why an issue in this status is closed, from its category; null while open. */
 export function closeReasonOf(status: { category: StatusCategory }): CloseReason | null {
-  if (status.category === 'completed') return 'completed';
-  if (status.category === 'canceled') return 'not_planned';
+  if (status.category === "completed") return "completed";
+  if (status.category === "canceled") return "not_planned";
   return null;
 }
 
-const CLOSED_BY_REASON: Record<CloseReason, 'completed' | 'canceled'> = {
-  completed: 'completed',
-  not_planned: 'canceled',
+const CLOSED_BY_REASON: Record<CloseReason, "completed" | "canceled"> = {
+  completed: "completed",
+  not_planned: "canceled",
 };
 
 /**
@@ -147,11 +145,11 @@ export function statusForSyncState(
   current: StatusRef,
   closeReason: CloseReason | null = null,
 ): StatusRef {
-  if (state === 'open') {
-    return syncStateOf(current) === 'open' ? current : workflow.defaults.unstarted;
+  if (state === "open") {
+    return syncStateOf(current) === "open" ? current : workflow.defaults.unstarted;
   }
   if (closeReason === null) {
-    return syncStateOf(current) === 'closed' ? current : workflow.defaults.completed;
+    return syncStateOf(current) === "closed" ? current : workflow.defaults.completed;
   }
   const category = CLOSED_BY_REASON[closeReason];
   return current.category === category ? current : workflow.defaults[category];
@@ -165,7 +163,7 @@ export function removalProblem(
   replacementId: StatusId | null,
 ): string | null {
   const status = statuses.find((s) => s.id === id);
-  if (!status) return 'Status not found.';
+  if (!status) return "Status not found.";
   const required: readonly StatusCategory[] = REQUIRED_CATEGORIES;
   const siblings = statuses.filter((s) => s.category === status.category && s.id !== id);
   if (required.includes(status.category) && siblings.length === 0) {
@@ -173,11 +171,11 @@ export function removalProblem(
   }
   if (issueCount === 0) return null;
   if (replacementId === null) {
-    return `${issueCount} issue${issueCount === 1 ? ' is' : 's are'} in ${status.name}. Choose a status to move ${issueCount === 1 ? 'it' : 'them'} to.`;
+    return `${issueCount} issue${issueCount === 1 ? " is" : "s are"} in ${status.name}. Choose a status to move ${issueCount === 1 ? "it" : "them"} to.`;
   }
-  if (replacementId === id) return 'Choose a different status to move its issues to.';
+  if (replacementId === id) return "Choose a different status to move its issues to.";
   if (!statuses.some((s) => s.id === replacementId)) {
-    return 'The replacement must be a status in the same project.';
+    return "The replacement must be a status in the same project.";
   }
   return null;
 }

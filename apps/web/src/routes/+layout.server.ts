@@ -1,6 +1,6 @@
-import { INBOX_KEY } from '#lib/live.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { LayoutServerLoad } from './$types';
+import { INBOX_KEY } from "#lib/live.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ depends, locals }) => {
   const session = locals.session;
@@ -16,7 +16,7 @@ export const load: LayoutServerLoad = async ({ depends, locals }) => {
       id: session.actor.userId,
       name: session.name,
       email: session.email,
-      isAdmin: session.actor.instanceRole === 'admin',
+      isAdmin: session.actor.instanceRole === "admin",
     },
     projects: projects.map((p) => ({ key: p.key, name: p.name, role: p.role })),
     unread,

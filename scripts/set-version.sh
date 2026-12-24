@@ -1,7 +1,4 @@
 #!/bin/sh
-# Sets Tail's version everywhere it is recorded: every package.json and the Helm chart.
-# The Release workflow runs it; run it by hand only to check what a release would change.
-# Usage: scripts/set-version.sh 1.2.3
 set -eu
 cd "$(dirname "$0")/.."
 

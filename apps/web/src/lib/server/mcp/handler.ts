@@ -1,15 +1,15 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import type { Services } from '@tail/server';
-import { bearerToken } from '../bearer.ts';
-import { base64Length } from './attachment-tools.ts';
-import { registerTools } from './tools.ts';
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { Services } from "@tail/server";
+import { bearerToken } from "../bearer.ts";
+import { base64Length } from "./attachment-tools.ts";
+import { registerTools } from "./tools.ts";
 
 const MAX_BODY_BYTES = 256 * 1024;
 
 function jsonError(status: number, message: string, headers: Record<string, string>): Response {
   return Response.json(
-    { jsonrpc: '2.0', error: { code: -32000, message }, id: null },
+    { jsonrpc: "2.0", error: { code: -32000, message }, id: null },
     { status, headers },
   );
 }
@@ -21,9 +21,9 @@ function unauthorized(sentToken: boolean): Response {
   return jsonError(
     401,
     sentToken
-      ? 'This API token is unknown, expired, or revoked. Create a new personal API token in Tail.'
+      ? "This API token is unknown, expired, or revoked. Create a new personal API token in Tail."
       : 'Send a personal API token as "Authorization: Bearer tail_pat_...".',
-    { 'WWW-Authenticate': challenge },
+    { "WWW-Authenticate": challenge },
   );
 }
 
@@ -32,16 +32,16 @@ function unauthorized(sentToken: boolean): Response {
  * for the token's actor, so the tools listed are the ones that actor may call.
  */
 export async function handleMcpRequest(request: Request, services: Services): Promise<Response> {
-  if (request.method !== 'POST') {
-    return jsonError(405, 'Tail serves MCP statelessly; send JSON-RPC messages with POST.', {
-      Allow: 'POST',
+  if (request.method !== "POST") {
+    return jsonError(405, "Tail serves MCP statelessly; send JSON-RPC messages with POST.", {
+      Allow: "POST",
     });
   }
   const token = bearerToken(request);
-  const actor = token ? await services.apiTokens.verify(token, 'mcp') : null;
+  const actor = token ? await services.apiTokens.verify(token, "mcp") : null;
   if (!actor) return unauthorized(token !== null);
 
-  const server = new McpServer({ name: 'tail', version: '0.1.0' });
+  const server = new McpServer({ name: "tail", version: "0.1.0" });
   registerTools(server, { services, actor });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

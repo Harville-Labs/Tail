@@ -1,4 +1,4 @@
-import type { Attachment } from 'svelte/attachments';
+import type { Attachment } from "svelte/attachments";
 
 /** Calls `onVisible` when the element scrolls within 400px of the viewport. */
 export function whenVisible(onVisible: () => void): Attachment<HTMLElement> {
@@ -7,7 +7,7 @@ export function whenVisible(onVisible: () => void): Attachment<HTMLElement> {
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) onVisible();
       },
-      { rootMargin: '400px 0px' },
+      { rootMargin: "400px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();

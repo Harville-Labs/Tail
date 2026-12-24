@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { createDocument, type ZodOpenApiPathsObject } from 'zod-openapi';
+import { z } from "zod";
+import { createDocument, type ZodOpenApiPathsObject } from "zod-openapi";
 import {
   Cycle,
   CycleIdParam,
@@ -8,21 +8,21 @@ import {
   ListCyclesQuery,
   UpdateCycleBody,
   UpdateCycleSettingsBody,
-} from './cycle-schemas.ts';
-import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from './intake.ts';
-import { accountPaths } from './openapi-accounts.ts';
-import { commentPaths } from './openapi-comments.ts';
-import { body, errors, ok, READ, WRITE } from './openapi-helpers.ts';
-import { memberPaths } from './openapi-members.ts';
-import { reportPaths } from './openapi-reports.ts';
-import { viewPaths } from './openapi-views.ts';
+} from "./cycle-schemas.ts";
+import { INTAKE_KEY_HEADER, IntakeBody, IntakeReceipt } from "./intake.ts";
+import { accountPaths } from "./openapi-accounts.ts";
+import { commentPaths } from "./openapi-comments.ts";
+import { body, errors, ok, READ, WRITE } from "./openapi-helpers.ts";
+import { memberPaths } from "./openapi-members.ts";
+import { reportPaths } from "./openapi-reports.ts";
+import { viewPaths } from "./openapi-views.ts";
 import {
   AddRelationBody,
   IssueDetail,
   RelationParams,
   Relations,
   SetParentBody,
-} from './relation-schemas.ts';
+} from "./relation-schemas.ts";
 import {
   AddRepositoryBody,
   Attachment,
@@ -60,85 +60,85 @@ import {
   UpdateIssueBody,
   UpdateMilestoneBody,
   UploadQuery,
-} from './schemas.ts';
+} from "./schemas.ts";
 
 export const paths = {
-  '/api/v1/projects': {
+  "/api/v1/projects": {
     get: {
-      operationId: 'listProjects',
-      summary: 'List the projects you can see',
+      operationId: "listProjects",
+      summary: "List the projects you can see",
       requestParams: { query: ListProjectsQuery },
-      responses: { ...ok(ProjectList), ...errors('401', '422') },
+      responses: { ...ok(ProjectList), ...errors("401", "422") },
     },
   },
-  '/api/v1/projects/{key}': {
+  "/api/v1/projects/{key}": {
     get: {
-      operationId: 'getProject',
-      summary: 'Get a project by key',
+      operationId: "getProject",
+      summary: "Get a project by key",
       requestParams: { path: KeyParam },
       responses: { ...ok(Project), ...errors(...READ) },
     },
   },
-  '/api/v1/projects/{key}/issues': {
+  "/api/v1/projects/{key}/issues": {
     get: {
-      operationId: 'listIssues',
-      summary: 'List issues, newest first or by due date',
+      operationId: "listIssues",
+      summary: "List issues, newest first or by due date",
       requestParams: { path: KeyParam, query: ListIssuesQuery },
-      responses: { ...ok(IssuePage), ...errors(...READ, '422') },
+      responses: { ...ok(IssuePage), ...errors(...READ, "422") },
     },
     post: {
-      operationId: 'createIssue',
-      summary: 'Create an issue',
+      operationId: "createIssue",
+      summary: "Create an issue",
       requestParams: { path: KeyParam },
       requestBody: body(CreateIssueBody),
-      responses: { ...ok(Issue, 'Created', '201'), ...errors(...WRITE) },
+      responses: { ...ok(Issue, "Created", "201"), ...errors(...WRITE) },
     },
   },
-  '/api/v1/projects/{key}/attachments': {
+  "/api/v1/projects/{key}/attachments": {
     post: {
-      operationId: 'uploadAttachment',
-      summary: 'Upload a file to attach',
+      operationId: "uploadAttachment",
+      summary: "Upload a file to attach",
       description:
-        'Send the raw file as the body. The type is decided from its bytes: PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, MOV, PDF, ZIP, SVG, or UTF-8 .txt, .log, .json, .csv. The upload is attached once an issue body or comment you save links to its `url`; one nothing links to within 24 hours is deleted. Needs a role that may create issues or comment.',
+        "Send the raw file as the body. The type is decided from its bytes: PNG, JPEG, GIF, WebP, AVIF, MP4, WebM, MOV, PDF, ZIP, SVG, or UTF-8 .txt, .log, .json, .csv. The upload is attached once an issue body or comment you save links to its `url`; one nothing links to within 24 hours is deleted. Needs a role that may create issues or comment.",
       requestParams: { path: KeyParam, query: UploadQuery },
       requestBody: {
         required: true,
-        content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+        content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
       },
       responses: {
-        ...ok(Attachment, 'Uploaded', '201'),
-        ...errors(...WRITE.filter((s) => s !== '415')),
+        ...ok(Attachment, "Uploaded", "201"),
+        ...errors(...WRITE.filter((s) => s !== "415")),
       },
     },
   },
-  '/api/v1/projects/{key}/labels': {
+  "/api/v1/projects/{key}/labels": {
     get: {
-      operationId: 'listLabels',
-      summary: 'List a project’s labels',
+      operationId: "listLabels",
+      summary: "List a project’s labels",
       requestParams: { path: KeyParam },
       responses: { ...ok(LabelList), ...errors(...READ) },
     },
   },
-  '/api/v1/projects/{key}/statuses': {
+  "/api/v1/projects/{key}/statuses": {
     get: {
-      operationId: 'listStatuses',
-      summary: 'List a project’s statuses',
+      operationId: "listStatuses",
+      summary: "List a project’s statuses",
       requestParams: { path: KeyParam },
       responses: { ...ok(StatusList), ...errors(...READ) },
     },
   },
-  '/api/v1/projects/{key}/templates': {
+  "/api/v1/projects/{key}/templates": {
     get: {
-      operationId: 'listTemplates',
-      summary: 'List a project’s issue templates',
+      operationId: "listTemplates",
+      summary: "List a project’s issue templates",
       requestParams: { path: KeyParam, query: ListTemplatesQuery },
-      responses: { ...ok(TemplateList), ...errors(...READ, '422') },
+      responses: { ...ok(TemplateList), ...errors(...READ, "422") },
     },
   },
-  '/api/v1/templates/{id}': {
+  "/api/v1/templates/{id}": {
     get: {
-      operationId: 'getTemplate',
-      summary: 'Get an issue template by id',
+      operationId: "getTemplate",
+      summary: "Get an issue template by id",
       requestParams: { path: TemplateIdParam },
       responses: { ...ok(Template), ...errors(...READ) },
     },
@@ -148,249 +148,249 @@ export const paths = {
   ...commentPaths,
   ...reportPaths,
 
-  '/api/v1/projects/{key}/milestones': {
+  "/api/v1/projects/{key}/milestones": {
     get: {
-      operationId: 'listMilestones',
-      summary: 'List a project’s milestones with their progress',
+      operationId: "listMilestones",
+      summary: "List a project’s milestones with their progress",
       requestParams: { path: KeyParam, query: ListMilestonesQuery },
-      responses: { ...ok(MilestoneList), ...errors(...READ, '422') },
+      responses: { ...ok(MilestoneList), ...errors(...READ, "422") },
     },
     post: {
-      operationId: 'createMilestone',
-      summary: 'Create a milestone (maintainers and owners)',
+      operationId: "createMilestone",
+      summary: "Create a milestone (maintainers and owners)",
       requestParams: { path: KeyParam },
       requestBody: body(CreateMilestoneBody),
-      responses: { ...ok(Milestone, 'Created', '201'), ...errors(...WRITE) },
+      responses: { ...ok(Milestone, "Created", "201"), ...errors(...WRITE) },
     },
   },
-  '/api/v1/milestones/{id}': {
+  "/api/v1/milestones/{id}": {
     get: {
-      operationId: 'getMilestone',
-      summary: 'Get a milestone by id, with its progress',
+      operationId: "getMilestone",
+      summary: "Get a milestone by id, with its progress",
       requestParams: { path: MilestoneIdParam },
       responses: { ...ok(Milestone), ...errors(...READ) },
     },
     patch: {
-      operationId: 'updateMilestone',
-      summary: 'Update, close, or reopen a milestone (maintainers and owners)',
+      operationId: "updateMilestone",
+      summary: "Update, close, or reopen a milestone (maintainers and owners)",
       requestParams: { path: MilestoneIdParam },
       requestBody: body(UpdateMilestoneBody),
       responses: { ...ok(Milestone), ...errors(...WRITE) },
     },
     delete: {
-      operationId: 'deleteMilestone',
-      summary: 'Delete a milestone; its issues keep going without one (maintainers and owners)',
+      operationId: "deleteMilestone",
+      summary: "Delete a milestone; its issues keep going without one (maintainers and owners)",
       requestParams: { path: MilestoneIdParam },
-      responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
+      responses: { "204": { description: "Deleted" }, ...errors(...READ) },
     },
   },
-  '/api/v1/projects/{key}/cycles': {
+  "/api/v1/projects/{key}/cycles": {
     get: {
-      operationId: 'listCycles',
-      summary: 'List a project’s cycles with their progress and, once ended, their stats',
+      operationId: "listCycles",
+      summary: "List a project’s cycles with their progress and, once ended, their stats",
       requestParams: { path: KeyParam, query: ListCyclesQuery },
-      responses: { ...ok(CycleList), ...errors(...READ, '422') },
+      responses: { ...ok(CycleList), ...errors(...READ, "422") },
     },
   },
-  '/api/v1/cycles/{id}': {
+  "/api/v1/cycles/{id}": {
     get: {
-      operationId: 'getCycle',
-      summary: 'Get a cycle by id, with its progress and stats',
+      operationId: "getCycle",
+      summary: "Get a cycle by id, with its progress and stats",
       requestParams: { path: CycleIdParam },
       responses: { ...ok(Cycle), ...errors(...READ) },
     },
     patch: {
-      operationId: 'updateCycle',
-      summary: 'Name a cycle (maintainers and owners)',
+      operationId: "updateCycle",
+      summary: "Name a cycle (maintainers and owners)",
       requestParams: { path: CycleIdParam },
       requestBody: body(UpdateCycleBody),
       responses: { ...ok(Cycle), ...errors(...WRITE) },
     },
   },
-  '/api/v1/projects/{key}/cycle-settings': {
+  "/api/v1/projects/{key}/cycle-settings": {
     get: {
-      operationId: 'getCycleSettings',
-      summary: 'Get whether a project runs cycles, and how long they are',
+      operationId: "getCycleSettings",
+      summary: "Get whether a project runs cycles, and how long they are",
       requestParams: { path: KeyParam },
       responses: { ...ok(CycleSettings), ...errors(...READ) },
     },
     patch: {
-      operationId: 'updateCycleSettings',
+      operationId: "updateCycleSettings",
       summary:
-        'Turn cycles on or off, or change their length and start day (maintainers and owners)',
+        "Turn cycles on or off, or change their length and start day (maintainers and owners)",
       requestParams: { path: KeyParam },
       requestBody: body(UpdateCycleSettingsBody),
       responses: { ...ok(CycleSettings), ...errors(...WRITE) },
     },
   },
   ...memberPaths,
-  '/api/v1/issues/{key}': {
+  "/api/v1/issues/{key}": {
     get: {
-      operationId: 'getIssue',
-      summary: 'Get an issue by key, with its linked issues and pull requests',
+      operationId: "getIssue",
+      summary: "Get an issue by key, with its linked issues and pull requests",
       requestParams: { path: IssueKeyParam },
       responses: { ...ok(IssueDetail), ...errors(...READ) },
     },
     patch: {
-      operationId: 'updateIssue',
-      summary: 'Update an issue',
+      operationId: "updateIssue",
+      summary: "Update an issue",
       requestParams: { path: IssueKeyParam },
       requestBody: body(UpdateIssueBody),
       responses: { ...ok(Issue), ...errors(...WRITE) },
     },
     delete: {
-      operationId: 'deleteIssue',
-      summary: 'Delete an issue (owners only)',
+      operationId: "deleteIssue",
+      summary: "Delete an issue (owners only)",
       description:
-        'Its copies on GitHub and GitLab are deleted too. Where the provider refuses, as GitHub does unless the Tail GitHub App may administer the repository, Tail closes the copy as not planned with a comment saying why. A copy in a paused repository is handled once sync resumes.',
+        "Its copies on GitHub and GitLab are deleted too. Where the provider refuses, as GitHub does unless the Tail GitHub App may administer the repository, Tail closes the copy as not planned with a comment saying why. A copy in a paused repository is handled once sync resumes.",
       requestParams: { path: IssueKeyParam },
-      responses: { '204': { description: 'Deleted' }, ...errors(...READ) },
+      responses: { "204": { description: "Deleted" }, ...errors(...READ) },
     },
   },
-  '/api/v1/issues/{key}/repositories': {
+  "/api/v1/issues/{key}/repositories": {
     get: {
-      operationId: 'listIssueRepositories',
-      summary: 'List the project’s repositories and whether the issue is in each',
+      operationId: "listIssueRepositories",
+      summary: "List the project’s repositories and whether the issue is in each",
       requestParams: { path: IssueKeyParam },
       responses: { ...ok(IssueRepositoryList), ...errors(...READ) },
     },
     post: {
-      operationId: 'addIssueRepository',
-      summary: 'Open the issue in another connected repository too',
+      operationId: "addIssueRepository",
+      summary: "Open the issue in another connected repository too",
       description:
-        'Sync creates the issue there, and every copy’s description then lists the others. Adding a repository the issue is already in changes nothing. Needs a role that may edit issues.',
+        "Sync creates the issue there, and every copy’s description then lists the others. Adding a repository the issue is already in changes nothing. Needs a role that may edit issues.",
       requestParams: { path: IssueKeyParam },
       requestBody: body(AddRepositoryBody),
       responses: { ...ok(IssueRepositoryList), ...errors(...WRITE) },
     },
   },
-  '/api/v1/issues/{key}/parent': {
+  "/api/v1/issues/{key}/parent": {
     put: {
-      operationId: 'setParent',
-      summary: 'Make the issue a sub-issue of another, or a top-level issue',
+      operationId: "setParent",
+      summary: "Make the issue a sub-issue of another, or a top-level issue",
       description:
-        'The parent must be in the same project, and an issue can’t be below itself. Synced to GitHub as a sub-issue; GitLab keeps it in Tail. Needs a role that may edit issues.',
+        "The parent must be in the same project, and an issue can’t be below itself. Synced to GitHub as a sub-issue; GitLab keeps it in Tail. Needs a role that may edit issues.",
       requestParams: { path: IssueKeyParam },
       requestBody: body(SetParentBody),
       responses: { ...ok(Issue), ...errors(...WRITE) },
     },
   },
-  '/api/v1/issues/{key}/relations': {
+  "/api/v1/issues/{key}/relations": {
     post: {
-      operationId: 'addRelation',
-      summary: 'Relate the issue to another: blocks, blocked by, duplicate of, or duplicated by',
+      operationId: "addRelation",
+      summary: "Relate the issue to another: blocks, blocked by, duplicate of, or duplicated by",
       description:
-        'The other issue may be in any project you can read. Marking an issue a duplicate closes it in its project’s first canceled status; removing the relation reopens it in the status it had. Needs a role that may edit this issue, and the duplicate’s.',
+        "The other issue may be in any project you can read. Marking an issue a duplicate closes it in its project’s first canceled status; removing the relation reopens it in the status it had. Needs a role that may edit this issue, and the duplicate’s.",
       requestParams: { path: IssueKeyParam },
       requestBody: body(AddRelationBody),
       responses: { ...ok(Relations), ...errors(...WRITE) },
     },
   },
-  '/api/v1/issues/{key}/relations/{side}/{other}': {
+  "/api/v1/issues/{key}/relations/{side}/{other}": {
     delete: {
-      operationId: 'removeRelation',
-      summary: 'Remove a relation between two issues',
+      operationId: "removeRelation",
+      summary: "Remove a relation between two issues",
       requestParams: { path: RelationParams },
-      responses: { '204': { description: 'Removed' }, ...errors(...READ) },
+      responses: { "204": { description: "Removed" }, ...errors(...READ) },
     },
   },
-  '/api/v1/issues/{key}/comments': {
+  "/api/v1/issues/{key}/comments": {
     get: {
-      operationId: 'listComments',
-      summary: 'List an issue’s comments, oldest first',
+      operationId: "listComments",
+      summary: "List an issue’s comments, oldest first",
       requestParams: { path: IssueKeyParam },
       responses: { ...ok(CommentList), ...errors(...READ) },
     },
     post: {
-      operationId: 'createComment',
-      summary: 'Comment on an issue',
+      operationId: "createComment",
+      summary: "Comment on an issue",
       requestParams: { path: IssueKeyParam },
       requestBody: body(CreateCommentBody),
-      responses: { ...ok(Comment, 'Created', '201'), ...errors(...WRITE) },
+      responses: { ...ok(Comment, "Created", "201"), ...errors(...WRITE) },
     },
   },
-  '/api/v1/issues/{key}/attachments': {
+  "/api/v1/issues/{key}/attachments": {
     get: {
-      operationId: 'listAttachments',
-      summary: 'List the files attached to an issue and its comments',
+      operationId: "listAttachments",
+      summary: "List the files attached to an issue and its comments",
       requestParams: { path: IssueKeyParam },
       responses: { ...ok(AttachmentList), ...errors(...READ) },
     },
   },
-  '/api/v1/notifications': {
+  "/api/v1/notifications": {
     get: {
-      operationId: 'listNotifications',
-      summary: 'List your inbox, newest first',
+      operationId: "listNotifications",
+      summary: "List your inbox, newest first",
       description:
-        'Entries for issue events that concern you: mentions, assignments, and issues you reported, commented on, or watch. Archived entries and entries from projects you have left are not listed.',
+        "Entries for issue events that concern you: mentions, assignments, and issues you reported, commented on, or watch. Archived entries and entries from projects you have left are not listed.",
       requestParams: { query: ListNotificationsQuery },
-      responses: { ...ok(NotificationPage), ...errors('401', '403', '422') },
+      responses: { ...ok(NotificationPage), ...errors("401", "403", "422") },
     },
   },
-  '/api/v1/notifications/read': {
+  "/api/v1/notifications/read": {
     post: {
-      operationId: 'markNotificationsRead',
-      summary: 'Mark inbox entries read',
+      operationId: "markNotificationsRead",
+      summary: "Mark inbox entries read",
       requestBody: body(MarkNotificationsReadBody),
-      responses: { ...ok(MarkedRead), ...errors('400', '401', '403', '413', '415', '422') },
+      responses: { ...ok(MarkedRead), ...errors("400", "401", "403", "413", "415", "422") },
     },
   },
-  '/api/v1/me/issues': {
+  "/api/v1/me/issues": {
     get: {
-      operationId: 'listMyIssues',
-      summary: 'List issues that concern you across your projects, recently updated first',
+      operationId: "listMyIssues",
+      summary: "List issues that concern you across your projects, recently updated first",
       requestParams: { query: MyIssuesQuery },
-      responses: { ...ok(MyIssuePage), ...errors('401', '403', '422') },
+      responses: { ...ok(MyIssuePage), ...errors("401", "403", "422") },
     },
   },
-  '/api/v1/intake': {
+  "/api/v1/intake": {
     post: {
-      operationId: 'submitFeedback',
-      summary: 'Submit feedback from a website form',
+      operationId: "submitFeedback",
+      summary: "Submit feedback from a website form",
       description:
-        'Public: authenticated by an intake key, not a token. Creates a `feedback` issue in the project’s first triage status. The body is capped at 16 KiB, and submissions are rate-limited per key and per client address.',
+        "Public: authenticated by an intake key, not a token. Creates a `feedback` issue in the project’s first triage status. The body is capped at 16 KiB, and submissions are rate-limited per key and per client address.",
       security: [],
       requestParams: {
         header: z.object({
           [INTAKE_KEY_HEADER]: z.string().optional().meta({
-            description: 'The public intake key, tail_pk_... (or send it in the `key` field).',
+            description: "The public intake key, tail_pk_... (or send it in the `key` field).",
           }),
         }),
       },
       requestBody: body(IntakeBody),
       responses: {
-        ...ok(IntakeReceipt, 'Received', '201'),
-        ...errors('400', '401', '403', '413', '415', '422', '429'),
+        ...ok(IntakeReceipt, "Received", "201"),
+        ...errors("400", "401", "403", "413", "415", "422", "429"),
       },
     },
   },
-  '/api/v1/openapi.json': {
+  "/api/v1/openapi.json": {
     get: {
-      operationId: 'getOpenApi',
-      summary: 'This document',
+      operationId: "getOpenApi",
+      summary: "This document",
       security: [],
-      responses: { '200': { description: 'The OpenAPI 3.1 document' } },
+      responses: { "200": { description: "The OpenAPI 3.1 document" } },
     },
   },
 } satisfies ZodOpenApiPathsObject;
 
 export function openApiDocument(origin: string) {
   return createDocument({
-    openapi: '3.1.0',
+    openapi: "3.1.0",
     info: {
-      title: 'Tail API',
-      version: '1',
+      title: "Tail API",
+      version: "1",
       description:
-        'Issues, bulk edits, saved views, comments, labels, milestones, cycles, reports, templates, members, and your inbox. See docs/api.md.',
+        "Issues, bulk edits, saved views, comments, labels, milestones, cycles, reports, templates, members, and your inbox. See docs/api.md.",
     },
     servers: [{ url: origin }],
     security: [{ bearer: [] }],
     components: {
       securitySchemes: {
         bearer: {
-          type: 'http',
-          scheme: 'bearer',
-          description: 'A personal API token, tail_pat_...',
+          type: "http",
+          scheme: "bearer",
+          description: "A personal API token, tail_pat_...",
         },
       },
     },

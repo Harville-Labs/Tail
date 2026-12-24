@@ -32,16 +32,16 @@ import {
   toListInput,
   type Unit,
   type UserId,
-} from '@tail/domain';
-import { and, asc, eq, inArray, lte, or, type SQL, sql } from 'drizzle-orm';
-import type { Executor } from '../db/client.ts';
-import { issueEvents, issues, projectStatuses } from '../db/schema/index.ts';
-import { authorize, instanceToday, type ServiceContext } from './context.ts';
-import { categoriesOf } from './cycle-advance.ts';
-import { type CycleRow, daysByCycle, loadCycleSettings, loadCycles } from './cycles.ts';
-import { InvalidInputError, NotFoundError, parseInput } from './errors.ts';
-import { listConditions } from './issue-filters.ts';
-import { findMilestone, loadMilestones } from './milestones.ts';
+} from "@tail/domain";
+import { and, asc, eq, inArray, lte, or, type SQL, sql } from "drizzle-orm";
+import type { Executor } from "../db/client.ts";
+import { issueEvents, issues, projectStatuses } from "../db/schema/index.ts";
+import { authorize, instanceToday, type ServiceContext } from "./context.ts";
+import { categoriesOf } from "./cycle-advance.ts";
+import { type CycleRow, daysByCycle, loadCycleSettings, loadCycles } from "./cycles.ts";
+import { InvalidInputError, NotFoundError, parseInput } from "./errors.ts";
+import { listConditions } from "./issue-filters.ts";
+import { findMilestone, loadMilestones } from "./milestones.ts";
 
 export const ReportInput = ReportParams;
 
@@ -49,7 +49,7 @@ export const ReportInput = ReportParams;
 export type ReportFilters = {
   label: string | null;
   type: IssueType | null;
-  assignee: 'none' | UserId | null;
+  assignee: "none" | UserId | null;
 };
 
 /** A report's numbers, with its title, the unit of each series field, and a plain summary. */
@@ -87,13 +87,11 @@ async function loadHistories(db: Executor, where: SQL | undefined): Promise<Issu
       changes: sql<unknown>`${issueEvents.payload} -> 'changes'`,
     })
     .from(issueEvents)
-    .where(
-      and(
-        eq(issueEvents.kind, 'issue.updated'),
-        sql`${issueEvents.payload} -> 'changes' ?| array['status', 'milestone', 'estimate']`,
-        inArray(issueEvents.issueId, db.select({ id: issues.id }).from(issues).where(where)),
-      ),
-    )
+    .where(and(
+      eq(issueEvents.kind, "issue.updated"),
+      sql`${issueEvents.payload} -> 'changes' ?| array['status', 'milestone', 'estimate']`,
+      inArray(issueEvents.issueId, db.select({ id: issues.id }).from(issues).where(where)),
+    ))
     .orderBy(asc(issueEvents.createdAt), asc(issueEvents.id));
   const byIssue = Map.groupBy(events, (event) => event.issueId);
   return rows.map((row) =>
@@ -119,7 +117,7 @@ function filtersOf(params: ReportParams): ReportFilters {
 function filterConditions(db: Executor, projectId: ProjectId, filters: ReportFilters): SQL[] {
   const input = toListInput({
     ...EMPTY_FILTERS,
-    state: 'all',
+    state: "all",
     type: filters.type ? [filters.type] : [],
     label: filters.label,
     assignee: filters.assignee,
@@ -132,8 +130,8 @@ function pickCycle(rows: readonly CycleRow[], ref: CycleRefInput | undefined, to
   if (ref === undefined) {
     return currentCycle(rows, today) ?? rows.filter((c) => c.startDate <= today).at(-1);
   }
-  if (ref === 'current') return currentCycle(rows, today);
-  if (typeof ref === 'number') return rows.find((c) => c.number === ref);
+  if (ref === "current") return currentCycle(rows, today);
+  if (typeof ref === "number") return rows.find((c) => c.number === ref);
   return rows.find((c) => c.id === ref);
 }
 
@@ -143,7 +141,7 @@ export function reportService(ctx: ServiceContext) {
   async function burndown(projectId: ProjectId, params: ReportParams, today: string) {
     if (params.label || params.type || params.assignee) {
       throw new InvalidInputError(
-        'Burndown comes from the cycle’s daily counts, which can’t be filtered by label, type, or assignee. Remove the filters, or use the flow or throughput report.',
+        "Burndown comes from the cycle’s daily counts, which can’t be filtered by label, type, or assignee. Remove the filters, or use the flow or throughput report.",
       );
     }
     const rows = await loadCycles(db, projectId);
@@ -151,18 +149,18 @@ export function reportService(ctx: ServiceContext) {
       const { enabled } = await loadCycleSettings(db, projectId);
       throw new InvalidInputError(
         enabled
-          ? 'This project has no cycles yet. The daily job creates them.'
-          : 'Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.',
+          ? "This project has no cycles yet. The daily job creates them."
+          : "Cycles are off in this project. A maintainer can turn them on in Settings → Cycles.",
       );
     }
     const cycle = pickCycle(rows, params.cycle, today);
     if (!cycle) {
       throw new NotFoundError(
         params.cycle === undefined
-          ? 'No cycle has started yet.'
-          : params.cycle === 'current'
-            ? 'No cycle is running today.'
-            : `No cycle ${params.cycle} in this project.`,
+          ? "No cycle has started yet."
+          : params.cycle === "current"
+          ? "No cycle is running today."
+          : `No cycle ${params.cycle} in this project.`,
       );
     }
     const saved = (await daysByCycle(db, [cycle.id])).get(cycle.id) ?? [];
@@ -173,7 +171,7 @@ export function reportService(ctx: ServiceContext) {
           { date: today, ...dayTally(await categoriesOf(db, cycle.id)) },
         ]
       : saved;
-    const unit = params.unit ?? 'issues';
+    const unit = params.unit ?? "issues";
     const members = await loadHistories(db, eq(issues.cycleId, cycle.id));
     const until = cycle.endDate < today ? cycle.endDate : today;
     const cycleTime =
@@ -181,7 +179,7 @@ export function reportService(ctx: ServiceContext) {
         ? durations(members, { from: cycle.startDate, to: until }).cycle.median
         : null;
     return {
-      report: 'burndown' as const,
+      report: "burndown" as const,
       unit,
       pointsAvailable: cycleHasPoints(recorded),
       cycle: {
@@ -189,7 +187,7 @@ export function reportService(ctx: ServiceContext) {
         name: cycle.name,
         startDate: cycle.startDate,
         endDate: cycle.endDate,
-        state: cycle.closedAt ? ('past' as const) : cycleState(cycle, today),
+        state: cycle.closedAt ? ("past" as const) : cycleState(cycle, today),
         daysLeft: daysLeft(cycle, today),
       },
       stats: cycle.stats,
@@ -207,11 +205,11 @@ export function reportService(ctx: ServiceContext) {
     const rows = await loadMilestones(db, projectId);
     if (rows.length === 0) {
       throw new InvalidInputError(
-        'This project has no milestones. Create one on the Milestones page to see its progress.',
+        "This project has no milestones. Create one on the Milestones page to see its progress.",
       );
     }
     const found = params.milestone ? findMilestone(rows, params.milestone) : rows[0];
-    if (!found) throw new NotFoundError('Milestone not found.');
+    if (!found) throw new NotFoundError("Milestone not found.");
     const touched = sql`exists (select 1 from ${issueEvents} where ${issueEvents.issueId} = ${issues.id} and ${issueEvents.kind} = 'issue.updated' and (${issueEvents.payload} #>> '{changes,milestone,from,id}' = ${found.id} or ${issueEvents.payload} #>> '{changes,milestone,to,id}' = ${found.id}))`;
     const histories = await loadHistories(
       db,
@@ -220,11 +218,11 @@ export function reportService(ctx: ServiceContext) {
     const createdOn = dayOf(found.createdAt.getTime());
     const end = found.dueDate && found.dueDate > today ? found.dueDate : today;
     const earliest = addDays(end, -(MAX_RANGE_DAYS - 1));
-    const unit = params.unit ?? 'issues';
+    const unit = params.unit ?? "issues";
     const range = { from: [createdOn, earliest].sort()[1] ?? createdOn, to: end };
-    const points = milestoneDays(histories, found.id, range, today, 'points');
+    const points = milestoneDays(histories, found.id, range, today, "points");
     return {
-      report: 'milestone' as const,
+      report: "milestone" as const,
       unit,
       pointsAvailable: points.some((d) => d.scope !== null),
       milestone: {
@@ -234,29 +232,29 @@ export function reportService(ctx: ServiceContext) {
         state: found.state,
         createdOn,
       },
-      days: unit === 'points' ? points : milestoneDays(histories, found.id, range, today, unit),
+      days: unit === "points" ? points : milestoneDays(histories, found.id, range, today, unit),
     };
   }
 
   async function overRange(
-    name: Exclude<ReportName, 'burndown' | 'milestone'>,
+    name: Exclude<ReportName, "burndown" | "milestone">,
     params: ReportParams,
     filters: SQL[],
     today: string,
   ): Promise<ReportData> {
     const range = resolveRange(params, today);
-    if ('problem' in range) throw new InvalidInputError(range.problem);
+    if ("problem" in range) throw new InvalidInputError(range.problem);
     const created = lte(issues.createdAt, new Date(`${addDays(range.to, 1)}T00:00:00Z`));
     const histories = await loadHistories(db, and(...filters, created));
     const r: DateRange = range;
     switch (name) {
-      case 'throughput':
+      case "throughput":
         return { report: name, range: r, weeks: throughput(histories, r) };
-      case 'cycle-time':
+      case "cycle-time":
         return { report: name, range: r, ...durations(histories, r) };
-      case 'flow':
+      case "flow":
         return { report: name, range: r, days: cumulativeFlow(histories, r) };
-      case 'intake': {
+      case "intake": {
         const now = (ctx.now?.() ?? new Date()).getTime();
         return { report: name, range: r, ...intake(histories, r, now) };
       }
@@ -271,17 +269,17 @@ export function reportService(ctx: ServiceContext) {
       name: K,
       input: unknown = {},
     ): Promise<Report<K>> {
-      const { project } = await authorize(db, actor, projectId, 'issue.read');
+      const { project } = await authorize(db, actor, projectId, "issue.read");
       const params = parseInput(ReportInput, input);
       const today = instanceToday(ctx);
-      const filters = name === 'burndown' ? NO_FILTERS : filtersOf(params);
+      const filters = name === "burndown" ? NO_FILTERS : filtersOf(params);
       const conditions = filterConditions(db, projectId, filters);
       const data: ReportData =
-        name === 'burndown'
+        name === "burndown"
           ? await burndown(projectId, params, today)
-          : name === 'milestone'
-            ? await milestone(projectId, params, conditions, today)
-            : await overRange(name, params, conditions, today);
+          : name === "milestone"
+          ? await milestone(projectId, params, conditions, today)
+          : await overRange(name, params, conditions, today);
       const report: Report = {
         ...data,
         project: project.key,

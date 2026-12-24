@@ -1,4 +1,4 @@
-import type { Exchange } from '../src/providers/replay.ts';
+import type { Exchange } from "../src/providers/replay.ts";
 
 export type RecorderOptions = {
   keptHeaders: readonly string[];

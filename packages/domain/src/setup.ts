@@ -1,4 +1,4 @@
-import type { InstanceRole } from './roles.ts';
+import type { InstanceRole } from "./roles.ts";
 
 /**
  * Whether `/projects` should send someone to first-run setup: an instance admin on an instance
@@ -11,7 +11,7 @@ export function setupDue(input: {
   dismissed: boolean;
 }): boolean {
   return (
-    input.instanceRole === 'admin' &&
+    input.instanceRole === "admin" &&
     input.projects === 0 &&
     input.integrations === 0 &&
     !input.dismissed

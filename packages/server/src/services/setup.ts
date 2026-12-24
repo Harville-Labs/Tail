@@ -1,12 +1,12 @@
-import { type Actor, setupDue } from '@tail/domain';
-import { count, eq } from 'drizzle-orm';
-import { z } from 'zod';
-import { integrations, projects, setupDismissals } from '../db/schema/index.ts';
-import { requireAdmin, type ServiceContext } from './context.ts';
-import { parseInput, ServiceError } from './errors.ts';
-import type { GitHubAppService } from './github-app.ts';
-import type { IntegrationService } from './integrations.ts';
-import type { ProjectService, ProjectView } from './projects.ts';
+import { type Actor, setupDue } from "@tail/domain";
+import { count, eq } from "drizzle-orm";
+import { z } from "zod";
+import { integrations, projects, setupDismissals } from "../db/schema/index.ts";
+import { requireAdmin, type ServiceContext } from "./context.ts";
+import { parseInput, ServiceError } from "./errors.ts";
+import type { GitHubAppService } from "./github-app.ts";
+import type { IntegrationService } from "./integrations.ts";
+import type { ProjectService, ProjectView } from "./projects.ts";
 
 const Repos = z.array(z.string().min(1)).default([]);
 
@@ -14,14 +14,14 @@ export const FinishSetupInput = z.object({
   name: z.string(),
   key: z.string(),
   connect: z
-    .discriminatedUnion('provider', [
+    .discriminatedUnion("provider", [
       z.object({
-        provider: z.literal('github'),
+        provider: z.literal("github"),
         installationId: z.number().int().positive(),
         repos: Repos,
       }),
       z.object({
-        provider: z.literal('gitlab'),
+        provider: z.literal("gitlab"),
         baseUrl: z.string().optional(),
         token: z.string(),
         repos: Repos,
@@ -40,7 +40,7 @@ export function setupService(
   return {
     /** Whether `/projects` should send this person to first-run setup. */
     async due(actor: Actor): Promise<boolean> {
-      if (actor.kind !== 'user' || actor.instanceRole !== 'admin') return false;
+      if (actor.kind !== "user" || actor.instanceRole !== "admin") return false;
       const [[projectCount], [integrationCount], [dismissal]] = await Promise.all([
         db.select({ n: count() }).from(projects),
         db.select({ n: count() }).from(integrations),
@@ -59,7 +59,7 @@ export function setupService(
 
     /** Stops sending this admin to setup. They can still open it from the admin page. */
     async dismiss(actor: Actor): Promise<void> {
-      const admin = requireAdmin(actor, 'skip setup');
+      const admin = requireAdmin(actor, "skip setup");
       await db.insert(setupDismissals).values({ userId: admin.userId }).onConflictDoNothing();
     },
 
@@ -71,13 +71,13 @@ export function setupService(
       actor: Actor,
       input: z.input<typeof FinishSetupInput>,
     ): Promise<{ project: ProjectView; connectError: string | null }> {
-      requireAdmin(actor, 'set up Tail');
+      requireAdmin(actor, "set up Tail");
       const data = parseInput(FinishSetupInput, input);
       const project = await deps.projects.create(actor, { name: data.name, key: data.key });
       const connect = data.connect;
       if (!connect || connect.repos.length === 0) return { project, connectError: null };
       try {
-        if (connect.provider === 'github') {
+        if (connect.provider === "github") {
           await deps.githubApp.connect(actor, project.id, {
             installationId: connect.installationId,
             repos: connect.repos,
@@ -85,7 +85,7 @@ export function setupService(
         } else {
           for (const repo of connect.repos) {
             const { integration } = await deps.integrations.create(actor, project.id, {
-              provider: 'gitlab',
+              provider: "gitlab",
               repo,
               token: connect.token,
               ...(connect.baseUrl && { baseUrl: connect.baseUrl }),

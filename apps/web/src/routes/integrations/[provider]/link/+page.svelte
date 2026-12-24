@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Button, Card } from '@sivir-ui/svelte';
-import FormError from '#lib/components/FormError.svelte';
-import PageHeader from '#lib/components/PageHeader.svelte';
-import type { ActionData, PageData } from './$types';
+import { Button, Card } from "@sivir-ui/svelte";
+import FormError from "#lib/components/FormError.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
+import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>
@@ -18,8 +18,10 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
     {:else}
       <FormError message={form?.message} />
       <p>
-        Issues that <strong>{data.chatName}</strong> creates from {data.provider} in {data.workspaceName} will be
-        created as you, with your permissions. Only continue if that {data.provider} account is yours.
+        Issues that <strong>{data.chatName}</strong> creates from {data.provider} in
+        {data.workspaceName}
+        will be created as you, with your permissions. Only continue if that {data.provider} account
+        is yours.
       </p>
       <form method="POST">
         <input type="hidden" name="token" value={data.token} />

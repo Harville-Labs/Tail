@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import type { LabelId, StatusId, TemplateId } from './ids.ts';
-import type { IssuePriority, IssueType } from './issue.ts';
+import { z } from "zod";
+import type { LabelId, StatusId, TemplateId } from "./ids.ts";
+import type { IssuePriority, IssueType } from "./issue.ts";
 
 export const TemplateName = z.string().trim().min(1).max(80);
 export const TemplateDescription = z.string().trim().max(200);

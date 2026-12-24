@@ -1,5 +1,5 @@
-import { ISSUE_TYPES, type IssueType, type SyncedFields } from '@tail/domain';
-import type { IssueProvider } from '../providers/types.ts';
+import { ISSUE_TYPES, type IssueType, type SyncedFields } from "@tail/domain";
+import type { IssueProvider } from "../providers/types.ts";
 
 /**
  * The fake provider's assignees and issue types. `assignable` holds the logins `canAssign`

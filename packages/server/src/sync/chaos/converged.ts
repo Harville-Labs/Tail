@@ -9,12 +9,12 @@ import {
   shouldImport,
   syncStateOf,
   type UserActor,
-} from '@tail/domain';
-import { and, eq } from 'drizzle-orm';
-import type { Database } from '../../db/client.ts';
-import { externalLinks, issueEvents, issues } from '../../db/schema/index.ts';
-import type { Services } from '../../services/index.ts';
-import type { FakeProvider } from '../fake-provider.ts';
+} from "@tail/domain";
+import { and, eq } from "drizzle-orm";
+import type { Database } from "../../db/client.ts";
+import { externalLinks, issueEvents, issues } from "../../db/schema/index.ts";
+import type { Services } from "../../services/index.ts";
+import type { FakeProvider } from "../fake-provider.ts";
 
 const show = (f: RemoteFields) =>
   JSON.stringify([
@@ -54,7 +54,7 @@ export async function divergence(input: {
     .select()
     .from(externalLinks)
     .where(eq(externalLinks.integrationId, input.integrationId));
-  const issueLinks = links.filter((link) => link.kind === 'issue');
+  const issueLinks = links.filter((link) => link.kind === "issue");
   const byIssue = new Map(issueLinks.map((link) => [link.issueId, link]));
   const byExternal = new Map(issueLinks.map((link) => [link.externalId, link]));
 
@@ -91,7 +91,7 @@ export async function divergence(input: {
         .select({ issueId: issueEvents.issueId })
         .from(issueEvents)
         .innerJoin(issues, eq(issues.id, issueEvents.issueId))
-        .where(and(eq(issues.projectId, input.projectId), eq(issueEvents.kind, 'sync.unlinked')))
+        .where(and(eq(issues.projectId, input.projectId), eq(issueEvents.kind, "sync.unlinked")))
     ).map((row) => row.issueId),
   );
   let linkedComments = 0;
@@ -138,7 +138,7 @@ export async function divergence(input: {
     }
   }
 
-  const commentLinks = links.filter((link) => link.kind === 'comment');
+  const commentLinks = links.filter((link) => link.kind === "comment");
   if (commentLinks.length !== linkedComments) {
     problems.push(
       `[comment links] ${linkedComments} comments on linked issues but ${commentLinks.length} comment links`,
@@ -152,13 +152,11 @@ export async function divergence(input: {
     const [linked] = await db
       .select({ id: externalLinks.id })
       .from(externalLinks)
-      .where(
-        and(
-          eq(externalLinks.kind, 'pull_request'),
-          eq(externalLinks.externalId, pr.externalId),
-          eq(externalLinks.issueId, target.issueId),
-        ),
-      );
+      .where(and(
+        eq(externalLinks.kind, "pull_request"),
+        eq(externalLinks.externalId, pr.externalId),
+        eq(externalLinks.issueId, target.issueId),
+      ));
     if (!linked)
       problems.push(`[pull request] pull request #${pr.number} is not linked to remote #${closes}`);
   }

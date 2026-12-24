@@ -1,8 +1,8 @@
-import { json } from '@sveltejs/kit';
-import { allowed } from '#lib/access.ts';
-import { errorResponse } from '#lib/server/api/http.ts';
-import { runtime } from '#lib/server/runtime.ts';
-import type { RequestHandler } from './$types';
+import { json } from "@sveltejs/kit";
+import { allowed } from "#lib/access.ts";
+import { errorResponse } from "#lib/server/api/http.ts";
+import { runtime } from "#lib/server/runtime.ts";
+import type { RequestHandler } from "./$types";
 
 /**
  * What the new issue dialog needs to offer templates for a project: its active templates, and
@@ -11,7 +11,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ locals, params }) => {
   if (!locals.session) {
     return json(
-      { error: { code: 'unauthorized', message: 'Sign in to see templates.' } },
+      { error: { code: "unauthorized", message: "Sign in to see templates." } },
       { status: 401 },
     );
   }
@@ -28,7 +28,7 @@ export const GET: RequestHandler = async ({ locals, params }) => {
       templates,
       labels,
       statuses,
-      canTriage: allowed(project.role, 'issue.triage'),
+      canTriage: allowed(project.role, "issue.triage"),
     });
   } catch (caught) {
     return errorResponse(caught);

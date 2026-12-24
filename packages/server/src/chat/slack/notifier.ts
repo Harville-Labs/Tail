@@ -1,12 +1,12 @@
-import { ErrorCode } from '@slack/web-api';
-import type { ChatNotifier, ChatTarget } from '../types.ts';
-import { notificationBlocks } from './blocks.ts';
-import type { SlackApi } from './client.ts';
+import { ErrorCode } from "@slack/web-api";
+import type { ChatNotifier, ChatTarget } from "../types.ts";
+import { notificationBlocks } from "./blocks.ts";
+import type { SlackApi } from "./client.ts";
 
 function slackTarget(target: ChatTarget) {
   if (!target.botToken || !target.channelId) {
     throw new Error(
-      'This Slack channel has no bot token or channel ID. Reconnect the workspace in the project notification settings.',
+      "This Slack channel has no bot token or channel ID. Reconnect the workspace in the project notification settings.",
     );
   }
   return { token: target.botToken, channel: target.channelId };
@@ -15,10 +15,10 @@ function slackTarget(target: ChatTarget) {
 function isMissingMessage(error: unknown): boolean {
   return (
     error instanceof Error &&
-    'code' in error &&
+    "code" in error &&
     error.code === ErrorCode.PlatformError &&
-    'data' in error &&
-    (error.data as { error?: string }).error === 'message_not_found'
+    "data" in error &&
+    (error.data as { error?: string }).error === "message_not_found"
   );
 }
 
@@ -33,7 +33,7 @@ export function slackNotifier(api: SlackApi): ChatNotifier {
         unfurl_links: false,
         unfurl_media: false,
       });
-      if (!result.ts) throw new Error('Slack accepted the message but returned no ts.');
+      if (!result.ts) throw new Error("Slack accepted the message but returned no ts.");
       return { externalMessageId: result.ts };
     },
     async update(target, externalMessageId, message) {
@@ -44,9 +44,9 @@ export function slackNotifier(api: SlackApi): ChatNotifier {
           ts: externalMessageId,
           ...notificationBlocks(message),
         });
-        return 'updated';
+        return "updated";
       } catch (error) {
-        if (isMissingMessage(error)) return 'missing';
+        if (isMissingMessage(error)) return "missing";
         throw error;
       }
     },

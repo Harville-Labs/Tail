@@ -1,7 +1,7 @@
 <script lang="ts">
-import { Checkbox } from '@sivir-ui/svelte';
-import type { ComponentProps } from 'svelte';
-import IssueRow from './IssueRow.svelte';
+import { Checkbox } from "@sivir-ui/svelte";
+import type { ComponentProps } from "svelte";
+import IssueRow from "./IssueRow.svelte";
 
 let {
   issue,
@@ -10,7 +10,7 @@ let {
   selecting,
   onselect,
 }: {
-  issue: ComponentProps<typeof IssueRow>['issue'] & { id: string };
+  issue: ComponentProps<typeof IssueRow>["issue"] & { id: string };
   href: string;
   selected: boolean;
   /** Whether any row is selected, which keeps every checkbox in view. */
@@ -23,7 +23,8 @@ let {
   <Checkbox
     label="Select {issue.key}"
     checked={selected}
-    class="shrink-0 items-center self-stretch pl-4 [&_[role=presentation]]:sr-only {selecting || selected
+    class="shrink-0 items-center self-stretch pl-4 [&_[role=presentation]]:sr-only {selecting ||
+    selected
       ? ''
       : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}"
     onclick={(event: MouseEvent) => {

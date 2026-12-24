@@ -1,4 +1,4 @@
-import type { NotificationMessage } from '@tail/domain';
+import type { NotificationMessage } from "@tail/domain";
 
 const TITLE_MAX = 256;
 const FIELD_MAX = 1024;
@@ -8,7 +8,7 @@ const FIELD_MAX = 1024;
  * start a line. Mentions are turned off separately.
  */
 export function escapeDiscord(text: string): string {
-  return text.replace(/[\\*_~`|[\]()]/g, '\\$&').replace(/^([#>-])/gm, '\\$1');
+  return text.replace(/[\\*_~`|[\]()]/g, "\\$&").replace(/^([#>-])/gm, "\\$1");
 }
 
 const clip = (text: string, max: number) =>
@@ -20,7 +20,7 @@ function discordLink(url: string, label: string): string {
 }
 
 function linkLines(message: NotificationMessage): string {
-  let value = '';
+  let value = "";
   for (const link of message.links) {
     const line = discordLink(link.url, link.label);
     if (value.length + line.length + 1 > FIELD_MAX) break;
@@ -40,16 +40,14 @@ export function notificationEmbed(message: NotificationMessage) {
     inline: true,
   }));
   const links = linkLines(message);
-  if (links) fields.push({ name: 'Linked', value: links, inline: false });
+  if (links) fields.push({ name: "Linked", value: links, inline: false });
   return {
-    embeds: [
-      {
-        author: { name: clip(message.heading, TITLE_MAX) },
-        title: clip(escapeDiscord(`${message.key}: ${message.title}`), TITLE_MAX),
-        url: message.url,
-        fields,
-      },
-    ],
+    embeds: [{
+      author: { name: clip(message.heading, TITLE_MAX) },
+      title: clip(escapeDiscord(`${message.key}: ${message.title}`), TITLE_MAX),
+      url: message.url,
+      fields,
+    }],
     allowed_mentions: { parse: [] },
   };
 }

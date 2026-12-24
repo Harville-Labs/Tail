@@ -1,7 +1,7 @@
-import { z } from 'zod';
-import { call, httpStatus, parse, toProviderError } from './github-client.ts';
-import type { RepositoryClient } from './github-labels.ts';
-import { type IssueGone, type IssueProvider, ProviderError } from './types.ts';
+import { z } from "zod";
+import { call, httpStatus, parse, toProviderError } from "./github-client.ts";
+import type { RepositoryClient } from "./github-labels.ts";
+import { type IssueGone, type IssueProvider, ProviderError } from "./types.ts";
 
 const IssueRead = z.object({ html_url: z.string(), pull_request: z.unknown().optional() });
 const IssueNode = z.object({
@@ -16,9 +16,9 @@ const DELETE_ISSUE = `mutation($id: ID!) {
   deleteIssue(input: { issueId: $id }) { clientMutationId }
 }`;
 
-const DELETE_REFUSED = 'GitHub does not let the Tail GitHub App delete issues in this repository.';
+const DELETE_REFUSED = "GitHub does not let the Tail GitHub App delete issues in this repository.";
 const COMMENT_DELETE_REFUSED =
-  'GitHub does not let the Tail GitHub App delete this comment in this repository.';
+  "GitHub does not let the Tail GitHub App delete this comment in this repository.";
 
 /** `owner/name` and the number of a GitHub issue's web URL, or null for another URL. */
 function issueAt(url: string): { repo: string; number: string } | null {
@@ -26,7 +26,7 @@ function issueAt(url: string): { repo: string; number: string } | null {
   return match?.[1] && match[2] ? { repo: match[1], number: match[2] } : null;
 }
 
-const isGone = (error: unknown) => error instanceof ProviderError && error.kind === 'not_found';
+const isGone = (error: unknown) => error instanceof ProviderError && error.kind === "not_found";
 
 /**
  * Runs a GraphQL request. GitHub answers GraphQL errors with HTTP 200 and an `errors` list, which
@@ -40,13 +40,13 @@ async function graphql<T>(work: () => Promise<unknown>, schema: z.ZodType<T>): P
     const errors = z.array(GraphqlError).safeParse((error as { errors?: unknown })?.errors);
     if (!errors.success) throw toProviderError(error, DELETE_REFUSED);
     const [first] = errors.data;
-    const message = first?.message ?? 'GitHub returned a GraphQL error.';
-    if (first?.type === 'NOT_FOUND') throw new ProviderError('not_found', message);
-    if (first?.type === 'RATE_LIMITED') throw new ProviderError('rate_limited', message);
-    if (first?.type === 'FORBIDDEN' || /not accessible by integration/i.test(message)) {
-      throw new ProviderError('forbidden', message);
+    const message = first?.message ?? "GitHub returned a GraphQL error.";
+    if (first?.type === "NOT_FOUND") throw new ProviderError("not_found", message);
+    if (first?.type === "RATE_LIMITED") throw new ProviderError("rate_limited", message);
+    if (first?.type === "FORBIDDEN" || /not accessible by integration/i.test(message)) {
+      throw new ProviderError("forbidden", message);
     }
-    throw new ProviderError('invalid', `GitHub rejected the request: ${message}`);
+    throw new ProviderError("invalid", `GitHub rejected the request: ${message}`);
   }
 }
 
@@ -70,15 +70,15 @@ export function githubDeleteMethods(client: RepositoryClient) {
         }));
       } catch (error) {
         const status = httpStatus(error);
-        if (status === 410) return { kind: 'deleted' };
-        if (status === 404) return { kind: 'hidden' };
+        if (status === 410) return { kind: "deleted" };
+        if (status === 404) return { kind: "hidden" };
         throw toProviderError(error);
       }
       const issue = parse(IssueRead, data);
-      if (issue.pull_request !== undefined) return { kind: 'hidden' };
+      if (issue.pull_request !== undefined) return { kind: "hidden" };
       const at = issueAt(issue.html_url);
       if (at && at.repo.toLowerCase() !== connection.repo.toLowerCase()) {
-        return { kind: 'transferred', repo: at.repo, externalId: at.number };
+        return { kind: "transferred", repo: at.repo, externalId: at.number };
       }
       return null;
     },
@@ -91,12 +91,12 @@ export function githubDeleteMethods(client: RepositoryClient) {
           IssueNode,
         );
         const id = found.repository?.issue?.id;
-        if (!id) return 'deleted';
+        if (!id) return "deleted";
         await graphql(() => octokit.graphql(DELETE_ISSUE, { id }), z.unknown());
-        return 'deleted';
+        return "deleted";
       } catch (error) {
-        if (isGone(error)) return 'deleted';
-        if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
+        if (isGone(error)) return "deleted";
+        if (error instanceof ProviderError && error.kind === "forbidden") return "refused";
         throw error;
       }
     },
@@ -108,10 +108,10 @@ export function githubDeleteMethods(client: RepositoryClient) {
           () => octokit.rest.issues.deleteComment({ owner, repo, comment_id: Number(externalId) }),
           COMMENT_DELETE_REFUSED,
         );
-        return 'deleted';
+        return "deleted";
       } catch (error) {
-        if (isGone(error)) return 'deleted';
-        if (error instanceof ProviderError && error.kind === 'forbidden') return 'refused';
+        if (isGone(error)) return "deleted";
+        if (error instanceof ProviderError && error.kind === "forbidden") return "refused";
         throw error;
       }
     },

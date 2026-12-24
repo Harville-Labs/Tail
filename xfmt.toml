@@ -1,0 +1,2 @@
+required-version = "0.5.1"
+exclude = ["/packages/server/drizzle/"]

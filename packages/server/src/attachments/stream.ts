@@ -1,5 +1,5 @@
 export class TooLargeError extends Error {
-  override name = 'TooLargeError';
+  override name = "TooLargeError";
   constructor(readonly limit: number) {
     super(`The file is larger than the ${limit}-byte limit.`);
   }
@@ -50,13 +50,11 @@ export function capped(
   limit: number,
 ): ReadableStream<Uint8Array> {
   let size = 0;
-  return body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit) controller.error(new TooLargeError(limit));
-        else controller.enqueue(chunk);
-      },
-    }),
-  );
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > limit) controller.error(new TooLargeError(limit));
+      else controller.enqueue(chunk);
+    },
+  }));
 }

@@ -4,10 +4,10 @@ import {
   ListObjectsV2Command,
   NoSuchKey,
   S3Client,
-} from '@aws-sdk/client-s3';
-import { Upload } from '@aws-sdk/lib-storage';
-import type { S3Config } from '../config.ts';
-import { assertKey, type BlobEntry, type BlobStore } from './types.ts';
+} from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
+import type { S3Config } from "../config.ts";
+import { assertKey, type BlobEntry, type BlobStore } from "./types.ts";
 
 /** Stores objects in any S3-compatible bucket. Uploads of unknown length go up in multipart chunks. */
 export function s3BlobStore(config: S3Config): BlobStore {
@@ -16,26 +16,23 @@ export function s3BlobStore(config: S3Config): BlobStore {
     ...(config.endpoint && { endpoint: config.endpoint }),
     ...(config.credentials && { credentials: config.credentials }),
     forcePathStyle: config.forcePathStyle,
-    // Garage, SeaweedFS, R2, and older MinIO reject the SDK's default CRC32 trailers.
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
   const Bucket = config.bucket;
 
   return {
-    driver: 's3',
+    driver: "s3",
 
     async put(key, body, { contentType }) {
       assertKey(key);
       let size = 0;
-      const counted = body.pipeThrough(
-        new TransformStream<Uint8Array, Uint8Array>({
-          transform(chunk, controller) {
-            size += chunk.byteLength;
-            controller.enqueue(chunk);
-          },
-        }),
-      );
+      const counted = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          size += chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+      }));
       await new Upload({
         client,
         params: { Bucket, Key: key, Body: counted, ContentType: contentType },
@@ -47,13 +44,11 @@ export function s3BlobStore(config: S3Config): BlobStore {
     async get(key, range) {
       assertKey(key);
       try {
-        const object = await client.send(
-          new GetObjectCommand({
-            Bucket,
-            Key: key,
-            ...(range && { Range: `bytes=${range.start}-${range.end}` }),
-          }),
-        );
+        const object = await client.send(new GetObjectCommand({
+          Bucket,
+          Key: key,
+          ...(range && { Range: `bytes=${range.start}-${range.end}` }),
+        }));
         return object.Body
           ? (object.Body.transformToWebStream() as ReadableStream<Uint8Array>)
           : null;

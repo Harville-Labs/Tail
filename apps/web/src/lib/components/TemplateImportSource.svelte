@@ -1,14 +1,14 @@
 <script lang="ts">
-import { Badge, Button, Checkbox } from '@sivir-ui/svelte';
-import type { TemplateSource } from '@tail/server';
-import { enhance } from '$app/forms';
-import FormCheckbox from './FormCheckbox.svelte';
-import Notice from './Notice.svelte';
+import { Badge, Button, Checkbox } from "@sivir-ui/svelte";
+import type { TemplateSource } from "@tail/server";
+import { enhance } from "$app/forms";
+import FormCheckbox from "./FormCheckbox.svelte";
+import Notice from "./Notice.svelte";
 
 let { source }: { source: TemplateSource } = $props();
 
-const PROVIDERS = { github: 'GitHub', gitlab: 'GitLab' } as const;
-const FOLDERS = { github: '.github/ISSUE_TEMPLATE', gitlab: '.gitlab/issue_templates' } as const;
+const PROVIDERS = { github: "GitHub", gitlab: "GitLab" } as const;
+const FOLDERS = { github: ".github/ISSUE_TEMPLATE", gitlab: ".gitlab/issue_templates" } as const;
 
 let chosen = $state<string[]>([]);
 let createLabels = $state(false);
@@ -16,7 +16,7 @@ let importing = $state(false);
 $effect.pre(() => {
   chosen = source.templates.filter((t) => !t.exists).map((t) => t.path);
 });
-const hasForms = $derived(source.templates.some((t) => t.kind === 'form'));
+const hasForms = $derived(source.templates.some((t) => t.kind === "form"));
 const missing = $derived([
   ...new Set(
     source.templates.filter((t) => chosen.includes(t.path)).flatMap((t) => t.missingLabels),
@@ -58,19 +58,23 @@ const headingId = $props.id();
             <Checkbox
               label={template.name}
               description={template.exists
-                ? 'Already in this project.'
+                ? "Already in this project."
                 : template.description || undefined}
               disabled={template.exists}
               checked={chosen.includes(template.path)}
               onCheckedChange={(on) => {
-                chosen = on ? [...chosen, template.path] : chosen.filter((p) => p !== template.path);
+                chosen = on
+                  ? [...chosen, template.path]
+                  : chosen.filter((p) => p !== template.path);
               }}
             />
             <div class="ml-6 flex flex-wrap items-center gap-2 text-foreground-muted">
-              <Badge variant="secondary">{template.kind === 'form' ? 'Issue form' : 'Markdown'}</Badge>
+              <Badge variant="secondary">
+                {template.kind === "form" ? "Issue form" : "Markdown"}
+              </Badge>
               <code class="text-xs">{template.path}</code>
               {#if template.labels.length}
-                <span>Labels: {template.labels.join(', ')}</span>
+                <span>Labels: {template.labels.join(", ")}</span>
               {/if}
             </div>
           </div>
@@ -89,7 +93,7 @@ const headingId = $props.id();
       {/if}
       <div>
         <Button type="submit" loading={importing} disabled={chosen.length === 0}>
-          Import {chosen.length} {chosen.length === 1 ? 'template' : 'templates'}
+          Import {chosen.length} {chosen.length === 1 ? "template" : "templates"}
         </Button>
       </div>
     </form>

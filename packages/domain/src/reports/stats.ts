@@ -1,5 +1,5 @@
-import { utcToday, weekdayOnOrBefore } from '../cycles.ts';
-import { addDays } from '../planning.ts';
+import { utcToday, weekdayOnOrBefore } from "../cycles.ts";
+import { addDays } from "../planning.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -64,15 +64,15 @@ export const median = (values: readonly number[]) => percentile(values, 0.5);
 
 /** Day ranges for duration histograms; each holds `min <= days < max`. */
 export const DURATION_BUCKETS = [
-  { label: 'Under 1 day', min: 0, max: 1 },
-  { label: '1–2 days', min: 1, max: 2 },
-  { label: '2–3 days', min: 2, max: 3 },
-  { label: '3–5 days', min: 3, max: 5 },
-  { label: '5–8 days', min: 5, max: 8 },
-  { label: '8–13 days', min: 8, max: 13 },
-  { label: '13–21 days', min: 13, max: 21 },
-  { label: '21–34 days', min: 21, max: 34 },
-  { label: '34 days or more', min: 34, max: null },
+  { label: "Under 1 day", min: 0, max: 1 },
+  { label: "1–2 days", min: 1, max: 2 },
+  { label: "2–3 days", min: 2, max: 3 },
+  { label: "3–5 days", min: 3, max: 5 },
+  { label: "5–8 days", min: 5, max: 8 },
+  { label: "8–13 days", min: 8, max: 13 },
+  { label: "13–21 days", min: 13, max: 21 },
+  { label: "21–34 days", min: 21, max: 34 },
+  { label: "34 days or more", min: 34, max: null },
 ] as const;
 
 export type HistogramBucket = { bucket: string; min: number; max: number | null; count: number };
